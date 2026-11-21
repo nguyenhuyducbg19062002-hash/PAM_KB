@@ -71,6 +71,18 @@
 | 2 | Chuyển 4 lỗi engine cho sếp (`docs/BAO-SEP-LOI-ENGINE.md`), có bằng chứng. Đã kiểm: cả 4 thuộc engine gốc | Đạo diễn + CTO | ✅ 21/11 |
 | 3 | Shortcut Desktop "Script Studio 2" (chạy bằng javaw.exe có chữ ký, né Avast) | CTO | ✅ 21/11 |
 | 4 | Nhập dự án từ app cũ (nút “⤓ Nhập từ app cũ”): input, writer, nơi giao + bảng render, chi phí cũ. Không nhập phim trong engine. Đã nhập 3 dự án | CTO + KD | ✅ 21/11 |
-| 5 | Chạy trọn mẫu selftest 4 cảnh trong app tới 6 file: kiểm luồng Omni, sổ chi phí, bảng render, thống kê bước | CTO + KD | ⏳ đang chạy |
-| 6 | Chạy trọn một IDEA ngắn (~5 phút) qua Writer → Duyệt → cầu nối → Omni | cả 3 | ⏳ |
+| 5 | Chạy trọn mẫu selftest 4 cảnh trong app tới 6 file: 12 segment, 2,52 phút, $10,33, 27 phút, không bước nào lặp. Đã dùng để sửa công thức dự báo | CTO + KD | ✅ 21/11 |
+| 6 | Chạy trọn một IDEA ngắn (*The Receipt*) qua Writer (QC 72/100, Sửa cục bộ) → 1 vòng sửa → Duyệt draft-2 → cầu nối → Omni: 33 segment, 6,73 phút, 6/6 file. Tổng $27,77 (Writer 4,74 · cầu nối 0,14 · Omni 22,90), khoảng 2 giờ | cả 3 | ✅ 21/11 |
 | 7 | Giai đoạn 3 (đa kênh, phân tích A/B từ số liệu thật, thương mại hóa): làm sau khi có số liệu thật từ 5–6 | KD | để sau |
+
+## 4. Số liệu thật (21/11/2026, gói Claude, Opus 5.5 effort high; $ là giá quy đổi)
+
+| Phim | Segment | Phút video | Omni $ | $/phút (Omni) | PLANS chiếm | Vòng lặp lại |
+|---|---|---|---|---|---|---|
+| Mẫu selftest 4 cảnh | 12 | 2,52 | 10,33 | 4,10 | 56% | 0 |
+| The Receipt (2 tập) | 33 | 6,73 | 22,90 | 4,12 | 69% | 0 |
+
+- Dự báo Omni cho The Receipt là $13–27; thực tế $22,90.
+- Phần dựng phim (SPEAKERS…TIMING) tốn $6,23. Phần theo segment tốn $16,67, tức $0,51/segment.
+- Lần tới nên thử hạ PLANS/FIX xuống Sonnet trên một phim ngắn như thế này, rồi so chất lượng plan và tỷ lệ qua gate.
+- Thấy khi kiểm worker: vài lệnh shell bị luật quyền chặn nên worker phải đổi cách, tốn thêm vài lượt. Chưa đo được tốn bao nhiêu; cần xem log nếu muốn cho phép thêm lệnh chỉ đọc.
