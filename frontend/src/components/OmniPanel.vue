@@ -35,7 +35,8 @@
         </div>
         <div class="muted" style="margin-top: 6px">
           <template v-if="fc.writerMinutes">Writer ước tính <b>{{ fc.writerMinutes }} phút</b> (lời nói ÷ 90, chữ biểu diễn ÷ 200). Segment trung bình ~11s (tối đa 15s). </template>
-          Hệ số: {{ fc.calibratedFrom ? `trung bình ${fc.calibratedFrom} phim đã làm trong app ($${fc.usdPerSegLow}–${fc.usdPerSegHigh}/segment)` : 'đo trên 2 phim Page Six / Mayfair ($0,45–0,55/segment, ~0,8M token/segment)' }}.
+          Công thức: ~${{ fc.usdSetup }} dựng phim (SPEAKERS…TIMING) + ${{ fc.usdPerSegLow }}–{{ fc.usdPerSegHigh }} × số segment (PLANS, FIX, VOICETAGS, SUMMARIES);
+          {{ fc.wordsPerSegLow }}–{{ fc.wordsPerSegHigh }} chữ / segment — {{ fc.calibratedFrom ? `hiệu chỉnh từ ${fc.calibratedFrom} phim đã làm trong app` : 'hệ số đo trên Page Six / Mayfair' }}.
           Đã tiêu cho Omni: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
           <template v-if="fc.engineCli"> Ở chế độ gói Claude, phim ~{{ fc.segmentsHigh }} segment có thể cần nhiều khung 5 giờ — app tự tạm dừng khi chạm hạn mức.</template>
         </div>

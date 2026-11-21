@@ -24,7 +24,8 @@ public class ForecastService {
     static final double WORDS_PER_SEG_LOW = 44, WORDS_PER_SEG_HIGH = 56;
     static final double USD_PER_SEG_LOW = 0.45, USD_PER_SEG_HIGH = 0.55;
     static final double MTOK_PER_SEG = 0.8;
-    static final double SEC_PER_SEG_LOW = 10, SEC_PER_SEG_HIGH = 12.5;
+    /** giây / segment thực tế: Page Six 11,0 (186 seg = 34,0 phút) · selftest 12,6 (12 seg = 2,52 phút) */
+    static final double SEC_PER_SEG_LOW = 10, SEC_PER_SEG_HIGH = 13;
     private static final ObjectMapper M = new ObjectMapper();
 
     private final ProjectStore store;
@@ -58,9 +59,12 @@ public class ForecastService {
         Double writerMinutes = writerMinutes(p);
         m.put("writerMinutes", writerMinutes);
 
+        Cal cal = calibration(p.id);
         Integer actual = actualSegments(p);
-        double segLow = actual != null ? actual : words / WORDS_PER_SEG_HIGH;
-        double segHigh = actual != null ? actual : words / WORDS_PER_SEG_LOW;
+        double segLow = actual != null ? actual : words / cal.wordsPerSegHigh;
+        double segHigh = actual != null ? actual : words / cal.wordsPerSegLow;
+        m.put("wordsPerSegLow", Math.round(cal.wordsPerSegLow));
+        m.put("wordsPerSegHigh", Math.round(cal.wordsPerSegHigh));
         m.put("segmentsActual", actual);
         m.put("segmentsLow", Math.round(segLow));
         m.put("segmentsHigh", Math.round(segHigh));
@@ -68,12 +72,13 @@ public class ForecastService {
         m.put("videoMinutesLow", Math.round(segLow * SEC_PER_SEG_LOW / 60.0 * 10) / 10.0);
         m.put("videoMinutesHigh", Math.round(segHigh * SEC_PER_SEG_HIGH / 60.0 * 10) / 10.0);
 
-        double[] usd = calibration(p.id);
-        m.put("usdPerSegLow", usd[0]);
-        m.put("usdPerSegHigh", usd[1]);
-        m.put("calibratedFrom", (int) usd[2]);
-        m.put("usdLow", Math.round(segLow * usd[0]));
-        m.put("usdHigh", Math.round(segHigh * usd[1]));
+        m.put("usdPerSegLow", cal.usdPerSegLow);
+        m.put("usdPerSegHigh", cal.usdPerSegHigh);
+        m.put("usdSetup", Math.round(cal.usdSetup * 100) / 100.0);
+        m.put("calibratedFrom", cal.films);
+        // chi phí = phần dựng phim cố định (SPEAKERS…TIMING) + phần theo segment (PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES)
+        m.put("usdLow", Math.round(cal.usdSetup + segLow * cal.usdPerSegLow));
+        m.put("usdHigh", Math.round(cal.usdSetup + segHigh * cal.usdPerSegHigh));
         m.put("mtokLow", Math.round(segLow * MTOK_PER_SEG));
         m.put("mtokHigh", Math.round(segHigh * MTOK_PER_SEG));
         m.put("spentOmni", ledger.rows(p.id).stream().filter(r -> r.kind().equals("omni")).mapToDouble(CostLedger.Row::usd).sum());
@@ -111,25 +116,45 @@ public class ForecastService {
         }
     }
 
-    /** $/segment: trung bình các phim đã xong trong app này (±15%), không có thì hệ số đo sẵn. [low, high, sốPhim] */
-    private double[] calibration(String exceptId) {
-        double sum = 0;
+    /** Bước Omni có chi phí theo số segment; các bước còn lại (SPEAKERS, SPECS, BRIEF, STAGING, TIMING, INPUT…) là phần dựng phim. */
+    static final java.util.Set<String> PER_SEGMENT_STAGES = java.util.Set.of("PLANS", "FIX", "CONFLICTS", "VOICETAGS", "SUMMARIES");
+    /** Phần dựng phim mặc định: mẫu selftest 4 cảnh (21/11/2026) tốn $3,91 cho SPEAKERS…TIMING. */
+    static final double USD_SETUP_DEFAULT = 4;
+
+    record Cal(double usdPerSegLow, double usdPerSegHigh, double usdSetup, double wordsPerSegLow, double wordsPerSegHigh, int films) {}
+
+    /**
+     * Hiệu chỉnh từ các phim đã xong trong app (sổ chi phí theo bước + số segment thật + số chữ kịch bản):
+     * $/segment chỉ tính các bước theo segment (bản cũ chia cả phần dựng phim cho số segment nên phim nhỏ bị thổi lên —
+     * selftest: $10,33/12 = $0,86 thô, trong khi phần theo segment chỉ $0,54); chữ/segment lấy khoảng rộng nhất giữa hệ số đo sẵn
+     * và các phim thật (selftest: 81 chữ/segment, cao hơn hẳn Page Six/Mayfair 44–56).
+     */
+    private Cal calibration(String exceptId) {
+        double perSegSum = 0, setupSum = 0, wMin = WORDS_PER_SEG_LOW, wMax = WORDS_PER_SEG_HIGH;
         int n = 0;
         try {
             for (Project q : store.list()) {
                 if (q.id.equals(exceptId) || !"DONE".equals(q.omniStage)) continue;
                 Integer segs = actualSegments(q);
-                if (segs == null) continue;
-                double usd = ledger.rows(q.id).stream().filter(r -> r.kind().equals("omni")).mapToDouble(CostLedger.Row::usd).sum();
-                if (usd <= 0) continue;
-                sum += usd / segs;
+                if (segs == null || segs == 0) continue;
+                double var = 0, setup = 0;
+                for (CostLedger.Row r : ledger.rows(q.id)) {
+                    if (!r.kind().equals("omni")) continue;
+                    String st = r.stage().replaceFirst("^Bước\\s+", "").replaceAll("[^A-Z_].*$", "");
+                    if (PER_SEGMENT_STAGES.contains(st)) var += r.usd(); else setup += r.usd();
+                }
+                if (var <= 0) continue;
+                perSegSum += var / segs;
+                setupSum += setup;
+                int w = bodyWords(store.readText(q.id, ProjectStore.SCRIPT));
+                if (w > 0) { wMin = Math.min(wMin, (double) w / segs); wMax = Math.max(wMax, (double) w / segs); }
                 n++;
             }
         } catch (Exception ignored) {
         }
-        if (n == 0) return new double[]{USD_PER_SEG_LOW, USD_PER_SEG_HIGH, 0};
-        double avg = sum / n;
-        return new double[]{Math.round(avg * 0.85 * 100) / 100.0, Math.round(avg * 1.15 * 100) / 100.0, n};
+        if (n == 0) return new Cal(USD_PER_SEG_LOW, USD_PER_SEG_HIGH, USD_SETUP_DEFAULT, WORDS_PER_SEG_LOW, WORDS_PER_SEG_HIGH, 0);
+        double avg = perSegSum / n;
+        return new Cal(Math.round(avg * 0.85 * 100) / 100.0, Math.round(avg * 1.15 * 100) / 100.0, setupSum / n, wMin, wMax, n);
     }
 
     /** Số chữ phần thân kịch bản (sau dòng '---' đầu tiên). */
