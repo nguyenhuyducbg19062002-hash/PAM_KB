@@ -13,6 +13,8 @@ public class Project {
     public long createdAt;
     public long updatedAt;
     public String mode = "FULL";
+    /** tên series (để dùng chung Visual Bible: nhân vật + ảnh đã duyệt giữa các phim / tập) — trống = phim lẻ */
+    public String series = "";
 
     /** Bộ quy chuẩn nội dung đã chọn (id trong data/rules.json) — quy chế làm video, nạp vào mọi bước viết/sửa/chạy */
     public List<String> ruleIds = new ArrayList<>(List.of(

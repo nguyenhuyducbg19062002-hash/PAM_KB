@@ -34,7 +34,11 @@ public class BridgeService {
     private final RulesStore rules;
     private final WriterPipelineService writer;
 
-    public BridgeService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, WriterPipelineService writer) {
+    private final VisualBible bible;
+
+    public BridgeService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, WriterPipelineService writer,
+                         VisualBible bible) {
+        this.bible = bible;
         this.settings = settings;
         this.store = store;
         this.claude = claude;
@@ -87,6 +91,8 @@ public class BridgeService {
         Files.writeString(in.resolve(ProjectStore.SCRIPT), c.text(), StandardCharsets.UTF_8);
         Files.writeString(in.resolve("characters.writer.md"), chars, StandardCharsets.UTF_8);
         job.log("info", "Đã chuyển " + c.dialogue() + " dòng thoại · người nói: " + String.join(", ", c.cues()));
+        if (!bible.block(p).isBlank())
+            job.log("info", "Series “" + p.series + "” có Visual Bible — nhân vật trùng tên/Id dùng lại nguyên Visual/Voice đã duyệt.");
 
         job.stage = "Cầu nối 2/3: characters.md theo định dạng Omni";
         job.log("stage", "▶ " + job.stage);
@@ -120,7 +126,7 @@ public class BridgeService {
                 face as a list of ideal features and never use beauty words (flawless, porcelain, perfect, stunning, beautiful, \
                 handsome, chiseled, high cheekbones, glossy waves). Keep what the script states; add these traits where it is silent \
                 and mark them " (proposed)".
-                """ + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
+                """ + bible.block(p) + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
         String user = "SPEAKER CUES IN THE SCRIPT: " + String.join(", ", c.cues())
                 + "\n\n===== IDEA =====\n" + WriterPipelineService.read(writer.dir(p.id).resolve("input.md"))
                 + "\n\n===== WRITER characters.md =====\n" + chars

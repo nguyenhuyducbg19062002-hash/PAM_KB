@@ -121,6 +121,8 @@ public class PipelineService {
             if (stage != null) job.stage = "Bước " + stage;
             p.omniStage = r.code() == 0 ? "DONE" : stage == null ? "EXIT " + r.code() : stage;
             store.save(p);
+            boolean repeat = stageBlock(r.out()).equals(lastStageText);
+            appendStat(projectId, p.omniStage, r.code(), repeat, job.cost);
 
             if (r.code() == 0) {
                 deliver(job, root, p);
@@ -348,6 +350,62 @@ public class PipelineService {
             job.log(mg.code() == 0 ? "info" : "error", "[" + scene + "] " + AgentTools.tail(mg.out(), 600).strip());
             if (mg.code() == 0) merged.add(scene);
         }
+    }
+
+    /**
+     * Thống kê từng vòng run-pipeline: data/projects/<id>/omni-stats.jsonl. Một dòng = pipeline vừa dừng ở STAGE nào,
+     * có lặp lại đúng yêu cầu vòng trước không (= Claude chưa xử lý được), chi phí cộng dồn của job lúc đó.
+     * Gộp lại (stageStats) cho biết bước nào ngốn tiền / thời gian / hay bị kẹt — bằng chứng để đề xuất sếp sửa engine.
+     */
+    private void appendStat(String projectId, String stage, int code, boolean repeat, double jobCost) {
+        try {
+            Path f = store.dir(projectId).resolve("omni-stats.jsonl");
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("ts", System.currentTimeMillis());
+            row.put("stage", stage);
+            row.put("code", code);
+            row.put("repeat", repeat);
+            row.put("jobCost", jobCost);
+            Files.writeString(f, JSON.writeValueAsString(row) + "\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Gộp omni-stats.jsonl theo STAGE: số vòng, số lần lặp lại, phút làm việc của Claude (tới vòng kế tiếp), $ (chênh lệch). */
+    public List<Map<String, Object>> stageStats(String projectId) {
+        List<JsonNode> rows = new ArrayList<>();
+        try {
+            Path f = store.dir(projectId).resolve("omni-stats.jsonl");
+            if (Files.exists(f))
+                for (String l : Files.readAllLines(f, StandardCharsets.UTF_8))
+                    if (!l.isBlank()) try { rows.add(JSON.readTree(l)); } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
+        LinkedHashMap<String, double[]> acc = new LinkedHashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            JsonNode r = rows.get(i);
+            double[] a = acc.computeIfAbsent(r.path("stage").asText(), k -> new double[4]);
+            a[0]++;
+            if (r.path("repeat").asBoolean()) a[1]++;
+            if (i + 1 < rows.size()) {
+                JsonNode n = rows.get(i + 1);
+                double dCost = n.path("jobCost").asDouble() - r.path("jobCost").asDouble();
+                long dt = n.path("ts").asLong() - r.path("ts").asLong();
+                // vòng kế thuộc job khác (chạy lại sau khi dừng) thì chi phí bị đặt lại về 0 — bỏ qua đoạn đó
+                if (dCost >= 0 && dt < 6L * 3600 * 1000) { a[2] += dt / 60000.0; a[3] += dCost; }
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var e : acc.entrySet()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("stage", e.getKey());
+            m.put("rounds", (int) e.getValue()[0]);
+            m.put("repeats", (int) e.getValue()[1]);
+            m.put("minutes", Math.round(e.getValue()[2] * 10) / 10.0);
+            m.put("usd", Math.round(e.getValue()[3] * 100) / 100.0);
+            out.add(m);
+        }
+        return out;
     }
 
     /** HANDOFF.md giữa các đợt (CLAUDE.md của engine): phần nào đã qua, phần nào dở, ghi chú cần hỏi chủ dự án. */

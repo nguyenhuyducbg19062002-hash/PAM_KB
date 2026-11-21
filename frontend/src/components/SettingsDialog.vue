@@ -118,6 +118,7 @@ const STEPS = [
   { key: 'reader', label: 'Writer — người đọc QC độc lập' },
   { key: 'bridge', label: 'Cầu nối — characters.md định dạng Omni' },
   { key: 'idea', label: 'Gợi ý / cải biên IDEA' },
+  { key: 'meta', label: 'Phát hành — gợi ý tiêu đề A/B + hook' },
   { key: 'SPEAKERS', label: 'Omni SPEAKERS — phân loại người nói' },
   { key: 'SPECS', label: 'Omni SPECS — spec nhân vật / địa điểm / đạo cụ' },
   { key: 'BRIEF', label: 'Omni BRIEF — brief phim' },

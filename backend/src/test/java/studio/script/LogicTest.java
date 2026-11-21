@@ -76,6 +76,35 @@ class LogicTest {
     }
 
     @Test
+    void episodeMetaParsesWriterEpisodes() {
+        String s = "# Title\n\n---\n\n# EPISODE 1 — \"THE DEAL\"\nEst. Runtime: ~2.4 min\nCharacters: A\n\n---\n\n## Scene 1\n**INT. HALL — NIGHT**\n\n"
+                + "Rain hammers the glass. Clara stops.\n\n**CLARA** \"No.\"\n\n> 🎣 End Hook: The envelope is empty.\n\n---\n\n"
+                + "# EPISODE 2 — \"PAYBACK\"\nEst. Runtime: ~3.0 min\n\n---\n\n## Scene 1\n**EXT. STREET — DAY**\n\nShe walks.\n\nEND\n";
+        EpisodeMetaService.Meta m = EpisodeMetaService.parse(s);
+        assertEquals(2, m.episodes.size());
+        assertEquals("EP01", m.episodes.get(0).id);
+        assertEquals("THE DEAL", m.episodes.get(0).title);
+        assertEquals(2.4, m.episodes.get(0).estMinutes);
+        assertEquals("INT. HALL — NIGHT", m.episodes.get(0).openingHeading);
+        assertEquals("Rain hammers the glass. Clara stops.", m.episodes.get(0).openingAction);
+        assertEquals("The envelope is empty.", m.episodes.get(0).endHook);
+        assertTrue(m.episodes.get(1).finalEpisode);
+    }
+
+    @Test
+    void bibleParsesOmniCharacters() {
+        String md = "# Characters\n\n## CLARA HAYES — 28\nThe lead.\n\nId: CHAR-CLARA\nAliases: CLARA, MISS HAYES\nVisual: freckles across the nose, left brow higher.\n"
+                + "Voice: low, steady.\n\n## BRAD — 31\nId: CHAR-BRAD\nVisual: a bump on the nose bridge.\nVoice: fast.\n";
+        var cs = VisualBible.parseCharacters(md);
+        assertEquals(2, cs.size());
+        assertEquals("CHAR-CLARA", cs.get(0).id);
+        assertEquals("28", cs.get(0).age);
+        assertEquals("CLARA, MISS HAYES", cs.get(0).aliases);
+        assertEquals("The lead.", cs.get(0).role);
+        assertEquals("a bump on the nose bridge.", cs.get(1).visual);
+    }
+
+    @Test
     void bridgeConvertsWriterDialogue() {
         BridgeService.Converted c = BridgeService.convertScript("**INT. HALL — NIGHT**\n\n**CLARA** (cold) \"Get out.\"\nShe turns.\n");
         assertEquals(1, c.dialogue());

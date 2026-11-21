@@ -3,6 +3,7 @@
     <div class="row head">
       <h2 style="margin: 0">🎬 {{ p.name }}</h2>
       <el-tag effect="plain">{{ MODE[p.mode] }}</el-tag>
+      <el-tag v-if="p.series" type="success" effect="plain">series: {{ p.series }}</el-tag>
       <el-tag v-if="d.running" type="primary">⏳ {{ d.running.kind }} · {{ d.running.stage }}</el-tag>
       <span class="stat">Chi phí ≈ <b>${{ (d.cost || 0).toFixed(2) }}</b></span>
       <span class="grow"></span>
@@ -35,6 +36,9 @@
       <el-tab-pane v-if="p.mode !== 'WRITER'" label="④ Giao & Render" name="render">
         <RenderBoard v-if="tab === 'render'" :id="id" :project="p" :files="d.files" />
       </el-tab-pane>
+      <el-tab-pane label="📣 Phát hành" name="release">
+        <ReleasePanel v-if="tab === 'release'" :id="id" :project="p" :save="saveAll" />
+      </el-tab-pane>
       <el-tab-pane label="💰 Chi phí" name="cost">
         <CostPanel v-if="tab === 'cost'" :id="id" />
       </el-tab-pane>
@@ -51,6 +55,7 @@ import ScriptInput from './ScriptInput.vue'
 import OmniPanel from './OmniPanel.vue'
 import RenderBoard from './RenderBoard.vue'
 import CostPanel from './CostPanel.vue'
+import ReleasePanel from './ReleasePanel.vue'
 import RulesDialog from './RulesDialog.vue'
 
 const props = defineProps({ id: String })
@@ -80,13 +85,13 @@ async function reload() {
 
 async function saveAll() {
   const r = await api.put(`/projects/${props.id}`, {
-    name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds,
+    name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
     promptStyle: p.value.promptStyle,
   })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })
-  const valid = { FULL: ['writer', 'input', 'omni', 'render', 'cost'], WRITER: ['writer', 'cost'], SCRIPT: ['input', 'omni', 'render', 'cost'] }[p.value.mode]
+  const valid = { FULL: ['writer', 'input', 'omni', 'render', 'release', 'cost'], WRITER: ['writer', 'release', 'cost'], SCRIPT: ['input', 'omni', 'render', 'release', 'cost'] }[p.value.mode]
   if (!valid.includes(tab.value)) tab.value = valid[0]
   emit('changed')
 }

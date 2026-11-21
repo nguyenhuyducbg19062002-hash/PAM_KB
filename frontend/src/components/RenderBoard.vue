@@ -32,6 +32,26 @@
         </div>
         <div v-if="st.promptChanged" class="warn-box">⚠ {{ st.promptChanged }} segment có prompt đã đổi sau lần render trước — clip cũ không còn khớp, cần render lại.</div>
 
+        <div v-if="rd.ready" class="check-box" :class="{ ok: !rd.missing.length }">
+          <div class="row">
+            <b>🔎 Kiểm trước khi render</b>
+            <span class="muted">ảnh reference trong <code>{{ rd.imageDir }}</code> (tên file = ID, vd. <code>CHAR-LEO-1.jpg</code>) · không tốn token</span>
+            <span class="grow"></span>
+            <el-button size="small" @click="load">↻ Kiểm lại</el-button>
+          </div>
+          <div style="margin-top: 6px">
+            Ảnh có: <b>{{ rd.declaredHave }}/{{ rd.declared }}</b> ·
+            segment đủ ảnh: <b>{{ rd.readySegments }}/{{ rd.segments }}</b> ·
+            đủ ảnh mà chưa render: <b>{{ rd.readyNotRendered }}</b>
+          </div>
+          <div v-if="rd.missing.length" class="muted" style="margin-top: 4px">
+            Thiếu ảnh (ưu tiên tạo trước — số segment đang chờ):
+            <span v-for="x in rd.missing.slice(0, 20)" :key="x.ref" class="pill">{{ x.ref }} · {{ x.segments }}</span>
+            <span v-if="rd.missing.length > 20"> … +{{ rd.missing.length - 20 }}</span>
+          </div>
+          <div v-else class="muted" style="margin-top: 4px">✅ Mọi segment đã đủ ảnh reference.</div>
+        </div>
+
         <div class="bulk">
           <el-input v-model="bulk" type="textarea" :rows="3" class="mono"
             placeholder="Ghi nhanh, mỗi dòng: <số> [-<số>] <ok|lại|chặn> [lỗi / ghi chú] [credit]&#10;VD:  1-12 ok 20&#10;13 chặn PROMINENT_PEOPLE_FILTER_FAILED&#10;14 lại mặt lệch so với ref 20" />
@@ -100,7 +120,8 @@ const LABEL = { todo: 'Chưa', ok: 'Đạt', retry: 'Cần lại', blocked: 'B�
 
 const rows = computed(() => (ledger.value?.segments || []).filter((s) => !filter.value || s.status === filter.value))
 
-function apply(r) { ledger.value = r.ledger; st.value = r.stats }
+const rd = ref({ ready: false, missing: [] })
+function apply(r) { ledger.value = r.ledger; st.value = r.stats; if (r.readiness) rd.value = r.readiness }
 async function load() { apply(await api.get(`/projects/${props.id}/renders`)) }
 async function init() { apply(await api.post(`/projects/${props.id}/renders/init`)); ElMessage.success('Đã lập lại bảng (giữ kết quả của segment có prompt không đổi)') }
 
@@ -135,6 +156,9 @@ defineExpose({ load })
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
 .kpis > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
 .big { font-size: 20px; font-weight: 700; }
-.bulk { display: flex; gap: 8px; align-items: flex-start; }
+.bulk { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.check-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
+.check-box.ok { background: #f0fdf4; border-color: #86efac; }
+.pill { display: inline-block; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 0 6px; margin: 2px 4px 0 0; font-family: Consolas, monospace; font-size: 12px; }
 .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; margin-top: 8px; }
 </style>

@@ -270,6 +270,61 @@ public class RenderLedger {
         return m;
     }
 
+    /**
+     * Kiểm trước khi render: mỗi segment cần đủ ảnh reference (cột Reference IDs). Ảnh được tìm trong thư mục giao
+     * "Ảnh tham chiếu" (mọi cấp con), tên file = ID (vd. Images/CHAR-LEO-1.jpg; chấp nhận cả "12. CHAR-LEO-1.png").
+     * Không tốn token, không chặn — chỉ báo segment nào đã sẵn sàng render, ảnh nào còn thiếu và bao nhiêu segment chờ ảnh đó.
+     */
+    public synchronized Map<String, Object> readiness(String projectId, Path deliverDir) throws Exception {
+        Map<String, Object> m = new LinkedHashMap<>();
+        Ledger l = get(projectId);
+        if (l == null || deliverDir == null) { m.put("ready", false); return m; }
+        List<String> declared = new ArrayList<>();
+        Path idList = deliverDir.resolve("reference-id-list.txt");
+        if (Files.isRegularFile(idList))
+            for (String line : Files.readAllLines(idList, StandardCharsets.UTF_8)) {
+                String id = line.replaceFirst("^\\s*\\d+\\.\\s*", "").strip();
+                if (!id.isEmpty()) declared.add(id);
+            }
+        java.util.Set<String> have = new java.util.HashSet<>();
+        Path imgRoot = deliverDir.resolve("Ảnh tham chiếu");
+        if (Files.isDirectory(imgRoot))
+            try (var walk = Files.walk(imgRoot)) {
+                for (Path f : walk.filter(Files::isRegularFile).toList()) {
+                    String n = f.getFileName().toString();
+                    if (!n.matches("(?i).+\\.(jpe?g|png|webp)$")) continue;
+                    have.add(n.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").strip().toUpperCase(Locale.ROOT));
+                }
+            }
+        Map<String, Integer> waiting = new TreeMap<>();
+        int ready = 0, readyTodo = 0;
+        List<Map<String, Object>> blocked = new ArrayList<>();
+        for (Segment s : l.segments) {
+            List<String> miss = s.refs.stream().filter(r -> !have.contains(r.toUpperCase(Locale.ROOT))).toList();
+            if (miss.isEmpty()) {
+                ready++;
+                if (!s.status.equals("ok")) readyTodo++;
+            } else {
+                for (String r : miss) waiting.merge(r, 1, Integer::sum);
+                if (!s.status.equals("ok") && blocked.size() < 60) blocked.add(Map.of("n", s.n, "missing", miss));
+            }
+        }
+        List<Map<String, Object>> missing = new ArrayList<>();
+        for (var e : waiting.entrySet()) missing.add(Map.of("ref", e.getKey(), "segments", e.getValue()));
+        missing.sort((a, b) -> Integer.compare((int) b.get("segments"), (int) a.get("segments")));
+        long declaredHave = declared.stream().filter(d -> have.contains(d.toUpperCase(Locale.ROOT))).count();
+        m.put("ready", true);
+        m.put("imageDir", imgRoot.toString());
+        m.put("declared", declared.size());
+        m.put("declaredHave", declaredHave);
+        m.put("readySegments", ready);
+        m.put("readyNotRendered", readyTodo);
+        m.put("segments", l.segments.size());
+        m.put("missing", missing);
+        m.put("blocked", blocked);
+        return m;
+    }
+
     private Ledger require(String projectId) throws Exception {
         Ledger l = get(projectId);
         if (l == null) throw new IllegalStateException("Chưa có bảng render — cần chạy Omni xong (giao 6 file) trước.");

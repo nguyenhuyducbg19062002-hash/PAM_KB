@@ -66,6 +66,16 @@
           <div v-if="info.report" class="report">{{ info.report }}</div>
           <div v-else class="muted" style="padding: 20px 0">Có khi pipeline chạy xong.</div>
         </el-tab-pane>
+        <el-tab-pane label="📈 Thống kê bước" name="stats">
+          <div class="muted" style="margin-bottom: 6px">Mỗi lần pipeline dừng ở một STAGE là 1 vòng. “Lặp lại” = pipeline trả đúng yêu cầu như vòng trước (Claude chưa xử lý được) — bước nào lặp nhiều là chỗ engine/gate đáng xem lại với sếp. Phút và $ là phần Claude làm sau khi pipeline dừng ở bước đó.</div>
+          <el-table :data="info.stageStats || []" size="small" border>
+            <el-table-column prop="stage" label="STAGE" width="140" />
+            <el-table-column prop="rounds" label="Số vòng" width="90" />
+            <el-table-column label="Lặp lại" width="90"><template #default="{ row }"><span :style="{ color: row.repeats ? '#dc2626' : '' }">{{ row.repeats }}</span></template></el-table-column>
+            <el-table-column prop="minutes" label="Phút" width="90" />
+            <el-table-column label="$ (quy đổi)" width="110"><template #default="{ row }">${{ row.usd.toFixed(2) }}</template></el-table-column>
+          </el-table>
+        </el-tab-pane>
         <el-tab-pane :label="info.handoff ? 'HANDOFF.md' : 'HANDOFF.md (chưa có)'" name="handoff">
           <div v-if="info.handoff" class="report">{{ info.handoff }}</div>
           <div v-else class="muted" style="padding: 20px 0">App ghi sau mỗi đợt PLANS song song.</div>

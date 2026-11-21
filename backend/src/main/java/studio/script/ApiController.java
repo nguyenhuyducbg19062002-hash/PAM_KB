@@ -38,10 +38,14 @@ public class ApiController {
     private final CostLedger ledger;
     private final RenderLedger renders;
     private final ForecastService forecast;
+    private final EpisodeMetaService episodes;
+    private final VisualBible bible;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
-                         RenderLedger renders, ForecastService forecast) {
+                         RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible) {
+        this.episodes = episodes;
+        this.bible = bible;
         this.settings = settings;
         this.store = store;
         this.jobs = jobs;
@@ -235,6 +239,7 @@ public class ApiController {
         Project p = store.get(id);
         if (b.get("name") instanceof String v && !v.isBlank()) p.name = v.trim();
         if (b.get("mode") instanceof String v && Project.MODES.contains(v)) p.mode = v;
+        if (b.get("series") instanceof String v) p.series = v.strip();
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
         if (b.get("writerScenes") instanceof Number v) p.writerScenes = Math.max(0, Math.min(400, v.intValue()));
@@ -428,6 +433,7 @@ public class ApiController {
             m.put("plans", plans);
         }
         m.put("segments", forecast.actualSegments(p));
+        m.put("stageStats", pipeline.stageStats(id));
         Job j = jobs.latestFor(id, "omni");
         m.put("job", j == null ? null : j.summary());
         return m;
@@ -443,10 +449,11 @@ public class ApiController {
 
     @GetMapping("/projects/{id}/renders")
     public Map<String, Object> getRenders(@PathVariable String id) throws Exception {
-        store.get(id);
+        Project p = store.get(id);
         Map<String, Object> m = new HashMap<>();
         m.put("ledger", renders.get(id));
         m.put("stats", renders.stats(id, settings.get().renderCreditUsd));
+        m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo)));
         return m;
     }
 
@@ -491,6 +498,65 @@ public class ApiController {
         m.put("totalUsdPerMinute", minutes > 0 ? (tokenUsd + renderUsd) / minutes : null);
         m.put("notional", !"api".equals(s.engine));
         m.put("renderCreditUsd", s.renderCreditUsd);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ phát hành theo tập (sau Duyệt)
+
+    @GetMapping("/projects/{id}/episodes")
+    public EpisodeMetaService.Meta getEpisodes(@PathVariable String id) throws Exception {
+        return episodes.refresh(store.get(id));
+    }
+
+    @PostMapping("/projects/{id}/episodes/suggest")
+    public Map<String, Object> suggestEpisodes(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        return jobs.start(id, "meta", job -> episodes.suggest(job, p)).summary();
+    }
+
+    @PutMapping("/projects/{id}/episodes/{ep}/choose")
+    public EpisodeMetaService.Meta chooseTitle(@PathVariable String id, @PathVariable String ep, @RequestBody Map<String, String> b) throws Exception {
+        store.get(id);
+        return episodes.choose(id, ep, b.get("title"));
+    }
+
+    @GetMapping("/projects/{id}/episodes.csv")
+    public ResponseEntity<byte[]> episodesCsv(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        episodes.refresh(p);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("phat-hanh-" + p.id + ".csv", StandardCharsets.UTF_8).build().toString())
+                .header(HttpHeaders.CONTENT_TYPE, "text/csv; charset=utf-8")
+                .body(episodes.csv(id).getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ------------------------------------------------------------------ Visual Bible theo series
+
+    @GetMapping("/projects/{id}/bible")
+    public Map<String, Object> getBible(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("series", p.series);
+        m.put("seriesList", bible.seriesList());
+        m.put("bible", p.series.isBlank() ? null : bible.get(p.series));
+        return m;
+    }
+
+    /** Lưu nhân vật của phim này (characters.md đầu vào Omni + ảnh reference đã duyệt trong thư mục giao) vào bible của series. */
+    @PostMapping("/projects/{id}/bible/save")
+    public Map<String, Object> saveBible(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        if (p.series.isBlank()) throw new IllegalArgumentException("Đặt tên series cho dự án trước.");
+        bible.saveFrom(p);
+        return getBible(id);
+    }
+
+    /** Chép ảnh đã duyệt trong bible (trùng đúng ID) vào "Ảnh chờ duyệt" của phim này để người làm xem rồi dùng lại. */
+    @PostMapping("/projects/{id}/bible/copy-images")
+    public Map<String, Object> copyBibleImages(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        Map<String, Object> m = new LinkedHashMap<>(bible.copyImages(p));
+        m.putAll(getBible(id));
         return m;
     }
 

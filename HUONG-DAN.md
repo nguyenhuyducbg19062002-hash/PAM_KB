@@ -47,7 +47,24 @@ App cũ dùng bản Omni đã bị IT sửa thêm 10 commit (+5.777 dòng) cùng
   Có thống kê tỷ lệ render thừa, lỗi hay gặp, ảnh reference hay đi kèm lỗi, credit và $ render (nhập giá credit ở Cài đặt).
 - *Bảng tổng quan dự án*: chế độ, bước Writer, STAGE Omni, tiến độ render, chi phí.
 
-**Đã bỏ**: lớp thử nghiệm v2 (B-Prose, Screenplay IR, PromptCompiler, MultiGenre/DramaLinter, GenreRegistry, DeliveryPackageExporter), Shot list 13–14s, "viết nhanh" không qua QC, Series bible.
+**Đợt 2 (21/11/2026), theo Giai đoạn 2 của kế hoạch**
+
+- *Kiểm trước khi render* (tab ④): đối chiếu ID ảnh reference cần cho từng segment với ảnh có trong `Ảnh tham chiếu` (tên file = ID, vd. `Images/CHAR-LEO-1.jpg`). Cho biết segment nào đủ ảnh để render, ảnh nào còn thiếu và bao nhiêu segment đang chờ ảnh đó. Không tốn token.
+- *Visual Bible theo series* (tab 📣): lưu nhân vật (Id / Visual / Voice) và ảnh đã duyệt của một phim vào `data/series/<series>/`.
+  Cầu nối của phim sau cùng series sẽ dùng lại nguyên Visual/Voice, tức khuôn mặt đã qua bộ lọc Flow, thay vì đề xuất mặt mới.
+  Ảnh trùng ID được chép vào `Ảnh chờ duyệt/từ bible` để người làm xem lại; app không tự gắn ảnh.
+- *Phát hành theo tập* (tab 📣): đọc kịch bản đã duyệt để lấy tên tập, cảnh mở, End Hook nguyên văn, và segment đầu/cuối của mỗi tập sau khi Omni chia (dùng để cắt bản ngắn TikTok/Reels).
+  Nút "Gợi ý" gọi 1 lượt Claude, cho 3 tiêu đề A/B, loại hook mở/cuối, và khoảnh khắc thumbnail; app kiểm thumbnail phải trích đúng nguyên văn. Có xuất CSV.
+  Toàn bộ phần này chạy sau bước Duyệt, không đổi kịch bản, nên không trái RUN_PROMPT §1 và chuẩn QC V1.4 §9 ("không áp giây cố định").
+- *Thống kê bước Omni* (tab ③ → 📈): mỗi STAGE có số vòng, số lần lặp lại đúng yêu cầu cũ (tức bị kẹt), số phút và số $. Đây là bằng chứng để đề xuất sếp sửa engine.
+
+**Đã bỏ**: lớp thử nghiệm v2 (B-Prose, Screenplay IR, PromptCompiler, MultiGenre/DramaLinter, GenreRegistry, DeliveryPackageExporter), Shot list 13–14s, "viết nhanh" không qua QC, series bible dạng văn bản của app cũ (thay bằng Visual Bible).
+
+**Không làm, kèm lý do**
+
+- *Bản địa hóa bằng cách dịch `voice-overlay.xlsx`*: kế hoạch ban đầu sai. File này chỉ chứa thoại ngoài hình (nội tâm, V.O., ví dụ Page Six chỉ có 7 dòng); thoại trên hình do model video tự nói, khớp khẩu hình, nằm ngay trong prompt.
+  Muốn ra bản tiếng khác thì phải dịch thoại trong prompt rồi render lại, hoặc làm phụ đề. Việc này cần chủ dự án quyết.
+- *Sắp lại prompt Writer để cache trúng hơn*: ở chế độ Claude Code CLI mỗi lượt gọi là một tiến trình mới, chỉ phần system prompt (giống nhau giữa các lượt) được cache. Sắp lại phần user không giúp được, nên không sửa.
 
 ## Chưa làm / cần biết
 
