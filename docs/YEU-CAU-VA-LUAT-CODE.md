@@ -1,0 +1,76 @@
+# Yêu cầu, luật code bắt buộc và kế hoạch — Script Studio 2
+
+> Tài liệu gốc cho mọi thay đổi của app. Mỗi yêu cầu theo 3 vai: **Đạo diễn** (chất lượng phim, đúng phương pháp của sếp),
+> **Giám đốc sản xuất / CTO** (ổn định, tự động, không sửa engine), **Kinh doanh** (chi phí đo được, có phanh, kiếm tiền được).
+> Phần lớn yêu cầu được biến thành **luật lint chạy tự động** (`backend/src/test/java/studio/script/ProjectRulesTest.java`).
+> Luật chạy trong `build.bat` / `mvnw package`: vi phạm thì **build hỏng**, báo mã luật và file:dòng.
+
+## 1. Yêu cầu theo vai
+
+### Đạo diễn
+
+| Mã | Yêu cầu | Vì sao |
+|---|---|---|
+| Y-DIR-1 | Mọi bước có gọi Claude đều nạp **quy chế làm video** (`rules.block` của bộ quy chuẩn đã tick) | Quy chế của chủ dự án, không được bỏ hay nới |
+| Y-DIR-2 | **Người đọc QC độc lập** chỉ nhận 3 thứ: IDEA, chuẩn QC V1.4, `draft-1/final script.md`. Brief lấy nguyên văn RUN_PROMPT 8.1 | RUN_PROMPT 8.1; độc lập thật thì điểm QC mới có nghĩa |
+| Y-DIR-3 | **Không thêm luật vào khâu viết**. Phương pháp đọc nguyên văn từ `RUN_PROMPT.md`; không áp giây cố định hay "hook 3s" | RUN_PROMPT §1; QC V1.4 §9 ("không áp giây cố định") |
+| Y-DIR-4 | **draft-1 bất biến** sau khi đóng băng | RUN_PROMPT §7: draft-1 là mẫu đánh giá khả năng viết |
+| Y-DIR-5 | Nội dung phát hành lấy từ kịch bản (thumbnail, End Hook) phải **trích đúng nguyên văn** | Không để model bịa khoảnh khắc không có trong phim |
+| Y-DIR-6 | Hook / tiêu đề / cắt bản ngắn chỉ nằm ở **lớp phát hành, sau bước Duyệt** | Tách nghệ thuật viết khỏi đóng gói phân phối |
+
+### Giám đốc sản xuất / CTO
+
+| Mã | Yêu cầu | Vì sao |
+|---|---|---|
+| Y-DEV-1 | **Engine gốc của sếp giữ nguyên từng byte** (Writer Pipeline v0.1, Omni Nhánh B 15s), so bằng `engines/MANIFEST.sha256` | CLAUDE.md của engine: "không sửa engine, không sửa tools để cho qua" |
+| Y-DEV-2 | Gọi Claude **chỉ qua cổng chung** `ClaudeService` / `ClaudeCli` | Một chỗ cho model, sổ chi phí, xử lý hạn mức, tắt auto-memory |
+| Y-DEV-3 | Việc chạy lâu **chỉ qua `JobRegistry`** | Có nút Dừng, log ra file, sổ chi phí, một Omni mỗi lúc |
+| Y-DEV-4 | **Không gắn cứng đường dẫn máy** (D:\Dev…, C:\Users…) | App giải nén ở máy khác vẫn chạy (`Paths2`, Cài đặt) |
+| Y-DEV-5 | Phiên Claude Code của app **tắt auto-memory** | Kết quả chỉ phụ thuộc prompt của app, không phụ thuộc "bài học" chưa ai duyệt |
+| Y-DEV-6 | Chạm hạn mức gói Claude → **TẠM DỪNG**, giữ tiến độ, không sinh worker mới | Phim Mayfair từng có 232 phiên chết ngay vì app coi đây là lỗi |
+| Y-DEV-7 | Giao diện gọi server **chỉ qua `api.js`** | Một chỗ báo lỗi, timeout |
+
+### Kinh doanh
+
+| Mã | Yêu cầu | Vì sao |
+|---|---|---|
+| Y-BIZ-1 | Chi phí **chỉ được ghi qua `Job.addUsage`**, vào sổ `cost-ledger.jsonl`, ngay sau mỗi lượt gọi | App cũ cộng lúc job kết thúc nên mất số (Page Six ghi $39, thực tế ≈ $88) |
+| Y-BIZ-2 | Mỗi lượt gọi Claude mang một **khóa bước** (`Steps`). Mọi khóa đều chọn được model / effort trong Cài đặt | Hạ model đúng chỗ (PLANS ≈ 85–90% token), chi phí gộp được theo bước |
+| Y-BIZ-3 | Mỗi dịch vụ gọi Claude có **phanh chi phí**: `checkBudget(...)` trước mỗi lượt, hoặc khai `lint:bounded-calls(N≤3)` | Không có vòng lặp nào đốt tiền vô hạn |
+| Y-BIZ-4 | Lần chạy Omni đầu tiên phải **xác nhận dự báo** khối lượng / chi phí | Chi phí tỷ lệ với số segment; chủ dự án quyết trước khi tiêu |
+
+## 2. Luật lint (bản thi hành của yêu cầu)
+
+| Luật | Vai | Kiểm gì | Vi phạm thì sửa thế nào |
+|---|---|---|---|
+| R-DEV-1 | CTO | Mọi file trong `engines/` khớp `MANIFEST.sha256` (bỏ qua khác biệt CRLF/LF); không có file lạ, trừ thư mục phim engine tự tạo (`production-<phim>`, `input-*`, `work`, `output`, `inbox`) | Trả file về bản gốc. Muốn nâng engine thì chép bản mới **sếp đã duyệt** từ Tai nguyen, sinh lại manifest, ghi lý do vào commit |
+| R-DEV-2 | CTO | Chỉ `ClaudeService` tạo client Anthropic. Chỉ `ClaudeService`/`PipelineService` gọi `cli.run`. Chỉ `ClaudeCli` chạy `claude.exe` | Gọi `claude.text(...)` |
+| R-DEV-3 | CTO | `new Thread`, `Executors.`, `CompletableFuture.*Async` chỉ có trong JobRegistry, PipelineService, ClaudeCli, AgentTools | Bọc việc bằng `jobs.start(projectId, kind, job -> …)` |
+| R-DEV-4 | CTO | Không có chuỗi chứa `D:\Dev` / `C:\Users` trong code Java / Vue (chú thích thì được) | Dùng `Paths2.home()`, `Paths2.data()`, hoặc Cài đặt |
+| R-DEV-5 | CTO | `ClaudeCli` đặt `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | Không gỡ dòng đó |
+| R-DEV-6 | CTO | `JobRegistry` và `PipelineService` xử lý `RateLimitPause` | Bắt `RateLimitPause` → PAUSED, dừng đợt song song |
+| R-DEV-7 | CTO | Component Vue không `import axios`, không gọi `fetch(`, không ghi cứng cổng | `import api from '../api'` |
+| R-BIZ-1 | KD | `.cost +=` / `totalCost` chỉ có ở `Job.java`; `addUsage(` chỉ có ở Job / ClaudeService / ClaudeCli | Để cổng Claude tự ghi |
+| R-BIZ-2 | KD | Mọi `claude.text(...)` truyền `Steps.*` (hoặc biến `step`). Mọi khóa trong `Steps.APP` và `Steps.OMNI` đều có dòng trong `STEPS` của `SettingsDialog.vue`. `ClaudeService` từ chối khóa lạ lúc chạy | Thêm hằng vào `Steps.java` và một dòng vào `SettingsDialog.vue` |
+| R-BIZ-3 | KD | File gọi Claude (trừ cổng) có `checkBudget(` hoặc dấu `lint:bounded-calls(N)` với N ≤ 3 | Thêm `checkBudget(job)` trong vòng lặp, hoặc dấu kèm lý do số lượt tối đa |
+| R-BIZ-4 | KD | `ApiController.runOmni` từ chối lần đầu khi thiếu `acceptForecast` | Không bỏ bước xác nhận |
+| R-DIR-1 | ĐD | File gọi Claude (trừ cổng) có `rules.block(` | Nạp `rules.block(p.ruleIds)` vào system prompt; thiếu thì báo lỗi |
+| R-DIR-2 | ĐD | `readerInput` chỉ chứa `input.md` + `QC_STANDARD` + `draft-1`; không chứa story-plan / characters / rules / qc-author / Facts. Brief lấy từ RUN_PROMPT 8.1 | Không đưa thêm gì cho người đọc độc lập |
+| R-DIR-3 | ĐD | `WriterPipelineService` lấy phương pháp bằng `between(read(rp)…)`; không có chữ "3 giây / 3 seconds / hook 3s / cliffhanger bắt buộc" | Hook / nhịp cố định chỉ đặt ở lớp phát hành (`EpisodeMetaService`) |
+| R-DIR-4 | ĐD | Ngoài `WriterPipelineService` không dòng nào vừa nhắc `draft-1` vừa ghi / copy / move / delete | Đọc draft-1 thôi; bản sửa vào draft-2 |
+| R-DIR-5 | ĐD | `EpisodeMetaService` bỏ thumbnail không trích đúng nguyên văn | Giữ phép kiểm `text.contains(...)` |
+
+**Đổi luật:** sửa bảng này trước (lý do, ai duyệt), rồi mới sửa `ProjectRulesTest`. Không tắt luật để build qua.
+Đã thử: cố ý sửa 1 file engine và thêm 1 file lạ thì R-DEV-1 báo đúng cả hai và build hỏng.
+
+## 3. Kế hoạch — làm từng việc một
+
+| # | Việc | Vai chính | Trạng thái |
+|---|---|---|---|
+| 1 | Yêu cầu + luật lint (tài liệu này, `ProjectRulesTest`, `Steps`, manifest engine) | cả 3 | ✅ 21/11 |
+| 2 | Chuyển 4 lỗi engine cho sếp (`docs/BAO-SEP-LOI-ENGINE.md`), có bằng chứng | Đạo diễn + CTO | ⏳ |
+| 3 | Shortcut Desktop "Script Studio 2" | CTO | ⏳ |
+| 4 | Nhập dự án từ app cũ (input, writer, sổ chi phí nếu có) | CTO + KD | ⏳ |
+| 5 | Chạy trọn mẫu selftest 4 cảnh trong app tới 6 file: kiểm luồng Omni, sổ chi phí, bảng render, thống kê bước | CTO + KD | ⏳ |
+| 6 | Chạy trọn một IDEA ngắn (~5 phút) qua Writer → Duyệt → cầu nối → Omni | cả 3 | ⏳ |
+| 7 | Giai đoạn 3 (đa kênh, phân tích A/B từ số liệu thật, thương mại hóa): làm sau khi có số liệu thật từ 5–6 | KD | để sau |

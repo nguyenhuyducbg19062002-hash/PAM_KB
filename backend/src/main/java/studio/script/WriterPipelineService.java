@@ -464,7 +464,7 @@ public class WriterPipelineService {
     private void reader(Job job, Path w, State st) throws Exception {
         job.stage = "Bước 5: người đọc QC độc lập";
         job.log("stage", "▶ Người đọc QC độc lập (chỉ nhận IDEA + chuẩn QC V1.4 + draft-1/final script.md)");
-        String report = complete(job, "reader", readerBrief(), List.of(MessageParam.ofUser(readerInput(w))), 32000).strip();
+        String report = complete(job, Steps.READER, readerBrief(), List.of(MessageParam.ofUser(readerInput(w))), 32000).strip();
         write(w.resolve("qc-reader.md"), report + "\n");
         st.readerDone = true;
         save(w, st);
@@ -697,7 +697,7 @@ public class WriterPipelineService {
 
                 ===== NHẬT KÝ SỬA CỦA TÁC GIẢ =====
                 """ + st.fixLog + (changed.length() == 0 ? "\n\n(Không tập nào được viết lại; chỉ sửa kế hoạch/hồ sơ nhân vật.)" : "\n\n===== CÁC TẬP ĐÃ SỬA (bản mới) =====" + changed)));
-        String r = complete(job, "reader", readerBrief(), conv, 16000).strip();
+        String r = complete(job, Steps.READER, readerBrief(), conv, 16000).strip();
         write(w.resolve("qc-recheck.md"), r + "\n");
         return r;
     }
@@ -813,7 +813,7 @@ public class WriterPipelineService {
     // ------------------------------------------------------------------ gọi Claude
 
     private String complete(Job job, String system, String user, long maxTokens) throws Exception {
-        return complete(job, "writer", system, List.of(MessageParam.ofUser(user)), maxTokens);
+        return complete(job, Steps.WRITER, system, List.of(MessageParam.ofUser(user)), maxTokens);
     }
 
     /** Một lượt gọi; bị cắt vì giới hạn output thì xin viết tiếp và nối lại. */

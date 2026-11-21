@@ -58,11 +58,11 @@
       </el-form-item>
 
       <el-form-item label="Bộ viết kịch bản (Writer Pipeline v0.1 + chuẩn QC V1.4)">
-        <el-input v-model="s.writerDir" placeholder="Để trống = bản gốc tích hợp sẵn (từ D:\Dev\Tai nguyen)" />
+        <el-input v-model="s.writerDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
         <div class="muted">{{ s.writerFound ? '✅' : '❌' }} {{ s.writerBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.writerUsed }}</div>
       </el-form-item>
       <el-form-item label="Bộ làm prompt video (Omni-Flash-Pipeline Nhánh B 15s)">
-        <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc tích hợp sẵn (từ D:\Dev\Tai nguyen)" />
+        <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
         <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}</div>
         <div class="muted">Node: {{ s.nodePath || '❌ không thấy' }} · Python: {{ s.pythonPath || '❌ không thấy' }}</div>
       </el-form-item>
@@ -128,7 +128,9 @@ const STEPS = [
   { key: 'FIX', label: 'Omni FIX — sửa plan bị gate từ chối' },
   { key: 'VOICETAGS', label: 'Omni VOICETAGS — tag giọng ElevenLabs' },
   { key: 'SUMMARIES', label: 'Omni SUMMARIES — tóm tắt tiếng Việt' },
-  { key: 'TRANSLATE', label: 'Omni TRANSLATE / INPUT — dịch, sửa đầu vào' },
+  { key: 'CONFLICTS', label: 'Omni CONFLICTS — mâu thuẫn trong kịch bản' },
+  { key: 'TRANSLATE', label: 'Omni TRANSLATE — dịch kịch bản sang tiếng Anh' },
+  { key: 'INPUT', label: 'Omni INPUT — sửa đầu vào bộ đọc báo lỗi' },
 ]
 
 async function load() {

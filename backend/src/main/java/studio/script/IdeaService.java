@@ -14,6 +14,7 @@ import java.util.Map;
  * 2. Từ AI (Brainstorm theo thể loại, chủ đề, trope)
  * 3. Từ đối thủ (Phân tích kịch bản/video đối thủ -> bóc tách công thức & cải biên thành ý tưởng mới)
  */
+// lint:bounded-calls(1) — mỗi lần bấm "Gợi ý" / "Cải biên" là đúng một lượt Claude (R-BIZ-3)
 @Service
 public class IdeaService {
 
@@ -123,7 +124,7 @@ public class IdeaService {
 
         ClaudeService.Reply reply;
         try {
-            reply = claude.text(systemPrompt, List.of(MessageParam.ofUser("Brainstorm 3 micro-drama IDEAs now.")), 16000, job, null, "idea", "");
+            reply = claude.text(systemPrompt, List.of(MessageParam.ofUser("Brainstorm 3 micro-drama IDEAs now.")), 16000, job, null, Steps.IDEA, "");
         } catch (Exception e) {
             throw new IllegalStateException("Không gọi được Claude để gợi ý ý tưởng: " + e.getMessage());
         }
@@ -170,7 +171,7 @@ public class IdeaService {
 
         ClaudeService.Reply reply;
         try {
-            reply = claude.text(systemPrompt, List.of(MessageParam.ofUser("COMPETITOR SCRIPT / SYNOPSIS:\n\n" + competitorText)), 16000, job, null, "idea", "");
+            reply = claude.text(systemPrompt, List.of(MessageParam.ofUser("COMPETITOR SCRIPT / SYNOPSIS:\n\n" + competitorText)), 16000, job, null, Steps.IDEA, "");
         } catch (Exception e) {
             throw new IllegalStateException("Không gọi được Claude để cải biên: " + e.getMessage());
         }

@@ -46,14 +46,12 @@ public class ClaudeService {
     /**
      * Một lượt chỉ viết chữ (không công cụ), chạy qua API hoặc qua Claude Code CLI tùy Cài đặt.
      * Hội thoại nhiều lượt (vd. xin viết tiếp) được gửi cho CLI dưới dạng bản ghi hội thoại.
+     * step = khóa trong {@link Steps} (bắt buộc — luật R-BIZ-2: chọn được model riêng + gộp được chi phí theo bước);
+     * unit = nhãn đơn vị việc cho sổ chi phí. Không có bản không-step: gọi thiếu step là lỗi biên dịch.
      */
-    public Reply text(String system, List<MessageParam> messages, long maxTokens, Job job, Consumer<String> onText) throws Exception {
-        return text(system, messages, maxTokens, job, onText, null, "");
-    }
-
-    /** step = khóa chọn model/effort trong Cài đặt (vd. "writer", "reader", "bridge"); unit = nhãn cho sổ chi phí */
     public Reply text(String system, List<MessageParam> messages, long maxTokens, Job job, Consumer<String> onText,
                       String step, String unit) throws Exception {
+        requireStep(step);
         Settings s = settings.get();
         if (!useCli()) {
             Message m = stream(system, messages, null, maxTokens, job, onText, s.modelFor(step), s.effortFor(step), unit);
@@ -107,10 +105,9 @@ public class ClaudeService {
      * Một lượt gọi Claude có stream. onText nhận từng mẩu chữ khi Claude đang viết.
      * Lời nhắn hệ thống được cache (system lớn, dùng lại qua nhiều lượt).
      */
-    public Message stream(String system, List<MessageParam> messages, List<Tool> tools, long maxTokens,
-                          Job job, Consumer<String> onText) {
-        Settings s = settings.get();
-        return stream(system, messages, tools, maxTokens, job, onText, s.model, s.effort, "");
+    static void requireStep(String step) {
+        if (!Steps.valid(step))
+            throw new IllegalArgumentException("Lượt gọi Claude thiếu khóa bước hợp lệ (Steps): " + step);
     }
 
     public Message stream(String system, List<MessageParam> messages, List<Tool> tools, long maxTokens,

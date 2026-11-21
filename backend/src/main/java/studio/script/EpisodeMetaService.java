@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
  * Phần gợi ý (1 lượt Claude, bấm mới chạy): 3 tiêu đề A/B mỗi tập, loại hook mở / hook cuối, khoảnh khắc làm thumbnail
  * (trích nguyên văn từ tập). Có nạp quy chuẩn nội dung.
  */
+// lint:bounded-calls(1) — "Gợi ý tiêu đề A/B" là đúng một lượt Claude cho cả phim (R-BIZ-3)
 @Service
 public class EpisodeMetaService {
     public static class Episode {
@@ -223,7 +224,7 @@ public class EpisodeMetaService {
                 Titles and thumbnails must comply with the content rules below (they become public text on platforms).
                 """ + "\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
         ClaudeService.Reply r = claude.text(system, List.of(MessageParam.ofUser("===== SCRIPT =====\n" + text)), 16000, job,
-                t -> job.log("delta", t), "meta", "episode-meta");
+                t -> job.log("delta", t), Steps.META, "episode-meta");
         if (r.refused()) throw new IllegalStateException("Claude từ chối gợi ý.");
         String out = r.text();
         int a = out.indexOf('['), b = out.lastIndexOf(']');

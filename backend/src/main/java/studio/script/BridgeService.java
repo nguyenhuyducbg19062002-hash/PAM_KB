@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
  * 3. Kiểm bằng chính bộ đọc của Omni (`parse-source.mjs --dry`): số câu thoại đọc được phải bằng số câu đã chuyển.
  * Bản gốc của Writer vẫn ở writer/draft-N/; bản đã chuyển ghi vào input/ (kèm characters.writer.md và bridge-report.md).
  */
+// lint:bounded-calls(3) — viết characters.md 1 lượt + tối đa 2 lượt sửa theo lỗi của bộ đọc Omni (R-BIZ-3)
 @Service
 public class BridgeService {
     /** dòng thoại Writer: **TÊN** (ghi chú) "lời" — có thể nhiều đoạn "…" (beat) "…" trên một dòng */
@@ -165,7 +166,7 @@ public class BridgeService {
 
     private String complete(Job job, String system, String user) throws Exception {
         if (job.cancelRequested) throw new ClaudeService.CancelledException();
-        ClaudeService.Reply r = claude.text(system, List.of(MessageParam.ofUser(user)), 32000, job, t -> job.log("delta", t), "bridge", "characters.md");
+        ClaudeService.Reply r = claude.text(system, List.of(MessageParam.ofUser(user)), 32000, job, t -> job.log("delta", t), Steps.BRIDGE, "characters.md");
         if (r.refused()) throw new IllegalStateException("Claude từ chối bước chuyển nhân vật.");
         String t = r.text().strip();
         if (t.startsWith("```")) t = t.replaceAll("^```[a-z]*\\n", "").replaceAll("\\n```\\s*$", "");
