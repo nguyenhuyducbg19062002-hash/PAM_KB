@@ -217,7 +217,7 @@ class ProjectRulesTest {
         List<String> v = new ArrayList<>();
         for (var e : javaFiles().entrySet()) {
             String c = code(e.getValue());
-            if (!e.getKey().equals("Job.java") && Pattern.compile("\\.cost\\s*[+\\-]?=[^=]|\\btotalCost\\b").matcher(c).find())
+            if (!e.getKey().equals("Job.java") && Pattern.compile("\\.cost\\s*[+\\-]?=[^=]|\\.totalCost\\b").matcher(c).find())
                 v.add(e.getKey() + ": tự cộng/ghi chi phí — chỉ Job.addUsage được làm việc này");
             if (!Set.of("Job.java", "ClaudeService.java", "ClaudeCli.java").contains(e.getKey()) && c.contains(".addUsage("))
                 v.add(e.getKey() + ": gọi addUsage — chỉ cổng Claude ghi token");

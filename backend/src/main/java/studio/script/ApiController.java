@@ -40,10 +40,13 @@ public class ApiController {
     private final ForecastService forecast;
     private final EpisodeMetaService episodes;
     private final VisualBible bible;
+    private final ImportService importer;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
-                         RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible) {
+                         RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
+                         ImportService importer) {
+        this.importer = importer;
         this.episodes = episodes;
         this.bible = bible;
         this.settings = settings;
@@ -499,6 +502,22 @@ public class ApiController {
         m.put("notional", !"api".equals(s.engine));
         m.put("renderCreditUsd", s.renderCreditUsd);
         return m;
+    }
+
+    // ------------------------------------------------------------------ nhập dự án từ app cũ
+
+    @PostMapping("/import/scan")
+    public List<Map<String, Object>> importScan(@RequestBody Map<String, String> b) throws Exception {
+        String path = b.getOrDefault("path", "").strip();
+        if (path.isEmpty()) throw new IllegalArgumentException("Chọn thư mục dự án (hoặc data/projects) của app cũ.");
+        return importer.scan(Path.of(path));
+    }
+
+    @PostMapping("/import")
+    public Project importProject(@RequestBody Map<String, String> b) throws Exception {
+        String path = b.getOrDefault("path", "").strip();
+        if (path.isEmpty()) throw new IllegalArgumentException("Thiếu đường dẫn dự án cũ.");
+        return importer.importOne(Path.of(path));
     }
 
     // ------------------------------------------------------------------ phát hành theo tập (sau Duyệt)

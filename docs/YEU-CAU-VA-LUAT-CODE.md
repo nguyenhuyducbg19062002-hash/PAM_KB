@@ -68,9 +68,9 @@
 | # | Việc | Vai chính | Trạng thái |
 |---|---|---|---|
 | 1 | Yêu cầu + luật lint (tài liệu này, `ProjectRulesTest`, `Steps`, manifest engine) | cả 3 | ✅ 21/11 |
-| 2 | Chuyển 4 lỗi engine cho sếp (`docs/BAO-SEP-LOI-ENGINE.md`), có bằng chứng | Đạo diễn + CTO | ⏳ |
-| 3 | Shortcut Desktop "Script Studio 2" | CTO | ⏳ |
-| 4 | Nhập dự án từ app cũ (input, writer, sổ chi phí nếu có) | CTO + KD | ⏳ |
-| 5 | Chạy trọn mẫu selftest 4 cảnh trong app tới 6 file: kiểm luồng Omni, sổ chi phí, bảng render, thống kê bước | CTO + KD | ⏳ |
+| 2 | Chuyển 4 lỗi engine cho sếp (`docs/BAO-SEP-LOI-ENGINE.md`), có bằng chứng. Đã kiểm: cả 4 thuộc engine gốc | Đạo diễn + CTO | ✅ 21/11 |
+| 3 | Shortcut Desktop "Script Studio 2" (chạy bằng javaw.exe có chữ ký, né Avast) | CTO | ✅ 21/11 |
+| 4 | Nhập dự án từ app cũ (nút “⤓ Nhập từ app cũ”): input, writer, nơi giao + bảng render, chi phí cũ. Không nhập phim trong engine. Đã nhập 3 dự án | CTO + KD | ✅ 21/11 |
+| 5 | Chạy trọn mẫu selftest 4 cảnh trong app tới 6 file: kiểm luồng Omni, sổ chi phí, bảng render, thống kê bước | CTO + KD | ⏳ đang chạy |
 | 6 | Chạy trọn một IDEA ngắn (~5 phút) qua Writer → Duyệt → cầu nối → Omni | cả 3 | ⏳ |
 | 7 | Giai đoạn 3 (đa kênh, phân tích A/B từ số liệu thật, thương mại hóa): làm sau khi có số liệu thật từ 5–6 | KD | để sau |
