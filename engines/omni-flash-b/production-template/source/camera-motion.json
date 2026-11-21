@@ -1,0 +1,4 @@
+{
+  "cameraMotion": 1,
+  "reason": "2026-11-06: the audit of 2026-11-05 removed the anchors that pushed every cut to static (Fixed is the default, tight cuts for the speaker) and asked for no quota, but the next film (the Bennett dinner) came out 452 static, 22 push-in and 2 tracking in 476 cuts, and segments of three cuts were three mediums. Removing a default does not make a choice. Now a segment whose cuts are all fixed, or whose three or more cuts are all one shot size, carries a sentence with 'because' in a cut note saying why (fixed because the performance carries it; same size because the table is the one space), and a cut set to static does not describe the camera following, panning or pushing. No quota: a scene fixed on purpose passes with its reason. Remove this file to gate a film as before; decide it before the film's plan is written."
+}

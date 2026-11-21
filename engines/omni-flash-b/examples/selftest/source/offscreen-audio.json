@@ -1,0 +1,55 @@
+{
+  "schema": "offscreen-audio/1",
+  "note": "How every unseen phone / speaker / off-screen voice is heard in the VIDEO (omni-prompt/2). clear = the line is spoken in the video (verbatim in TIMELINE) by an unseen voice; indistinct = a real voice is audible but the exact words go to voice-overlay.xlsx. Recordings played from a phone speaker follow the owner's earlier decision for phone voices: words in the overlay (indistinct). Shouts from a person who is in the scene and may be unseen for a moment are clear.",
+  "speakers": {
+    "CHAR-SOPHIE": {
+      "voice": "female",
+      "basis": "characters.md: Sophie, a girl ('she')"
+    },
+    "CHAR-LUCAS": {
+      "voice": "male",
+      "basis": "characters.md: Lucas, a boy ('he')"
+    }
+  },
+  "lines": [
+    {
+      "scene": "EP01-S2",
+      "beat": 5,
+      "mode": "indistinct",
+      "voice": "unspecified",
+      "basis": "script: a mocking voice reads a group-chat comment aloud; no gender is stated",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 6,
+      "mode": "indistinct",
+      "voice": "unspecified",
+      "basis": "script: a mocking voice reads a group-chat comment aloud; no gender is stated",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 7,
+      "mode": "indistinct",
+      "voice": "unspecified",
+      "basis": "script: a mocking voice reads a group-chat comment aloud; no gender is stated",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ]
+    }
+  ]
+}

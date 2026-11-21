@@ -1,0 +1,169 @@
+<template>
+  <el-dialog :model-value="modelValue" title="Cài đặt" width="720px" @update:model-value="$emit('update:modelValue', $event)" @open="load">
+    <el-form v-if="s" label-position="top">
+      <el-form-item label="Cách gọi Claude">
+        <el-radio-group v-model="s.engine">
+          <el-radio value="cli">Claude Code (gói Claude đã đăng nhập, không cần API key)</el-radio>
+          <el-radio value="api">API key</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item v-if="s.engine !== 'api'" label="Claude Code (claude.exe)">
+        <el-input v-model="s.claudeCli" placeholder="Để trống = tự tìm" />
+        <div class="muted">{{ s.cliFound ? '✅ ' + s.cliPath : '❌ Không thấy claude.exe — cài Claude Code rồi gõ `claude` một lần để đăng nhập' }}</div>
+        <div class="muted">Dùng hạn mức của gói Claude. Số “chi phí” là giá quy đổi theo API (không bị tính tiền). Chạm hạn mức 5 giờ → app tự TẠM DỪNG, giữ tiến độ.</div>
+      </el-form-item>
+      <el-form-item v-if="s.engine === 'api'" label="API key Claude (Anthropic)">
+        <el-input v-model="key" type="password" show-password :placeholder="s.hasApiKey ? 'Đã lưu: ' + s.apiKeyMasked + ' — để trống nếu không đổi' : 'sk-ant-…'" />
+        <div class="muted">Key chỉ lưu trên máy này (data/settings.json), chỉ gửi tới api.anthropic.com.</div>
+      </el-form-item>
+
+      <div class="row">
+        <el-form-item label="Model chính" class="grow">
+          <el-select v-model="s.model" style="width: 100%" allow-create filterable>
+            <el-option v-for="m in MODELS" :key="m.value" :label="m.label" :value="m.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Effort chính">
+          <el-select v-model="s.effort" style="width: 150px">
+            <el-option v-for="e in EFFORTS" :key="e" :label="e" :value="e" />
+          </el-select>
+        </el-form-item>
+      </div>
+
+      <el-form-item label="Model / effort riêng theo bước (trống = dùng model chính)">
+        <div style="width: 100%">
+          <div class="row" style="margin-bottom: 6px">
+            <span class="muted grow">PLANS chiếm ~85–90% token của bước Omni. Hạ model ở đây tiết kiệm nhiều nhất — nhưng hãy thử 1 phim / 1 cảnh trước: gate của engine vẫn kiểm như cũ, chất lượng diễn đạt thì phải tự xem.</span>
+            <el-button size="small" @click="suggest">💡 Gợi ý tiết kiệm</el-button>
+            <el-button size="small" @click="clearSteps">Xóa hết</el-button>
+          </div>
+          <el-table :data="STEPS" size="small" border>
+            <el-table-column prop="label" label="Bước" min-width="230" />
+            <el-table-column label="Model" min-width="200">
+              <template #default="{ row }">
+                <el-select v-model="s.stageModels[row.key]" size="small" clearable filterable allow-create placeholder="(model chính)" style="width: 100%">
+                  <el-option v-for="m in MODELS" :key="m.value" :label="m.short" :value="m.value" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="Effort" width="130">
+              <template #default="{ row }">
+                <el-select v-model="s.stageEffort[row.key]" size="small" clearable placeholder="(chính)">
+                  <el-option v-for="e in EFFORTS" :key="e" :label="e" :value="e" />
+                </el-select>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </el-form-item>
+
+      <el-form-item label="Bộ viết kịch bản (Writer Pipeline v0.1 + chuẩn QC V1.4)">
+        <el-input v-model="s.writerDir" placeholder="Để trống = bản gốc tích hợp sẵn (từ D:\Dev\Tai nguyen)" />
+        <div class="muted">{{ s.writerFound ? '✅' : '❌' }} {{ s.writerBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.writerUsed }}</div>
+      </el-form-item>
+      <el-form-item label="Bộ làm prompt video (Omni-Flash-Pipeline Nhánh B 15s)">
+        <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc tích hợp sẵn (từ D:\Dev\Tai nguyen)" />
+        <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}</div>
+        <div class="muted">Node: {{ s.nodePath || '❌ không thấy' }} · Python: {{ s.pythonPath || '❌ không thấy' }}</div>
+      </el-form-item>
+      <el-form-item label="Nơi giao 6 file (mỗi dự án một thư mục “KB <tên dự án>”)">
+        <div class="row" style="gap: 8px; width: 100%;">
+          <el-input v-model="s.deliverRoot" style="flex: 1;" />
+          <el-button :loading="browsing" @click="browse">📁 Chọn…</el-button>
+        </div>
+      </el-form-item>
+      <div class="row">
+        <el-form-item label="Giới hạn chi phí mỗi lần chạy (USD quy đổi, 0 = không giới hạn)">
+          <el-input-number v-model="s.maxCostPerRun" :min="0" :step="5" />
+        </el-form-item>
+        <el-form-item label="Số Claude song song ở PLANS">
+          <el-input-number v-model="s.parallelWorkers" :min="1" :max="8" />
+        </el-form-item>
+        <el-form-item label="Giá 1 credit render (USD)">
+          <el-input-number v-model="s.renderCreditUsd" :min="0" :step="0.01" :precision="3" />
+        </el-form-item>
+        <el-form-item v-if="s.engine === 'api'" label="Fallback khi model từ chối">
+          <el-switch v-model="s.serverFallback" />
+        </el-form-item>
+      </div>
+      <div class="muted">Song song: CLAUDE.md của Omni gợi ý đợt 5–8 agent. Nhiều hơn thì nhanh hơn nhưng chạm hạn mức gói sớm hơn. Giá credit dùng để tính chi phí render / phút phim ở tab Chi phí.</div>
+    </el-form>
+    <template #footer>
+      <el-button @click="$emit('update:modelValue', false)">Đóng</el-button>
+      <el-button type="primary" @click="save">Lưu</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '../api'
+
+defineProps({ modelValue: Boolean })
+const emit = defineEmits(['update:modelValue', 'saved'])
+const s = ref(null)
+const key = ref('')
+const browsing = ref(false)
+
+const MODELS = [
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5 (mặc định)', short: 'Opus 5.5' },
+  { value: 'claude-fable-5-1', label: 'Claude Fable 5.1 (mạnh nhất, đắt nhất)', short: 'Fable 5.1' },
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (≈½ giá Opus)', short: 'Sonnet 5.5' },
+  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (rẻ nhất)', short: 'Haiku 5.5' },
+]
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
+const STEPS = [
+  { key: 'writer', label: 'Writer — người viết (thiết kế, chia tập, viết tập)' },
+  { key: 'reader', label: 'Writer — người đọc QC độc lập' },
+  { key: 'bridge', label: 'Cầu nối — characters.md định dạng Omni' },
+  { key: 'idea', label: 'Gợi ý / cải biên IDEA' },
+  { key: 'SPEAKERS', label: 'Omni SPEAKERS — phân loại người nói' },
+  { key: 'SPECS', label: 'Omni SPECS — spec nhân vật / địa điểm / đạo cụ' },
+  { key: 'BRIEF', label: 'Omni BRIEF — brief phim' },
+  { key: 'STAGING', label: 'Omni STAGING — bảng vị trí, design cảnh' },
+  { key: 'TIMING', label: 'Omni TIMING — nhịp diễn' },
+  { key: 'PLANS', label: 'Omni PLANS — plan từng segment (đắt nhất)' },
+  { key: 'FIX', label: 'Omni FIX — sửa plan bị gate từ chối' },
+  { key: 'VOICETAGS', label: 'Omni VOICETAGS — tag giọng ElevenLabs' },
+  { key: 'SUMMARIES', label: 'Omni SUMMARIES — tóm tắt tiếng Việt' },
+  { key: 'TRANSLATE', label: 'Omni TRANSLATE / INPUT — dịch, sửa đầu vào' },
+]
+
+async function load() {
+  s.value = await api.get('/settings')
+  s.value.stageModels = s.value.stageModels || {}
+  s.value.stageEffort = s.value.stageEffort || {}
+  key.value = ''
+}
+
+function suggest() {
+  // plan có gate kiểm chặt → Sonnet; tag giọng / tóm tắt (có bộ kiểm riêng) → Haiku; quyết định nghệ thuật giữ model chính.
+  // KHÔNG hạ SPEAKERS: thử thật 21/11/2026 — Haiku phân loại sai định dạng, engine dừng ở INPUT, Opus sửa lại tốn ~30× số tiết kiệm.
+  Object.assign(s.value.stageModels, {
+    PLANS: 'claude-sonnet-5-5', FIX: 'claude-sonnet-5-5', TIMING: 'claude-sonnet-5-5',
+    VOICETAGS: 'claude-haiku-5-5', SUMMARIES: 'claude-haiku-5-5',
+  })
+  Object.assign(s.value.stageEffort, { PLANS: 'medium', FIX: 'medium' })
+  ElMessage.info('Đã điền gợi ý. Writer, người đọc QC, SPEAKERS, SPECS, BRIEF, STAGING vẫn dùng model chính. Thử trên 1 phim trước rồi so chi phí ở tab Chi phí. Bấm Lưu để áp dụng.')
+}
+
+function clearSteps() { s.value.stageModels = {}; s.value.stageEffort = {} }
+
+async function browse() {
+  browsing.value = true
+  try {
+    const r = await api.post('/settings/choose-folder', { current: s.value.deliverRoot }, { timeout: 310000 })
+    if (r.path) s.value.deliverRoot = r.path
+  } finally { browsing.value = false }
+}
+
+async function save() {
+  const body = { ...s.value }
+  if (key.value) body.apiKey = key.value
+  s.value = await api.put('/settings', body)
+  ElMessage.success('Đã lưu cài đặt')
+  emit('saved')
+  emit('update:modelValue', false)
+}
+</script>

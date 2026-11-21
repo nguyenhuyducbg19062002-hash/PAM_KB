@@ -1,0 +1,5 @@
+{
+  "schema": "prompt-mode/1",
+  "promptMode": "lean",
+  "reason": "A new film exports the lean prompt (omni-prompt/4 only; owner decision 2026-10-18): compact plus shorter fixed rule blocks, no scene content touched (same actions, positions, directions, expressions, dialogue, reference tags, time ranges and every TIMELINE field); about 28 to 32 percent shorter than compact. Set \"compact\" for the level-1 prompt or \"full\" (or remove this file) to compile a film exactly as before. Decide it before the first export of a film and never change it afterwards."
+}

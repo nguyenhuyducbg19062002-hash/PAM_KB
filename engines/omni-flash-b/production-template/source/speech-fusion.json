@@ -1,0 +1,4 @@
+{
+  "speechFusion": 1,
+  "reason": "A new film plans an action that names the speaker together with the line right after it: the gesture is made while the words are spoken, not played silently before them (skill planner.fusesWithLine, gate action-with-line). The pin is part of the cut skeleton, so it is decided before the authors start. Remove this file (or set 0) to seed and gate a film exactly as before the fusion existed."
+}

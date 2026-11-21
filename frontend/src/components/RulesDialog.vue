@@ -1,0 +1,96 @@
+<template>
+  <el-dialog :model-value="modelValue" title="Quản lý quy chuẩn nội dung" width="900px" top="4vh"
+             @update:model-value="$emit('update:modelValue', $event)" @open="load">
+    <p class="muted" style="margin-top: 0">
+      Mỗi bộ là danh sách luật (một dòng một luật) được đưa cho Claude khi viết kịch bản, khi chạy pipeline và khi kiểm tra vi phạm.
+      <b>[Chính thức]</b> = trích từ chính sách / tài liệu của nền tảng; <b>[Kinh nghiệm]</b> = cách dàn cảnh an toàn.
+      Gặp prompt bị chặn? Thêm một dòng luật mô tả điều cần tránh vào bộ phù hợp.
+    </p>
+    <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
+      <div style="width: 260px; flex: none">
+        <div v-for="g in groups" :key="g.key" style="margin-bottom: 10px">
+          <div class="muted" style="margin: 4px 0">{{ g.label }}</div>
+          <div v-for="r in sets.filter((x) => x.group === g.key)" :key="r.id" class="pitem" :class="{ active: r.id === sel?.id }" @click="sel = r">
+            {{ r.name }}
+          </div>
+        </div>
+        <el-button size="small" @click="add">+ Thêm bộ quy chuẩn</el-button>
+      </div>
+      <div v-if="sel" class="grow">
+        <el-form label-position="top">
+          <div class="row">
+            <el-form-item label="Tên" class="grow"><el-input v-model="sel.name" /></el-form-item>
+            <el-form-item label="Nhóm">
+              <el-select v-model="sel.group" style="width: 150px" :disabled="sel.builtin">
+                <el-option v-for="g in groups" :key="g.key" :label="g.label" :value="g.key" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <el-form-item label="Mô tả"><el-input v-model="sel.description" /></el-form-item>
+          <el-form-item label="Luật (mỗi dòng một luật)">
+            <el-input v-model="sel.rules" type="textarea" :rows="16" class="mono" />
+          </el-form-item>
+        </el-form>
+        <div class="row">
+          <el-button v-if="sel.builtin" @click="reset">Khôi phục bản gốc</el-button>
+          <el-popconfirm v-else title="Xóa bộ quy chuẩn này?" @confirm="remove">
+            <template #reference><el-button type="danger" plain>Xóa</el-button></template>
+          </el-popconfirm>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="$emit('update:modelValue', false)">Đóng</el-button>
+      <el-button type="primary" @click="save">Lưu</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '../api'
+
+defineProps({ modelValue: Boolean })
+const emit = defineEmits(['update:modelValue', 'saved'])
+const groups = [
+  { key: 'platform', label: 'Nền tảng tạo video' },
+  { key: 'genre', label: 'Loại video' },
+  { key: 'technique', label: 'Kỹ thuật cảnh' },
+  { key: 'custom', label: 'Tự thêm' },
+]
+const sets = ref([])
+const sel = ref(null)
+
+async function load() {
+  sets.value = await api.get('/rules')
+  sel.value = sets.value[0] || null
+}
+
+function add() {
+  const r = { id: '', name: 'Quy chuẩn mới', group: 'custom', description: '', rules: '- [Kinh nghiệm] ', builtin: false }
+  sets.value.push(r)
+  sel.value = r
+}
+
+function remove() {
+  sets.value = sets.value.filter((x) => x !== sel.value)
+  sel.value = sets.value[0] || null
+}
+
+async function reset() {
+  const id = sel.value.id
+  sets.value = await api.post(`/rules/${id}/reset`)
+  sel.value = sets.value.find((x) => x.id === id)
+  ElMessage.success('Đã khôi phục bản gốc')
+  emit('saved', sets.value)
+}
+
+async function save() {
+  const id = sel.value?.id
+  sets.value = await api.put('/rules', sets.value)
+  sel.value = sets.value.find((x) => x.id === id) || sets.value[sets.value.length - 1]
+  ElMessage.success('Đã lưu quy chuẩn')
+  emit('saved', sets.value)
+}
+</script>

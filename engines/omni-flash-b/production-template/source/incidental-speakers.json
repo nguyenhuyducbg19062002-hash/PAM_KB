@@ -1,0 +1,6 @@
+{
+  "schema": "production-trial-incidental-speakers/2",
+  "rule": "A speaker cue with no entry in characters.md blocks its scene UNLESS this file classifies the role as INCIDENTAL with verbatim source evidence (tools/parse-source.mjs refuses an entry whose quote is not in that scene). lines[]: a HEARD-ONLY voice (never visible, no CHAR reference, goes to voice-overlay.xlsx). visibleRoles[]: a short generic role the source puts in the picture, no recurring identity; no characters.md entry, no CHAR reference; its lines are ON-SCREEN dialogue.",
+  "lines": [],
+  "visibleRoles": []
+}

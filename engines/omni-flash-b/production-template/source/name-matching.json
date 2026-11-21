@@ -1,0 +1,4 @@
+{
+  "nameMatching": 1,
+  "reason": "2026-11-07: the first word of a role label became an alias matched in any case (Stage of Stage Staff, News of News Anchor, Male of Male Doctor, Dr. of Dr. Naomi Ellis), so the film The Woman They Erased could not write 'stage' or a male phone voice, and a beat saying 'on stage' counted as naming the Stage Staff. With this pin a one-word alias counts only as a name is written (Stage, STAGE), and the alias skips titles. Part of the cut skeleton: decide before the authors start."
+}

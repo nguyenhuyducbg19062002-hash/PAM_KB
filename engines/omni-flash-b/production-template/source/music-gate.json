@@ -1,0 +1,4 @@
+{
+  "musicGate": 1,
+  "reason": "Owner decision 2026-11-05 (docs/audit-2026-11-05/KE-HOACH-DIEU-CHINH.md section 3): a clip never generates music, the music is laid on the shared edit timeline. The audit found prompts whose fixed AUDIO line forbids music while the plan's own sound text asks for it (KB E01-333 the first notes of a live melody, Wedding E01-73 a soft melody from a small speaker). The gate no-music-in-clip (scripts/music.mjs) refuses music, a melody, a song, singing, an instrument or a band in the sound text (soundscape, sfx, voiceAcoustics, dialogueDelivery) and music or singing in the picture text; a band playing on the stage, a couple dancing and a hand pressing play stay in the picture. It adds one gate on a pinned film and changes no prompt text and no skeleton. Remove this file (or set 0) to gate a film exactly as before."
+}

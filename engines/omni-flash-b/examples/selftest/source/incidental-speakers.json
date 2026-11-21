@@ -1,0 +1,89 @@
+{
+  "schema": "production-trial-incidental-speakers/2",
+  "rule": "A speaker cue with no entry in characters.md blocks its scene UNLESS this file classifies the role as INCIDENTAL with verbatim source evidence (tools/parse-source.mjs refuses an entry whose quote is not in that scene). lines[]: a HEARD-ONLY voice (never visible, no CHAR reference, goes to voice-overlay.xlsx). visibleRoles[]: a short generic role the source puts in the picture, no recurring identity; no characters.md entry, no CHAR reference; its lines are ON-SCREEN dialogue.",
+  "lines": [
+    {
+      "scene": "EP01-S2",
+      "beat": 5,
+      "label": "FIRST STUDENT",
+      "channel": "on_phone",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ],
+      "why": "Mocking voice that reads a group-chat comment aloud from the phone; heard only."
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 6,
+      "label": "SECOND STUDENT",
+      "channel": "on_phone",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ],
+      "why": "Mocking voice that reads a group-chat comment aloud from the phone; heard only."
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 7,
+      "label": "THIRD STUDENT",
+      "channel": "on_phone",
+      "evidence": [
+        {
+          "beat": 4,
+          "quote": "each with a mocking voice reading it aloud"
+        }
+      ],
+      "why": "Mocking voice that reads a group-chat comment aloud from the phone; heard only."
+    }
+  ],
+  "visibleRoles": [
+    {
+      "scene": "EP01-S1",
+      "label": "FIRST PLAYER",
+      "descriptor": "the first player",
+      "classification": "incidental",
+      "recurring": false,
+      "evidence": [
+        {
+          "beat": 2,
+          "quote": "the first player on his left"
+        }
+      ],
+      "why": "One of the two teammates who walk with Lucas; one scene, no look given."
+    },
+    {
+      "scene": "EP01-S1",
+      "label": "SECOND PLAYER",
+      "descriptor": "the second player",
+      "classification": "incidental",
+      "recurring": false,
+      "evidence": [
+        {
+          "beat": 2,
+          "quote": "the second player on his right"
+        }
+      ],
+      "why": "The other teammate; one scene, no look given."
+    },
+    {
+      "scene": "EP01-S1",
+      "label": "GIRL",
+      "descriptor": "the girl",
+      "classification": "incidental",
+      "recurring": false,
+      "evidence": [
+        {
+          "beat": 24,
+          "quote": "A girl in the crowd raises her phone to film."
+        }
+      ],
+      "why": "The girl in the crowd who films and comments; one line, one scene."
+    }
+  ]
+}

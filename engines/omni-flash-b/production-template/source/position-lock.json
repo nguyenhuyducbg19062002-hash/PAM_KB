@@ -1,0 +1,4 @@
+{
+  "positionLock": 1,
+  "reason": "A new film locks positions: a segment that continues the one before it opens on that segment's closing state (skill scripts/continuity.mjs); the staging sheets in source/scene-staging.json anchor the segment that opens a scene. Remove this file (or set 0) to compile a film exactly as before the lock existed."
+}

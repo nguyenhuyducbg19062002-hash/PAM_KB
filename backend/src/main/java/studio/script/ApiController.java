@@ -1,0 +1,579 @@
+package studio.script;
+
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * API của Script Studio 2. Ba luồng nghiệp vụ:
+ * FULL   = IDEA → Writer Pipeline (QC độc lập) → chủ dự án duyệt → cầu nối → dự báo → Omni Nhánh B → 6 file → bảng render
+ * WRITER = chỉ viết kịch bản (dừng sau duyệt)
+ * SCRIPT = kịch bản + nhân vật có sẵn → kiểm đầu vào → dự báo → Omni → 6 file → bảng render
+ */
+@RestController
+@RequestMapping("/api")
+public class ApiController {
+    private final SettingsStore settings;
+    private final ProjectStore store;
+    private final JobRegistry jobs;
+    private final PipelineService pipeline;
+    private final RulesStore rules;
+    private final WriterPipelineService writer;
+    private final BridgeService bridge;
+    private final IdeaService ideas;
+    private final ClaudeCli cli;
+    private final CostLedger ledger;
+    private final RenderLedger renders;
+    private final ForecastService forecast;
+
+    public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
+                         WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
+                         RenderLedger renders, ForecastService forecast) {
+        this.settings = settings;
+        this.store = store;
+        this.jobs = jobs;
+        this.pipeline = pipeline;
+        this.rules = rules;
+        this.writer = writer;
+        this.bridge = bridge;
+        this.ideas = ideas;
+        this.cli = cli;
+        this.ledger = ledger;
+        this.renders = renders;
+        this.forecast = forecast;
+    }
+
+    // ------------------------------------------------------------------ cài đặt
+
+    @GetMapping("/settings")
+    public Map<String, Object> getSettings() {
+        Settings s = settings.get();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("engine", s.engine);
+        m.put("claudeCli", s.claudeCli);
+        Path exe = cli.exe();
+        m.put("cliFound", exe != null);
+        m.put("cliPath", exe == null ? "" : exe.toString());
+        m.put("apiKeyMasked", SettingsStore.mask(s.apiKey));
+        m.put("hasApiKey", s.apiKey != null && !s.apiKey.isBlank());
+        m.put("model", s.model);
+        m.put("effort", s.effort);
+        m.put("stageModels", s.stageModels);
+        m.put("stageEffort", s.stageEffort);
+        m.put("pipelineDir", s.pipelineDir);
+        m.put("writerDir", s.writerDir);
+        m.put("deliverRoot", s.deliverRoot);
+        m.put("maxCostPerRun", s.maxCostPerRun);
+        m.put("serverFallback", s.serverFallback);
+        m.put("parallelWorkers", s.parallelWorkers);
+        m.put("renderCreditUsd", s.renderCreditUsd);
+        Path omni = Engines.omni(s), wr = Engines.writer(s);
+        m.put("pipelineFound", Engines.omniOk(omni));
+        m.put("pipelineUsed", omni.toString());
+        m.put("pipelineBundled", Engines.isBundled(omni, Engines.OMNI));
+        m.put("writerFound", Engines.writerOk(wr));
+        m.put("writerUsed", wr.toString());
+        m.put("writerBundled", Engines.isBundled(wr, Engines.WRITER));
+        m.put("pythonPath", Env.python());
+        m.put("home", Paths2.home().toString());
+        String node;
+        try { node = PipelineService.findNode(); } catch (Exception e) { node = ""; }
+        m.put("nodePath", node);
+        return m;
+    }
+
+    @PutMapping("/settings")
+    public Map<String, Object> putSettings(@RequestBody Map<String, Object> b) throws Exception {
+        Settings s = settings.get();
+        if (b.get("apiKey") instanceof String k && !k.isBlank()) s.apiKey = k.trim();
+        if (b.get("engine") instanceof String v && (v.equals("cli") || v.equals("api"))) s.engine = v;
+        if (b.get("claudeCli") instanceof String v) s.claudeCli = v.trim();
+        if (b.get("model") instanceof String v && !v.isBlank()) s.model = v.trim();
+        if (b.get("effort") instanceof String v) s.effort = v;
+        if (b.get("stageModels") instanceof Map<?, ?> v) s.stageModels = clean(v);
+        if (b.get("stageEffort") instanceof Map<?, ?> v) s.stageEffort = clean(v);
+        if (b.get("pipelineDir") instanceof String v) s.pipelineDir = v.trim();
+        if (b.get("writerDir") instanceof String v) s.writerDir = v.trim();
+        if (b.get("deliverRoot") instanceof String v) s.deliverRoot = v.trim();
+        if (b.get("maxCostPerRun") instanceof Number v) s.maxCostPerRun = Math.max(0, v.doubleValue());
+        if (b.get("serverFallback") instanceof Boolean v) s.serverFallback = v;
+        if (b.get("parallelWorkers") instanceof Number v) s.parallelWorkers = Math.max(1, Math.min(8, v.intValue()));
+        if (b.get("renderCreditUsd") instanceof Number v) s.renderCreditUsd = Math.max(0, v.doubleValue());
+        settings.save(s);
+        return getSettings();
+    }
+
+    private static Map<String, String> clean(Map<?, ?> v) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (var e : v.entrySet())
+            if (e.getKey() != null && e.getValue() != null && !String.valueOf(e.getValue()).isBlank())
+                out.put(String.valueOf(e.getKey()).strip(), String.valueOf(e.getValue()).strip());
+        return out;
+    }
+
+    @PostMapping("/settings/choose-folder")
+    public Map<String, Object> chooseFolder(@RequestBody(required = false) Map<String, String> body) {
+        String current = body != null ? body.get("current") : null;
+        try {
+            StringBuilder ps = new StringBuilder("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; ");
+            ps.append("$f.Description = 'Chọn thư mục'; $f.ShowNewFolderButton = $true; ");
+            if (current != null && !current.isBlank()) {
+                String safe = current.replace("'", "''");
+                ps.append("if (Test-Path '").append(safe).append("') { $f.SelectedPath = '").append(safe).append("' }; ");
+            }
+            ps.append("[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.SelectedPath }");
+            Process p = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps.toString()).redirectErrorStream(true).start();
+            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
+            return Map.of("path", out);
+        } catch (Exception e) {
+            return Map.of("path", "");
+        }
+    }
+
+    // ------------------------------------------------------------------ quy chuẩn nội dung (quy chế làm video)
+
+    @GetMapping("/rules")
+    public List<RulesStore.RuleSet> getRules() { return rules.list(); }
+
+    @PutMapping("/rules")
+    public List<RulesStore.RuleSet> putRules(@RequestBody List<RulesStore.RuleSet> sets) throws Exception {
+        rules.save(new ArrayList<>(sets));
+        return rules.list();
+    }
+
+    @PostMapping("/rules/{id}/reset")
+    public List<RulesStore.RuleSet> resetRule(@PathVariable String id) throws Exception {
+        rules.resetBuiltin(id);
+        return rules.list();
+    }
+
+    // ------------------------------------------------------------------ dự án + bảng tổng quan
+
+    /** Danh sách dự án kèm số liệu cho bảng tổng quan: bước Writer, STAGE Omni, chi phí (từ sổ), tiến độ render. */
+    @GetMapping("/projects")
+    public List<Map<String, Object>> projects() throws Exception {
+        List<Map<String, Object>> out = new ArrayList<>();
+        Settings s = settings.get();
+        for (Project p : store.list()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("project", p);
+            m.put("cost", ledger.total(p.id));
+            WriterPipelineService.State st = writer.state(p.id);
+            m.put("writer", st == null ? "" : writerMilestone(st));
+            Map<String, Object> rs = renders.stats(p.id, s.renderCreditUsd);
+            if (Boolean.TRUE.equals(rs.get("ready")))
+                m.put("render", Map.of("ok", rs.get("okSegments"), "total", rs.get("segments"), "retryRate", rs.get("retryRate") == null ? -1 : rs.get("retryRate")));
+            Job j = jobs.running(p.id);
+            m.put("running", j == null ? null : j.summary());
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static String writerMilestone(WriterPipelineService.State st) {
+        if (!st.approvedAt.isBlank()) return "Đã duyệt " + st.approvedDraft;
+        if (st.fixDone) return "Xong vòng sửa";
+        if (st.qcDone) return "Có QC-REPORT";
+        if (!st.frozenAt.isBlank()) return "Đóng băng draft-1";
+        if (st.split) return "Viết " + st.written.size() + "/" + st.episodes.size() + " tập";
+        if (st.designed) return "Đã thiết kế";
+        return "Mới bắt đầu";
+    }
+
+    @PostMapping("/projects")
+    public Project create(@RequestBody Map<String, String> b) throws Exception {
+        String name = b.getOrDefault("name", "").trim();
+        if (name.isEmpty()) throw new IllegalArgumentException("Nhập tên dự án");
+        Project p = store.create(name);
+        String mode = b.getOrDefault("mode", "FULL");
+        p.mode = Project.MODES.contains(mode) ? mode : "FULL";
+        store.save(p);
+        return p;
+    }
+
+    @GetMapping("/projects/{id}")
+    public Map<String, Object> project(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        Map<String, Object> m = new HashMap<>();
+        m.put("project", p);
+        m.put("script", store.readText(id, ProjectStore.SCRIPT));
+        m.put("characters", store.readText(id, ProjectStore.CHARACTERS));
+        m.put("bridgeReport", store.readText(id, "bridge-report.md"));
+        m.put("cost", ledger.total(id));
+        Job running = jobs.running(id);
+        m.put("running", running == null ? null : running.summary());
+        for (String k : List.of("writer", "bridge", "omni", "idea")) {
+            Job j = jobs.latestFor(id, k);
+            m.put(k + "Job", j == null ? null : j.summary());
+        }
+        List<Map<String, Object>> files = new ArrayList<>();
+        if (p.deliveredTo != null && !p.deliveredTo.isBlank())
+            for (String f : PipelineService.SIX) {
+                Path fp = Path.of(p.deliveredTo).resolve(f);
+                if (Files.exists(fp)) files.add(Map.of("name", f, "size", Files.size(fp)));
+            }
+        m.put("files", files);
+        return m;
+    }
+
+    @PutMapping("/projects/{id}")
+    public Map<String, Object> save(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        if (b.get("name") instanceof String v && !v.isBlank()) p.name = v.trim();
+        if (b.get("mode") instanceof String v && Project.MODES.contains(v)) p.mode = v;
+        if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
+        if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
+        if (b.get("writerScenes") instanceof Number v) p.writerScenes = Math.max(0, Math.min(400, v.intValue()));
+        if (b.get("ruleIds") instanceof List<?> v) p.ruleIds = new ArrayList<>(v.stream().map(String::valueOf).toList());
+        if (b.get("promptStyle") instanceof String v && (v.equals("timeline") || v.equals("narrative"))) {
+            if (!v.equals(p.promptStyle) && hasPlans(p))
+                throw new IllegalStateException("Phim đã có plan — không đổi kiểu prompt giữa chừng (engine: phải chọn trước khi viết plan). Chạy lại từ đầu nếu muốn đổi.");
+            p.promptStyle = v;
+        }
+        boolean writesDocs = b.containsKey("script") || b.containsKey("characters");
+        if (writesDocs && jobs.busy(id))
+            throw new IllegalStateException("Dự án đang có tác vụ chạy — không lưu kịch bản/nhân vật lúc này. Chờ xong hoặc bấm Dừng.");
+        store.save(p);
+        if (b.get("script") instanceof String v) store.writeText(id, ProjectStore.SCRIPT, v);
+        if (b.get("characters") instanceof String v) store.writeText(id, ProjectStore.CHARACTERS, v);
+        return project(id);
+    }
+
+    private boolean hasPlans(Project p) {
+        Path ws = pipeline.workspace(p);
+        if (ws == null) return false;
+        Path fp = ws.resolve("planning").resolve("full-plan");
+        try (var s = Files.list(fp)) {
+            return s.anyMatch(f -> f.getFileName().toString().endsWith(".mjs"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @DeleteMapping("/projects/{id}")
+    public Map<String, Object> delete(@PathVariable String id) throws Exception {
+        if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy. Bấm Dừng trước.");
+        store.delete(id);
+        return Map.of("ok", true);
+    }
+
+    // ------------------------------------------------------------------ IDEA (tự nhập / AI / đối thủ)
+
+    @PostMapping("/projects/{id}/idea/brainstorm")
+    public List<IdeaService.IdeaOption> brainstorm(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
+        tmp.stage = "Gợi ý IDEA";
+        return ideas.brainstorm(str(b, "genre"), str(b, "topic"), str(b, "tone"), str(b, "hookType"), p.ruleIds, tmp);
+    }
+
+    @PostMapping("/projects/{id}/idea/remix")
+    public IdeaService.CompetitorRemixResult remix(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
+        tmp.stage = "Cải biên đối thủ";
+        return ideas.remixCompetitor(str(b, "competitorText"), str(b, "genre"), str(b, "strategy"), p.ruleIds, tmp);
+    }
+
+    private static String str(Map<String, Object> b, String k) {
+        return b.get(k) instanceof String v ? v : "";
+    }
+
+    // ------------------------------------------------------------------ Writer Pipeline v0.1
+
+    private static final Map<String, String> WRITER_FILES = Map.of(
+            "qc", "QC-REPORT.md", "script", "final script.md", "characters", "characters.md", "plan", "story-plan.md",
+            "reader", "qc-reader.md", "input", "input.md", "final", "BAO-CAO-CUOI.md", "draft1", "draft-1/final script.md");
+
+    @GetMapping("/projects/{id}/writer")
+    public Map<String, Object> writerInfo(@PathVariable String id) throws Exception {
+        store.get(id);
+        Map<String, Object> m = new HashMap<>();
+        m.put("found", writer.found());
+        m.put("dir", writer.dir(id).toString());
+        m.put("state", writer.state(id));
+        Map<String, String> files = new HashMap<>();
+        for (var e : WRITER_FILES.entrySet()) files.put(e.getKey(), WriterPipelineService.read(writer.dir(id).resolve(e.getValue())));
+        m.put("files", files);
+        m.put("runtime", writer.runtimeRows(id, "episodes"));
+        m.put("formatIssues", writer.formatReport(id));
+        Job j = jobs.latestFor(id, "writer");
+        m.put("job", j == null ? null : j.summary());
+        return m;
+    }
+
+    @PostMapping("/projects/{id}/writer/run")
+    public Map<String, Object> writerRun(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        if (p.writerIdea == null || p.writerIdea.isBlank()) throw new IllegalArgumentException("Dán IDEA trước");
+        if (!writer.found()) throw new IllegalArgumentException("Không thấy bộ Writer Pipeline. Kiểm tra thư mục trong Cài đặt.");
+        return jobs.start(id, "writer", job -> writer.run(job, p)).summary();
+    }
+
+    @PostMapping("/projects/{id}/writer/fix")
+    public Map<String, Object> writerFix(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        return jobs.start(id, "writer", job -> writer.fix(job, p)).summary();
+    }
+
+    @PostMapping("/projects/{id}/writer/reset")
+    public Map<String, Object> writerReset(@PathVariable String id) throws Exception {
+        store.get(id);
+        if (jobs.busy(id)) throw new IllegalArgumentException("Dự án đang có tác vụ chạy. Bấm Dừng trước.");
+        writer.reset(id);
+        return writerInfo(id);
+    }
+
+    /** Ghi một can thiệp của chủ dự án vào mục Can thiệp (RUN_PROMPT 8.4). */
+    @PostMapping("/projects/{id}/writer/intervention")
+    public Map<String, Object> writerIntervention(@PathVariable String id, @RequestBody Map<String, String> b) throws Exception {
+        store.get(id);
+        writer.addIntervention(id, b.get("kind"), b.get("text"));
+        return writerInfo(id);
+    }
+
+    /** Chủ dự án duyệt sau khi đọc quyết định QC. Chế độ FULL: chạy luôn cầu nối Writer → Omni. */
+    @PostMapping("/projects/{id}/writer/approve")
+    public Map<String, Object> writerApprove(@PathVariable String id, @RequestBody Map<String, String> b) throws Exception {
+        Project p = store.get(id);
+        if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy. Chờ xong hoặc bấm Dừng.");
+        writer.approve(p, b.get("note"));
+        Project fresh = store.get(id);
+        if (!"WRITER".equals(fresh.mode)) jobs.start(id, "bridge", job -> bridge.run(job, fresh));
+        return writerInfo(id);
+    }
+
+    @PostMapping("/projects/{id}/bridge")
+    public Map<String, Object> runBridge(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        return jobs.start(id, "bridge", job -> bridge.run(job, p)).summary();
+    }
+
+    // ------------------------------------------------------------------ đầu vào Omni (kịch bản có sẵn)
+
+    /** Kiểm input/ bằng bộ đọc của Omni (parse-source --dry), không tốn token. */
+    @PostMapping("/projects/{id}/input/check")
+    public Map<String, Object> checkInput(@PathVariable String id) throws Exception {
+        store.get(id);
+        Path in = store.inputDir(id);
+        if (!Files.exists(in.resolve(ProjectStore.SCRIPT)) || !Files.exists(in.resolve(ProjectStore.CHARACTERS)))
+            throw new IllegalArgumentException("Chưa có kịch bản hoặc nhân vật trong input/.");
+        String out = bridge.dryRun(null, in);
+        return Map.of("ok", !out.contains("input errors"), "output", AgentTools.tail(out, 8000));
+    }
+
+    /** Kịch bản có sẵn viết theo định dạng Writer (**TÊN** (ghi chú) "lời") → đổi thoại sang dạng Omni đọc được (bằng code). */
+    @PostMapping("/projects/{id}/input/convert-dialogue")
+    public Map<String, Object> convertDialogue(@PathVariable String id) throws Exception {
+        store.get(id);
+        if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
+        BridgeService.Converted c = BridgeService.convertScript(store.readText(id, ProjectStore.SCRIPT));
+        store.writeText(id, ProjectStore.SCRIPT, c.text());
+        return Map.of("converted", c.dialogue(), "speakers", c.cues(), "script", c.text());
+    }
+
+    // ------------------------------------------------------------------ Omni Nhánh B
+
+    @GetMapping("/projects/{id}/forecast")
+    public Map<String, Object> getForecast(@PathVariable String id) throws Exception {
+        return forecast.forecast(store.get(id));
+    }
+
+    /** Chạy / tiếp tục Omni. Lần đầu (chưa có phim) phải xác nhận dự báo khối lượng (acceptForecast=true). */
+    @PostMapping("/projects/{id}/omni")
+    public Map<String, Object> runOmni(@PathVariable String id, @RequestBody(required = false) Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        boolean fresh = b != null && Boolean.TRUE.equals(b.get("fresh"));
+        boolean accept = b != null && Boolean.TRUE.equals(b.get("acceptForecast"));
+        if ("WRITER".equals(p.mode)) throw new IllegalArgumentException("Dự án chế độ “Chỉ viết kịch bản” — đổi chế độ nếu muốn làm prompt.");
+        if ((p.film.isBlank() || fresh) && !accept)
+            throw new IllegalArgumentException("Xem và xác nhận dự báo khối lượng/chi phí trước khi chạy Omni lần đầu.");
+        if (accept) {
+            Map<String, Object> f = forecast.forecast(p);
+            p.forecastAcceptedSegments = ((Number) f.get("segmentsHigh")).intValue();
+            store.save(p);
+        }
+        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh)).summary();
+    }
+
+    /** Trạng thái phim trong engine: STAGE, REPORT.md, HANDOFF.md, số plan / số segment. */
+    @GetMapping("/projects/{id}/omni")
+    public Map<String, Object> omniInfo(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        Map<String, Object> m = new HashMap<>();
+        m.put("film", p.film);
+        m.put("stage", p.omniStage);
+        Path ws = pipeline.workspace(p);
+        m.put("workspace", ws == null ? "" : ws.toString());
+        if (ws != null && Files.isDirectory(ws)) {
+            m.put("report", readCapped(ws.resolve("REPORT.md")));
+            m.put("handoff", readCapped(ws.resolve("HANDOFF.md")));
+            Path fp = ws.resolve("planning").resolve("full-plan");
+            long plans = 0;
+            if (Files.isDirectory(fp)) try (var s = Files.list(fp)) { plans = s.filter(f -> f.getFileName().toString().endsWith(".mjs")).count(); }
+            m.put("plans", plans);
+        }
+        m.put("segments", forecast.actualSegments(p));
+        Job j = jobs.latestFor(id, "omni");
+        m.put("job", j == null ? null : j.summary());
+        return m;
+    }
+
+    private static String readCapped(Path f) throws Exception {
+        if (!Files.isRegularFile(f)) return "";
+        String t = Files.readString(f, StandardCharsets.UTF_8);
+        return t.length() > 60_000 ? t.substring(0, 60_000) + "\n\n…(cắt bớt — mở file để xem đủ)" : t;
+    }
+
+    // ------------------------------------------------------------------ bảng render + chi phí
+
+    @GetMapping("/projects/{id}/renders")
+    public Map<String, Object> getRenders(@PathVariable String id) throws Exception {
+        store.get(id);
+        Map<String, Object> m = new HashMap<>();
+        m.put("ledger", renders.get(id));
+        m.put("stats", renders.stats(id, settings.get().renderCreditUsd));
+        return m;
+    }
+
+    @PostMapping("/projects/{id}/renders/init")
+    public Map<String, Object> initRenders(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        if (p.deliveredTo == null || p.deliveredTo.isBlank()) throw new IllegalStateException("Chưa giao 6 file.");
+        renders.init(p, Path.of(p.deliveredTo).resolve("all-video-prompts.xlsx"));
+        return getRenders(id);
+    }
+
+    @PostMapping("/projects/{id}/renders/{n}")
+    public Map<String, Object> renderAttempt(@PathVariable String id, @PathVariable int n, @RequestBody Map<String, Object> b) throws Exception {
+        store.get(id);
+        renders.attempt(id, n, str(b, "result"), str(b, "error"), b.get("credits") instanceof Number c ? c.doubleValue() : 0, str(b, "note"));
+        return getRenders(id);
+    }
+
+    @PostMapping("/projects/{id}/renders-bulk")
+    public Map<String, Object> renderBulk(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        store.get(id);
+        Map<String, Object> r = new HashMap<>(renders.bulk(id, str(b, "text")));
+        r.putAll(getRenders(id));
+        return r;
+    }
+
+    /** Sổ chi phí + kinh tế đơn vị: $ token theo bước/model/đơn vị, $ render (credit), $/phút phim. */
+    @GetMapping("/projects/{id}/costs")
+    public Map<String, Object> costs(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        Settings s = settings.get();
+        Map<String, Object> m = new LinkedHashMap<>(ledger.summary(id));
+        Map<String, Object> rs = renders.stats(id, s.renderCreditUsd);
+        double tokenUsd = ((Number) m.get("usd")).doubleValue();
+        double renderUsd = Boolean.TRUE.equals(rs.get("ready")) ? ((Number) rs.get("renderUsd")).doubleValue() : 0;
+        Integer segs = forecast.actualSegments(p);
+        double minutes = Boolean.TRUE.equals(rs.get("ready")) ? ((Number) rs.get("totalMinutes")).doubleValue() : segs == null ? 0 : segs * 15 / 60.0;
+        m.put("renderUsd", renderUsd);
+        m.put("renderCredits", Boolean.TRUE.equals(rs.get("ready")) ? rs.get("credits") : 0);
+        m.put("videoMinutes", minutes);
+        m.put("tokenUsdPerMinute", minutes > 0 ? tokenUsd / minutes : null);
+        m.put("totalUsdPerMinute", minutes > 0 ? (tokenUsd + renderUsd) / minutes : null);
+        m.put("notional", !"api".equals(s.engine));
+        m.put("renderCreditUsd", s.renderCreditUsd);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ tác vụ
+
+    @GetMapping("/ping")
+    public Map<String, Object> ping() {
+        ScriptStudioApplication.lastPing = System.currentTimeMillis();
+        return Map.of("ok", true, "build", BUILD);
+    }
+
+    @GetMapping("/jobs/{id}")
+    public Map<String, Object> job(@PathVariable String id, @RequestParam(defaultValue = "0") int since) {
+        ScriptStudioApplication.lastPing = System.currentTimeMillis();
+        Job j = jobs.get(id);
+        if (j == null) throw new IllegalArgumentException("Không có tác vụ " + id + " (app đã khởi động lại? log còn trong data/projects/<dự án>/logs/)");
+        Map<String, Object> m = new HashMap<>(j.summary());
+        m.put("events", j.since(since));
+        m.put("size", j.size());
+        m.put("questions", j.questions());
+        return m;
+    }
+
+    @PostMapping("/jobs/{id}/answer")
+    public Map<String, Object> answer(@PathVariable String id, @RequestBody Map<String, String> b) {
+        Job j = jobs.get(id);
+        if (j == null) throw new IllegalArgumentException("Không có tác vụ " + id);
+        j.answer(b.get("questionId"), b.getOrDefault("text", ""));
+        return j.summary();
+    }
+
+    @PostMapping("/jobs/{id}/cancel")
+    public Map<String, Object> cancel(@PathVariable String id) {
+        Job j = jobs.get(id);
+        if (j == null) throw new IllegalArgumentException("Không có tác vụ " + id);
+        j.cancel();
+        return j.summary();
+    }
+
+    // ------------------------------------------------------------------ file kết quả
+
+    @GetMapping("/projects/{id}/files/{name}")
+    public ResponseEntity<FileSystemResource> download(@PathVariable String id, @PathVariable String name) throws Exception {
+        Project p = store.get(id);
+        if (!PipelineService.SIX.contains(name) || p.deliveredTo == null || p.deliveredTo.isBlank())
+            return ResponseEntity.notFound().build();
+        Path f = Path.of(p.deliveredTo).resolve(name);
+        if (!Files.exists(f)) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
+                .body(new FileSystemResource(f));
+    }
+
+    @PostMapping("/projects/{id}/open-folder")
+    public Map<String, Object> openFolder(@PathVariable String id, @RequestBody(required = false) Map<String, String> b) throws Exception {
+        Project p = store.get(id);
+        String which = b == null ? "output" : b.getOrDefault("which", "output");
+        Path dir = switch (which) {
+            case "input" -> store.inputDir(id);
+            case "writer" -> writer.dir(id);
+            case "logs" -> store.dir(id).resolve("logs");
+            case "workspace" -> pipeline.workspace(p);
+            default -> p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo);
+        };
+        if (dir == null || !Files.exists(dir)) throw new IllegalArgumentException("Chưa có thư mục này");
+        new ProcessBuilder("explorer.exe", dir.toString()).start();
+        return Map.of("ok", true);
+    }
+
+    /** mã bản giao diện: băm index.html đóng trong jar (tên file assets đổi theo mỗi lần build) */
+    private static final String BUILD = buildId();
+
+    private static String buildId() {
+        try (var in = ApiController.class.getResourceAsStream("/static/index.html")) {
+            if (in == null) return "dev";
+            return Integer.toHexString(java.util.Arrays.hashCode(in.readAllBytes()));
+        } catch (Exception e) {
+            return "dev";
+        }
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
+    public ResponseEntity<Map<String, String>> bad(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", String.valueOf(e.getMessage())));
+    }
+}

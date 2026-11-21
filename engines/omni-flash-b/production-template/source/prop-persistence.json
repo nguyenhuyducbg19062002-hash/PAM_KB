@@ -1,0 +1,5 @@
+{
+  "propPersistence": 1,
+  "props": [],
+  "reason": "2026-11-06: a prop that stays in place for a scene (the gown on the floor) was named in 4 of 109 cuts and vanished from the renders, because each segment is generated alone and only the cuts that list a prop attach its reference. List here every prop that stays where it lies for a whole scene (or a beat range): { \"id\": \"PROP-X\", \"scenes\": [\"EP01-S1\"], \"fromBeat\": 1, \"toBeat\": 62 } (fromBeat / toBeat optional; end the range when someone picks it up). Then every segment of that scene lists it in props in at least one cut, and every wide / medium cut or cut that frames the rug, floor or ground lists it and names it in the composition (or says it is out of the frame). Empty list = nothing is checked. Decided at the STAGING step."
+}

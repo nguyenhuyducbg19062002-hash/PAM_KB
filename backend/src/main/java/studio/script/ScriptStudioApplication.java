@@ -1,0 +1,82 @@
+package studio.script;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+@SpringBootApplication
+public class ScriptStudioApplication {
+    static final int PORT = 8096;
+    static final String URL = "http://localhost:" + PORT + "/";
+    /** lần cuối một cửa sổ app báo còn mở (giao diện gọi /api/ping mỗi 5 giây) */
+    static volatile long lastPing = System.currentTimeMillis();
+    /** không nhận tín hiệu từ cửa sổ quá lâu chừng này (và không có tác vụ chạy) thì coi như cửa sổ đã đóng */
+    static final long IDLE_MS = 180_000;
+
+    /**
+     * --desktop (file .exe dùng): chạy server ngầm rồi mở một cửa sổ app riêng (Edge/Chrome chế độ --app, không thanh địa chỉ).
+     * Đóng cửa sổ là tắt app. Mở .exe lần nữa khi app đang chạy: chỉ mở thêm cửa sổ.
+     */
+    public static void main(String[] args) throws Exception {
+        // log luôn nằm trong data/logs của thư mục app (bản đóng gói không gắn cứng đường dẫn máy build)
+        if (System.getProperty("logging.file.name") == null)
+            System.setProperty("logging.file.name", Paths2.data().resolve("logs").resolve("app.log").toString());
+        boolean desktop = Arrays.asList(args).contains("--desktop");
+        if (desktop && portInUse()) {
+            openWindow();
+            return;
+        }
+        ConfigurableApplicationContext ctx = SpringApplication.run(ScriptStudioApplication.class,
+                Arrays.stream(args).filter(a -> !a.equals("--desktop")).toArray(String[]::new));
+        if (!desktop) return;
+        Process win = openWindow();
+        if (win == null) return; // mở bằng trình duyệt mặc định: server chạy tới khi tắt tiến trình
+        lastPing = System.currentTimeMillis() + 30_000; // cho cửa sổ thời gian tải trang
+        win.waitFor();
+        // Edge có thể giao cho cửa sổ app đang mở sẵn rồi thoát ngay; còn cửa sổ nào ping thì server vẫn chạy.
+        // Cửa sổ bị che/thu nhỏ thì trình duyệt làm chậm bộ hẹn giờ (có khi ~1 lần/phút) → chờ 3 phút mới coi là đã đóng,
+        // và KHÔNG BAO GIỜ tắt khi còn tác vụ đang chạy / chờ trả lời (tắt là mất job đang viết kịch bản / chạy pipeline).
+        JobRegistry jobs = ctx.getBean(JobRegistry.class);
+        while (System.currentTimeMillis() - lastPing < IDLE_MS || jobs.anyRunning()) Thread.sleep(3000);
+        ctx.close();
+        System.exit(0);
+    }
+
+    private static boolean portInUse() {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress("127.0.0.1", PORT), 500);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Trả về tiến trình cửa sổ (để chờ nó đóng), hoặc null nếu phải dùng trình duyệt mặc định. */
+    private static Process openWindow() throws Exception {
+        String local = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
+        Path profile = Path.of(local, "ScriptStudio2", "window");
+        Files.createDirectories(profile);
+        List<Path> browsers = new ArrayList<>();
+        for (String pf : new String[]{System.getenv("ProgramFiles(x86)"), System.getenv("ProgramFiles"), local}) {
+            if (pf == null) continue;
+            browsers.add(Path.of(pf, "Microsoft", "Edge", "Application", "msedge.exe"));
+            browsers.add(Path.of(pf, "Google", "Chrome", "Application", "chrome.exe"));
+        }
+        for (Path b : browsers) {
+            if (!Files.isRegularFile(b)) continue;
+            return new ProcessBuilder(b.toString(), "--app=" + URL, "--user-data-dir=" + profile,
+                    "--window-size=1440,920", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate")
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        }
+        new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", URL).start();
+        return null;
+    }
+}

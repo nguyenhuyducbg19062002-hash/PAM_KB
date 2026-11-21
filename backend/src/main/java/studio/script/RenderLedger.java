@@ -1,0 +1,292 @@
+package studio.script;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.stereotype.Component;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Sổ render: khâu render trên Google Flow làm ngoài app, nhưng kết quả từng segment được ghi lại ở đây
+ * (data/projects/&lt;id&gt;/render-ledger.json) để đo tỷ lệ render lại, lỗi hay gặp (vd. PROMINENT_PEOPLE), ảnh reference nào
+ * hay bị từ chối, và chi phí render trên mỗi phút phim. Danh sách segment lấy từ all-video-prompts.xlsx của bộ 6 file.
+ */
+@Component
+public class RenderLedger {
+    public static class Attempt {
+        public long ts;
+        /** ok | retry | refused */
+        public String result = "";
+        public String error = "";
+        public double credits;
+        public String note = "";
+    }
+
+    public static class Segment {
+        public int n;
+        public List<String> refs = new ArrayList<>();
+        public int seconds;
+        public String summary = "";
+        public String promptHash = "";
+        /** true khi lần giao mới có prompt khác bản đã render — clip cũ không còn đúng */
+        public boolean promptChanged;
+        /** todo | ok | retry | blocked */
+        public String status = "todo";
+        public List<Attempt> attempts = new ArrayList<>();
+    }
+
+    public static class Ledger {
+        public String film = "";
+        public long initializedAt;
+        public String source = "";
+        public List<Segment> segments = new ArrayList<>();
+    }
+
+    private static final ObjectMapper M = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private final ProjectStore store;
+
+    public RenderLedger(ProjectStore store) {
+        this.store = store;
+    }
+
+    private Path file(String projectId) { return store.dir(projectId).resolve("render-ledger.json"); }
+
+    public synchronized Ledger get(String projectId) throws Exception {
+        Path f = file(projectId);
+        return Files.exists(f) ? M.readValue(f.toFile(), Ledger.class) : null;
+    }
+
+    private void save(String projectId, Ledger l) throws Exception {
+        M.writeValue(file(projectId).toFile(), l);
+    }
+
+    /** Lập (hoặc cập nhật) danh sách segment từ all-video-prompts.xlsx. Giữ kết quả đã ghi của segment có prompt không đổi. */
+    public synchronized int init(Project p, Path xlsx) throws Exception {
+        if (!Files.isRegularFile(xlsx)) throw new IllegalStateException("Không thấy " + xlsx);
+        List<Segment> fresh = new ArrayList<>();
+        DataFormatter fmt = new DataFormatter(Locale.ROOT);
+        try (InputStream in = Files.newInputStream(xlsx); Workbook wb = new XSSFWorkbook(in)) {
+            Sheet sh = wb.getSheetAt(0);
+            Row head = sh.getRow(0);
+            int cN = -1, cPrompt = -1, cRefs = -1, cSec = -1, cSum = -1;
+            for (Cell c : head) {
+                String h = fmt.formatCellValue(c).toLowerCase(Locale.ROOT);
+                if (h.startsWith("stt")) cN = c.getColumnIndex();
+                else if (h.contains("prompt")) cPrompt = c.getColumnIndex();
+                else if (h.contains("reference")) cRefs = c.getColumnIndex();
+                else if (h.contains("thời lượng") || h.contains("giây")) cSec = c.getColumnIndex();
+                else if (h.contains("tóm tắt")) cSum = c.getColumnIndex();
+            }
+            if (cN < 0 || cPrompt < 0) throw new IllegalStateException("all-video-prompts.xlsx không có cột STT / prompt.");
+            for (int i = 1; i <= sh.getLastRowNum(); i++) {
+                Row r = sh.getRow(i);
+                if (r == null) continue;
+                String n = cell(fmt, r, cN);
+                if (!n.matches("\\d+")) continue;
+                Segment s = new Segment();
+                s.n = Integer.parseInt(n);
+                s.promptHash = sha(cell(fmt, r, cPrompt));
+                for (String id : cell(fmt, r, cRefs).split("[;,]")) if (!id.isBlank()) s.refs.add(id.strip());
+                String sec = cell(fmt, r, cSec);
+                s.seconds = sec.matches("\\d+") ? Integer.parseInt(sec) : 15;
+                String sum = cell(fmt, r, cSum);
+                s.summary = sum.length() > 220 ? sum.substring(0, 220) + "…" : sum;
+                fresh.add(s);
+            }
+        }
+        Ledger old = get(p.id);
+        Map<Integer, Segment> prev = new LinkedHashMap<>();
+        if (old != null) for (Segment s : old.segments) prev.put(s.n, s);
+        for (Segment s : fresh) {
+            Segment o = prev.get(s.n);
+            if (o == null) continue;
+            s.attempts = o.attempts;
+            s.status = o.status;
+            if (!o.promptHash.isBlank() && !o.promptHash.equals(s.promptHash) && !o.attempts.isEmpty()) {
+                s.promptChanged = true;
+                if (s.status.equals("ok")) s.status = "retry";
+            }
+        }
+        Ledger l = new Ledger();
+        l.film = p.film;
+        l.initializedAt = System.currentTimeMillis();
+        l.source = xlsx.toString();
+        l.segments = fresh;
+        save(p.id, l);
+        return fresh.size();
+    }
+
+    /** Ghi một lần render của segment n. */
+    public synchronized Ledger attempt(String projectId, int n, String result, String error, double credits, String note) throws Exception {
+        Ledger l = require(projectId);
+        Segment s = l.segments.stream().filter(x -> x.n == n).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không có segment " + n));
+        add(s, result, error, credits, note);
+        save(projectId, l);
+        return l;
+    }
+
+    private static final Pattern BULK = Pattern.compile("^\\s*(\\d+)(?:\\s*[-–]\\s*(\\d+))?\\s+(\\S+)\\s*(.*)$");
+    private static final Pattern CREDITS = Pattern.compile("(?:^|\\s)(\\d+(?:[.,]\\d+)?)\\s*(?:cr|credit|credits)?\\s*$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Dán nhiều dòng, mỗi dòng: "&lt;số&gt; [-&lt;số&gt;] &lt;kết quả&gt; [lỗi/ghi chú] [số credit]". Kết quả: ok · retry/lai/lại · refused/chan/chặn/loi/lỗi.
+     * Ví dụ: "12 ok", "13-20 ok 20", "21 refused PROMINENT_PEOPLE", "22 retry mặt lệch 20". Trả về số dòng đã ghi và các dòng không hiểu.
+     */
+    public synchronized Map<String, Object> bulk(String projectId, String text) throws Exception {
+        Ledger l = require(projectId);
+        Map<Integer, Segment> byN = new TreeMap<>();
+        for (Segment s : l.segments) byN.put(s.n, s);
+        int ok = 0;
+        List<String> bad = new ArrayList<>();
+        for (String line : (text == null ? "" : text).split("\\r?\\n")) {
+            if (line.isBlank()) continue;
+            Matcher m = BULK.matcher(line);
+            String res = m.matches() ? normResult(m.group(3)) : null;
+            if (res == null) { bad.add(line.strip()); continue; }
+            int a = Integer.parseInt(m.group(1)), b = m.group(2) == null ? a : Integer.parseInt(m.group(2));
+            String rest = m.group(4).strip();
+            double credits = 0;
+            Matcher c = CREDITS.matcher(rest);
+            if (c.find()) {
+                credits = Double.parseDouble(c.group(1).replace(',', '.'));
+                rest = rest.substring(0, c.start()).strip();
+            }
+            boolean any = false;
+            for (int n = Math.min(a, b); n <= Math.max(a, b); n++) {
+                Segment s = byN.get(n);
+                if (s == null) continue;
+                add(s, res, res.equals("ok") ? "" : errorCode(rest), credits, rest);
+                any = true;
+                ok++;
+            }
+            if (!any) bad.add(line.strip());
+        }
+        save(projectId, l);
+        return Map.of("recorded", ok, "unparsed", bad);
+    }
+
+    private static void add(Segment s, String result, String error, double credits, String note) {
+        String r = normResult(result);
+        if (r == null) throw new IllegalArgumentException("Kết quả phải là ok / retry / refused.");
+        Attempt a = new Attempt();
+        a.ts = System.currentTimeMillis();
+        a.result = r;
+        a.error = error == null ? "" : error.strip();
+        a.credits = Math.max(0, credits);
+        a.note = note == null ? "" : note.strip();
+        s.attempts.add(a);
+        s.status = r.equals("ok") ? "ok" : r.equals("refused") ? "blocked" : "retry";
+        if (r.equals("ok")) s.promptChanged = false;
+    }
+
+    static String normResult(String w) {
+        String t = w == null ? "" : w.toLowerCase(Locale.ROOT).strip();
+        return switch (t) {
+            case "ok", "đạt", "dat", "xong", "done" -> "ok";
+            case "retry", "lai", "lại", "renderlai", "fail", "hong", "hỏng" -> "retry";
+            case "refused", "chan", "chặn", "loi", "lỗi", "blocked", "refuse" -> "refused";
+            default -> null;
+        };
+    }
+
+    /** Mã lỗi gọn từ ghi chú: chữ IN HOA_GẠCH_DƯỚI đầu tiên (vd. PROMINENT_PEOPLE_FILTER_FAILED), không thì 3 từ đầu. */
+    static String errorCode(String note) {
+        if (note == null || note.isBlank()) return "";
+        Matcher m = Pattern.compile("\\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\\b|\\b[A-Z]{4,}\\b").matcher(note);
+        if (m.find()) return m.group();
+        String[] w = note.strip().split("\\s+");
+        return String.join(" ", java.util.Arrays.copyOf(w, Math.min(3, w.length))).toLowerCase(Locale.ROOT);
+    }
+
+    /** Thống kê: trạng thái, số lần render, tỷ lệ render lại, lỗi theo mã, ảnh reference hay gặp lỗi, credit, giây đã xong. */
+    public synchronized Map<String, Object> stats(String projectId, double creditUsd) throws Exception {
+        Ledger l = get(projectId);
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (l == null) { m.put("ready", false); return m; }
+        int total = l.segments.size(), okSeg = 0, attempts = 0, okSeconds = 0, totalSeconds = 0, changed = 0;
+        double credits = 0;
+        Map<String, Integer> status = new TreeMap<>(), errors = new TreeMap<>();
+        Map<String, int[]> refs = new TreeMap<>();
+        for (Segment s : l.segments) {
+            status.merge(s.status, 1, Integer::sum);
+            totalSeconds += s.seconds;
+            if (s.status.equals("ok")) { okSeg++; okSeconds += s.seconds; }
+            if (s.promptChanged) changed++;
+            for (Attempt a : s.attempts) {
+                attempts++;
+                credits += a.credits;
+                if (!a.result.equals("ok")) {
+                    if (!a.error.isBlank()) errors.merge(a.error, 1, Integer::sum);
+                    for (String r : s.refs) refs.computeIfAbsent(r, k -> new int[2])[1]++;
+                }
+                for (String r : s.refs) refs.computeIfAbsent(r, k -> new int[2])[0]++;
+            }
+        }
+        List<Map<String, Object>> refRows = new ArrayList<>();
+        for (var e : refs.entrySet()) {
+            if (e.getValue()[1] == 0) continue;
+            refRows.add(Map.of("ref", e.getKey(), "attempts", e.getValue()[0], "failed", e.getValue()[1],
+                    "failRate", e.getValue()[0] == 0 ? 0 : (double) e.getValue()[1] / e.getValue()[0]));
+        }
+        refRows.sort((a, b) -> Integer.compare((int) b.get("failed"), (int) a.get("failed")));
+        m.put("ready", true);
+        m.put("film", l.film);
+        m.put("segments", total);
+        m.put("status", status);
+        m.put("okSegments", okSeg);
+        m.put("attempts", attempts);
+        // tỷ lệ render lại = số lần render thừa / số segment đã xong
+        m.put("retryRate", okSeg == 0 ? null : (double) (attempts - okSeg) / okSeg);
+        m.put("errors", errors);
+        m.put("refs", refRows.size() > 30 ? refRows.subList(0, 30) : refRows);
+        m.put("credits", credits);
+        m.put("creditUsd", creditUsd);
+        m.put("renderUsd", credits * creditUsd);
+        m.put("okMinutes", okSeconds / 60.0);
+        m.put("totalMinutes", totalSeconds / 60.0);
+        m.put("promptChanged", changed);
+        return m;
+    }
+
+    private Ledger require(String projectId) throws Exception {
+        Ledger l = get(projectId);
+        if (l == null) throw new IllegalStateException("Chưa có bảng render — cần chạy Omni xong (giao 6 file) trước.");
+        return l;
+    }
+
+    private static String cell(DataFormatter fmt, Row r, int c) {
+        if (c < 0) return "";
+        Cell x = r.getCell(c);
+        return x == null ? "" : fmt.formatCellValue(x).strip();
+    }
+
+    private static String sha(String s) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))).substring(0, 16);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

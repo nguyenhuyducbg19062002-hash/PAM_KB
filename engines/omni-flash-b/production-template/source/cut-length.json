@@ -1,0 +1,5 @@
+{
+  "cutLength": 1,
+  "maxCutSeconds": 9,
+  "reason": "2026-11-06: no cut was longer than 5s, so a 6s beat or a 7s speech became a run of continues cuts the author did not ask for and the cut count of a segment was set by that ceiling. The ceiling of one cut is now the content ceiling of a segment (9s, never above it). A long beat is one cut unless the author divides it (cut-split.json, any number of parts of 1.2s or more). Unchanged: the 2s minimum of a locked cut, 9s of content and 10s generated per segment, 7 reference images, 3 people per cut without a note. The ceiling of one cut stays 9s on a film pinned with source/segment-length.json too: a longer segment holds more cuts, not longer ones. Changes the cut skeleton, so decide it before the film's plan is written; remove this file to cut as before (5s)."
+}

@@ -1,0 +1,4 @@
+{
+  "musicCues": 1,
+  "reason": "Owner decision 2026-11-05: the music of the film is added in the edit, so the edit needs the music events of the script. export-xlsx writes a second sheet, Cue nhạc, into voice-overlay.xlsx: every script music cue (the lines starting with the music symbol, which the reader used to drop) and every action sentence with a music event, a dance or a performance, with its segment, beat, estimated time from the cut skeleton (to be checked against the real clip), the tempo the script gives and whether the script asks for beat-by-beat sync. The first sheet (voice-overlay, its columns and rows) does not change. Remove this file (or set 0) to export the one-sheet workbook as before."
+}

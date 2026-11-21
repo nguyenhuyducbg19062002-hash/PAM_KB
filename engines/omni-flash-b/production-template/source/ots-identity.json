@@ -1,0 +1,4 @@
+{
+  "otsIdentity": 1,
+  "reason": "2026-11-06: an over-the-shoulder cut written as \"X's shoulder dark in the foreground\" got a stranger in the foreground in the render (The Ruined Engagement Gown), and the frame-cast gate never asked whose shoulder it was because it only fired on the literal words \"over-the-shoulder\" / \"back of the head\". With this pin a cut whose picture puts a shoulder or the back of a head in the foreground must say, in cameraPosition, \"over-the-shoulder shot over @CHAR-X's shoulder\" for a character listed in the cut with partial: true, and the compiler prints a \"Foreground figure\" line saying the foreground person is that character. Remove this file to build a film as before, byte for byte."
+}

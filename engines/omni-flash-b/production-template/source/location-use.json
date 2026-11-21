@@ -1,0 +1,4 @@
+{
+  "locationUse": 1,
+  "reason": "2026-11-05 (docs/audit-2026-11-05/TRIEN-KHAI-V4.md): location references were drawn as empty, even, showroom spaces. With this pin a location spec has three layers (core = structure and landmarks, decor = stable dressing, use = who uses it, for what, what was going on, visible traces), the LOC prompt shows the place in use with no people, and check-specs refuses \"shown empty\" and temporary events in the spec. Remove this file to build LOC prompts as before."
+}

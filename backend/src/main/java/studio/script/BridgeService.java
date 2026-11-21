@@ -1,0 +1,179 @@
+package studio.script;
+
+import com.anthropic.models.messages.MessageParam;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Cầu nối Writer Pipeline → Omni-Flash-Pipeline (GĐ3), chạy sau khi chủ dự án Duyệt kịch bản:
+ * 1. Kịch bản: đổi dòng thoại Writer `**NAME** (note) "line"` thành dạng parse-source đọc được `**NAME (note):** line`
+ *    (bằng code, không đổi một chữ thoại nào). Không đổi thì Omni coi thoại là hành động mà không báo lỗi.
+ * 2. characters.md: Claude viết lại theo định dạng Omni (`## NAME — AGE` + Id/Aliases/Visual/Voice), chỉ từ những gì
+ *    IDEA/kịch bản/hồ sơ đã có; ngoại hình chưa có thì ghi đề xuất có đánh dấu để duyệt. Có nạp quy chuẩn nội dung.
+ * 3. Kiểm bằng chính bộ đọc của Omni (`parse-source.mjs --dry`): số câu thoại đọc được phải bằng số câu đã chuyển.
+ * Bản gốc của Writer vẫn ở writer/draft-N/; bản đã chuyển ghi vào input/ (kèm characters.writer.md và bridge-report.md).
+ */
+@Service
+public class BridgeService {
+    /** dòng thoại Writer: **TÊN** (ghi chú) "lời" — có thể nhiều đoạn "…" (beat) "…" trên một dòng */
+    private static final Pattern W_LINE = Pattern.compile("^(\\s*)\\*\\*([A-Z][^*]*?)\\*\\*\\s*(?:\\(([^)]*)\\))?\\s*\"(.*)\"\\s*$");
+    private static final Pattern DRY_JSON = Pattern.compile("^\\{.*\"lines\"\\s*:\\s*(\\d+).*\\}$", Pattern.MULTILINE);
+
+    private final SettingsStore settings;
+    private final ProjectStore store;
+    private final ClaudeService claude;
+    private final RulesStore rules;
+    private final WriterPipelineService writer;
+
+    public BridgeService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, WriterPipelineService writer) {
+        this.settings = settings;
+        this.store = store;
+        this.claude = claude;
+        this.rules = rules;
+        this.writer = writer;
+    }
+
+    public record Converted(String text, int dialogue, Set<String> cues) {}
+
+    /** Đổi thoại sang dạng Omni. Nháy kép cong được đổi về nháy thẳng trước. Chữ thoại giữ nguyên. */
+    public static Converted convertScript(String src) {
+        StringBuilder out = new StringBuilder();
+        int n = 0;
+        Set<String> cues = new LinkedHashSet<>();
+        for (String line : src.replace("\r\n", "\n").split("\n", -1)) {
+            String l = line.replace('“', '"').replace('”', '"');
+            Matcher m = W_LINE.matcher(l);
+            String name = m.matches() ? m.group(2).strip() : "";
+            if (m.matches() && !name.startsWith("INT") && !name.startsWith("EXT") && !name.startsWith("I/E") && !name.startsWith("Characters")) {
+                String note = m.group(3) == null ? "" : m.group(3).strip();
+                // "A." (beat) "B." → A. (beat) B.
+                String text = m.group(4).replaceAll("\"\\s*(\\([^)]*\\))\\s*\"", " $1 ").replaceAll("\"\\s+\"", " ").strip();
+                out.append(m.group(1)).append("**").append(name).append(note.isEmpty() ? "" : " (" + note + ")").append(":** ").append(text);
+                n++;
+                cues.add(name.replaceAll("\\s*\\(.*$", "").strip());
+            } else {
+                out.append(line);
+            }
+            out.append('\n');
+        }
+        String t = out.toString();
+        if (t.endsWith("\n\n")) t = t.substring(0, t.length() - 1);
+        return new Converted(t, n, cues);
+    }
+
+    public void run(Job job, Project p) throws Exception {
+        WriterPipelineService.State st = writer.state(p.id);
+        if (st == null || st.approvedAt.isBlank()) throw new IllegalStateException("Chưa duyệt kịch bản Writer Pipeline — duyệt trước rồi mới chuyển sang bước làm prompt.");
+        String ruleBlock = rules.block(p.ruleIds);
+        if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
+        Path draft = writer.dir(p.id).resolve(st.approvedDraft);
+        String script = WriterPipelineService.read(draft.resolve("final script.md"));
+        String chars = WriterPipelineService.read(draft.resolve("characters.md"));
+        Path in = store.inputDir(p.id);
+        Files.createDirectories(in);
+
+        job.stage = "Cầu nối 1/3: chuyển thoại sang dạng Omni";
+        job.log("stage", "▶ " + job.stage + " (bản " + st.approvedDraft + ")");
+        Converted c = convertScript(script);
+        Files.writeString(in.resolve(ProjectStore.SCRIPT), c.text(), StandardCharsets.UTF_8);
+        Files.writeString(in.resolve("characters.writer.md"), chars, StandardCharsets.UTF_8);
+        job.log("info", "Đã chuyển " + c.dialogue() + " dòng thoại · người nói: " + String.join(", ", c.cues()));
+
+        job.stage = "Cầu nối 2/3: characters.md theo định dạng Omni";
+        job.log("stage", "▶ " + job.stage);
+        String system = """
+                You convert a micro-drama character file into the exact input format of the Omni-Flash-Pipeline (it is parsed by code).
+                Output ONLY the new characters.md, no preamble, in this format (legacy layout), one block per character:
+
+                # Characters
+
+                ## FULL NAME — AGE
+                One short line: role in the story (English).
+
+                Id: CHAR-<FIRSTNAME in capitals, letters/digits only; add a suffix if two characters share a first name>
+                Aliases: <every cue / short name the script uses for this person, comma-separated>
+                Visual: <one paragraph in English: face, hair, build, signature outfit and palette>
+                Voice: <one line in English: pitch, pace, texture, accent>
+
+                Rules:
+                - AGE is a number. Every character in a romantic or intimate scene must be 18 or older.
+                - Include EVERY person who speaks or is named on screen in the script (the speaker cues are listed). A system voice, \
+                a crowd or a TV announcer is not a character: leave it out.
+                - Use only facts from the IDEA, the Writer's character file and the script. Do not change names, ages, relationships \
+                or anything the script states. Where appearance or voice is not stated anywhere, write a concise, ordinary, fictional \
+                proposal that fits the age, role and setting and end that line with " (proposed)". Never model a person on a real or \
+                famous individual; no brand names or logos.
+                - Visual describes how the person looks, not feelings or story.
+                - OWN FACE (Google Flow refuses faces that read as a known person: PUBLIC_ERROR_PROMINENT_PEOPLE_FILTER_FAILED): \
+                every face in Visual names at least 3 ordinary, slightly imperfect traits of its own, with the side where it matters \
+                (e.g. a bump on the nose bridge, eyes set a little close, the left brow higher than the right, freckles across the nose, \
+                a small mole on the jaw, a slight gap between the front teeth, ears that stick out, under-eye shadows). Never write a \
+                face as a list of ideal features and never use beauty words (flawless, porcelain, perfect, stunning, beautiful, \
+                handsome, chiseled, high cheekbones, glossy waves). Keep what the script states; add these traits where it is silent \
+                and mark them " (proposed)".
+                """ + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
+        String user = "SPEAKER CUES IN THE SCRIPT: " + String.join(", ", c.cues())
+                + "\n\n===== IDEA =====\n" + WriterPipelineService.read(writer.dir(p.id).resolve("input.md"))
+                + "\n\n===== WRITER characters.md =====\n" + chars
+                + "\n\n===== SCRIPT (final script.md) =====\n" + c.text();
+        String omniChars = complete(job, system, user);
+        Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
+
+        job.stage = "Cầu nối 3/3: kiểm bằng bộ đọc của Omni (parse-source --dry)";
+        job.log("stage", "▶ " + job.stage);
+        StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- Bản đã duyệt: `" + st.approvedDraft + "` (" + st.approvedAt + ")\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
+        String dry = dryRun(job, in);
+        for (int fixRound = 0; fixRound < 2 && dry.contains("input errors"); fixRound++) {
+            job.log("info", "Bộ đọc của Omni báo lỗi characters.md — Claude sửa đúng các lỗi này (lần " + (fixRound + 1) + ").");
+            omniChars = complete(job, system, user + "\n\n===== YOUR PREVIOUS OUTPUT =====\n" + omniChars
+                    + "\n\n===== PARSER ERRORS (fix exactly these, keep everything else) =====\n" + AgentTools.tail(dry, 4000));
+            Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
+            dry = dryRun(job, in);
+        }
+        job.log("pipeline", AgentTools.tail(dry, 3000));
+        Matcher m = DRY_JSON.matcher(dry);
+        int read = m.find() ? Integer.parseInt(m.group(1)) : -1;
+        report.append("- Omni đọc được: ").append(read < 0 ? "(không đọc được kết quả)" : read + " dòng thoại").append("\n\n```\n").append(AgentTools.tail(dry, 3000)).append("\n```\n");
+        Files.writeString(in.resolve("bridge-report.md"), report.toString(), StandardCharsets.UTF_8);
+        if (dry.contains("input errors"))
+            throw new IllegalStateException("Bộ đọc của Omni vẫn báo lỗi ở characters.md sau 2 lần sửa. Xem log, sửa tay ở tab “Kịch bản có sẵn” rồi chạy lại.");
+        if (read == 0 && c.dialogue() > 0)
+            throw new IllegalStateException("Omni không đọc được dòng thoại nào (kịch bản có " + c.dialogue() + ") — xem input/bridge-report.md.");
+        if (read != c.dialogue())
+            job.log("error", "Lưu ý: Omni đếm " + read + " dòng thoại, bản chuyển có " + c.dialogue() + " dòng (thoại kênh V.O./điện thoại có thể được tính riêng). "
+                    + "Kiểm tra input/bridge-report.md trước khi chạy.");
+        job.stage = "Cầu nối xong";
+        job.message = "Kịch bản và nhân vật đã sẵn sàng cho bước làm prompt (Omni Nhánh B): " + read + "/" + c.dialogue() + " dòng thoại đọc đúng. "
+                + "Duyệt các dòng Visual/Voice có “(proposed)” trong characters.md trước khi chạy.";
+        job.log("stage", "✅ " + job.message);
+    }
+
+    private String complete(Job job, String system, String user) throws Exception {
+        if (job.cancelRequested) throw new ClaudeService.CancelledException();
+        ClaudeService.Reply r = claude.text(system, List.of(MessageParam.ofUser(user)), 32000, job, t -> job.log("delta", t), "bridge", "characters.md");
+        if (r.refused()) throw new IllegalStateException("Claude từ chối bước chuyển nhân vật.");
+        String t = r.text().strip();
+        if (t.startsWith("```")) t = t.replaceAll("^```[a-z]*\\n", "").replaceAll("\\n```\\s*$", "");
+        return t.strip() + "\n";
+    }
+
+    /** Kiểm input/ bằng chính bộ đọc của Omni (không ghi gì). Dùng cả cho kịch bản có sẵn (chế độ SCRIPT). */
+    public String dryRun(Job job, Path in) throws Exception {
+        Path omni = Engines.omni(settings.get());
+        Path tool = omni.resolve("production-template").resolve("tools").resolve("parse-source.mjs");
+        if (!Files.isRegularFile(tool)) throw new IllegalStateException("Không thấy " + tool + " (bộ Omni-Flash-Pipeline).");
+        List<String> cmd = new ArrayList<>(List.of(PipelineService.findNode(), tool.toString(), "--dry",
+                "--script", in.resolve(ProjectStore.SCRIPT).toString(), "--characters", in.resolve(ProjectStore.CHARACTERS).toString()));
+        AgentTools.ProcResult r = AgentTools.exec(cmd, tool.getParent(), job, 2);
+        return r.out();
+    }
+}

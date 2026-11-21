@@ -1,0 +1,4 @@
+{
+  "leakScope": 1,
+  "reason": "2026-11-07: the identity-profile-leak gate compared every prompt with the profile of every character, notes included, so ordinary words ('next room', 'years ago') failed against a person who is not even in the scene: the script's own words matched 76 times over 351 action beats of The Woman They Erased, 19 of them from people not in that scene. With this pin the gate reads only the people the segment attaches, and a word pair stands when the segment's own beats say it. Single identity words and the age stay checked."
+}

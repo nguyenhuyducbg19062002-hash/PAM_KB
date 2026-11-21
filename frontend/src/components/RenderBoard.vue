@@ -1,0 +1,140 @@
+<template>
+  <div>
+    <div class="card">
+      <div class="row">
+        <b>📦 Bộ 6 file</b>
+        <span class="muted grow">{{ project.deliveredTo || 'Chưa giao — chạy Omni tới DONE.' }}</span>
+        <el-button v-if="project.deliveredTo" size="small" @click="open">📂 Mở thư mục giao</el-button>
+      </div>
+      <div v-if="files.length" class="row" style="margin-top: 8px">
+        <a v-for="f in files" :key="f.name" class="file" :href="`/api/projects/${id}/files/${encodeURIComponent(f.name)}`">
+          ⬇ {{ f.name }} <span class="muted">({{ Math.round(f.size / 1024) }} KB)</span></a>
+      </div>
+      <div class="muted" style="margin-top: 8px">Việc còn lại ngoài app: tạo ảnh reference theo <code>reference-prompts</code>, gắn ảnh theo thẻ
+        <code>@CHAR-/@LOC-/@PROP-</code> (cột Reference IDs), render từng segment trên Flow, tạo giọng theo <code>voice-overlay.xlsx</code>.</div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <b>🎞 Bảng render</b>
+        <span class="muted">Ghi kết quả render từng segment để đo tỷ lệ render lại, lỗi hay gặp và chi phí / phút phim.</span>
+        <span class="grow"></span>
+        <el-button v-if="project.deliveredTo" size="small" @click="init">↻ Lập lại từ all-video-prompts.xlsx</el-button>
+      </div>
+      <div v-if="!st.ready" class="muted" style="padding: 20px 0">Chưa có — bảng được lập tự động khi Omni giao 6 file.</div>
+      <template v-else>
+        <div class="kpis">
+          <div><div class="big">{{ st.okSegments }}/{{ st.segments }}</div><div class="muted">segment đã đạt</div></div>
+          <div><div class="big">{{ st.okMinutes.toFixed(1) }}/{{ st.totalMinutes.toFixed(1) }}</div><div class="muted">phút đã đạt</div></div>
+          <div><div class="big">{{ st.attempts }}</div><div class="muted">lần render</div></div>
+          <div><div class="big">{{ st.retryRate == null ? '—' : Math.round(st.retryRate * 100) + '%' }}</div><div class="muted">render thừa / segment đạt</div></div>
+          <div><div class="big">{{ st.credits }}</div><div class="muted">credit{{ st.creditUsd ? ` ≈ $${st.renderUsd.toFixed(2)}` : ' (nhập giá ở Cài đặt)' }}</div></div>
+        </div>
+        <div v-if="st.promptChanged" class="warn-box">⚠ {{ st.promptChanged }} segment có prompt đã đổi sau lần render trước — clip cũ không còn khớp, cần render lại.</div>
+
+        <div class="bulk">
+          <el-input v-model="bulk" type="textarea" :rows="3" class="mono"
+            placeholder="Ghi nhanh, mỗi dòng: <số> [-<số>] <ok|lại|chặn> [lỗi / ghi chú] [credit]&#10;VD:  1-12 ok 20&#10;13 chặn PROMINENT_PEOPLE_FILTER_FAILED&#10;14 lại mặt lệch so với ref 20" />
+          <el-button type="primary" :disabled="!bulk.trim()" @click="sendBulk">Ghi</el-button>
+        </div>
+        <div v-if="unparsed.length" class="warn-box">Không hiểu các dòng: {{ unparsed.join(' · ') }}</div>
+
+        <div class="row" style="margin: 10px 0 6px">
+          <el-radio-group v-model="filter" size="small">
+            <el-radio-button value="">Tất cả</el-radio-button>
+            <el-radio-button value="todo">Chưa render ({{ st.status.todo || 0 }})</el-radio-button>
+            <el-radio-button value="retry">Cần lại ({{ st.status.retry || 0 }})</el-radio-button>
+            <el-radio-button value="blocked">Bị chặn ({{ st.status.blocked || 0 }})</el-radio-button>
+            <el-radio-button value="ok">Đạt ({{ st.status.ok || 0 }})</el-radio-button>
+          </el-radio-group>
+        </div>
+        <el-table :data="rows" size="small" height="420" border>
+          <el-table-column prop="n" label="#" width="60" />
+          <el-table-column label="Trạng thái" width="110">
+            <template #default="{ row }"><el-tag size="small" :type="TAG[row.status]">{{ LABEL[row.status] }}</el-tag>
+              <span v-if="row.promptChanged" title="prompt đã đổi"> ⚠</span></template>
+          </el-table-column>
+          <el-table-column prop="seconds" label="Giây" width="60" />
+          <el-table-column label="Reference" min-width="170"><template #default="{ row }">{{ row.refs.join(', ') }}</template></el-table-column>
+          <el-table-column prop="summary" label="Tóm tắt" min-width="260" show-overflow-tooltip />
+          <el-table-column label="Lần" width="60"><template #default="{ row }">{{ row.attempts.length }}</template></el-table-column>
+          <el-table-column label="Ghi" width="190">
+            <template #default="{ row }">
+              <el-button size="small" type="success" plain @click="mark(row, 'ok')">Đạt</el-button>
+              <el-button size="small" type="warning" plain @click="mark(row, 'retry')">Lại</el-button>
+              <el-button size="small" type="danger" plain @click="mark(row, 'refused')">Chặn</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="row" style="align-items: flex-start; margin-top: 12px">
+          <div class="grow">
+            <b>Lỗi hay gặp</b>
+            <div v-if="!Object.keys(st.errors).length" class="muted">Chưa có.</div>
+            <div v-for="(n, e) in st.errors" :key="e" class="muted">• {{ e }}: <b>{{ n }}</b></div>
+          </div>
+          <div class="grow">
+            <b>Ảnh reference hay đi kèm lỗi</b>
+            <div v-if="!st.refs.length" class="muted">Chưa có.</div>
+            <div v-for="r in st.refs.slice(0, 10)" :key="r.ref" class="muted">• {{ r.ref }}: {{ r.failed }}/{{ r.attempts }} lần hỏng</div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import api from '../api'
+
+const props = defineProps({ id: String, project: Object, files: { type: Array, default: () => [] } })
+const ledger = ref(null)
+const st = ref({ ready: false })
+const filter = ref('')
+const bulk = ref('')
+const unparsed = ref([])
+const TAG = { todo: 'info', ok: 'success', retry: 'warning', blocked: 'danger' }
+const LABEL = { todo: 'Chưa', ok: 'Đạt', retry: 'Cần lại', blocked: 'Bị chặn' }
+
+const rows = computed(() => (ledger.value?.segments || []).filter((s) => !filter.value || s.status === filter.value))
+
+function apply(r) { ledger.value = r.ledger; st.value = r.stats }
+async function load() { apply(await api.get(`/projects/${props.id}/renders`)) }
+async function init() { apply(await api.post(`/projects/${props.id}/renders/init`)); ElMessage.success('Đã lập lại bảng (giữ kết quả của segment có prompt không đổi)') }
+
+async function mark(row, result) {
+  let error = ''
+  let credits = 0
+  if (result !== 'ok') {
+    try {
+      const { value } = await ElMessageBox.prompt('Lỗi / ghi chú (vd. PROMINENT_PEOPLE_FILTER_FAILED, mặt lệch, tay sai)', `Segment ${row.n}`, { inputValue: '' })
+      error = value || ''
+    } catch { return }
+  }
+  apply(await api.post(`/projects/${props.id}/renders/${row.n}`, { result, error, note: error, credits }))
+}
+
+async function sendBulk() {
+  const r = await api.post(`/projects/${props.id}/renders-bulk`, { text: bulk.value })
+  apply(r)
+  unparsed.value = r.unparsed || []
+  ElMessage.success(`Đã ghi ${r.recorded} segment`)
+  if (!unparsed.value.length) bulk.value = ''
+}
+
+async function open() { await api.post(`/projects/${props.id}/open-folder`, { which: 'output' }) }
+
+onMounted(load)
+defineExpose({ load })
+</script>
+
+<style scoped>
+.file { font-size: 13px; text-decoration: none; color: var(--accent); background: #eef2ff; padding: 4px 10px; border-radius: 6px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
+.kpis > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
+.big { font-size: 20px; font-weight: 700; }
+.bulk { display: flex; gap: 8px; align-items: flex-start; }
+.warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; margin-top: 8px; }
+</style>

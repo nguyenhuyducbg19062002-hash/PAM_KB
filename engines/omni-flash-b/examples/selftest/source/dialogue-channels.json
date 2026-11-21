@@ -1,0 +1,5 @@
+{
+  "schema": "production-trial-dialogue-channels/1",
+  "rule": "Channels are carried natively by the script cue parenthetical (on phone / on speaker / off-screen) in input-kbha1/final script.md; no curated entries are needed.",
+  "lines": []
+}

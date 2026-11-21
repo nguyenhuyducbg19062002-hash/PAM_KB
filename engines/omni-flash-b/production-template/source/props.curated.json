@@ -1,0 +1,5 @@
+{
+  "schema": "production-trial-props/1",
+  "selectionRule": "A prop is extracted only if the script has a character hold / hand over / open / read / tear it, or it carries story information, AND it needs a stable look across scenes or across many segments. Generic props, single-moment objects and set dressing are not extracted; the video prompt describes them in words.",
+  "props": []
+}

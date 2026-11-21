@@ -1,0 +1,4 @@
+{
+  "direction": 1,
+  "reason": "2026-11-05 (docs/audit-2026-11-05/TRIEN-KHAI-V4.md): every scene gets one design block at STAGING (audience, reveal, space, camera, light; never printed into a prompt), the authors see the location's layout and light, the prompt carries ONE opening description (the locked startState owns every person it places) and the author's endHold.state as the held image (gate end-hold-match: the held image agrees with endState, which the next segment opens on), a push in is not slow by default and the lean CAMERA line asks for each shot's own size. Remove this file to build a film as before, byte for byte."
+}

@@ -1,0 +1,4 @@
+{
+  "sceneDirection": 1,
+  "reason": "2026-11-07 (docs/dao-dien-hinh-audit-thiet-ke-2026-11-07.md): the design block of a scene carries its turns and its camera set-ups, each cut names its set-up (the prompt prints the set-up's position word for word, so a position has one source) and says what it does for the viewer and why it ends. These fields are not printed. Code checks form only and counts no angles, sizes or moves; the gates that asked for the word 'because' are off on a film with this pin. Decide it before the film's plan is written; remove this file to build a film as before, byte for byte. Not verified by a render."
+}

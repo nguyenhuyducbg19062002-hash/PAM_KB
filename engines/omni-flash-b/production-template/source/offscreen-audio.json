@@ -1,0 +1,6 @@
+{
+  "schema": "offscreen-audio/1",
+  "note": "How every unseen phone / speaker / off-screen voice is heard in the video. mode clear = spoken in the video by an unseen voice; signal = the clip carries only the ring / tone / click and the words go to voice-overlay.xlsx (the default choice when the words are laid in later: one voice per line); indistinct = a real voice is audible in the clip AND the words go to voice-overlay.xlsx, so the edit must mute that stretch of the clip or the line is heard twice (use only when the murmur itself matters). Optional file: a story without such lines needs no entries.",
+  "speakers": {},
+  "lines": []
+}

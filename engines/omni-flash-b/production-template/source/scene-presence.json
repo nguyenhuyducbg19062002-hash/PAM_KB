@@ -1,0 +1,5 @@
+{
+  "scenePresence": 1,
+  "groups": [],
+  "reason": "2026-11-06: people who stand together in a scene (Sienna beside the General) came apart in the renders. Each segment is generated alone and attaches only the characters listed in a cut, so a segment about one of them left the other out (or named them by function, \"the woman across the rug\", with no reference), and the next segment showed the first one standing alone. List here every group of two or more characters who stay side by side for the scene (or a beat range): { \"who\": [\"CHAR-GENERAL\", \"CHAR-SIENNA\"], \"scenes\": [\"EP01-S1\"], \"fromBeat\": 1, \"toBeat\": 62 } (fromBeat / toBeat optional; end the range when one of them leaves). Then every segment that lists one of them in a cut lists all of them in some cut and names all of them in startState and endState, and every wide / medium cut that lists one lists the others (or says they are out of the frame). Close faces owe nothing. Empty list = nothing is checked. Decided at the STAGING step."
+}

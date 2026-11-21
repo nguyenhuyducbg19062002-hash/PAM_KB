@@ -1,0 +1,5 @@
+{
+  "schema": "wardrobe-states/1",
+  "note": "Source-supported wardrobe states. A character reference image carries ONE outfit and the WARDROBE CONTINUITY LOCK keeps it; only a wardrobe the SOURCE itself states may replace it. Each entry: character, span of scenes (inclusive), the state in plain words, verbatim source evidence. (2026-10-12: the three scene-long states of this story became outfit variants CHAR-LUCAS-TRAINING, CHAR-CLARA-BLAZER, CHAR-LIAM-SHIRT, declared in tools/spec-characters.mjs; a character cannot carry both an outfit reference and a wardrobe state in one scene.)",
+  "states": []
+}

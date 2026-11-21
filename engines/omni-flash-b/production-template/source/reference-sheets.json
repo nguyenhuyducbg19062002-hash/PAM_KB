@@ -1,0 +1,4 @@
+{
+  "referenceSheets": 2,
+  "reason": "2026-11-08 (docs/audit-2026-11-08-khong-gian/BAO-CAO.md), the sheet structure agreed after the owner's Nano Banana Pro tests: a character is ONE 16:9 sheet (A full body = the design source, B face close-up of the same person, C 2-4 detail insets that only magnify A), with the condition of what the person wears (design.wear) and real skin, hair and fabric asked for in words; a location sheet asks for light with a source and falloff, real materials and wear, depth, no showroom or advertising look. Remove this file to get the earlier sheets, byte for byte. Not verified by a render."
+}

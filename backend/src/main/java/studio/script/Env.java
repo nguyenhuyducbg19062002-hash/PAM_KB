@@ -1,0 +1,99 @@
+package studio.script;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * PATH đầy đủ cho các tiến trình con (node, python, claude). App mở từ shortcut nhận môi trường của Explorer,
+ * có thể là bản cũ (vd. cài Node sau khi đăng nhập) — nên ghép thêm PATH hiện hành trong registry (Machine + User).
+ */
+public final class Env {
+    private Env() {}
+
+    private static volatile String cached;
+    private static volatile long cachedAt;
+
+    public static synchronized String path() {
+        if (cached != null && System.currentTimeMillis() - cachedAt < 60_000) return cached;
+        Set<String> parts = new LinkedHashSet<>();
+        // node / python đi kèm bản đóng gói (tools/) đứng trước, để máy người nhận không cần cài
+        for (String t : new String[]{"node", "python"}) {
+            Path d = Paths2.tool(t);
+            if (Files.isDirectory(d)) add(parts, d.toAbsolutePath().toString());
+        }
+        add(parts, System.getenv().getOrDefault("PATH", ""));
+        add(parts, registryPath());
+        cached = String.join(";", parts);
+        cachedAt = System.currentTimeMillis();
+        return cached;
+    }
+
+    /** Đặt PATH đầy đủ cho một ProcessBuilder. */
+    public static void apply(Map<String, String> env) {
+        env.keySet().removeIf(k -> k.equalsIgnoreCase("PATH"));
+        env.put("Path", path());
+        // Omni-Flash-Pipeline gọi python theo biến PYTHON (mặc định "python") để xuất file .xlsx bằng openpyxl
+        Path py = Paths2.tool("python/python.exe");
+        if (Files.isRegularFile(py)) {
+            env.keySet().removeIf(k -> k.equalsIgnoreCase("PYTHON"));
+            env.put("PYTHON", py.toAbsolutePath().toString());
+        }
+        env.put("PYTHONIOENCODING", "utf-8");
+    }
+
+    /** Python sẽ dùng: bản đi kèm nếu có, không thì python trong PATH ("" nếu không thấy). */
+    public static String python() {
+        Path py = Paths2.tool("python/python.exe");
+        if (Files.isRegularFile(py)) return py.toAbsolutePath().toString();
+        Path p = which("python.exe");
+        return p == null ? "" : p.toString();
+    }
+
+    /** Tìm một file chạy (vd. node.exe) trong PATH đầy đủ. */
+    public static Path which(String exe) {
+        for (String dir : path().split(";")) {
+            if (dir.isBlank()) continue;
+            try {
+                Path p = Path.of(dir.trim().replace("\"", "")).resolve(exe);
+                if (Files.isRegularFile(p)) return p;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static void add(Set<String> parts, String path) {
+        if (path == null) return;
+        for (String s : path.split(";")) {
+            String t = s.trim();
+            if (!t.isEmpty() && parts.stream().noneMatch(x -> x.equalsIgnoreCase(t))) parts.add(t);
+        }
+    }
+
+    /** Đọc PATH Machine + User từ registry (qua PowerShell, xuất UTF-8 để giữ đúng đường dẫn có dấu tiếng Việt). */
+    private static String registryPath() {
+        try {
+            Process p = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
+                    "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+                            + "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')")
+                    .redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream is = p.getInputStream()) { is.transferTo(buf); }
+            if (!p.waitFor(15, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return "";
+            }
+            return buf.toString(StandardCharsets.UTF_8).strip();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

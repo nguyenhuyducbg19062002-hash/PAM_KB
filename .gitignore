@@ -1,0 +1,15 @@
+node_modules/
+backend/target/
+backend/src/main/resources/static/
+# dữ liệu dự án, API key, sổ chi phí — không đưa lên; riêng bộ quy chuẩn nội dung thì giữ
+data/*
+!data/rules.json
+# bộ công cụ nhúng (node, python) — gom lại từ app cũ / tải riêng
+tools/
+# phim đã chạy trong engine (engine giữ nguyên bản gốc)
+engines/omni-flash-b/production-*/
+!engines/omni-flash-b/production-template/
+engines/omni-flash-b/input-*/
+engines/omni-flash-b/work/
+engines/omni-flash-b/output/
+engines/omni-flash-b/inbox/

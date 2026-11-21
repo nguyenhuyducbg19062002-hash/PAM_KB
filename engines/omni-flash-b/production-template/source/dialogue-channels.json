@@ -1,0 +1,5 @@
+{
+  "schema": "production-trial-dialogue-channels/1",
+  "rule": "Channels are carried natively by the script cue parenthetical (on phone / on speaker / off-screen) in final script.md; add a curated line here only when the script does not say it (each with quoted evidence).",
+  "lines": []
+}

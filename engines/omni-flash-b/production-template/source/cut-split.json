@@ -1,0 +1,6 @@
+{
+  "cutSplit": 1,
+  "scenes": "all",
+  "minSplitSeconds": 1.2,
+  "reason": "2026-11-06: official (no longer a pilot). The locked skeleton gives about two cuts per segment, so a quick exchange is always a two-shot and a plan cannot open a line on its speaker and cut to the listener or an insert. With this pin a plan may divide a locked cut into parts (split: true) that keep its beats and total seconds; the template pins every scene (\"scenes\": \"all\"; a list of scene ids limits it). minSplitSeconds 1.2 is a starting value no render has confirmed. Remove this file to keep the skeleton locked, byte for byte as before."
+}

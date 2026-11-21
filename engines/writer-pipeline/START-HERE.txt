@@ -1,0 +1,12 @@
+WRITER PIPELINE v0.1 - START HERE
+
+1. Giai nen thu muc zip nay vao mot noi bat ky. Thu muc giai nen la workspace.
+2. Mo phien Claude moi (Claude Code) o thu muc do.
+3. Doc writer-pipeline-v0.1/README.md (cach dung), roi mo writer-pipeline-v0.1/RUN_PROMPT.md:
+   dan IDEA vao cuoi file va gui noi dung giua '=== BAT DAU PROMPT ===' va '=== HET PROMPT ===' vao phien.
+4. Can: Python 3 (de chay short-drama/scripts/estimate_runtime.py). Ket qua nam o method-test-new-idea/<slug>/.
+
+Noi dung zip:
+  writer-pipeline-v0.1/   README.md, RUN_PROMPT.md, BASELINE.md
+  short-drama/            chuan QC V1.4 ban sua 06/11/2026 va script uoc tinh thoi luong (khong phai pipeline cu day du)
+  nghien-cuu-phuong-phap-20261030/   bao cao nghien cuu (tuy chon)

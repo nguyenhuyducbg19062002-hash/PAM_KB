@@ -1,0 +1,4 @@
+{
+  "frameCast": 1,
+  "reason": "Every character who has a reference and is in the frame of a cut (even only a shoulder, the back of a head, a profile, a blurred figure or a hand) is listed in that cut's characters and named by tag in the cut's own text, so the model never gives that body another face (render test: an over-the-shoulder listener was not named and the identity drifted). It changes no prompt text and no cut skeleton, only what the gates accept. Remove this file (or set 0) to gate a film exactly as before."
+}

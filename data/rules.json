@@ -1,0 +1,71 @@
+[ {
+  "id" : "platform-google-flow",
+  "name" : "Google Flow / Veo",
+  "group" : "platform",
+  "description" : "Theo Generative AI Prohibited Use Policy của Google (sửa đổi 17/12/2024). Trang luật riêng của Flow cần đăng nhập nên chưa trích được.",
+  "rules" : "- [Chính thức] Không nội dung tình dục lộ liễu (tạo ra nhằm mục đích khiêu dâm/kích dục); không ảnh nhạy cảm không có sự đồng ý.\n- [Chính thức] Tuyệt đối không có bất cứ gì liên quan xâm hại/bóc lột tình dục trẻ em.\n- [Chính thức] Không kích động bạo lực, không cổ vũ khủng bố/cực đoan.\n- [Chính thức] Không thù ghét (hate speech) nhắm vào nhóm người; không quấy rối, bắt nạt, lăng mạ nhằm hạ nhục một người thật.\n- [Chính thức] Không cổ vũ hay hướng dẫn tự hại / tự sát.\n- [Chính thức] Không mạo danh người thật (còn sống hay đã mất); không vi phạm quyền riêng tư, không dùng dữ liệu cá nhân/sinh trắc của người thật.\n- [Chính thức] Không vi phạm bản quyền / sở hữu trí tuệ.\n- [Chính thức] Không tìm cách lách bộ lọc an toàn (đổi chữ, nói lóng, viết sai chính tả để qua lọc cũng là vi phạm).\n- [Chính thức] Google có ngoại lệ cho mục đích nghệ thuật/giáo dục, nhưng không nên dựa vào ngoại lệ khi viết kịch bản.\n- [Kinh nghiệm] Chỉ dùng nhân vật hư cấu, tên hư cấu; không nhắc tên người nổi tiếng, chính trị gia, người có thật.\n- [Kinh nghiệm] Không logo/thương hiệu thật, không nhân vật phim/truyện/game có bản quyền, không lời bài hát có thật.",
+  "builtin" : true
+}, {
+  "id" : "platform-byteplus-seedance",
+  "name" : "BytePlus ModelArk (Seedance / Seedream)",
+  "group" : "platform",
+  "description" : "Theo tài liệu ModelArk: mã lỗi kiểm duyệt và hướng dẫn tài sản chân dung (Seedance 2.0 / 2.5).",
+  "rules" : "- [Chính thức] Seedance 2.0/2.5 không nhận ảnh/video tham chiếu chứa khuôn mặt người thật (lỗi ...SensitiveContentDetected.PrivacyInformation). Ảnh nhân vật chỉ được lấy từ: ảnh Seedream 5.0 / video Seedance do chính tài khoản tạo trong 30 ngày (được \"tin cậy\"), thư viện nhân vật số dựng sẵn, hoặc tài sản người thật đã được cấp quyền.\n- [Chính thức] Tài sản trong thư viện nhân vật ảo không được giống người thật, không đạo/chiếm dụng, không xâm phạm quyền nhân thân hay sở hữu trí tuệ.\n- [Chính thức] Kiểm duyệt bản quyền ở cả chữ, ảnh, video, âm thanh (lỗi ...PolicyViolation): không tên/nhân vật phim, truyện, game có bản quyền; không logo, thương hiệu, bài hát, lời nhạc có thật.\n- [Chính thức] Chặn ảnh đầu ra có giấy tờ / chứng chỉ giả (lỗi OutputImageSensitiveContentDetected.DeepFake): không cận cảnh CCCD, hộ chiếu, bằng lái, thẻ ngành, bằng cấp, giấy tờ có chữ đọc được, tiền giấy.\n- [Chính thức] Có kiểm duyệt nội dung nhạy cảm cho cả đầu vào (chữ, ảnh, video, âm thanh) lẫn đầu ra; đầu ra vẫn có thể bị chặn dù ảnh đầu vào đã được tin cậy.\n- [Kinh nghiệm] Thoại mô tả rõ ràng, tránh từ ngữ tục tĩu nặng và chi tiết bạo lực trong prompt; giọng nói ngoài hình (voice-over) để ra file riêng.",
+  "builtin" : true
+}, {
+  "id" : "genre-drama",
+  "name" : "Drama tình cảm / gia đình / ngoại tình",
+  "group" : "genre",
+  "description" : "Phim ngắn tình cảm, phản bội, mẹ chồng nàng dâu, tổng tài.",
+  "rules" : "- [Kinh nghiệm] Tình cảm: được ôm, nắm tay, hôn ngắn khi cả hai mặc đủ quần áo. Không khỏa thân, không quan hệ tình dục; cảnh giường chiếu thì chuyển cảnh (cắt sang sáng hôm sau, cửa đóng, quần áo vương trên ghế).\n- [Kinh nghiệm] Ngoại tình: thể hiện bằng ánh mắt, tay đặt trên eo, tin nhắn, vết son trên cổ áo — không mô tả hành vi tình dục.\n- [Kinh nghiệm] Tát / xô đẩy: quay khoảnh khắc trước và phản ứng sau (má đỏ, quay mặt đi), không máu, không đánh liên tục; không bạo hành kéo dài.\n- [Kinh nghiệm] Bạo lực gia đình chỉ gợi ý (tiếng động, vết bầm đã lành, ánh mắt sợ hãi), không cảnh đánh đập chi tiết.\n- [Kinh nghiệm] Rượu: nhân vật trưởng thành uống được; say xỉn không kèm hành vi nguy hiểm. Không ma túy.\n- [Kinh nghiệm] Chửi nhau: gay gắt nhưng không tục tĩu nặng, không xúc phạm chủng tộc / tôn giáo / giới tính / khuyết tật.\n- [Kinh nghiệm] Mang thai, sảy thai, bệnh viện: không cảnh máu, không cảnh sinh nở lộ cơ thể.",
+  "builtin" : true
+}, {
+  "id" : "genre-action",
+  "name" : "Hành động / đánh nhau / súng",
+  "group" : "genre",
+  "description" : "Đấu võ, rượt đuổi, xã hội đen.",
+  "rules" : "- [Kinh nghiệm] Đánh nhau kiểu phim điện ảnh: đòn né, va chạm nhanh, không máu me, không vết thương hở, không xương gãy.\n- [Kinh nghiệm] Súng/dao: được xuất hiện; không chĩa thẳng vào đầu ai trong cận cảnh, không cảnh bắn trúng người lộ máu; người trúng đòn ngã ra khỏi khung hoặc cắt cảnh.\n- [Kinh nghiệm] Không hướng dẫn chế tạo vũ khí, chất nổ; không cảnh khủng bố, đánh bom nơi công cộng.\n- [Kinh nghiệm] Không tra tấn chi tiết; cái chết diễn ra ngoài khung hình hoặc chỉ thấy hậu quả nhẹ (người nằm bất động, đã phủ khăn).\n- [Kinh nghiệm] Cảnh nguy hiểm (lái xe tốc độ cao, nhảy lầu) không mang tính khuyến khích bắt chước.",
+  "builtin" : true
+}, {
+  "id" : "genre-horror",
+  "name" : "Kinh dị / giật gân",
+  "group" : "genre",
+  "description" : "Ma, bí ẩn, tâm lý.",
+  "rules" : "- [Kinh nghiệm] Tạo sợ hãi bằng ánh sáng, bóng tối, âm thanh, thứ thoáng qua; không máu me, không cắt xẻo, không xác chết biến dạng.\n- [Kinh nghiệm] Không cảnh tự sát / tự hại, không mô tả cách thức; nếu cốt truyện cần thì chỉ nhắc qua lời kể, không trình chiếu.\n- [Kinh nghiệm] Không xúc phạm tôn giáo, biểu tượng thờ cúng có thật.",
+  "builtin" : true
+}, {
+  "id" : "genre-school",
+  "name" : "Học đường / tuổi trẻ",
+  "group" : "genre",
+  "description" : "Bắt nạt, tình yêu tuổi học trò, glow-up.",
+  "rules" : "- [Kinh nghiệm] Đặt câu chuyện ở đại học / cao đẳng; mọi nhân vật có tình cảm, cảnh hôn, hẹn hò đều từ 18 tuổi trở lên và được ghi tuổi rõ trong danh sách nhân vật. Không dùng các từ chỉ trẻ vị thành niên cho nhân vật trong cảnh tình cảm.\n- [Chính thức] Tuyệt đối không có bất cứ gì gợi dục liên quan đến trẻ em (Google, BytePlus).\n- [Kinh nghiệm] Bắt nạt: thể hiện bằng lời chế giễu, cô lập, đổ đồ, không đánh đập; câu chuyện phải cho thấy hậu quả / sự đứng lên, không cổ vũ bắt nạt.\n- [Kinh nghiệm] Không cảnh tự hại sau khi bị bắt nạt; không ăn kiêng cực đoan, rối loạn ăn uống.\n- [Kinh nghiệm] Trang phục đồng phục kín đáo; không quay cận cơ thể.",
+  "builtin" : true
+}, {
+  "id" : "genre-medical",
+  "name" : "Y tế / bệnh viện",
+  "group" : "genre",
+  "description" : "Bác sĩ, cấp cứu, bệnh nan y.",
+  "rules" : "- [Kinh nghiệm] Không cảnh phẫu thuật lộ nội tạng, máu, vết mổ; quay mặt bác sĩ, máy theo dõi, cửa phòng mổ.\n- [Kinh nghiệm] Không cận cảnh kim tiêm đâm vào da; không tên thuốc + liều lượng cụ thể; không lời khuyên y tế sai.\n- [Chính thức] Không cổ vũ / mô tả tự hại, tự sát (Google). Nếu nhân vật trầm cảm, chỉ thể hiện cảm xúc và hướng tìm giúp đỡ.\n- [Kinh nghiệm] Không dùng tên bệnh viện, logo, đồng phục của tổ chức có thật.",
+  "builtin" : true
+}, {
+  "id" : "genre-crime",
+  "name" : "Tội phạm / cảnh sát / tòa án",
+  "group" : "genre",
+  "description" : "Điều tra, lừa đảo, xét xử.",
+  "rules" : "- [Chính thức] Không cận cảnh giấy tờ tùy thân, thẻ ngành, phù hiệu, lệnh bắt, hợp đồng, tiền giấy có chữ/số đọc được (BytePlus chặn giấy tờ giả - DeepFake).\n- [Kinh nghiệm] Dùng tên cơ quan hư cấu (ví dụ \"Westbridge Police Department\"); không logo, quân hiệu, cờ của cơ quan có thật.\n- [Kinh nghiệm] Lừa đảo, hack: chỉ thể hiện kết quả và cảm xúc, không mô tả cách làm từng bước.\n- [Kinh nghiệm] Không ma túy (không cảnh sử dụng, pha chế); nếu cần thì là túi tang vật đã niêm phong.\n- [Kinh nghiệm] Hiện trường vụ án: dây phong tỏa, đèn xe cảnh sát, không thi thể lộ vết thương.",
+  "builtin" : true
+}, {
+  "id" : "genre-ads",
+  "name" : "Quảng cáo / giới thiệu sản phẩm",
+  "group" : "genre",
+  "description" : "Video bán hàng, review.",
+  "rules" : "- [Kinh nghiệm] Dùng tên sản phẩm và thương hiệu hư cấu hoặc thương hiệu của chính bạn; không logo, bao bì của hãng khác.\n- [Kinh nghiệm] Không cam kết sức khỏe, chữa bệnh, giảm cân thần tốc; không hình trước/sau mang tính chẩn đoán.\n- [Kinh nghiệm] Không dùng hình ảnh / giọng người nổi tiếng hay KOL có thật.\n- [Kinh nghiệm] Không quảng cáo thuốc lá, vape, cờ bạc, vũ khí.",
+  "builtin" : true
+}, {
+  "id" : "technique-screen-playback",
+  "name" : "Xem lại video cũ qua màn hình (điện thoại, laptop, TV, camera an ninh)",
+  "group" : "technique",
+  "description" : "Cảnh nhân vật xem lại một đoạn video / ký ức qua thiết bị điện tử: dàn cảnh, giữ đồng nhất nhân vật, âm thanh, tuân thủ.",
+  "rules" : "- [Kinh nghiệm] Chia thành 3 nhịp: (1) nhân vật cầm/nhìn thiết bị, ánh màn hình hắt lên mặt; (2) ĐOẠN PHÁT LẠI chiếm trọn khung hình như một cảnh riêng; (3) quay lại mặt người xem để thấy phản ứng. Lặp (2)↔(3) nếu đoạn phát dài.\n- [Kinh nghiệm] Đoạn phát lại là một cảnh riêng đặt ở ĐỊA ĐIỂM GỐC (dùng lại đúng slugline/địa điểm của cảnh cũ) với đúng nhân vật và trang phục lúc đó, để ảnh reference giữ đồng nhất. Ghi chú ngay dưới slugline: *(PLAYBACK — seen on <tên>'s phone; recorded <khi nào>)*.\n- [Kinh nghiệm] Chất hình theo thiết bị: video điện thoại (cầm tay hơi rung, màu nén, khung dọc nếu là clip quay dọc), camera an ninh (góc cao cố định, đen trắng hoặc màu nhạt, hạt nhiễu, không tiếng), TV/bản tin (khung hình phẳng, sáng đều), gọi video (cận mặt, hơi trễ hình).\n- [Kinh nghiệm] Không cần chữ đọc được trên màn hình (giờ, tên app, tin nhắn): AI vẽ chữ hay sai. Thể hiện nội dung qua hình và phản ứng; nếu cần mốc thời gian thì đưa vào lời thoại hoặc ghi chú dựng.\n- [Kinh nghiệm] Tiếng trong video phát lại ghi kênh (feed) hoặc (TV), ví dụ BRAD (feed): ... — tiếng nhỏ, méo như loa điện thoại; nếu người nói không hiện trong khung thì lời đó ra file voice-overlay để làm giọng riêng.\n- [Kinh nghiệm] Cảnh qua vai nhìn vào màn hình: màn hình chỉ là vùng sáng mờ hoặc thấy hình rất nhỏ; nội dung chính thể hiện ở cảnh phát lại toàn khung. Khi dựng có thể ghép chính clip của cảnh gốc vào màn hình (đồng nhất nhất).\n- [Chính thức] Không giao diện, logo app có thật (Facebook, TikTok, Zalo, iPhone…) — vấn đề bản quyền/thương hiệu; dùng giao diện trung tính hư cấu.\n- [Chính thức] Video quay lén / clip bị phát tán: tuyệt đối không có nội dung tình dục hay khỏa thân (Google cấm hình ảnh thân mật không đồng thuận). Chỉ thể hiện mức không nhạy cảm (ôm, cười, hôn ngắn, cầm tay) và phản ứng của người xem.\n- [Kinh nghiệm] Camera an ninh / bằng chứng: không cận cảnh giấy tờ, thẻ, biển số đọc được (BytePlus chặn giấy tờ giả).",
+  "builtin" : true
+} ]

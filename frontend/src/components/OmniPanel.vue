@@ -1,0 +1,143 @@
+<template>
+  <div>
+    <div class="card">
+      <p class="muted" style="margin-top: 0">
+        Bộ gốc <code>Omni-Flash-Pipeline Nhánh B 15s</code> (không sửa engine): app chạy <code>node run-pipeline.mjs</code>, mỗi lần dừng ở
+        <b>EXIT 10</b> thì giao việc của STAGE cho Claude rồi chạy lại, tới khi xuất <b>đúng 6 file</b>. PLANS phim dài: pilot cảnh đầu →
+        các cảnh còn lại chia cho nhiều Claude theo đợt (mỗi Claude một bản sao riêng), giữa các đợt ghi <code>HANDOFF.md</code>.
+      </p>
+      <div class="steps">
+        <span v-for="(s, i) in STAGES" :key="s" :class="stageClass(i)">{{ stageIdx > i ? '✔' : stageIdx === i ? '▶' : '○' }} {{ s }}</span>
+      </div>
+      <div class="row" style="margin-top: 10px">
+        <span class="stat">Phim: <b>{{ project.film || '(chưa tạo)' }}</b> · bước: <b>{{ project.omniStage || '—' }}</b>
+          <template v-if="info.segments"> · {{ info.segments }} segment · {{ info.plans || 0 }} file plan</template></span>
+        <span class="grow"></span>
+        <el-radio-group v-model="project.promptStyle" size="small" :disabled="!!info.plans" @change="save">
+          <el-radio-button value="narrative">Văn xuôi Nhánh B (bản gốc)</el-radio-button>
+          <el-radio-button value="timeline">Timeline theo shot</el-radio-button>
+        </el-radio-group>
+      </div>
+      <div class="muted" style="margin-top: 4px">Kiểu prompt: bản gốc của sếp ghim văn xuôi Nhánh B (10/11). “Timeline” = bỏ ghim, prompt theo shot như trước. Chỉ đổi được trước khi có plan.</div>
+    </div>
+
+    <!-- dự báo + xác nhận -->
+    <div v-if="fc" class="card" :class="{ 'fc-card': !project.film }">
+      <div class="row"><b>📊 Dự báo khối lượng & chi phí bước Omni</b><span class="muted">(chưa gọi Claude — chỉ đếm chữ kịch bản)</span></div>
+      <div v-if="!fc.words" class="warn-box">Chưa có kịch bản trong input/. {{ project.mode === 'SCRIPT' ? 'Dán ở tab “② Kịch bản có sẵn”.' : 'Duyệt kịch bản ở tab Writer (cầu nối tự chép sang).' }}</div>
+      <template v-else>
+        <div class="fc-grid">
+          <div><div class="big">{{ fc.words.toLocaleString() }}</div><div class="muted">chữ kịch bản</div></div>
+          <div><div class="big">{{ fc.segmentsActual || `${fc.segmentsLow}–${fc.segmentsHigh}` }}</div><div class="muted">segment 15s {{ fc.segmentsActual ? '(engine đã chia)' : '(ước tính)' }}</div></div>
+          <div><div class="big">{{ fc.videoMinutesLow }}–{{ fc.videoMinutesHigh }}</div><div class="muted">phút video</div></div>
+          <div><div class="big">${{ fc.usdLow }}–{{ fc.usdHigh }}</div><div class="muted">token {{ fc.engineCli ? '(giá quy đổi — gói Claude)' : '(API)' }}</div></div>
+          <div><div class="big">{{ fc.mtokLow }}–{{ fc.mtokHigh }}M</div><div class="muted">token ngữ cảnh</div></div>
+        </div>
+        <div class="muted" style="margin-top: 6px">
+          <template v-if="fc.writerMinutes">Writer ước tính <b>{{ fc.writerMinutes }} phút</b> (lời nói ÷ 90, chữ biểu diễn ÷ 200). Segment trung bình ~11s (tối đa 15s). </template>
+          Hệ số: {{ fc.calibratedFrom ? `trung bình ${fc.calibratedFrom} phim đã làm trong app ($${fc.usdPerSegLow}–${fc.usdPerSegHigh}/segment)` : 'đo trên 2 phim Page Six / Mayfair ($0,45–0,55/segment, ~0,8M token/segment)' }}.
+          Đã tiêu cho Omni: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
+          <template v-if="fc.engineCli"> Ở chế độ gói Claude, phim ~{{ fc.segmentsHigh }} segment có thể cần nhiều khung 5 giờ — app tự tạm dừng khi chạm hạn mức.</template>
+        </div>
+      </template>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <el-checkbox v-if="!project.film" v-model="accept">Tôi đã xem dự báo và muốn chạy</el-checkbox>
+        <span class="grow"></span>
+        <el-popconfirm v-if="project.film" title="Chạy lại TỪ ĐẦU (tạo phim mới trong engine từ input/ hiện tại)? Phim cũ trong engine vẫn còn." @confirm="run(true)">
+          <template #reference><el-button :disabled="running">Chạy lại từ đầu</el-button></template>
+        </el-popconfirm>
+        <el-button type="primary" :loading="running" :disabled="!canRun" @click="run(false)">
+          {{ project.film ? (project.omniStage === 'DONE' ? '▶ Chạy lại để kiểm / xuất lại' : '▶ Tiếp tục') : '▶ Chạy Omni' }}
+        </el-button>
+      </div>
+      <div v-if="!(project.ruleIds || []).length" class="warn-box">⚠ Chưa chọn bộ quy chuẩn nội dung — app sẽ không chạy.</div>
+    </div>
+
+    <div v-if="jobId" class="card">
+      <JobLog :job-id="jobId" height="420px" @update="onUpdate" @finished="onFinished" />
+    </div>
+
+    <div v-if="info.workspace" class="card">
+      <el-tabs v-model="tab">
+        <el-tab-pane :label="info.report ? 'REPORT.md (quyết định cần duyệt)' : 'REPORT.md (chưa có)'" name="report">
+          <div v-if="info.report" class="report">{{ info.report }}</div>
+          <div v-else class="muted" style="padding: 20px 0">Có khi pipeline chạy xong.</div>
+        </el-tab-pane>
+        <el-tab-pane :label="info.handoff ? 'HANDOFF.md' : 'HANDOFF.md (chưa có)'" name="handoff">
+          <div v-if="info.handoff" class="report">{{ info.handoff }}</div>
+          <div v-else class="muted" style="padding: 20px 0">App ghi sau mỗi đợt PLANS song song.</div>
+        </el-tab-pane>
+      </el-tabs>
+      <div class="row" style="margin-top: 8px">
+        <span class="muted grow">{{ info.workspace }}</span>
+        <el-button size="small" @click="open('workspace')">📂 Thư mục phim (engine)</el-button>
+        <el-button size="small" @click="open('logs')">📜 Log</el-button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '../api'
+import JobLog from './JobLog.vue'
+
+const props = defineProps({ id: String, project: Object, save: Function })
+const emit = defineEmits(['changed'])
+const STAGES = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'TIMING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
+const info = ref({})
+const fc = ref(null)
+const jobId = ref('')
+const running = ref(false)
+const accept = ref(false)
+const tab = ref('report')
+
+const stageIdx = computed(() => STAGES.indexOf(props.project.omniStage))
+const stageClass = (i) => (stageIdx.value > i || props.project.omniStage === 'DONE' ? 'done' : stageIdx.value === i ? 'now' : '')
+const canRun = computed(() => !running.value && (props.project.ruleIds || []).length && (props.project.film || (accept.value && fc.value?.words)))
+
+async function load() {
+  info.value = await api.get(`/projects/${props.id}/omni`)
+  if (info.value.job && !jobId.value) jobId.value = info.value.job.id
+  try { fc.value = await api.get(`/projects/${props.id}/forecast`) } catch { fc.value = null }
+}
+
+async function run(fresh) {
+  await props.save()
+  const j = await api.post(`/projects/${props.id}/omni`, { fresh, acceptForecast: !props.project.film || fresh })
+  jobId.value = j.id
+  running.value = true
+}
+
+function onUpdate(j) {
+  running.value = ['RUNNING', 'WAITING_USER'].includes(j.status)
+  const m = /Bước\s+([A-Z]+)/.exec(j.stage || '')
+  if (m) props.project.omniStage = m[1]
+}
+
+async function onFinished(j) {
+  if (j.status === 'PAUSED') ElMessage.warning(j.message || 'Đã tạm dừng')
+  await load()
+  emit('changed')
+}
+
+async function open(which) { await api.post(`/projects/${props.id}/open-folder`, { which }) }
+
+onMounted(load)
+defineExpose({ load })
+</script>
+
+<style scoped>
+.steps { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.steps .done { color: #16a34a; font-weight: 600; }
+.steps .now { color: #2563eb; font-weight: 700; }
+.fc-card { border-color: #93c5fd; }
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
+.fc-grid > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
+.big { font-size: 20px; font-weight: 700; }
+.warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; margin-top: 8px; }
+</style>

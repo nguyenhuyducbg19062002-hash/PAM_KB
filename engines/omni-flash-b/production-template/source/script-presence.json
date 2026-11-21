@@ -1,0 +1,4 @@
+{
+  "scriptPresence": 1,
+  "reason": "2026-11-13, R3 (branch B): who is in the picture is read from the script, not from the plan. G1 (gate performance, skill presence.mjs): a cast member the script's action beats of a segment make the subject of an action ('Lauren, walking her dog, slows down.') is listed in a cut of that segment and their action is kept in its action / performance; checked per segment, never per cut, size or camera, so the narrative prompt still leaves the angles and the cuts to the model. G2 (reader, tools/parse-source.mjs): a named person with no characters.md entry who is the subject of action sentences counts as on screen even when silent and without a 'Characters:' line. G3 (reader): a visible incidental role declared in two or more scenes is confirmed as different people (differentPeople + why) or becomes a character. New films only: remove this file and a film is read and gated as before, byte for byte."
+}
