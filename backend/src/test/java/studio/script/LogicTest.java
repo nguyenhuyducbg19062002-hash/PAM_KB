@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -102,6 +103,28 @@ class LogicTest {
         assertEquals("CLARA, MISS HAYES", cs.get(0).aliases);
         assertEquals("The lead.", cs.get(0).role);
         assertEquals("a bump on the nose bridge.", cs.get(1).visual);
+    }
+
+    @Test
+    void packGroupsSmallScenesAndPutsBigWorkFirst() {
+        var order = List.of("S1", "S2", "S3", "S4", "S5", "S6");
+        var w = java.util.Map.of("S1", 1, "S2", 1, "S3", 17, "S4", 2, "S5", 3, "S6", 1);
+        var g = PipelineService.pack(order, w, 6);
+        assertEquals(List.of("S3"), g.get(0), "cảnh to đứng một mình, chạy trước");
+        int total = g.stream().mapToInt(List::size).sum();
+        assertEquals(6, total, "không mất / lặp cảnh");
+        for (var grp : g.subList(1, g.size()))
+            assertTrue(grp.stream().mapToInt(w::get).sum() <= 6, "nhóm nhỏ không vượt 6 segment: " + grp);
+        assertTrue(g.size() <= 3, "6 cảnh nhỏ gom lại còn ít worker: " + g);
+        // thứ tự cảnh trong nhóm theo thứ tự phim
+        for (var grp : g) assertEquals(grp.stream().sorted(java.util.Comparator.comparingInt(order::indexOf)).toList(), grp);
+    }
+
+    @Test
+    void targetFor30Minutes150Segments() {
+        var t = ForecastService.target(30, 150, 6, new ForecastService.Cal(0.45, 0.55, 4, 44, 81, 0));
+        assertEquals(30, ((Number) t.get("scenesRecommended")).intValue());
+        assertTrue(((Number) t.get("secondsPerSegment")).doubleValue() == 12.0);
     }
 
     @Test

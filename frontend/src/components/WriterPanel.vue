@@ -60,6 +60,22 @@
         </div>
       </div>
 
+      <div v-if="!locked" class="target-box">
+        <div class="row">
+          <b>🎯 Mục tiêu sản xuất</b>
+          <el-input-number v-model="tMin" :min="1" :max="240" size="small" /> <span class="muted">phút video</span>
+          <el-input-number v-model="tSeg" :min="0" :max="2000" :step="10" size="small" /> <span class="muted">segment (0 = tự tính ~12 giây/segment)</span>
+          <el-button size="small" @click="calc">Tính</el-button>
+        </div>
+        <div v-if="tg" class="muted" style="margin-top: 6px; line-height: 1.7">
+          {{ tg.segments }} segment × ~{{ tg.secondsPerSegment }} giây<span v-if="!tg.secondsOk" style="color:#dc2626"> (lệch xa mức đo được 10–13 giây/segment)</span> →
+          cần <b>~{{ tg.scenesRecommended }} cảnh</b> ({{ tg.scenesMin }}–{{ tg.scenesMax }}, mỗi cảnh 4–6 segment) · kịch bản khoảng <b>{{ tg.wordsLow.toLocaleString() }}–{{ tg.wordsHigh.toLocaleString() }} chữ</b>.<br>
+          Ước thời gian: Writer ~{{ tg.writerMinutes }} phút + Omni ~{{ tg.omniMinutes }} phút ({{ tg.workers }} Claude song song) ≈ <b>{{ tg.totalHours }} giờ</b> ·
+          chi phí quy đổi ≈ <b>${{ tg.usdLow }}–{{ tg.usdHigh }}</b> (Writer ~${{ tg.writerUsd }}, Omni ${{ tg.omniUsdLow }}–{{ tg.omniUsdHigh }}).
+          <el-button size="small" type="primary" plain style="margin-left: 6px" @click="applyTarget">Áp vào TARGET_DURATION + số cảnh</el-button>
+          <div>Cảnh 4–6 segment là mức rẻ và nhanh nhất đã đo: cảnh vụn (1–2 segment) làm phí cố định của mỗi worker bị nhân lên; cảnh quá dài (15+) kéo dài cả đợt song song.</div>
+        </div>
+      </div>
       <el-form label-position="top" style="margin-top: 8px">
         <el-form-item label="IDEA nguyên văn — được coi là dữ liệu; mục CẤM là ràng buộc cứng. Nên có: tên phim, thời lượng, nhân vật, lời hứa cảm xúc, món nợ, khoảnh khắc bắt buộc, kết quả, CẤM.">
           <el-input v-model="project.writerIdea" type="textarea" :rows="10" class="mono" :disabled="locked" placeholder="Dán toàn bộ IDEA vào đây" />
@@ -213,6 +229,17 @@ const locked = computed(() => !!st.value)
 const src = ref('manual')
 const aiTopic = ref('')
 const aiGenre = ref('Drama tình cảm / gia đình')
+const tMin = ref(30)
+const tSeg = ref(150)
+const tg = ref(null)
+async function calc() { tg.value = await api.get('/plan-target', { params: { minutes: tMin.value, segments: tSeg.value } }) }
+async function applyTarget() {
+  if (!tg.value) await calc()
+  props.project.writerTarget = `khoảng ${tMin.value} phút (≈ ${tg.value.segments} segment 15s của Omni)`
+  props.project.writerScenes = tg.value.scenesRecommended
+  await props.save()
+  ElMessage.success(`Đã đặt TARGET_DURATION = ${tMin.value} phút và số cảnh = ${tg.value.scenesRecommended}`)
+}
 const aiTone = ref('')
 const aiHook = ref('')
 const ideas = ref([])
@@ -338,6 +365,7 @@ onMounted(load)
 .sub-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 .idea-text { white-space: pre-wrap; font-size: 12.5px; background: #f1f5f9; padding: 6px 10px; border-radius: 4px; margin-top: 4px; max-height: 260px; overflow: auto; }
 .approve-box { border-color: #86efac; }
+.target-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 13px; }
 .fc-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-top: 10px; line-height: 1.6; }
 .ok { color: #15803d; font-size: 13px; }
 .interv { font-size: 12.5px; margin: 8px 0; color: #334155; }

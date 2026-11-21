@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -153,6 +154,8 @@ public class PipelineService {
                     + AgentTools.tail(r.out(), 60_000);
             if ("PLANS".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
                     && runPlansParallel(job, root, node, system, p.film, s)) continue;
+            if (("STAGING".equals(stage) || "TIMING".equals(stage)) && r.code() == 10 && s.parallelWorkers > 1
+                    && runSceneStageParallel(job, root, node, system, p.film, s, stage, r.out())) continue;
             runAgent(job, root, node, system, task, s, "", null, p.film, stage == null ? "" : stage);
         }
         job.status = Job.Status.PAUSED;
@@ -182,9 +185,12 @@ public class PipelineService {
         }
         if (j.path("problems").size() > 0) return false; // có file plan hỏng: để một agent sửa tuần tự
         LinkedHashMap<String, List<String>> scenes = new LinkedHashMap<>();
-        for (JsonNode r : j.path("runs"))
+        Map<String, Integer> weight = new LinkedHashMap<>();
+        for (JsonNode r : j.path("runs")) {
             scenes.computeIfAbsent(r.path("scene").asText(), k -> new ArrayList<>())
                     .add(r.path("from").asText() + "-" + r.path("to").asText() + " (" + r.path("count").asText() + " segment)");
+            weight.merge(r.path("scene").asText(), Math.max(1, r.path("count").asInt(1)), Integer::sum);
+        }
         if (scenes.size() <= 1) return false;
 
         String pilotScene = pilotScene(ws);
@@ -198,9 +204,13 @@ public class PipelineService {
             return true;
         }
 
-        int n = Math.min(s.parallelWorkers, scenes.size());
-        job.stage = "Bước PLANS — " + scenes.size() + " cảnh, " + n + " Claude song song";
-        job.log("stage", "▶ Chạy song song: " + scenes.size() + " cảnh còn thiếu plan, " + n + " Claude cùng lúc (mẫu: plan pilot " + pilotScene + ").");
+        // Gom cảnh cho worker (đo 21/11: worker 1 cảnh ~1 segment tốn phần nền ~60k token như worker lớn; worker 17 segment
+        // tốn $7,5 và kéo dài cả đợt): mỗi worker ~PLANS_PACK segment, cảnh to không tách (engine: mỗi cảnh một file), việc to chạy trước.
+        List<List<String>> groups = pack(new ArrayList<>(scenes.keySet()), weight, PLANS_PACK);
+        int n = Math.min(s.parallelWorkers, groups.size());
+        job.stage = "Bước PLANS — " + scenes.size() + " cảnh / " + groups.size() + " worker, " + n + " Claude song song";
+        job.log("stage", "▶ Chạy song song: " + scenes.size() + " cảnh còn thiếu plan → " + groups.size() + " worker (~" + PLANS_PACK
+                + " segment/worker, việc to chạy trước), " + n + " Claude cùng lúc (mẫu: plan pilot " + pilotScene + ").");
         String run = Long.toString(System.currentTimeMillis() % 1_000_000, 36);
         ExecutorService pool = Executors.newFixedThreadPool(n);
         AtomicInteger done = new AtomicInteger();
@@ -208,37 +218,38 @@ public class PipelineService {
         List<String> merged = java.util.Collections.synchronizedList(new ArrayList<>());
         List<String> failed = java.util.Collections.synchronizedList(new ArrayList<>());
         List<Future<?>> futures = new ArrayList<>();
-        for (var e : scenes.entrySet()) {
+        for (List<String> group : groups) {
             futures.add(pool.submit(() -> {
-                String scene = e.getKey();
+                String label = String.join("+", group);
                 if (stopNew.get() || job.cancelRequested) return null;
-                String name = "ss" + run + "-" + scene.replaceAll("[^A-Za-z0-9._-]", "_");
+                String name = "ss" + run + "-" + group.get(0).replaceAll("[^A-Za-z0-9._-]", "_") + (group.size() > 1 ? "-x" + group.size() : "");
                 Path base = root.resolve("work").resolve(film + "-" + name);
                 String copy = "work/" + film + "-" + name + "/production-" + film;
-                boolean ok = false;
                 try {
                     checkCancel(job);
                     checkBudget(job, s);
                     authorCopy(job, root, node, film, name);
                     String abs = root.resolve(copy).toAbsolutePath().normalize().toString().replace('\\', '/');
-                    String task = workerTask(film, scene, e.getValue(), copy, false, pilotScene)
+                    Map<String, List<String>> mine = new LinkedHashMap<>();
+                    for (String sc : group) mine.put(sc, scenes.get(sc));
+                    String task = workerTask(film, mine, copy, false, pilotScene)
                             + "\nShell note: for Bash commands always cd with the ABSOLUTE path: cd \"" + abs + "\" (the shell may already be inside your copy, so a relative cd fails).";
+                    boolean ok = false;
                     try {
-                        runAgent(job, root, node, system, task, s, scene, copy, film, "PLANS");
+                        runAgent(job, root, node, system, task, s, label, copy, film, "PLANS");
                         ok = true;
                     } catch (ClaudeCli.RateLimitPause | BudgetPause | ClaudeService.CancelledException stop) {
                         if (!(stop instanceof ClaudeService.CancelledException)) stopNew.set(true);
-                        // việc đã làm xong trước khi bị ngắt vẫn được giữ nếu file plan đã qua --check
-                        if (!job.cancelRequested && salvage(job, root, node, film, scene, copy)) mergeCopy(job, root, node, film, scene, name, merged);
+                        // việc đã làm xong trước khi bị ngắt vẫn được giữ: chỉ gộp các cảnh mà file plan đã qua --check
+                        if (!job.cancelRequested) salvageAndMerge(job, root, node, film, group, copy, name, merged);
                         throw stop;
                     } catch (Exception err) {
-                        job.log("error", "[" + scene + "] worker lỗi: " + err.getMessage());
-                        if (salvage(job, root, node, film, scene, copy)) mergeCopy(job, root, node, film, scene, name, merged);
-                        else failed.add(scene);
+                        job.log("error", "[" + label + "] worker lỗi: " + err.getMessage());
+                        if (!salvageAndMerge(job, root, node, film, group, copy, name, merged)) failed.addAll(group);
                         return null;
                     }
-                    if (ok) mergeCopy(job, root, node, film, scene, name, merged);
-                    job.stage = "Bước PLANS — song song: " + done.incrementAndGet() + "/" + scenes.size() + " cảnh xong";
+                    if (ok) mergeCopy(job, root, node, film, label, name, merged, group);
+                    job.stage = "Bước PLANS — song song: " + done.addAndGet(group.size()) + "/" + scenes.size() + " cảnh xong";
                     return null;
                 } finally {
                     removeCopy(job, root, base);
@@ -281,21 +292,63 @@ public class PipelineService {
         }
     }
 
+    /** Số segment mục tiêu cho một worker PLANS (gom cảnh nhỏ; cảnh to hơn vẫn đi một mình — engine: mỗi cảnh một file). */
+    static final int PLANS_PACK = 6;
+    /** Số segment mục tiêu cho một worker STAGING / TIMING (việc nhẹ hơn PLANS). */
+    static final int STAGE_PACK = 10;
+
+    /**
+     * Gom cảnh thành nhóm việc: xếp cảnh theo số segment giảm dần, mỗi cảnh vào nhóm đầu tiên còn chỗ (≤ cap), cảnh to hơn cap
+     * đứng một nhóm. Trả về nhóm to trước (việc dài chạy trước để đợt song song không bị một cảnh to kéo dài ở cuối).
+     * Thứ tự cảnh trong mỗi nhóm giữ theo thứ tự phim.
+     */
+    static List<List<String>> pack(List<String> order, Map<String, Integer> weight, int cap) {
+        List<String> bySize = new ArrayList<>(order);
+        bySize.sort((a, b) -> Integer.compare(weight.getOrDefault(b, 1), weight.getOrDefault(a, 1)));
+        List<List<String>> groups = new ArrayList<>();
+        List<Integer> load = new ArrayList<>();
+        for (String sc : bySize) {
+            int w = weight.getOrDefault(sc, 1);
+            int at = -1;
+            for (int i = 0; i < groups.size(); i++) if (load.get(i) + w <= cap) { at = i; break; }
+            if (at < 0) { groups.add(new ArrayList<>()); load.add(0); at = groups.size() - 1; }
+            groups.get(at).add(sc);
+            load.set(at, load.get(at) + w);
+        }
+        for (List<String> g : groups) g.sort(java.util.Comparator.comparingInt(order::indexOf));
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < groups.size(); i++) idx.add(i);
+        idx.sort((a, b) -> Integer.compare(load.get(b), load.get(a)));
+        List<List<String>> out = new ArrayList<>();
+        for (int i : idx) out.add(groups.get(i));
+        return out;
+    }
+
     private static String workerTask(String film, String scene, List<String> ranges, String copy, boolean pilot, String pilotScene) {
+        Map<String, List<String>> one = new LinkedHashMap<>();
+        one.put(scene, ranges);
+        return workerTask(film, one, copy, pilot, pilotScene);
+    }
+
+    private static String workerTask(String film, Map<String, List<String>> scenes, String copy, boolean pilot, String pilotScene) {
         String lessons = "production-" + film + "/planning/PILOT-LESSONS.md";
+        StringBuilder list = new StringBuilder();
+        for (var e : scenes.entrySet()) list.append("- ").append(e.getKey()).append(": ").append(String.join(", ", e.getValue())).append('\n');
+        boolean many = scenes.size() > 1;
         return (pilot
                 ? "You are the PILOT plan author. Write the creative plan for the FIRST scene only, so the other scenes can be written in parallel afterwards from your lessons.\n"
-                : "You are one of several plan authors working IN PARALLEL. Your ONLY job is the creative plan for ONE scene.\n")
-                + "Film: " + film + "\nScene: " + scene + "\nSegments (allIndex ranges): " + String.join(", ", ranges) + "\n"
+                : "You are one of several plan authors working IN PARALLEL. Your ONLY job is the creative plan for " + (many ? "the " + scenes.size() + " scenes" : "ONE scene") + " below.\n")
+                + "Film: " + film + "\nScene(s) and segments (allIndex ranges):\n" + list
                 + "Your workspace: " + copy + "/" + (pilot ? " (the main workspace)" : " (your private copy; its planning/full-plan/ starts empty)") + "\n\n"
                 + "Steps:\n"
-                + "1. Read " + copy + "/planning/AUTHOR-BRIEF.md carefully (the author rules)."
+                + "1. Read " + copy + "/planning/AUTHOR-BRIEF.md carefully (the author rules) — once, it applies to all your scenes."
                 + (pilot ? "\n" : " Also read " + lessons + " and, as the one worked example, the pilot's finished plan production-" + film
                 + "/planning/full-plan/sc-" + pilotScene + ".mjs (read only; do not read the other finished plans).\n")
-                + "2. Look at your segments: run `node tools/_show-full.mjs <from> <to>` in " + copy + " for each range.\n"
-                + "3. Write " + copy + "/planning/full-plan/sc-" + scene + ".mjs with a plan for every one of these segments and nothing else.\n"
-                + "4. Check it: `node tools/build-full-video-prompts.mjs --check planning/full-plan/sc-" + scene + ".mjs` in " + copy + ". "
-                + "Read ALL the failures it reports and fix them together in one pass before checking again; repeat until it passes.\n"
+                + "2. For each of your scenes, look at its segments: run `node tools/_show-full.mjs <from> <to>` in " + copy + " for each range.\n"
+                + "3. Write ONE file per scene: " + copy + "/planning/full-plan/sc-<SCENE>.mjs with a plan for every segment of that scene and nothing else.\n"
+                + "4. Check each file: `node tools/build-full-video-prompts.mjs --check planning/full-plan/sc-<SCENE>.mjs` in " + copy + ". "
+                + "Read ALL the failures it reports and fix them together in one pass before checking again; repeat until it passes. "
+                + (many ? "Finish and check one scene before starting the next, so finished work is kept if you are interrupted.\n" : "\n")
                 + (pilot
                 ? "5. Write " + lessons + ": a short list (Vietnamese or English) of the gate failures you hit and how you fixed them, plus conventions the other authors must follow for consistency.\n"
                 : "")
@@ -344,11 +397,196 @@ public class PipelineService {
         return false;
     }
 
-    private void mergeCopy(Job job, Path root, String node, String film, String scene, String name, List<String> merged) throws Exception {
+    private void mergeCopy(Job job, Path root, String node, String film, String label, String name, List<String> merged, List<String> scenes) throws Exception {
         synchronized (copyLock) {
             AgentTools.ProcResult mg = AgentTools.exec(List.of(node, "run-pipeline.mjs", film, "--merge-author", name), root, job, 10);
-            job.log(mg.code() == 0 ? "info" : "error", "[" + scene + "] " + AgentTools.tail(mg.out(), 600).strip());
-            if (mg.code() == 0) merged.add(scene);
+            job.log(mg.code() == 0 ? "info" : "error", "[" + label + "] " + AgentTools.tail(mg.out(), 600).strip());
+            if (mg.code() == 0) merged.addAll(scenes);
+        }
+    }
+
+    /** Worker bị ngắt / lỗi: giữ các cảnh mà file plan đã qua --check (bỏ file chưa qua khỏi bản sao rồi mới gộp). */
+    private boolean salvageAndMerge(Job job, Path root, String node, String film, List<String> group, String copy, String name,
+                                    List<String> merged) {
+        try {
+            List<String> keep = new ArrayList<>();
+            for (String sc : group) {
+                Path f = root.resolve(copy).resolve("planning").resolve("full-plan").resolve("sc-" + sc + ".mjs");
+                if (salvage(job, root, node, film, sc, copy)) keep.add(sc);
+                else Files.deleteIfExists(f);
+            }
+            if (keep.isEmpty()) return false;
+            mergeCopy(job, root, node, film, String.join("+", keep), name, merged, keep);
+            return keep.size() == group.size();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ STAGING / TIMING chạy song song theo cảnh
+
+    /** File nguồn mà mỗi bước ghi theo cảnh, và khóa cảnh trong file đó. */
+    private record SceneFile(String file, String listKey, String mapKey) {}
+
+    private static List<SceneFile> sceneFiles(String stage) {
+        return "STAGING".equals(stage)
+                ? List.of(new SceneFile("scene-staging.json", "scenes", null), new SceneFile("scene-notes.json", "notes", null))
+                : List.of(new SceneFile("beat-timing.json", null, "timing"));
+    }
+
+    private static String checkCommand(String stage) {
+        return "STAGING".equals(stage)
+                ? "`node tools/_show-full.mjs 1` (prints any SCENE-STAGING ERROR lines) and then `node tools/build-input.mjs`"
+                : "`node tools/beat-timing.mjs check`";
+    }
+
+    /**
+     * STAGING / TIMING song song (CLAUDE.md của engine, TIMING: "Phim dài: chia theo cảnh cho nhiều agent, gộp khối timing vào
+     * một file"). Mỗi worker làm vài cảnh trong bản sao riêng; app gộp đúng các mục của cảnh đó vào file nguồn của phim chính
+     * (scene-staging.json + scene-notes.json theo trường "scene"; beat-timing.json theo khóa timing[cảnh]). Engine không bị sửa;
+     * lần chạy lại pipeline sau đó là bước kiểm — cảnh còn thiếu / sai được trả lại như thường (ít cảnh thì làm tuần tự).
+     * Trả về false nếu không nên chạy song song (dưới 3 cảnh cần làm, hoặc không đọc được danh sách cảnh).
+     */
+    private boolean runSceneStageParallel(Job job, Path root, String node, String system, String film, Settings s,
+                                          String stage, String pipelineOut) throws Exception {
+        Path ws = root.resolve("production-" + film);
+        String block = stageBlock(pipelineOut);
+        Map<String, Integer> weight = sceneWeights(ws);
+        List<String> owed = new ArrayList<>();
+        Matcher m = Pattern.compile("\\bEP\\d+-S\\d+\\b").matcher(block);
+        while (m.find()) if (!owed.contains(m.group()) && weight.containsKey(m.group())) owed.add(m.group());
+        // bỏ cảnh đã có mục trong file nguồn (pipeline có thể nhắc cả cảnh đã xong trong phần giải thích)
+        Set<String> have = scenesPresent(ws, sceneFiles(stage).get(0));
+        owed.removeIf(have::contains);
+        if (owed.size() < 3) return false;
+        List<String> order = new ArrayList<>(weight.keySet());
+        owed.sort(java.util.Comparator.comparingInt(order::indexOf));
+        List<List<String>> groups = pack(owed, weight, STAGE_PACK);
+        if (groups.size() < 2) return false;
+        int n = Math.min(s.parallelWorkers, groups.size());
+        job.stage = "Bước " + stage + " — " + owed.size() + " cảnh / " + groups.size() + " worker, " + n + " Claude song song";
+        job.log("stage", "▶ " + stage + " song song: " + owed.size() + " cảnh → " + groups.size() + " worker, " + n + " Claude cùng lúc; app gộp theo cảnh.");
+        String run = Long.toString(System.currentTimeMillis() % 1_000_000, 36);
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        AtomicBoolean stopNew = new AtomicBoolean(false);
+        List<String> merged = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<Future<?>> futures = new ArrayList<>();
+        String work = AgentTools.tail(block, 30_000);
+        for (List<String> group : groups) {
+            futures.add(pool.submit(() -> {
+                if (stopNew.get() || job.cancelRequested) return null;
+                String label = stage + " " + String.join("+", group);
+                String name = "st" + run + "-" + group.get(0).replaceAll("[^A-Za-z0-9._-]", "_");
+                Path base = root.resolve("work").resolve(film + "-" + name);
+                String copy = "work/" + film + "-" + name + "/production-" + film;
+                try {
+                    checkCancel(job);
+                    checkBudget(job, s);
+                    authorCopy(job, root, node, film, name);
+                    String abs = root.resolve(copy).toAbsolutePath().normalize().toString().replace('\\', '/');
+                    StringBuilder files = new StringBuilder();
+                    for (SceneFile sf : sceneFiles(stage)) files.append(copy).append("/source/").append(sf.file()).append("  ");
+                    String task = "Stage " + stage + " of film " + film + " is split across several authors working IN PARALLEL, each in a private copy. "
+                            + "Your ONLY job: do the work described under VIỆC CỦA CLAUDE below for these scenes and no others: " + String.join(", ", group) + ".\n"
+                            + "Your workspace: " + copy + "/ (a full private copy of the film workspace).\n"
+                            + "Write the entries for your scenes into: " + files + "— keep every existing entry of other scenes exactly as it is; "
+                            + "do not add or edit entries of other scenes; do not edit any other file.\n"
+                            + "Check your work with " + checkCommand(stage) + " in " + copy + "; errors about scenes that are not yours are expected "
+                            + "(other authors are doing them) — fix only the errors of your scenes. Do not run run-pipeline.mjs (the app merges and re-runs).\n"
+                            + "Shell note: for Bash commands always cd with the ABSOLUTE path: cd \"" + abs + "\".\n"
+                            + "End with a one-line Vietnamese summary.\n\n--- pipeline output (VIỆC CỦA CLAUDE) ---\n" + work;
+                    try {
+                        runAgent(job, root, node, system, task, s, label, copy, film, stage);
+                    } catch (ClaudeCli.RateLimitPause | BudgetPause | ClaudeService.CancelledException stop) {
+                        if (!(stop instanceof ClaudeService.CancelledException)) stopNew.set(true);
+                        if (!job.cancelRequested) mergeSceneEntries(job, ws, root.resolve(copy), stage, group, merged);
+                        throw stop;
+                    } catch (Exception err) {
+                        job.log("error", "[" + label + "] worker lỗi: " + err.getMessage());
+                    }
+                    mergeSceneEntries(job, ws, root.resolve(copy), stage, group, merged);
+                    return null;
+                } finally {
+                    removeCopy(job, root, base);
+                }
+            }));
+        }
+        pool.shutdown();
+        RuntimeException stop = null;
+        for (var f : futures) {
+            try {
+                f.get();
+            } catch (java.util.concurrent.ExecutionException ex) {
+                Throwable c = ex.getCause();
+                if (c instanceof ClaudeCli.RateLimitPause || c instanceof BudgetPause || c instanceof ClaudeService.CancelledException) {
+                    if (stop == null || c instanceof ClaudeCli.RateLimitPause) stop = (RuntimeException) c;
+                } else job.log("error", "Một worker " + stage + " lỗi: " + c.getMessage());
+            }
+        }
+        appendHandoff(root, film, stage + " song song " + run + ": gộp " + merged.size() + "/" + owed.size() + " cảnh"
+                + (stop instanceof ClaudeCli.RateLimitPause ? " · tạm dừng: gói Claude chạm hạn mức" : ""));
+        if (stop != null) throw stop;
+        job.log("info", stage + " song song xong: " + merged.size() + "/" + owed.size() + " cảnh đã gộp. Chạy lại pipeline để kiểm.");
+        return !merged.isEmpty();
+    }
+
+    /** Số segment theo cảnh, theo thứ tự phim (planning/all-segments.json). */
+    private static Map<String, Integer> sceneWeights(Path ws) {
+        Map<String, Integer> w = new LinkedHashMap<>();
+        try {
+            JsonNode j = JSON.readTree(ws.resolve("planning").resolve("all-segments.json").toFile());
+            for (JsonNode sg : j.isArray() ? j : j.path("segments")) w.merge(sg.path("scene").asText(), 1, Integer::sum);
+        } catch (Exception ignored) {
+        }
+        return w;
+    }
+
+    private static Set<String> scenesPresent(Path ws, SceneFile sf) {
+        Set<String> out = new java.util.HashSet<>();
+        try {
+            JsonNode j = JSON.readTree(ws.resolve("source").resolve(sf.file()).toFile());
+            if (sf.listKey() != null) for (JsonNode e : j.path(sf.listKey())) out.add(e.path("scene").asText());
+            else j.path(sf.mapKey()).fieldNames().forEachRemaining(out::add);
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    /** Gộp các mục của đúng những cảnh này từ bản sao vào file nguồn của phim chính (thay mục cũ của cảnh đó nếu có). */
+    private void mergeSceneEntries(Job job, Path ws, Path copy, String stage, List<String> group, List<String> merged) {
+        synchronized (copyLock) {
+            Set<String> gotAny = new java.util.LinkedHashSet<>();
+            for (SceneFile sf : sceneFiles(stage)) {
+                try {
+                    Path src = copy.resolve("source").resolve(sf.file());
+                    if (!Files.isRegularFile(src)) continue;
+                    com.fasterxml.jackson.databind.node.ObjectNode from = (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(src.toFile());
+                    Path dst = ws.resolve("source").resolve(sf.file());
+                    boolean existed = Files.isRegularFile(dst);
+                    // file chưa có ở phim chính: lấy khung (schema, note…) từ bản sao nhưng không mang theo mục của cảnh khác
+                    com.fasterxml.jackson.databind.node.ObjectNode to = existed
+                            ? (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(dst.toFile()) : from.deepCopy();
+                    if (!existed && sf.mapKey() != null) to.set(sf.mapKey(), JSON.createObjectNode());
+                    if (sf.listKey() != null) {
+                        com.fasterxml.jackson.databind.node.ArrayNode out = JSON.createArrayNode();
+                        if (existed) for (JsonNode e : to.path(sf.listKey())) if (!group.contains(e.path("scene").asText())) out.add(e);
+                        for (JsonNode e : from.path(sf.listKey()))
+                            if (group.contains(e.path("scene").asText())) { out.add(e); gotAny.add(e.path("scene").asText()); }
+                        to.set(sf.listKey(), out);
+                    } else {
+                        com.fasterxml.jackson.databind.node.ObjectNode map = to.with(sf.mapKey());
+                        for (String sc : group) {
+                            JsonNode v = from.path(sf.mapKey()).get(sc);
+                            if (v != null) { map.set(sc, v); gotAny.add(sc); }
+                        }
+                    }
+                    Files.writeString(dst, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(to) + "\n", StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    job.log("error", "Không gộp được " + sf.file() + " cho " + group + ": " + e.getMessage());
+                }
+            }
+            if (!gotAny.isEmpty()) merged.addAll(gotAny);
+            job.log("info", "[" + stage + " " + String.join("+", group) + "] gộp " + gotAny.size() + "/" + group.size() + " cảnh vào source/.");
         }
     }
 

@@ -87,6 +87,53 @@ public class ForecastService {
         return m;
     }
 
+    // ---- máy tính mục tiêu (trước khi viết): X phút / Y segment → cần bao nhiêu cảnh, chữ, thời gian, chi phí ----
+    /** segment / cảnh nên nhắm: 4–6 (đo 21/11: cảnh 1 segment → phần nền của worker bị nhân lên; cảnh 17 segment → $7,5 và kéo dài cả đợt) */
+    static final int SEG_PER_SCENE = 5, SEG_PER_SCENE_MIN = 4, SEG_PER_SCENE_MAX = 6;
+    /** phút làm việc đo được (The Receipt, Opus 5.5 high, 3 worker): STAGING 0,40 · TIMING 0,09 · PLANS 1,8 phút / segment / worker */
+    static final double MIN_STAGING_PER_SEG = 0.40, MIN_TIMING_PER_SEG = 0.09, MIN_PLANS_PER_SEG = 1.8;
+    /** Writer: 15 phút cho 7,5 phút kịch bản + vòng sửa 10,5 phút; chi phí $4,74 → ~$0,63 / phút kịch bản (tăng dần do gửi lại tập cũ) */
+    static final double WRITER_USD_PER_MIN = 0.63, WRITER_MIN_PER_MIN = 2.0, WRITER_FIXED_MIN = 12;
+    /** phần dựng phim theo segment ngoài SPEAKERS/SPECS/BRIEF cố định: The Receipt $6,23 / 33 segment */
+    static final double USD_SETUP_PER_SEG = 0.19;
+
+    public static Map<String, Object> target(double minutes, int segments, int workers, Cal cal) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        int segs = segments > 0 ? segments : (int) Math.round(minutes * 60 / 12.0);
+        double secPerSeg = minutes * 60 / Math.max(1, segs);
+        m.put("minutes", minutes);
+        m.put("segments", segs);
+        m.put("secondsPerSegment", Math.round(secPerSeg * 10) / 10.0);
+        m.put("secondsOk", secPerSeg >= SEC_PER_SEG_LOW - 1 && secPerSeg <= 14);
+        m.put("scenesRecommended", (int) Math.round((double) segs / SEG_PER_SCENE));
+        m.put("scenesMin", (int) Math.ceil((double) segs / SEG_PER_SCENE_MAX));
+        m.put("scenesMax", (int) Math.floor((double) segs / SEG_PER_SCENE_MIN));
+        m.put("wordsLow", Math.round(segs * cal.wordsPerSegLow() / 100.0) * 100);
+        m.put("wordsHigh", Math.round(segs * cal.wordsPerSegHigh() / 100.0) * 100);
+        int w = Math.max(1, workers);
+        // thời gian (phút đồng hồ): Writer + Omni (SPEAKERS/SPECS/BRIEF ~10' · STAGING, TIMING, PLANS chia cho số worker · đuôi ~5')
+        double writerMin = WRITER_FIXED_MIN + WRITER_MIN_PER_MIN * minutes;
+        double omniMin = 10 + 0.1 * segs + MIN_STAGING_PER_SEG * segs / w + MIN_TIMING_PER_SEG * segs / w
+                + 10 + MIN_PLANS_PER_SEG * segs / w + 5 + 0.05 * segs;
+        m.put("writerMinutes", Math.round(writerMin));
+        m.put("omniMinutes", Math.round(omniMin));
+        m.put("totalHours", Math.round((writerMin + omniMin) / 6.0) / 10.0);
+        double writerUsd = WRITER_USD_PER_MIN * minutes * (1 + minutes / 60.0);
+        double omniLow = cal.usdSetup() + USD_SETUP_PER_SEG * segs + cal.usdPerSegLow() * segs;
+        double omniHigh = cal.usdSetup() + USD_SETUP_PER_SEG * segs + cal.usdPerSegHigh() * segs;
+        m.put("writerUsd", Math.round(writerUsd));
+        m.put("omniUsdLow", Math.round(omniLow));
+        m.put("omniUsdHigh", Math.round(omniHigh));
+        m.put("usdLow", Math.round(writerUsd + omniLow));
+        m.put("usdHigh", Math.round(writerUsd + omniHigh));
+        m.put("workers", w);
+        return m;
+    }
+
+    public Map<String, Object> target(double minutes, int segments) {
+        return target(minutes, segments, settings.get().parallelWorkers, calibration(""));
+    }
+
     /** Tổng phút Writer dự kiến/ước tính (bảng chia tập) — để so với số phút video Omni sẽ chia ra. */
     private Double writerMinutes(Project p) {
         try {

@@ -401,6 +401,13 @@ public class ApiController {
         return forecast.forecast(store.get(id));
     }
 
+    /** Máy tính mục tiêu (trước khi viết): X phút / Y segment → số cảnh, số chữ, thời gian, chi phí. Không gọi Claude. */
+    @GetMapping("/plan-target")
+    public Map<String, Object> planTarget(@RequestParam double minutes, @RequestParam(defaultValue = "0") int segments) {
+        if (minutes <= 0 || minutes > 240) throw new IllegalArgumentException("Thời lượng phải trong 1–240 phút.");
+        return forecast.target(minutes, segments);
+    }
+
     /** Chạy / tiếp tục Omni. Lần đầu (chưa có phim) phải xác nhận dự báo khối lượng (acceptForecast=true). */
     @PostMapping("/projects/{id}/omni")
     public Map<String, Object> runOmni(@PathVariable String id, @RequestBody(required = false) Map<String, Object> b) throws Exception {
