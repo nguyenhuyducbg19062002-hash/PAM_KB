@@ -235,6 +235,19 @@ public class RulesStore {
                 - [Chính thức] Video quay lén / clip bị phát tán: tuyệt đối không có nội dung tình dục hay khỏa thân (Google cấm hình ảnh thân mật không đồng thuận). Chỉ thể hiện mức không nhạy cảm (ôm, cười, hôn ngắn, cầm tay) và phản ứng của người xem.
                 - [Kinh nghiệm] Camera an ninh / bằng chứng: không cận cảnh giấy tờ, thẻ, biển số đọc được (BytePlus chặn giấy tờ giả).
                 """));
+        l.add(rs("technique-i2v-space-lock", "Giữ bối cảnh, vị trí đồ vật và hướng nhìn khi đối thoại (ảnh → video)", "technique",
+                "Chống lỗi bối cảnh / đồ vật bị loạn và hai người nói chuyện mà không nhìn nhau. Làm TRONG khuôn khổ gate của engine, không nới gate.",
+                """
+                - [Kinh nghiệm] Mỗi cut chỉ MỘT thay đổi lớn: hoặc nhân vật di chuyển, hoặc máy chuyển động, hoặc biểu cảm đổi. Không gộp đi lại + máy xoay + đổi nét mặt trong cùng một cut — AI sẽ tự vẽ lại phông nền và đồ vật.
+                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi engine bắt segment phải có một cut máy chuyển động, chọn cú êm nhất hợp nghĩa cảnh (slow push-in, slow pull-out) đặt vào cut ít người di chuyển nhất; tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng.
+                - [Kinh nghiệm] Cut ngắn: nhắm 3–5 giây mỗi cut khi beat cho phép (engine cho tối đa 9s); beat dài thì tách thành nhiều cut cùng setup thay vì một cut dài. Cut càng dài, bố cục càng trôi.
+                - [Kinh nghiệm] Neo đồ vật vào mốc cố định của địa điểm, có phía trái/phải của khung hình: "the glass of water stays where it is on the wooden table, frame-left of him" — không chỉ gọi tên đồ vật. Đồ vật không ai chạm thì ghi rõ nó đứng yên (trong composition / endState của cut), và giữ nguyên chỗ đó qua các cut, các segment của cùng cảnh.
+                - [Kinh nghiệm] Bối cảnh giữ nguyên: khi cảnh có đồ vật/phông dễ bị vẽ lại, ghi một lần trong composition của cut: "the room around them stays exactly as established, nothing appears or disappears". Không thêm mục mới vào prompt, không lặp câu này ở mọi cut (prompt lean bỏ dòng hằng số).
+                - [Kinh nghiệm] Hai người đối thoại: bảng vị trí (STAGING) đặt người A ở một bên khung, người B ở bên kia và đã nghiêng thân/đầu về phía nhau ngay từ khung đầu (blocking, startState). Không để hai người đứng thẳng nhìn vào máy rồi bắt AI tự quay mặt.
+                - [Kinh nghiệm] Ưu tiên shot / reverse shot (qua vai hoặc góc 3/4) thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Hai góc đối nhau giữ đúng trục (axis): A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh.
+                - [Kinh nghiệm] Trường eyeline luôn ghi người được nhìn VÀ phía khung: "looks frame-right at Diane, holding eye contact" — không viết "talking" hay "looking" trống. Người nghe cũng có eyeline nhìn về người nói.
+                - [Kinh nghiệm] Ảnh reference địa điểm: bố cục rõ trái/phải, mốc cố định dễ nhận, đồ vật chính đặt ở chỗ rõ ràng — ảnh mơ hồ thì video khuếch đại lỗi đó.
+                """));
         l.add(rs("genre-ads", "Quảng cáo / giới thiệu sản phẩm", "genre", "Video bán hàng, review.",
                 """
                 - [Kinh nghiệm] Dùng tên sản phẩm và thương hiệu hư cấu hoặc thương hiệu của chính bạn; không logo, bao bì của hãng khác.

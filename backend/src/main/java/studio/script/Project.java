@@ -18,7 +18,7 @@ public class Project {
 
     /** Bộ quy chuẩn nội dung đã chọn (id trong data/rules.json) — quy chế làm video, nạp vào mọi bước viết/sửa/chạy */
     public List<String> ruleIds = new ArrayList<>(List.of(
-            "platform-google-flow", "platform-byteplus-seedance", "genre-drama", "technique-screen-playback"));
+            "platform-google-flow", "platform-byteplus-seedance", "genre-drama", "technique-screen-playback", "technique-i2v-space-lock"));
 
     // ---- Writer Pipeline v0.1 ----
     /** IDEA hoàn chỉnh (nguyên văn) */
