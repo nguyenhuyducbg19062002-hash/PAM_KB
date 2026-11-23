@@ -394,6 +394,29 @@ public class ApiController {
         return Map.of("converted", c.dialogue(), "speakers", c.cues(), "script", c.text());
     }
 
+    /** Xem trước: thư mục kịch bản có sẵn (input.md + kịch bản + characters.md) — app nhận diện file nào là file nào. */
+    @PostMapping("/projects/{id}/input/scan-folder")
+    public Map<String, Object> scanFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        store.get(id);
+        BridgeService.FolderFiles ff = BridgeService.detectFolder(Path.of(str(b, "folder").trim()));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("script", ff.script().getFileName().toString());
+        m.put("characters", ff.characters().getFileName().toString());
+        m.put("idea", ff.idea() == null ? "" : ff.idea().getFileName().toString());
+        m.put("skipped", ff.skipped());
+        return m;
+    }
+
+    /** Nhập thư mục kịch bản có sẵn → cầu nối (đổi thoại bằng code, Claude viết characters.md dạng Omni, kiểm parse-source). */
+    @PostMapping("/projects/{id}/input/import-folder")
+    public Map<String, Object> importFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
+        Path folder = Path.of(str(b, "folder").trim());
+        BridgeService.detectFolder(folder);
+        return jobs.start(id, "bridge", job -> bridge.runFromFolder(job, p, folder)).summary();
+    }
+
     // ------------------------------------------------------------------ Omni Nhánh B
 
     @GetMapping("/projects/{id}/forecast")

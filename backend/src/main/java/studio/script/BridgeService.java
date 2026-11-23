@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -78,16 +79,76 @@ public class BridgeService {
     public void run(Job job, Project p) throws Exception {
         WriterPipelineService.State st = writer.state(p.id);
         if (st == null || st.approvedAt.isBlank()) throw new IllegalStateException("Chưa duyệt kịch bản Writer Pipeline — duyệt trước rồi mới chuyển sang bước làm prompt.");
-        String ruleBlock = rules.block(p.ruleIds);
-        if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         Path draft = writer.dir(p.id).resolve(st.approvedDraft);
         String script = WriterPipelineService.read(draft.resolve("final script.md"));
         String chars = WriterPipelineService.read(draft.resolve("characters.md"));
+        String idea = WriterPipelineService.read(writer.dir(p.id).resolve("input.md"));
+        bridge(job, p, idea, script, chars, "Bản đã duyệt: `" + st.approvedDraft + "` (" + st.approvedAt + ")", "bản " + st.approvedDraft);
+    }
+
+    /** Các file nhận diện được trong một thư mục kịch bản có sẵn (kiểu Writer: input.md + kịch bản + characters.md). */
+    public record FolderFiles(Path idea, Path script, Path characters, List<String> skipped) {}
+
+    /**
+     * Nhận diện file .md/.txt trong thư mục (không vào thư mục con): nhân vật = tên có "character" / "nhân vật";
+     * kịch bản = tên có "kịch bản" / "script" (không có thì file còn lại lớn nhất); IDEA = input.md / tên có "idea" (không bắt buộc).
+     */
+    public static FolderFiles detectFolder(Path folder) throws Exception {
+        if (folder == null || !Files.isDirectory(folder)) throw new IllegalArgumentException("Không thấy thư mục: " + folder);
+        List<Path> files;
+        try (var s = Files.list(folder)) {
+            files = s.filter(Files::isRegularFile).filter(f -> f.getFileName().toString().toLowerCase().matches(".*\\.(md|txt)$")).sorted().toList();
+        }
+        Path chars = null, idea = null, script = null;
+        List<Path> rest = new ArrayList<>();
+        for (Path f : files) {
+            String n = ProjectStore.slug(f.getFileName().toString().replaceAll("\\.[^.]+$", ""));
+            boolean isScript = n.contains("kich-ban") || n.contains("script") || n.contains("screenplay");
+            if (chars == null && (n.contains("character") || n.contains("nhan-vat"))) chars = f;
+            else if (script == null && isScript) script = f;
+            else if (idea == null && !isScript && (n.equals("input") || n.contains("idea") || n.contains("y-tuong"))) idea = f;
+            else rest.add(f);
+        }
+        if (script == null && !rest.isEmpty()) {
+            Path big = rest.get(0);
+            for (Path f : rest) if (Files.size(f) > Files.size(big)) big = f;
+            script = big;
+            rest.remove(big);
+        }
+        if (script == null) throw new IllegalArgumentException("Không tìm thấy file kịch bản (.md/.txt) trong " + folder);
+        if (chars == null) throw new IllegalArgumentException("Không tìm thấy file nhân vật (tên có “characters” hoặc “nhân vật”) trong " + folder);
+        return new FolderFiles(idea, script, chars, rest.stream().map(f -> f.getFileName().toString()).toList());
+    }
+
+    /** Nhập một thư mục kịch bản có sẵn (vd. KỊCH BẢN CHỊ HÀ/IDEA 22) rồi chạy cầu nối như sau khi Duyệt Writer. File gốc không bị sửa. */
+    public void runFromFolder(Job job, Project p, Path folder) throws Exception {
+        FolderFiles ff = detectFolder(folder);
+        job.log("info", "Thư mục: " + folder + " · kịch bản: " + ff.script().getFileName() + " · nhân vật: " + ff.characters().getFileName()
+                + " · IDEA: " + (ff.idea() == null ? "(không có)" : ff.idea().getFileName())
+                + (ff.skipped().isEmpty() ? "" : " · bỏ qua: " + String.join(", ", ff.skipped())));
+        String idea = ff.idea() == null ? "" : WriterPipelineService.read(ff.idea());
+        String script = WriterPipelineService.read(ff.script());
+        String chars = WriterPipelineService.read(ff.characters());
+        // bản chép nguyên các file đã nhập (file gốc trong thư mục của người dùng không bị đụng)
+        Path orig = store.inputDir(p.id).resolve("imported");
+        Files.createDirectories(orig);
+        for (Path f : new Path[]{ff.idea(), ff.script(), ff.characters()})
+            if (f != null) Files.copy(f, orig.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
+        if (!idea.isBlank() && (p.writerIdea == null || p.writerIdea.isBlank())) {
+            p.writerIdea = idea;
+            store.save(p);
+        }
+        bridge(job, p, idea, script, chars, "Nhập từ thư mục: `" + folder + "`", "thư mục " + folder.getFileName());
+    }
+
+    private void bridge(Job job, Project p, String idea, String script, String chars, String sourceLine, String sourceShort) throws Exception {
+        String ruleBlock = rules.block(p.ruleIds);
+        if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         Path in = store.inputDir(p.id);
         Files.createDirectories(in);
 
         job.stage = "Cầu nối 1/3: chuyển thoại sang dạng Omni";
-        job.log("stage", "▶ " + job.stage + " (bản " + st.approvedDraft + ")");
+        job.log("stage", "▶ " + job.stage + " (" + sourceShort + ")");
         Converted c = convertScript(script);
         Files.writeString(in.resolve(ProjectStore.SCRIPT), c.text(), StandardCharsets.UTF_8);
         Files.writeString(in.resolve("characters.writer.md"), chars, StandardCharsets.UTF_8);
@@ -129,7 +190,7 @@ public class BridgeService {
                 and mark them " (proposed)".
                 """ + bible.block(p) + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
         String user = "SPEAKER CUES IN THE SCRIPT: " + String.join(", ", c.cues())
-                + "\n\n===== IDEA =====\n" + WriterPipelineService.read(writer.dir(p.id).resolve("input.md"))
+                + "\n\n===== IDEA =====\n" + (idea.isBlank() ? "(none)" : idea)
                 + "\n\n===== WRITER characters.md =====\n" + chars
                 + "\n\n===== SCRIPT (final script.md) =====\n" + c.text();
         String omniChars = complete(job, system, user);
@@ -137,7 +198,7 @@ public class BridgeService {
 
         job.stage = "Cầu nối 3/3: kiểm bằng bộ đọc của Omni (parse-source --dry)";
         job.log("stage", "▶ " + job.stage);
-        StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- Bản đã duyệt: `" + st.approvedDraft + "` (" + st.approvedAt + ")\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
+        StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- " + sourceLine + "\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
         String dry = dryRun(job, in);
         for (int fixRound = 0; fixRound < 2 && dry.contains("input errors"); fixRound++) {
             job.log("info", "Bộ đọc của Omni báo lỗi characters.md — Claude sửa đúng các lỗi này (lần " + (fixRound + 1) + ").");

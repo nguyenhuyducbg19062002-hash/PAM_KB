@@ -1,6 +1,23 @@
 <template>
   <div>
     <div class="card">
+      <div class="row"><b>📁 Nhập thư mục kịch bản có sẵn</b><span class="muted">kiểu Writer: <code>input.md</code> (IDEA, không bắt buộc) + kịch bản <code>.md</code> + <code>characters.md</code> — vd. KỊCH BẢN CHỊ HÀ\IDEA 22</span></div>
+      <div class="row" style="margin-top: 8px">
+        <el-input v-model="folder" :disabled="busy" placeholder="C:\...\IDEA 22" style="flex: 1" @change="scan" />
+        <el-button :disabled="busy" @click="chooseFolder">Chọn…</el-button>
+        <el-button :disabled="busy || !folder" @click="scan">Xem file</el-button>
+        <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ thư mục này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
+          <template #reference><el-button type="primary" :disabled="busy || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
+        </el-popconfirm>
+      </div>
+      <div v-if="found" class="muted" style="margin-top: 6px">
+        Kịch bản: <b>{{ found.script }}</b> · Nhân vật: <b>{{ found.characters }}</b> · IDEA: <b>{{ found.idea || '(không có)' }}</b>
+        <template v-if="found.skipped && found.skipped.length"> · bỏ qua: {{ found.skipped.join(', ') }}</template>
+      </div>
+      <div class="muted" style="margin-top: 4px">Thoại <code>**TÊN** (ghi chú) "lời"</code> được đổi bằng code (không đổi chữ); hồ sơ nhân vật được viết lại thành <code>## TÊN — TUỔI</code> + Id/Aliases/Visual/Voice; kiểm bằng bộ đọc của Omni. Bản chép nguyên ở <code>input/imported/</code>.</div>
+    </div>
+
+    <div class="card">
       <p class="muted" style="margin-top: 0">
         {{ project.mode === 'SCRIPT'
           ? 'Kịch bản + danh sách nhân vật có sẵn → kiểm bằng bộ đọc của Omni (không tốn token) → sang tab “③ Prompt Omni”.'
@@ -39,7 +56,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
 
@@ -75,6 +92,29 @@ async function check() {
     checkOut.value = await api.post(`/projects/${props.id}/input/check`, {}, { timeout: 180000 })
   } finally { checking.value = false }
 }
+
+const folder = ref('')
+const found = ref(null)
+
+async function chooseFolder() {
+  const r = await api.post('/settings/choose-folder', { current: folder.value }, { timeout: 310000 })
+  if (r.path) { folder.value = r.path; await scan() }
+}
+
+async function scan() {
+  found.value = null
+  if (!folder.value.trim()) return
+  found.value = await api.post(`/projects/${props.id}/input/scan-folder`, { folder: folder.value.trim() })
+}
+
+async function importFolder() {
+  await api.post(`/projects/${props.id}/input/import-folder`, { folder: folder.value.trim() })
+  ElMessage.success('Đang nhập + chuyển — xem tiến độ ở nhật ký tác vụ')
+  emit('changed')
+}
+
+// tác vụ (cầu nối) xong → nạp lại input/
+watch(() => props.busy, (b, was) => { if (was && !b) load() })
 
 async function openInput() { await api.post(`/projects/${props.id}/open-folder`, { which: 'input' }) }
 
