@@ -14,7 +14,7 @@
           <template v-if="info.segments"> · {{ info.segments }} segment · {{ info.plans || 0 }} file plan</template></span>
         <span class="grow"></span>
       </div>
-      <div class="muted" style="margin-top: 4px">Engine: bản Omni-Flash-Pipeline-15s mới (23/11/2026) — prompt theo shot (omni-prompt/4 lean), không còn bước TIMING và kiểu văn xuôi.</div>
+      <div class="muted" style="margin-top: 4px">Engine: bản Omni-Flash-Pipeline-15s mới (23/11/2026) — prompt theo shot (omni-prompt/4 lean), không còn bước TIMING và kiểu văn xuôi. Luôn áp dụng quy chuẩn “Giữ bối cảnh, vị trí đồ vật và hướng nhìn khi đối thoại”.</div>
     </div>
 
     <!-- dự báo + xác nhận -->

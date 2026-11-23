@@ -87,8 +87,9 @@ public class PipelineService {
         if (p.film.isBlank() && (!Files.exists(script) || !Files.exists(chars) || Files.size(script) < 50 || Files.size(chars) < 20))
             throw new IllegalStateException("Chưa có kịch bản hoặc danh sách nhân vật trong input/ của dự án. Duyệt kịch bản Writer (cầu nối) hoặc dán kịch bản có sẵn trước.");
 
-        String ruleBlock = rules.block(p.ruleIds);
-        if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
+        if (rules.block(p.ruleIds).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
+        // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
+        String ruleBlock = rules.omniBlock(p.ruleIds);
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
         String system = systemPrompt(claudeMd, claude.useCli())
                 + "\n\n===== CONTENT COMPLIANCE (applies to every prompt, plan, description and reference you write) =====\n" + ruleBlock;

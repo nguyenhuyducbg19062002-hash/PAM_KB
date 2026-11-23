@@ -97,6 +97,16 @@ public class RulesStore {
                 """ + CRAFT + sb;
     }
 
+    /** Bộ kỹ thuật luôn áp dụng ở bước Omni, dù dự án có tick hay không (giữ bối cảnh / vị trí đồ vật / hướng nhìn). */
+    public static final String OMNI_ALWAYS = "technique-i2v-space-lock";
+
+    /** Khối luật cho bước Omni: các bộ đã chọn + bộ OMNI_ALWAYS (bản người dùng sửa trong rules.json nếu có). */
+    public synchronized String omniBlock(List<String> ids) {
+        List<String> all = new java.util.ArrayList<>(ids == null ? List.of() : ids);
+        if (!all.contains(OMNI_ALWAYS)) all.add(OMNI_ALWAYS);
+        return block(all);
+    }
+
     /**
      * Bộ kỹ thuật kể chuyện: đúng luật nhưng người xem vẫn hiểu chuyện và thấy cảm xúc.
      * Đi kèm mọi lần áp dụng quy chuẩn.
