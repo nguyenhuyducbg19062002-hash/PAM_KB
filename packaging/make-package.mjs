@@ -53,3 +53,18 @@ execFileSync('powershell', ['-NoProfile', '-Command',
   `Compress-Archive -Path '${OUT.replace(/'/g, "''")}' -DestinationPath '${zip.replace(/'/g, "''")}' -CompressionLevel Optimal`], { stdio: 'inherit' });
 const mb = (fs.statSync(zip).size / 1048576).toFixed(0);
 log(`Xong: ${OUT}\n      ${zip} (${mb} MB)`);
+
+// bộ cài .exe (Inno Setup 6) nếu máy có ISCC
+const iscc = [
+  path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Inno Setup 6', 'ISCC.exe'),
+  'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
+  'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
+].find((p) => fs.existsSync(p));
+if (!iscc) {
+  log('Không thấy Inno Setup 6 (ISCC.exe) — bỏ qua bộ cài .exe; vẫn gửi được file zip.');
+} else {
+  log('Dựng bộ cài .exe (Inno Setup)…');
+  execFileSync(iscc, ['/Q', path.join(ROOT, 'packaging', 'script-studio-2.iss')], { stdio: 'inherit' });
+  const exe = path.join(ROOT, 'dist', 'Script-Studio-2-Setup.exe');
+  log(`      ${exe} (${(fs.statSync(exe).size / 1048576).toFixed(0)} MB)`);
+}

@@ -74,3 +74,5 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 ## Gửi app cho đồng nghiệp
 
 Chạy `build.bat` rồi `build-package.bat` → `dist\Script-Studio-2.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `Script Studio 2.bat`. Không cần cài gì khác.
+
+Có Inno Setup 6 thì `build-package.bat` dựng thêm **bộ cài** `distScript-Studio-2-Setup.exe` (~150 MB): cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%ProgramsScript-Studio-2`, tạo lối tắt Desktop + Start menu, lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
