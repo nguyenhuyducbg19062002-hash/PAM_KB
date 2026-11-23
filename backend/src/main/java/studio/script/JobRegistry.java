@@ -23,11 +23,22 @@ public class JobRegistry {
 
     public interface Work { void run(Job job) throws Exception; }
 
+    private static String label(String kind) {
+        return switch (kind == null ? "" : kind) {
+            case "bridge" -> "bước nhập kịch bản (cầu nối: Claude viết lại hồ sơ nhân vật, thường 2–5 phút)";
+            case "writer" -> "bước viết kịch bản (Writer)";
+            case "omni" -> "bước làm prompt Omni";
+            case "idea" -> "bước gợi ý IDEA";
+            default -> "tác vụ " + kind;
+        };
+    }
+
     public synchronized Job start(String projectId, String kind, Work work) {
         evictOld();
         for (Job j : jobs.values()) {
             if (!j.finished() && j.projectId.equals(projectId))
-                throw new IllegalStateException("Dự án đang có một tác vụ chạy (" + j.kind + "). Hãy chờ xong hoặc bấm Dừng.");
+                throw new IllegalStateException("Dự án đang chạy " + label(j.kind) + (j.stage == null || j.stage.isBlank() ? "" : " — " + j.stage)
+                        + ". Chờ xong (xem nhật ký tác vụ) hoặc bấm Dừng rồi làm lại.");
             // CLAUDE.md của Omni: "Không chạy hai lần build cùng lúc"
             if (!j.finished() && kind.equals("omni") && j.kind.equals("omni"))
                 throw new IllegalStateException("Đang có một lần chạy Omni khác (dự án " + j.projectId + "). Omni không được chạy hai bản cùng lúc.");

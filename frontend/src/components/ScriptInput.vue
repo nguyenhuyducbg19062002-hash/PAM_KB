@@ -12,8 +12,13 @@
         <el-button plain :disabled="busy || picking" @click="pick('folder')">📁 Chọn thư mục…</el-button>
         <el-input v-model="folder" :disabled="busy" placeholder="…hoặc dán đường dẫn file / thư mục rồi Enter" style="flex: 1" @change="scanPath" />
         <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ nguồn này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
-          <template #reference><el-button type="primary" :disabled="busy || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
+          <template #reference><el-button type="primary" :loading="importing || running?.kind === 'bridge'" :disabled="busy || importing || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
         </el-popconfirm>
+      </div>
+      <div v-if="running" class="run-box" style="margin-top: 8px">
+        ⏳ Đang chạy <b>{{ running.kind === 'bridge' ? 'cầu nối (nhập kịch bản)' : running.kind }}</b>: {{ running.stage || '…' }}
+        <template v-if="running.kind === 'bridge'"> — Claude đang viết lại hồ sơ nhân vật, thường mất 2–5 phút.</template>
+        Chờ xong rồi mới bấm tiếp (hoặc bấm Dừng ở thanh trên). Tiến độ chi tiết ở nhật ký tác vụ.
       </div>
       <div v-if="found" class="ok-box" style="margin-top: 6px">Nhận được: {{ found.describe }}</div>
       <div v-if="scanErr" class="warn-box" style="margin-top: 6px">{{ scanErr }}</div>
@@ -81,7 +86,8 @@ import { onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
 
-const props = defineProps({ id: String, project: Object, busy: Boolean })
+const props = defineProps({ id: String, project: Object, busy: Boolean, running: Object })
+const importing = ref(false)
 const emit = defineEmits(['changed'])
 const d = ref({ script: '', characters: '', bridgeReport: '' })
 const tab = ref('script')
@@ -181,9 +187,15 @@ async function copyCombined() {
 }
 
 async function importFolder() {
-  await api.post(`/projects/${props.id}/input/import-folder`, source())
-  ElMessage.success('Đang nhập + chuyển — xem tiến độ ở nhật ký tác vụ')
-  emit('changed')
+  if (importing.value || props.busy) return
+  importing.value = true // khóa nút ngay, không chờ trang tải lại (tránh bấm 2 lần → "đang có tác vụ chạy")
+  try {
+    await api.post(`/projects/${props.id}/input/import-folder`, source())
+    ElMessage.success('Đang nhập + chuyển — Claude viết lại hồ sơ nhân vật, thường 2–5 phút')
+    emit('changed')
+  } finally {
+    setTimeout(() => { importing.value = false }, 3000)
+  }
 }
 
 // tác vụ (cầu nối) xong → nạp lại input/
@@ -197,6 +209,7 @@ defineExpose({ load })
 
 <style scoped>
 .ok-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #166534; margin-bottom: 8px; }
+.run-box { background: #eff6ff; border: 1px solid #93c5fd; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #1e40af; }
 .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; }
 .pre { white-space: pre-wrap; font-size: 12px; max-height: 300px; overflow: auto; margin: 6px 0 0; font-family: Consolas, monospace; }
 </style>

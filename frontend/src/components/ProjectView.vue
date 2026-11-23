@@ -28,7 +28,7 @@
         <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" @approved="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" :label="p.mode === 'SCRIPT' ? '② Kịch bản có sẵn' : '② Đầu vào Omni'" name="input">
-        <ScriptInput v-if="tab === 'input'" :id="id" :project="p" :busy="!!d.running" @changed="reload" />
+        <ScriptInput v-if="tab === 'input'" :id="id" :project="p" :busy="!!d.running" :running="d.running" @changed="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" label="③ Prompt Omni (Nhánh B 15s)" name="omni">
         <OmniPanel v-if="tab === 'omni'" :id="id" :project="p" :save="saveAll" @changed="reload" />
