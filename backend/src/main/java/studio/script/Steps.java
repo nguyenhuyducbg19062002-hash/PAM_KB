@@ -21,7 +21,7 @@ public final class Steps {
     public static final List<String> APP = List.of(WRITER, READER, BRIDGE, IDEA, META);
 
     /** STAGE của Omni (chữ hoa, theo CLAUDE.md của engine) mà Cài đặt cho chọn model riêng. */
-    public static final List<String> OMNI = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "TIMING", "PLANS", "FIX",
+    public static final List<String> OMNI = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX",
             "CONFLICTS", "VOICETAGS", "SUMMARIES", "TRANSLATE", "INPUT");
 
     /** Khóa hợp lệ: bước của app, hoặc một STAGE của Omni (engine có thể thêm STAGE mới — chấp nhận mọi tên chữ hoa). */

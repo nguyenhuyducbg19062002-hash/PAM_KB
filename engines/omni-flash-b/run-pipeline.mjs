@@ -177,34 +177,6 @@ function stageReader(slug, st) {
 }
 
 function stageSpeakers(slug, doc) {
-  // R1 (2026-11-13): a named person on screen with no characters.md entry gets no reference image and is drawn anew in every segment. The reader counts scenes; it never guesses
-  const missing = (doc.speakerReport.namedRoles ?? []).filter((r) => r.status === 'missing');
-  if (missing.length) {
-    throw new Stop(10, 'SPEAKERS', [
-      `${missing.length} người có tên xuất hiện trên hình nhưng không có trong characters.md (sẽ không có ảnh tham chiếu, mỗi segment model vẽ một người khác):`,
-      ...missing.map((r) => `  - ${r.label}: có mặt ở ${r.presentScenes.join(', ')}${r.lineScenes.length ? `; có thoại ở ${r.lineScenes.join(', ')}` : '; không có thoại'}; được nhắc tên ở ${r.namedScenes.length} cảnh. Bằng chứng: ${r.evidence.map((e) => `${e.scene} "${clip(e.quote, 90)}"`).join(' · ')}`),
-      ...(doc.speakerReport.scriptPresence ? ['  ("có mặt" gồm cả cảnh người đó là chủ ngữ của câu hành động, kể cả khi không thoại và cảnh không có dòng Characters: — R3, source/script-presence.json. Tên của con vật, đồ vật, địa danh: ghi vào named-roles.json kèm lý do.)'] : []),
-      `VIỆC CỦA CLAUDE: với mỗi người trên, thêm một mục nhân vật vào input-${slug}/characters.md (bản sao; KHÔNG sửa input-${slug}/original/) đúng định dạng các mục đang có: "### CHAR-<TÊN> — <Tên>", **Age:** (theo kịch bản; kịch bản không nói thì ước lượng và ghi "(inferred)"), **Role:** (quan hệ theo kịch bản, trích nguyên văn). Trẻ em: ghi tuổi; bước SPECS sẽ đòi minor: true + ageYears.`,
-      `  Nếu người đó đang ở visibleRoles của production-${slug}/source/incidental-speakers.json thì xóa mục đó (thoại của họ sẽ thuộc nhân vật mới).`,
-      `  Nếu tên đó KHÔNG phải một người của phim (chữ trên biển hiệu, tên công ty, người đã mất chỉ được nhắc tới) thì ghi vào production-${slug}/source/named-roles.json: { "notCharacters": [ { "label": "<tên>", "why": "<lý do>" } ] }. Không chắc thì HỎI người dùng.`,
-      `  Phim đã qua STAGING/PLANS (chạy lại): sau khi thêm nhân vật, (1) đặt họ vào bảng vị trí của các cảnh họ có mặt trong production-${slug}/source/scene-staging.json (gate không gian từ chối người chưa được đặt), (2) đổi tên trần của họ trong khối design và items của các bảng đó thành thẻ @CHAR-…, (3) sửa source/brief-film.md nếu brief còn ghi họ là vai phụ không có ảnh. Plan của các segment họ nói sẽ bị gate trả về FIX; các segment họ có mặt mà không nói được liệt kê trong REPORT.md (mục Nhân vật và ảnh tham chiếu).`,
-      'Nhân vật thêm vào là quyết định thiết kế: REPORT.md liệt kê chúng để người dùng duyệt.',
-      'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
-    ]);
-  }
-  // R3 G3 (pin source/script-presence.json): a visible incidental role declared in 2+ scenes is one recurring person until each entry says the scenes show different people
-  const recurring = (doc.speakerReport.recurringRoles ?? []).filter((r) => r.status === 'unconfirmed');
-  if (recurring.length) {
-    throw new Stop(10, 'SPEAKERS', [
-      `${recurring.length} vai phụ (visibleRoles, không ảnh tham chiếu) được khai ở từ 2 cảnh trở lên với "recurring": false. Nếu đó là CÙNG MỘT người thì model sẽ vẽ một người khác ở mỗi segment:`,
-      ...recurring.map((r) => `  - ${r.label}: ${r.scenes.join(', ')}. Bằng chứng: ${r.evidence.map((e) => `${e.scene} "${clip(e.quote, 90)}"`).join(' · ')}`),
-      `VIỆC CỦA CLAUDE: đọc lại các cảnh trên trong kịch bản rồi quyết cho từng nhãn:`,
-      `  (a) CÙNG một người xuất hiện lại (kịch bản viết "the same …", cùng tên, cùng việc nối tiếp): thêm mục nhân vật vào input-${slug}/characters.md (bản sao; "### CHAR-<TÊN> — <tên chức danh>", **Role:** trích nguyên văn) và xóa các mục visibleRoles của nhãn đó trong production-${slug}/source/incidental-speakers.json; nhân vật mới là quyết định thiết kế, REPORT.md liệt kê để người dùng duyệt.`,
-      `  (b) NHIỀU người khác nhau cùng chức danh: ghi vào MỖI mục visibleRoles của nhãn đó "differentPeople": true và "why": "<lý do theo kịch bản>". Vai quần chúng (nhãn số nhiều như NEIGHBORS) không cần làm gì.`,
-      '  Không chắc thì HỎI người dùng. Không đoán.',
-      'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
-    ]);
-  }
   const blocked = doc.stats.scenesBlockedByUnmappedSpeaker;
   if (!blocked) return;
   const ws = wsOf(slug);
@@ -305,24 +277,6 @@ async function stagePlans(slug) {
       ]);
     }
   }
-  // stage TIMING (source/beat-timing.json, tools/beat-timing.mjs, skill beattiming.mjs): after STAGING and before any plan, the AI decides the rhythm of every scene the pin covers;
-  // the skeleton of those scenes is scheduled from it on the next run (stagePrepare reseeds every time), never fused by name
-  if (existsSync(join(ws, 'source', 'beat-timing.json'))) {
-    const bt = runTool(ws, 'beat-timing.mjs', ['check']);
-    if (bt.code === 1) {
-      runTool(ws, 'beat-timing.mjs', ['worklist']);
-      throw new Stop(10, 'TIMING', [
-        'Nhịp diễn của cảnh chưa được quyết (source/beat-timing.json): skeleton cut/segment của các cảnh này đang là bản tạm, chưa viết plan được.',
-        tail(bt.out, 20),
-        `VIỆC CỦA CLAUDE: đọc production-${slug}/planning/BEAT-TIMING-WORKLIST.md (luật + từng cảnh: các beat nguyên văn, ghi chú và từ chỉ thời gian của kịch bản, bảng vị trí, design: reveal/turns/closest/details, các cặp bắt buộc có link) rồi ghi vào production-${slug}/source/beat-timing.json, trong "timing": { "<cảnh>": { "beats": { "<k>": { "quote": "vài chữ đầu của beat, nguyên văn", "seconds": <giây trên hình>, "why": "một câu" } }, "links": [ { "from": k, "to": k + 1, "start": "with" | <giây> | "after", "pause"?: <giây>, "why": "một câu" } ], "breaks"?: [k] } }.`,
-        '  - MỌI beat hành động có seconds theo nội dung của nó: việc nối tiếp cộng dồn, việc nhiều người làm cùng lúc chồng lên nhau, đi lại theo quãng đường thật, kết quả phải đủ lâu để khán giả đọc được. KHÔNG dùng một số cố định cho mỗi dòng.',
-        '  - MỌI cặp câu thoại (mọi kênh) – hành động liền nhau có link: "with" (cùng lúc), số giây t (câu bắt đầu t giây sau khi hành động bắt đầu: câu thuộc việc cuối của chuỗi; hoặc hành động chen giữa câu), "after" + pause (chờ xong, cộng khoảng lặng có chức năng). Không mặc định "luôn cùng lúc" hay "luôn chờ"; người nói có thể là người bị tác động.',
-        '  - breaks: beat muốn mở segment mới (chỉ ở chỗ beat trước đã xong). Một chuỗi with/số phải vừa một segment; không vừa thì cho chồng lấn hơn hoặc đổi một link thành "after".',
-        '  - Phim dài: chia theo cảnh cho nhiều agent, mỗi agent trả về khối timing của cảnh mình; điều phối gộp vào một file.',
-        `Kiểm: node tools/beat-timing.mjs check (chạy trong production-${slug}/). Xong thì chạy lại: node run-pipeline.mjs ${slug}`,
-      ]);
-    }
-  }
   runTool(ws, 'pipeline.mjs', ['brief']); // (re)generate planning/AUTHOR-BRIEF.md from the skill's rules + brief-film.md
   const ps = runTool(ws, 'plan-status.mjs', ['--json']);
   const st = JSON.parse(ps.out);
@@ -358,23 +312,10 @@ function failureLines(ws, manifest, build) {
   return lines;
 }
 
-// R3 (source/script-presence.json): the script-presence failures of the last build, each with its segment, beat, person and action, and how to fix them without dodging the gate
-function scriptPresenceFix(ws) {
-  const f = join(ws, 'planning', 'script-presence.json');
-  if (!existsSync(join(ws, 'source', 'script-presence.json')) || !existsSync(f)) return [];
-  const errs = readJson(f).errors ?? [];
-  if (!errs.length) return [];
-  return [
-    `Người kịch bản đặt làm chủ ngữ hành động nhưng segment mất họ hoặc mất hành động (R3, ${errs.length} lỗi; đủ ở planning/SCRIPT-PRESENCE.md):`,
-    ...errs.slice(0, 20).map((e) => `  - ${clip(e, 420)}`), ...(errs.length > 20 ? [`  … và ${errs.length - 20} lỗi nữa`] : []),
-    '  Cách sửa: liệt kê người đó trong characters của cut chứa beat được nêu (kèm performance; partial: true khi chỉ thấy một phần) và viết hành động của họ, có tag, trong action của cut đó. Không chỉ định cỡ cảnh, góc máy hay thời điểm cắt để sửa lỗi này. KHÔNG xóa hành động, KHÔNG thay tag bằng cụm chức danh, KHÔNG ghi "off frame" để qua gate. Segment đã đủ 7 ảnh: bỏ một ảnh đạo cụ không cần, hoặc (hành động không chạm ai trên hình) ghi offFrame: [{ who, beat, why }] ở segment; mục đó được liệt kê để chủ dự án duyệt. Gate không gian từ chối vì người đó chưa có chỗ trong cảnh: đặt họ vào source/scene-staging.json trước.',
-  ];
-}
-
 async function stageFinish(slug, st) {
   const ws = wsOf(slug);
   const build = () => runTool(ws, 'build-full-video-prompts.mjs');
-  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, ...scriptPresenceFix(ws), `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Gate không gian báo một người chưa được đặt trong cảnh thì thêm họ vào bảng vị trí của cảnh đó trong production-${slug}/source/scene-staging.json (positions, đúng định dạng planning/POSITION-LOCK-REPORT.md), rồi sửa plan. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
+  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
 
   let b = build();
   let m = readManifest(ws);
@@ -385,28 +326,6 @@ async function stageFinish(slug, st) {
   for (const [script, args] of audits) {
     const a = runTool(ws, script, args);
     if (a.code !== 0) throw fixStop(`Audit ${script} không qua:`, [tail(a.out, 30)]);
-  }
-  // R4 (2026-11-13): who is on screen vs who has a reference (tools/cast-check.mjs). REPORT ONLY: never stops the run; REPORT.md lists what it found
-  if (!existsSync(join(ws, 'tools', 'cast-check.mjs'))) cpSync(join(TEMPLATE, 'tools', 'cast-check.mjs'), join(ws, 'tools', 'cast-check.mjs'));
-  const cc = runTool(ws, 'cast-check.mjs', ['--json']);
-  st.castCheck = cc.code === 0 ? (() => { try { return JSON.parse(cc.out.trim().split('\n').pop()); } catch { return { error: tail(cc.out, 3) }; } })() : { error: tail(cc.out, 5) };
-  // decisive images (source/beat-timing.json, tools/decisive-image.mjs): a soft check, never a gate. A scene whose turn or detail is not seen goes back to its plan author (FIX),
-  // at most 3 rounds per scene; after that the run goes on and REPORT.md lists what is left ("Ngoại lệ")
-  const dj = join(ws, 'planning', 'decisive-image.json');
-  st.softExceptions = [];
-  if (existsSync(dj)) {
-    const warns = readJson(dj).warnings ?? [];
-    st.softRounds ??= {};
-    const scenes = [...new Set(warns.map((w) => w.scene))];
-    const again = scenes.filter((s) => (st.softRounds[s] ?? 0) < 3);
-    st.softExceptions = warns.filter((w) => !again.includes(w.scene));
-    if (again.length) {
-      for (const s of again) st.softRounds[s] = (st.softRounds[s] ?? 0) + 1;
-      throw fixStop(`Kiểm mềm hình ảnh quyết định (không phải gate; vòng ${again.map((s) => `${s} ${st.softRounds[s]}/3`).join(', ')}): turn/detail trong design của cảnh chưa được thấy rõ trên hình.`, [
-        ...warns.filter((w) => again.includes(w.scene)).slice(0, 20).map((w) => `  - ${clip(w.message, 330)}`),
-        '  Trả lời hợp lệ: sửa plan (cho thấy người làm và thứ quyết định trong cut đó hoặc cut liền kề), hoặc ghi vào note của cut đó "the <thứ> is seen in cut N" với cut N trong cùng segment thật sự thấy nó (bộ kiểm đọc lại cut N); cảnh báo cỡ cảnh thì quay cận hơn hoặc sửa design.closest/details nếu cảnh cố ý giữ khoảng cách. Note suông không qua. Sau 3 vòng phần còn lại được ghi vào REPORT.md (Ngoại lệ) và pipeline đi tiếp.',
-      ]);
-    }
   }
   // voice-overlay.xlsx carries ElevenLabs v3/v4 emotion tags: the model writes source/voice-tags.json (tools/voice-tags.mjs has the rules); --no-voice-tags keeps plain lines
   if (!has('--no-voice-tags')) {
@@ -490,7 +409,7 @@ export function verifyOutput(ws, out, manifest) {
   if (ids.length !== rtxt.length) bad.push(`reference-id-list.txt có ${ids.length} id, reference-prompts.txt có ${rtxt.length} prompt`);
   const vo = rd('voice-overlay.xlsx');
   if (!vo) bad.push('voice-overlay.xlsx không mở được');
-  else if (JSON.stringify(vo.rows[0].map((c) => c.v).slice(0, 2)) !== JSON.stringify(['ID segment', 'Nội dung thoại tạo ngoài']) || ![2, 7].includes(vo.rows[0].length) || (existsSync(join(ws, 'source', 'voice-overlay-timing.json')) && vo.rows[0].length !== 7)) bad.push('voice-overlay.xlsx: sai tiêu đề cột (2 cột, hoặc 7 cột khi phim ghim source/voice-overlay-timing.json)');
+  else if (JSON.stringify(vo.rows[0].map((c) => c.v)) !== JSON.stringify(['ID segment', 'Nội dung thoại tạo ngoài'])) bad.push('voice-overlay.xlsx: sai tiêu đề cột');
   else if (!has('--no-voice-tags') && vo.rows.slice(1).some((r) => !/^\[[^\]]+\] \S/.test(String(r[1]?.v ?? '')))) bad.push('voice-overlay.xlsx: có dòng không bắt đầu bằng tag cảm xúc [..] (stage VOICETAGS)');
   if (lines.some((l) => /@Image\d/.test(l))) bad.push('FINAL_VIDEO_PROMPTS.txt có @ImageN: nhánh Omni dùng thẻ @CHAR-/@LOC-/@PROP-, không dùng công thức @ImageN của Seedance');
   if (lines.some((l) => !l.includes('REFERENCE BINDING') || !/(?<![A-Za-z0-9-])@?(?:CHAR|LOC|PROP)-[A-Z0-9-]+/.test(l))) bad.push('FINAL_VIDEO_PROMPTS.txt: có dòng không có khối REFERENCE BINDING (omni-prompt/4) hoặc REFERENCES (omni-prompt/5) hoặc không có thẻ @CHAR-/@LOC-/@PROP-');
@@ -515,42 +434,7 @@ function writeReport(slug, st, m, out) {
     `- Tham chiếu cần tạo ảnh: ${refIds.length} (xem \`reference-id-list.txt\`, \`reference-prompts.txt\`). Chưa có ảnh nào; prompt vẫn đầy đủ.`,
     `- Thoại làm ngoài hình (voice-overlay): ${voiceRows ?? '?'} dòng${has('--no-voice-tags') ? '' : ', mỗi dòng có tag cảm xúc ElevenLabs v3/v4 (source/voice-tags.json)'}.`,
     has('--no-summaries') ? '- Cột tóm tắt tiếng Việt của all-video-prompts.xlsx: không có (chạy với --no-summaries).' : `- Cột "Tóm tắt segment (tiếng Việt)" của all-video-prompts.xlsx (giữa Reference IDs và Chú thích ID nhân vật): ${m.canonicalCount} segment, mỗi segment tóm tắt cả thoại/thoại nội tâm/lời dẫn (source/segment-summaries-vi.json).`,
-    '');
-  {
-    // R1 / R2 / R4 (2026-11-13): who is on screen and who has a reference image
-    const roles = doc.speakerReport.namedRoles ?? [];
-    const orig = (() => { try { const p = join(inputOf(slug), 'original', st.sources.characters.name); return existsSync(p) ? readFileSync(p, 'utf8') : null; } catch { return null; } })();
-    const added = orig == null ? [] : doc.characters.filter((c) => !orig.includes(c.id) && !orig.toUpperCase().includes(String(c.name).toUpperCase()));
-    L.push('## Nhân vật và ảnh tham chiếu', '');
-    if (added.length) {
-      L.push(`- **Nhân vật có trong \`input-${slug}/characters.md\` nhưng không có trong file gốc (pipeline đã thêm ở bước SPEAKERS hoặc trước đó; cần người dùng duyệt ngoại hình):** ${added.map((c) => `\`${c.id}\` ${c.name}${c.age ? ` (${c.age})` : ''}`).join(', ')}.`);
-    }
-    const waived = roles.filter((r) => r.status === 'waived');
-    const optional = roles.filter((r) => r.status === 'optional');
-    if (waived.length) L.push(`- Tên xuất hiện nhưng được ghi là không phải nhân vật (\`source/named-roles.json\`): ${waived.map((r) => `${r.label} — ${r.why}`).join('; ')}.`);
-    if (optional.length) L.push(`- Người có tên chỉ xuất hiện một cảnh, không thoại, không được nhắc ở cảnh khác (không bắt buộc có ảnh): ${optional.map((r) => `${r.label} (${r.presentScenes.join(', ')})`).join('; ')}.`);
-    if (!added.length && !waived.length && !optional.length) L.push('- Mọi người có tên xuất hiện trên hình đều có trong characters.md.');
-    if (doc.sceneMetadata) L.push(`- Dòng "Characters:" của ${doc.stats.castLines} cảnh được đọc thành cast của cảnh, ${doc.stats.sceneNotes} ghi chú của biên kịch (End Hook…) thành dữ liệu cảnh; không cái nào thành beat (\`source/scene-metadata.json\`).`);
-    const c = st.castCheck;
-    if (c && !c.error) {
-      L.push(`- Đối chiếu kịch bản ↔ cast cảnh ↔ plan ↔ prompt (\`planning/CAST-CHECK.md\`, chỉ báo cáo): **${c['NO-IMAGE']}** lượt người có tên trên hình chưa có ảnh · **${c['NO-TAG']}** lượt nhân vật có ảnh, kịch bản đặt vào segment nhưng prompt không gắn tag · ${c.MISMATCH} lượt plan ≠ prompt · ${c['OFF-FRAME']} lượt đã ghi off frame.`);
-      try {
-        const r = readJson(join(ws, 'planning', 'cast-check.json'));
-        const rows = r.findings.filter((f) => f.kind === 'NO-IMAGE' || f.kind === 'NO-TAG' || f.kind === 'MISMATCH');
-        for (const f of rows.slice(0, 60)) L.push(`  - ${f.kind} · STT ${f.pos} (${f.seg}, ${f.scene}) · ${f.who} · ${clip(String(f.evidence), 150)}`);
-        if (rows.length > 60) L.push(`  - … và ${rows.length - 60} dòng nữa trong planning/CAST-CHECK.md`);
-      } catch { /* the counts above stand */ }
-    } else if (c?.error) L.push(`- Đối chiếu nhân vật ↔ ảnh không chạy được: ${c.error}`);
-    // R3 (source/script-presence.json): the gate passed (the run is DONE), so what is left is what a person decides
-    const spf = join(ws, 'planning', 'script-presence.json');
-    if (existsSync(join(ws, 'source', 'script-presence.json')) && existsSync(spf)) {
-      const sp = readJson(spf);
-      const strong = sp.reviews.filter((x) => x.kind !== 'VERB-NOT-FOUND');
-      L.push(`- Người kịch bản đặt làm chủ ngữ hành động (R3, gate \`script-presence\`, \`planning/SCRIPT-PRESENCE.md\`): ${sp.hits.length} lượt đã đối chiếu, ${sp.errors.length} lỗi còn lại; **${strong.length}** mục cần người duyệt (ngoài khung khi là chủ ngữ, hoặc ngoài danh sách ảnh ở giới hạn 7 ảnh); ${sp.reviews.length - strong.length} tín hiệu yếu (động từ được diễn đạt lại, chỉ để tra).`);
-      for (const x of strong.slice(0, 40)) L.push(`  - ${x.kind} · ${x.seg} · ${clip(x.text, 220)}`);
-    }
-  }
-  L.push('', '## Cảnh báo của bộ đọc', '');
+    '', '## Cảnh báo của bộ đọc', '');
   // segments whose character image is an OUTFIT variant: the prompt and the Reference IDs column name the base character (@CHAR-X), the variant image is only in video-full/NNN/attachment-map.txt
   const outfitIds = new Set(readJson(join(ws, 'video-full', 'input.json')).characters.flatMap((c) => (c.outfits ?? []).map((o) => o.id)));
   const outfitSegs = new Map();
@@ -596,12 +480,6 @@ function writeReport(slug, st, m, out) {
         for (const w of s.warnings) L.push(`  - ${w}`);
       }
     }
-  }
-  if (st.softExceptions?.length) {
-    // decisive images (tools/decisive-image.mjs): what three rounds of FIX did not settle; the run went on
-    L.push('', '## Ngoại lệ không tự giải được: hình ảnh quyết định (kiểm mềm, sau 3 vòng FIX)', '', '- Các turn/detail trong design của cảnh mà plan vẫn chưa cho thấy rõ (người làm, thứ quyết định, hoặc cỡ cảnh ở beat gần nhất). Prompt vẫn được xuất; nên xem lại khi render thử.');
-    for (const w of st.softExceptions) L.push(`  - ${w.scene}: ${clip(w.message, 300)}`);
-    L.push('', '## Cảnh báo của bộ đọc', '');
   }
   if (!rr.warnings.length) L.push('Không có.');
   for (const w of rr.warnings) L.push(`- ${w.file}:${w.line} — ${w.message}${w.snippet ? ` — ${clip(w.snippet, 100)}` : ''}`);
@@ -742,17 +620,6 @@ async function selftest() {
       ok(sl.segmentLength === 1 && sl.maxSegmentSeconds === 15 && sl.maxContentSeconds === 14 && sl.wholeSeconds === true, 'a new film is created with the segment-length pin (source/segment-length.json: 14s of content + 1s hold, whole seconds)');
       writeFileSync(join(ws, 'source', 'segment-length.json'), JSON.stringify({ segmentLength: 0, reason: 'self-test sample: its plans were written against the 9s skeleton' }));
     }
-    // owner decision 2026-11-13: the template no longer ships the hold-fill pin, so a clip lasts its content + the 1s end hold (the requested duration and the
-    // "Thời lượng (giây)" column follow each segment). The engine still honours a film's own source/hold-fill.json (production-template/tools/hold-fill-test.mjs).
-    ok(!existsSync(join(ws, 'source', 'hold-fill.json')), 'a new film is created without the hold-fill pin (each clip lasts its content + the 1s end hold)');
-    // the narrative prompt style (source/prompt-style.json) changes the delivered text and the sample's checks read the timed prompt, so it is OFF here;
-    // its text is covered by production-template/tools/narrative-test.mjs, and on the film itself by its build.
-    for (const [file, key, off] of [['prompt-style', 'promptStyle', 'timeline']]) {
-      if (existsSync(join(ws, 'source', `${file}.json`))) {
-        ok(readJson(join(ws, 'source', `${file}.json`))[key] === 'narrative', `a new film is created with the ${file} pin (source/${file}.json)`);
-        writeFileSync(join(ws, 'source', `${file}.json`), JSON.stringify({ [key]: off, reason: 'self-test sample: its checks were written against the timed shot prompt' }));
-      }
-    }
     // --selftest --prompt-mode lean runs the same chain with the lean prompt mode pinned instead of the template's (a film's prompt mode is decided before its first export)
     let wantMode = null;
     {
@@ -773,19 +640,7 @@ async function selftest() {
     ok(r.code === 10 && r.stage === 'STAGING' && /chưa có bảng vị trí/.test(r.out), `brief written → next stop: STAGING, the scenes with 2+ characters owe a position sheet (stage ${r.stage})`);
     copy('source/scene-staging.json', ws);
     r = run(slug);
-    // stage TIMING (source/beat-timing.json, pinned by the template): the AI's rhythm of every scene comes before the skeleton the plans are written on
-    ok(readJson(join(ws, 'source', 'beat-timing.json')).scenes === 'all', 'a new film is created with the beat-timing pin (source/beat-timing.json: scenes "all")');
-    ok(r.code === 10 && r.stage === 'TIMING' && existsSync(join(ws, 'planning', 'BEAT-TIMING-WORKLIST.md')), `staging sheets written → next stop: TIMING, the four scenes owe their beat timing (stage ${r.stage})`);
-    {
-      const bad = readJson(join(sample, 'source', 'beat-timing.json'));
-      bad.timing['EP01-S1'] = { ...bad.timing['EP01-S1'], links: [] };
-      writeFileSync(join(ws, 'source', 'beat-timing.json'), JSON.stringify(bad));
-      r = run(slug);
-      ok(r.code === 10 && r.stage === 'TIMING' && /needs a link/.test(r.out), 'a timing that leaves a line next to an action without a link is refused (stage TIMING)');
-    }
-    copy('source/beat-timing.json', ws);
-    r = run(slug);
-    ok(r.code === 10 && r.stage === 'PLANS' && /0\/18 segment/.test(r.out), `beat timing written → next stop: PLANS with 18 segments owed, scheduled from the timing (stage ${r.stage})`);
+    ok(r.code === 10 && r.stage === 'PLANS' && /0\/23 segment/.test(r.out), `staging sheets written → next stop: PLANS with 23 segments owed (stage ${r.stage})`);
     ok(readFileSync(join(ws, 'planning', 'AUTHOR-BRIEF.md'), 'utf8').includes('Sides, behind and reverse'), 'the generated author brief carries the sides / behind / reverse rule');
     // an author works in a private copy and the lead merges the file back (the way a long film is divided between agents)
     r = run(slug, '--author-copy', 'a1');
@@ -793,14 +648,14 @@ async function selftest() {
     ok(r.code === 0 && existsSync(join(ac, 'tools', 'plan-status.mjs')) && existsSync(join(pk, 'work', `${slug}-a1`, 'production', 'seedance')) && readdirSync(join(ac, 'planning', 'full-plan')).length === 0, 'a private author copy exists, with the engine linked next to it and an empty full-plan');
     cpSync(join(sample, planDir, 'sc-EP01-S1.mjs'), join(ac, 'planning', 'full-plan', 'sc-EP01-S1.mjs'));
     const chk = spawnSync(NODE, [join(ac, 'tools', 'build-full-video-prompts.mjs'), '--check', 'planning/full-plan/sc-EP01-S1.mjs'], { cwd: ac, encoding: 'utf8', maxBuffer: 1 << 28 });
-    ok(chk.status === 0 && /9\/9 segments in the part pass/.test(chk.stdout), `the author checks a plan file in the private copy (9/9 segments pass)${chk.status === 0 ? '' : `\n${chk.stdout.slice(-1500)}`}`);
+    ok(chk.status === 0 && /12\/12 segments in the part pass/.test(chk.stdout), 'the author checks a plan file in the private copy (12/12 segments pass)');
     r = run(slug, '--merge-author', 'a1');
     ok(r.code === 0 && existsSync(join(ws, 'planning', 'full-plan', 'sc-EP01-S1.mjs')), 'the author file is merged back into the film');
     cpSync(join(sample, planDir), join(ws, 'planning', 'full-plan'), { recursive: true, force: true }); // the other scenes (S1 is identical, so nothing is overwritten wrongly)
     const pf = join(ws, 'planning', 'full-plan', 'sc-EP01-S1.mjs');
     const text = readFileSync(pf, 'utf8');
     // a plan a gate must refuse ("still" is banned): the run must stop at FIX and name the segment and the gate, then pass once the plan is repaired
-    writeFileSync(pf, text.replace(/action: (['`])/, (_, q) => `action: ${q}Everything is still. `)); // the sample's plan strings are quoted or backticked
+    writeFileSync(pf, text.replace("action: '", "action: 'Everything is still. "));
     r = run(slug);
     ok(r.code === 10 && r.stage === 'FIX' && /E01-01/.test(r.out) && /no-static-words/.test(r.out), `a refused plan stops at FIX naming the segment and the gate (exit ${r.code}, stage ${r.stage})`);
     writeFileSync(pf, text);
@@ -838,7 +693,7 @@ async function selftest() {
       // position lock: the film ran with the pin of the template, the report says what it did, and REPORT.md lists the sheets the AI chose
       const lr = readJson(join(ws, 'planning', 'position-lock-report.json'));
       const rp = readFileSync(join(ws, 'REPORT.md'), 'utf8');
-      ok(lr.lock.segments === 18 && lr.lock.carried > 0 && lr.staging.sheets === 4 && lr.staging.ai === 3 && lr.missing.length === 0 && /Khóa vị trí BẬT/.test(rp) && /AI chọn/.test(rp), `the position lock ran: ${lr.lock.carried}/${lr.lock.segments} openings carried, ${lr.staging.sheets} staging sheets (${lr.staging.ai} AI-chosen, listed in REPORT.md)`);
+      ok(lr.lock.segments === 23 && lr.lock.carried > 0 && lr.staging.sheets === 4 && lr.staging.ai === 3 && lr.missing.length === 0 && /Khóa vị trí BẬT/.test(rp) && /AI chọn/.test(rp), `the position lock ran: ${lr.lock.carried}/${lr.lock.segments} openings carried, ${lr.staging.sheets} staging sheets (${lr.staging.ai} AI-chosen, listed in REPORT.md)`);
       // frame progression: every scene of the sample says where the camera comes closest; the build reports each cut's size beside its intensity (warnings only)
       if (existsSync(join(ws, 'source', 'frame-progression.json'))) {
         const fp = readJson(join(ws, 'planning', 'frame-progression.json'));
@@ -915,12 +770,6 @@ async function selftest() {
         if (hasBase && (!baseTag || variantTag)) namedRight = false;
       }
       ok(variantLines > 0 && namedRight, `prompts declare the attached reference by its own id: CHAR-CLARA-CARDIGAN = Clara in the ${variantLines} segments that attach it, CHAR-CLARA = Clara in the others, never both`);
-    }
-    {
-      // R3: the sample runs with the script-presence pin of the template (its plans list every person its action beats make the subject of an action)
-      const sp = existsSync(join(ws, 'planning', 'script-presence.json')) ? readJson(join(ws, 'planning', 'script-presence.json')) : null;
-      ok(readJson(join(ws, 'source', 'script-presence.json')).scriptPresence === 1 && sp && sp.hits.length > 0 && sp.errors.length === 0 && existsSync(join(ws, 'planning', 'SCRIPT-PRESENCE.md')),
-        `a new film is created with the script-presence pin (source/script-presence.json, R3): ${sp?.hits.length ?? 0} subjects of an action read from the script, every one attached with its action (planning/SCRIPT-PRESENCE.md)`);
     }
     r = run(slug);
     ok(r.code === 0, 'running it again on a finished film is safe (exit 0)');

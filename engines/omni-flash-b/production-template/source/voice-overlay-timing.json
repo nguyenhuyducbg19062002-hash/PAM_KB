@@ -1,4 +1,0 @@
-{
-  "voiceOverlayTiming": 1,
-  "reason": "voice-overlay.xlsx carries, after its two columns, the cut, the start and end second of every line in its segment (from the scheduled data), the speaker, the channel and what the clip itself carries for that voice (tools/voice-overlay.mjs). Remove this file to keep the two columns."
-}

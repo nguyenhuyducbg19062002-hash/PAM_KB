@@ -76,7 +76,7 @@ public class ForecastService {
         m.put("usdPerSegHigh", cal.usdPerSegHigh);
         m.put("usdSetup", Math.round(cal.usdSetup * 100) / 100.0);
         m.put("calibratedFrom", cal.films);
-        // chi phí = phần dựng phim cố định (SPEAKERS…TIMING) + phần theo segment (PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES)
+        // chi phí = phần dựng phim cố định (SPEAKERS…STAGING) + phần theo segment (PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES)
         m.put("usdLow", Math.round(cal.usdSetup + segLow * cal.usdPerSegLow));
         m.put("usdHigh", Math.round(cal.usdSetup + segHigh * cal.usdPerSegHigh));
         m.put("mtokLow", Math.round(segLow * MTOK_PER_SEG));
@@ -90,8 +90,8 @@ public class ForecastService {
     // ---- máy tính mục tiêu (trước khi viết): X phút / Y segment → cần bao nhiêu cảnh, chữ, thời gian, chi phí ----
     /** segment / cảnh nên nhắm: 4–6 (đo 21/11: cảnh 1 segment → phần nền của worker bị nhân lên; cảnh 17 segment → $7,5 và kéo dài cả đợt) */
     static final int SEG_PER_SCENE = 5, SEG_PER_SCENE_MIN = 4, SEG_PER_SCENE_MAX = 6;
-    /** phút làm việc đo được (The Receipt, Opus 5.5 high, 3 worker): STAGING 0,40 · TIMING 0,09 · PLANS 1,8 phút / segment / worker */
-    static final double MIN_STAGING_PER_SEG = 0.40, MIN_TIMING_PER_SEG = 0.09, MIN_PLANS_PER_SEG = 1.8;
+    /** phút làm việc đo được (The Receipt, Opus 5.5 high, 3 worker): STAGING 0,40 · PLANS 1,8 phút / segment / worker */
+    static final double MIN_STAGING_PER_SEG = 0.40, MIN_PLANS_PER_SEG = 1.8;
     /** Writer: 15 phút cho 7,5 phút kịch bản + vòng sửa 10,5 phút; chi phí $4,74 → ~$0,63 / phút kịch bản (tăng dần do gửi lại tập cũ) */
     static final double WRITER_USD_PER_MIN = 0.63, WRITER_MIN_PER_MIN = 2.0, WRITER_FIXED_MIN = 12;
     /** phần dựng phim theo segment ngoài SPEAKERS/SPECS/BRIEF cố định: The Receipt $6,23 / 33 segment */
@@ -111,9 +111,9 @@ public class ForecastService {
         m.put("wordsLow", Math.round(segs * cal.wordsPerSegLow() / 100.0) * 100);
         m.put("wordsHigh", Math.round(segs * cal.wordsPerSegHigh() / 100.0) * 100);
         int w = Math.max(1, workers);
-        // thời gian (phút đồng hồ): Writer + Omni (SPEAKERS/SPECS/BRIEF ~10' · STAGING, TIMING, PLANS chia cho số worker · đuôi ~5')
+        // thời gian (phút đồng hồ): Writer + Omni (SPEAKERS/SPECS/BRIEF ~10' · STAGING, PLANS chia cho số worker · đuôi ~5')
         double writerMin = WRITER_FIXED_MIN + WRITER_MIN_PER_MIN * minutes;
-        double omniMin = 10 + 0.1 * segs + MIN_STAGING_PER_SEG * segs / w + MIN_TIMING_PER_SEG * segs / w
+        double omniMin = 10 + 0.1 * segs + MIN_STAGING_PER_SEG * segs / w
                 + 10 + MIN_PLANS_PER_SEG * segs / w + 5 + 0.05 * segs;
         m.put("writerMinutes", Math.round(writerMin));
         m.put("omniMinutes", Math.round(omniMin));
@@ -163,9 +163,9 @@ public class ForecastService {
         }
     }
 
-    /** Bước Omni có chi phí theo số segment; các bước còn lại (SPEAKERS, SPECS, BRIEF, STAGING, TIMING, INPUT…) là phần dựng phim. */
+    /** Bước Omni có chi phí theo số segment; các bước còn lại (SPEAKERS, SPECS, BRIEF, STAGING, INPUT…) là phần dựng phim. */
     static final java.util.Set<String> PER_SEGMENT_STAGES = java.util.Set.of("PLANS", "FIX", "CONFLICTS", "VOICETAGS", "SUMMARIES");
-    /** Phần dựng phim mặc định: mẫu selftest 4 cảnh (21/11/2026) tốn $3,91 cho SPEAKERS…TIMING. */
+    /** Phần dựng phim mặc định: mẫu selftest 4 cảnh (21/11/2026) tốn $3,91 cho SPEAKERS…STAGING (bản engine cũ có thêm TIMING). */
     static final double USD_SETUP_DEFAULT = 4;
 
     record Cal(double usdPerSegLow, double usdPerSegHigh, double usdSetup, double wordsPerSegLow, double wordsPerSegHigh, int films) {}

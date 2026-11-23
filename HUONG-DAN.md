@@ -22,8 +22,7 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 
 ## Khác app cũ
 
-**Engine: dùng bản gốc, không sửa.** `engines/` là bản chép nguyên từ `D:\Dev\Tai nguyen` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED).
-App cũ dùng bản Omni đã bị IT sửa thêm 10 commit (+5.777 dòng) cùng phần own-face chưa commit. Kiểu prompt mặc định là văn xuôi Nhánh B, theo ghim của bản gốc (sếp chọn ngày 10/11); vẫn chọn được "Timeline theo shot" trước khi viết plan.
+**Engine: dùng bản gốc, không sửa.** `engines/writer-pipeline` chép nguyên từ `D:\Dev\Tai nguyen`. Từ 23/11/2026 `engines/omni-flash-b` là bản chép nguyên `C:\Users\admin\Desktop\New folder\Omni-Flash-Pipeline-15s` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED). Bản này bỏ bước TIMING và kiểu prompt văn xuôi (chỉ còn prompt theo shot, omni-prompt/4 lean). Bản Omni cũ cất ở `D:\Dev\Script-Studio-2-engine-backup-20261123`.
 
 **Chi phí và độ ổn định**
 

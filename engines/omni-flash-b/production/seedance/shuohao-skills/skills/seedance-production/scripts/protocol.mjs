@@ -230,17 +230,6 @@ export const SECTIONS = ['GENERATION GOAL', 'REFERENCE BINDING', 'SCENE STATE', 
 /** The sections a job's prompt carries, in order: lean drops VISUAL (GENERATION GOAL already says "Cinematic live-action video"); every other mode has all nine. */
 export const sectionsOf = (input) => (isLean(input) ? SECTIONS.filter((t) => t !== 'VISUAL') : SECTIONS);
 export const SECTION_GAP = '\n\n\n';
-/**
- * Narrative prompt style (pin source/prompt-style.json { "promptStyle": "narrative" }; the canonical prompt, the gates and the plan stay as they are, only the DELIVERED text changes: compiler.narrativePrompt).
- * The delivered prompt tells the scene as one continuous run of events instead of timed shots: its TIMELINE section becomes SEQUENCE (no time blocks, no shot sizes, lenses or camera positions, no "hard cut"),
- * and the camera is left to the model. What stays fixed is said in words: where each person stands and looks, the order of the actions, the second each line starts at, and the second the final hold starts at.
- */
-export const narrativeOn = (input) => input?.promptStyle === 'narrative';
-export const narrativeSectionsOf = (input) => sectionsOf(input).map((t) => (t === 'TIMELINE' ? 'SEQUENCE' : t));
-export const NARRATIVE_CAMERA_LINES = [
-  'Grounded cinematic coverage: you choose the camera angles, the shot sizes and where to cut, and you cut only where it helps the viewer read the action or a reaction; a face that carries the moment stays readable.',
-  'Keep every person where the scene state places them and looking where the looks are written, and play every written action and line in the written order and at the written second; add no action, speech, confrontation or story beat.',
-];
 /** Sections whose text is plan/script driven; every other section is compiler boilerplate. */
 export const AUTHORED_SECTIONS = ['SCENE STATE', 'TIMELINE'];
 
@@ -366,17 +355,6 @@ export const CAMERA_LINES_COMPACT = [
   'Use only the cuts, actions and speech defined in TIMELINE; each timeline block is a hard cut; add no cuts, camera moves, physical actions, speeches, confrontations or story beats.',
 ];
 export const cameraLines = (input) => (isLean(input) ? (Number(input?.direction) >= 1 ? CAMERA_LINES_LEAN_DIRECTION : CAMERA_LINES_LEAN) : isCompact(input) ? CAMERA_LINES_COMPACT : isV3(input) ? CAMERA_LINES_V3 : CAMERA_LINES);
-/**
- * Shot continuation (pin source/beat-timing.json; contract HOP-DONG-NHIP-THOAI.md §5): the plan may mark a locked cut that keeps the set-up of the cut before it as the SAME take
- * (`continues: true` on a cut with other beats, read as `sameTake`). That block opens with this line instead of a hard cut, and the segment's CAMERA block no longer says
- * that every block is a hard cut. A segment without such a cut keeps cameraLines(input), word for word.
- */
-export const SHOT_CONTINUES_LINE = 'Same shot continues from the previous block, without a cut: the same lens and camera position, the take keeps rolling.';
-export const cameraLinesFor = (input, seg) => {
-  const lines = cameraLines(input);
-  if (!(seg?.cuts ?? []).some((c, i) => i > 0 && c?.sameTake === true)) return lines;
-  return lines.map((l) => l.replace('each block is a hard cut;', 'each block is a hard cut unless it says the same shot continues;').replace('each timeline block is a hard cut;', 'each timeline block is a hard cut unless it says the same shot continues;'));
-};
 
 /** lean: the two REFERENCE BINDING sentences that are the same in every prompt, each as one short line. Prop, keyframe and source-supported-wardrobe blocks keep their full wording. */
 export const BINDING_LEAN = {

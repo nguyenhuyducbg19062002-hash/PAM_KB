@@ -14,7 +14,6 @@
 // Nothing else in the prompt is touched: sections, timings, dialogue text, rules.
 
 import { indexInput } from './planner.mjs';
-import { firstWordOf, nameMatchingOn } from './namematch.mjs';
 
 export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
 
@@ -33,17 +32,12 @@ export const sortedManifest = (items) => {
 export function declarations(input, manifest) {
   const ix = indexInput(input);
   const refs = manifest.filter((m) => m.kind !== 'keyframe');
-  // with source/name-matching.json the first word is the first that is not a title or an article (namematch.firstWordOf): audit 2026-11-10, "Dr. Naomi Ellis" was declared as "Dr."
-  // and every later mention read "Dr. is showing Claire…". Without the pin: the first word, as before.
-  // a role label written as a name ("Male Doctor", "Security Guard 1", "First Investigator") has no first name: it is called by the whole label, never "Male" or "First"
-  const ROLE_LABEL_RE = /\d|\b(?:doctor|nurse|guard|staff|guest|woman|man|girl|boy|lady|gentleman|anchor|host|investigator|officer|representative|rep|waiter|waitress|driver|reporter|assistant|manager|clerk|security|receptionist|member|worker|attendant|police|stranger|passenger|customer|student|teacher|neighbor|neighbour)\b/i;
-  const firstOf = (full) => (nameMatchingOn(input) ? (/\s/.test(full) && ROLE_LABEL_RE.test(full) ? full : firstWordOf(full) ?? full) : full.split(/\s+/)[0]);
-  const firstNames = refs.filter((m) => m.kind === 'character').map((m) => firstOf(clean(ix.chars.get(m.characterId ?? m.id)?.name)).toLowerCase());
+  const firstNames = refs.filter((m) => m.kind === 'character').map((m) => clean(ix.chars.get(m.characterId ?? m.id)?.name).split(/\s+/)[0].toLowerCase());
   return refs.map((m) => {
     if (m.kind === 'character') {
       const ch = ix.chars.get(m.characterId ?? m.id);
       const full = clean(ch?.name);
-      const first = firstOf(full);
+      const first = full.split(/\s+/)[0];
       const name = firstNames.filter((f) => f === first.toLowerCase()).length > 1 ? full : first; // two people who share a first name are called by their full names
       const look = ch?.look ?? {};
       const gender = clean(look.gender);

@@ -1,4 +1,0 @@
-{
-  "sceneMetadata": 1,
-  "reason": "2026-11-13 (R2): the writer's \"**Characters:** ...\" line under a slugline is the scene cast and a blockquote note inside a scene (\"> 🎣 End Hook: ...\", \"> 📺 Next: ...\") is a scene note; neither becomes a beat. Before: the cast line was a 2s cut of its own in many scenes and the plan author staged the hook as action. The names of the cast line still join the scene cast first, exactly as they did when it was beat 1. It renumbers the beats of every scene that has them, so it is decided before staging / timing / plans; remove this file to read them as action beats, byte for byte as before."
-}

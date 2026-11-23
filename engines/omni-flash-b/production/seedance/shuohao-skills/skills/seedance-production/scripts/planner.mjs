@@ -8,8 +8,6 @@ import { segSeconds } from './upstream.mjs';
 import { cutMaxOf } from './cameramotion.mjs';
 import { mentionsPerson, nameMatchingOn } from './namematch.mjs';
 import { channelOf, cueKindOf, isAudibleChannel, isHardBoundary, isIncidentalBeat, isSpokenBeat, isVisibleIncidentalBeat, isVoiceBeat, paramsOf } from './protocol.mjs';
-import { beatTimingOn, sceneTimingIssues, scheduleScene, timedUnits } from './beattiming.mjs';
-import { holdFillOf, holdSecondsFor } from './holdfill.mjs';
 
 export const r1 = (n) => Math.round(n * 10) / 10;
 const wordCount = (s) => (String(s).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
@@ -256,16 +254,10 @@ export function seedPlan(input, params = {}) {
     //    With `input.speechFusion` an action beat that names the speaker of the line right after it, and that line, are ONE unit (fusesWithLine): every cut of the unit claims
     //    both beats, and the unit takes as long as the longer of the two (the gesture is made while the words are spoken, the seconds do not add up). More than maxCutSeconds
     //    is a run of `continues` cuts; the first cut owns the beats, so the line opens with the gesture. A unit is whole: no segment boundary falls inside it.
-    // With source/beat-timing.json covering the scene (beattiming.mjs) the cuts come from the AI's timing of the scene, never from name matching: the blocks it ties together,
-    // the pause before a block, the cut that holds the start of every line (lineStarts), the beats where it wants a segment to open. A scene whose timing is not complete yet
-    // keeps the provisional skeleton below (stage TIMING stops the run before any plan is written against it).
-    const sched = beatTimingOn(input, scene.id) ? scheduleScene(input, scene, p) : null;
-    const timed = sched && !sched.errors.length && !sceneTimingIssues(input, scene, p).length;
-    const breaks = timed ? sched.breaks : new Set();
-    const fuseOn = speechFusionOn(input) && !sched;
+    const fuseOn = speechFusionOn(input);
     const fuses = (k) => fuseOn && k < scene.beats.length && fusesWithLine(input, scene, k);
-    const units = timed ? timedUnits(input, scene, p, cutMax, (from, to, seconds) => blankCut(scene, from, to, seconds), sched) : [];
-    let i = timed ? scene.beats.length + 1 : 1;
+    const units = [];
+    let i = 1;
     while (i <= scene.beats.length) {
       let j = i;
       let est = beatSeconds(scene.beats[i - 1], p);
@@ -313,7 +305,7 @@ export function seedPlan(input, params = {}) {
       const secs = unit.reduce((n, c) => n + c.seconds, 0);
       const first = scene.beats[unit[0].beats[0] - 1];
       const tooLong = cur && cur.secs + secs > p.maxContentSeconds + EPS;
-      const jump = cur && (isHardBoundary(first) || looks.has(unit[0].beats[0]) || breaks.has(unit[0].beats[0])); // a break of source/beat-timing.json opens a segment like a jump
+      const jump = cur && (isHardBoundary(first) || looks.has(unit[0].beats[0]));
       const crowded = cur && referenceCount([...cur.units.flat(), ...unit]) > p.maxRefs;
       if (!cur || tooLong || jump || crowded) {
         // a boundary right after a cut that ends on a sound would part the sound from the action after it: that cut moves to the next segment, when the pack still fits
@@ -341,11 +333,8 @@ export function seedPlan(input, params = {}) {
       const odd = [...seg.cuts].reverse().find((c) => !Number.isInteger(c.seconds));
       if (odd) odd.seconds = r1(odd.seconds + 0.5);
     }
-    // pin source/hold-fill.json (holdfill.mjs): the hold is what the clip's fixed length leaves after the content, not a fixed 1s
-    const fill = holdFillOf(input);
-    const hold = fill == null ? p.endHoldSeconds : holdSecondsFor(r1(seg.cuts.reduce((n, c) => n + c.seconds, 0)), fill);
-    last.seconds = r1(last.seconds + hold);
-    last.endHold = { seconds: hold };
+    last.seconds = r1(last.seconds + p.endHoldSeconds);
+    last.endHold = { seconds: p.endHoldSeconds };
   }
   segments.forEach((s, k) => (s.id = `${epTag}-${String(k + 1).padStart(2, '0')}`));
   return { schema: 'omni-plan/1', title: input.title, params: {}, segments };

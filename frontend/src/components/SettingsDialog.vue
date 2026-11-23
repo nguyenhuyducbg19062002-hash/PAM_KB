@@ -123,7 +123,6 @@ const STEPS = [
   { key: 'SPECS', label: 'Omni SPECS — spec nhân vật / địa điểm / đạo cụ' },
   { key: 'BRIEF', label: 'Omni BRIEF — brief phim' },
   { key: 'STAGING', label: 'Omni STAGING — bảng vị trí, design cảnh' },
-  { key: 'TIMING', label: 'Omni TIMING — nhịp diễn' },
   { key: 'PLANS', label: 'Omni PLANS — plan từng segment (đắt nhất)' },
   { key: 'FIX', label: 'Omni FIX — sửa plan bị gate từ chối' },
   { key: 'VOICETAGS', label: 'Omni VOICETAGS — tag giọng ElevenLabs' },
@@ -144,7 +143,7 @@ function suggest() {
   // plan có gate kiểm chặt → Sonnet; tag giọng / tóm tắt (có bộ kiểm riêng) → Haiku; quyết định nghệ thuật giữ model chính.
   // KHÔNG hạ SPEAKERS: thử thật 21/11/2026 — Haiku phân loại sai định dạng, engine dừng ở INPUT, Opus sửa lại tốn ~30× số tiết kiệm.
   Object.assign(s.value.stageModels, {
-    PLANS: 'claude-sonnet-5-5', FIX: 'claude-sonnet-5-5', TIMING: 'claude-sonnet-5-5',
+    PLANS: 'claude-sonnet-5-5', FIX: 'claude-sonnet-5-5',
     VOICETAGS: 'claude-haiku-5-5', SUMMARIES: 'claude-haiku-5-5',
   })
   Object.assign(s.value.stageEffort, { PLANS: 'medium', FIX: 'medium' })

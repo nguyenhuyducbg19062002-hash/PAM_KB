@@ -102,21 +102,14 @@ const INTENSITY_RE = /\bIntensity \d+(?:, \d+)* out of 10(?: across the shots)?/
 export const withoutIntensity = (text) => String(text).replace(INTENSITY_RE, ' ');
 
 /** the "Inner state" sentences of a segment for the prompt, one per person: tagOf turns CHAR-X into the tag the prompt uses */
-export function innerLines(seg, tagOf, { narrative = false } = {}) {
+export function innerLines(seg, tagOf) {
   const out = [];
   for (const e of seg?.inner ?? []) {
     if (!clean(e?.feeling) || !isLevel(e?.level) || !isLevel(e?.to?.level)) continue;
     const t = tagOf(e.who);
     if (!t) continue;
     const lv = cutLevels(seg, e.who).filter(isLevel);
-    // narrative style (protocol.narrativeOn): there are no shots to count across, so the course of the intensity is said as a course: where it starts, where it ends, and the peak when it is higher than both
-    const course = () => {
-      const first = lv[0];
-      const last = lv[lv.length - 1];
-      const peak = Math.max(...lv);
-      return first === last && peak === first ? `${first} out of 10 throughout` : `${first} out of 10 at the start and ${last} at the end${peak > Math.max(first, last) ? `, peaking at ${peak}` : ''}`;
-    };
-    const seq = narrative && lv.length > 1 ? course() : lv.length > 1 ? `${lv.join(', ')} out of 10 across the shots` : `${lv.length ? lv[0] : e.level} out of 10`;
+    const seq = lv.length > 1 ? `${lv.join(', ')} out of 10 across the shots` : `${lv.length ? lv[0] : e.level} out of 10`;
     const end = clean(e.to?.feeling).replace(/[.;]+$/, '');
     out.push(`Inner state of ${t}: carries ${clean(e.feeling).replace(/[.;]+$/, '')}, wants ${clean(e.want).replace(/^to\s+/i, 'to ').replace(/[.;]+$/, '')}, hides ${clean(e.hides).replace(/[.;]+$/, '')}. Intensity ${seq}, ending ${end}.`);
   }

@@ -1,4 +1,0 @@
-{
-  "promptStyle": "narrative",
-  "reason": "2026-11-10, owner (branch B): the delivered prompt tells the scene as one continuous run of events and leaves the camera angles and cut points to the model. No time blocks inherited from the shot plan, no shot sizes, lenses or camera positions, no 'across the shots'. Fixed and said in words: where each person stands and looks, the order of the actions, the second each line starts at, and the second the final hold starts at (skill protocol.narrativeOn, compiler.narrativeSection, narrative.mjs). The canonical prompt, the plan and the other gates are untouched. Remove this file for the timed shot prompt, byte for byte as before."
-}

@@ -9,12 +9,11 @@ import { checkInput } from './adapter.mjs';
 import { audioLinesFor, compileSegment, cutDialogue, externalUnits, isUnseenVoice, onScreenSpeakers, openingIsDuplicate, speakerRef, speechUnits, treatmentKinds, unseenVoiceOf, visibleIncidentals, withOutfitTags } from './compiler.mjs';
 import { graphicIssues, lostEvents, promptTexts, treatmentOf } from './depiction.mjs';
 import { letteringIn, segmentLettering } from './lettering.mjs';
-import { anyBeatTiming, beatTimingOn, isTimingBreak, lineStartIssues, openingFrameIssues, scheduledGroups, sameTakeIssues } from './beattiming.mjs';
 import { beatRuns, beatSeconds, castContinuityOn, claimedBeats, contentSeconds, frameCastOn, fusesWithLine, otsIdentityOn, otsOwners, isOtsFraming, propPersistenceOf, scenePresenceOf, holdOf, indexInput, lookChangeBeats, looksStartingAt, outfitOf, ownsBeats, r1, referenceCount, referenceIdOf, speechFusionOn } from './planner.mjs';
 import {
-  ACT_RE, ACT_RE_V4, ADDED_TEXT_ASK_RE, AUTHORED_SECTIONS, AUTHOR_FORBIDDEN, BARE_EMOTION, CLARIFY, VOICE_IMPLIED_RE, heardVoiceRef, bindingLines, bindingModeOf, isCompact, isLean, sectionsOf, isV2, isV3, isV4, performanceLines, requiredConstraints, SIGNAL_ONLY_LINE, BINDING, BINDING_CHARACTER_WARDROBE_STATE, CAMERA, CAMERA_LINES, DEST, FINAL_HOLD_LINES, GOAL_LINES, H3_MARKERS, H3_PLAN_KEYS, narrativeOn,
+  ACT_RE, ACT_RE_V4, ADDED_TEXT_ASK_RE, AUTHORED_SECTIONS, AUTHOR_FORBIDDEN, BARE_EMOTION, CLARIFY, VOICE_IMPLIED_RE, heardVoiceRef, bindingLines, bindingModeOf, isCompact, isLean, sectionsOf, isV2, isV3, isV4, performanceLines, requiredConstraints, SIGNAL_ONLY_LINE, BINDING, BINDING_CHARACTER_WARDROBE_STATE, CAMERA, CAMERA_LINES, DEST, FINAL_HOLD_LINES, GOAL_LINES, H3_MARKERS, H3_PLAN_KEYS,
   DELIVERY_MAX_WORDS, GARMENT_CHANGE_RE, GARMENT_RE, HOLD_EVENT, IDENTITY_LEXICON, IDENTITY_PATTERNS, OFFSCREEN_CUE_RULE, incidentalRule, PROFILE_SKIP_KEYS, SECTIONS, STABILITY, STATIC_WORDS, UNDERPOWERED_PHRASES,
-  ESCALATION_RE, EYE_CLASH, FACE_RE, FACE_RE_V4, FACE_TRANSITION_RE, LOUD_RE, MUTED_RE, QUIET_ACT_RE, QUIET_FUNCTION_RE, registerSig, STRAIN_TERMS, STRAIN_TERMS_V4, TAG_RE, TURN_RE, VISUAL_LINES, audibleFacets, cameraLines, cameraLinesFor, WARDROBE_LOCK_RULE, deliveryQuality, dialogueParts, fmtSeconds, isHardBoundary, paramsOf, parseSections, silentRule, stressMarks, stripDialogue, stripTags, tagIn, wardrobeStateRule,
+  ESCALATION_RE, EYE_CLASH, FACE_RE, FACE_RE_V4, FACE_TRANSITION_RE, LOUD_RE, MUTED_RE, QUIET_ACT_RE, QUIET_FUNCTION_RE, registerSig, STRAIN_TERMS, STRAIN_TERMS_V4, TAG_RE, TURN_RE, VISUAL_LINES, audibleFacets, cameraLines, WARDROBE_LOCK_RULE, deliveryQuality, dialogueParts, fmtSeconds, isHardBoundary, paramsOf, parseSections, silentRule, stressMarks, stripDialogue, stripTags, tagIn, wardrobeStateRule,
 } from './protocol.mjs';
 import { SHOT_SIZES, segSeconds } from './upstream.mjs';
 import { BODY_STATE_RULE, bodyStateIssues, bodyStateLine, bodyStatesOf, bodyStatesOn, checkBodyStates } from './bodystate.mjs';
@@ -23,9 +22,6 @@ import { viewGeometryIssues, viewGeometryOn, viewGeometryWarnings } from './view
 import { MUSIC_RULE, musicGateOn, musicIssues } from './music.mjs';
 import { directionOn, endHoldIssues, heldComposition } from './direction.mjs';
 import { cutSplitOf } from './cutsplit.mjs';
-import { holdFillOf, holdSecondsFor } from './holdfill.mjs';
-import { narrativeIssues } from './narrative.mjs';
-import { scriptPresenceIssues, scriptPresenceOn } from './presence.mjs';
 import { innerIssues, innerLifeOn, innerSceneIssues, withoutIntensity } from './inner.mjs';
 import { nameMatchingOn, namesInProse } from './namematch.mjs';
 import { cameraMotionIssues, cameraMotionOn, cameraMoveIssues, cutMaxOf, reasonReuseIssues } from './cameramotion.mjs';
@@ -216,7 +212,6 @@ export function authorTexts(seg) {
     for (const p of c?.performance ?? []) for (const f of ['stimulus', 'reaction', 'shift', 'response']) add(w, `performance.${f}`, p?.[f]);
     for (const v of Object.values(c?.dialogueDelivery ?? {})) add(w, 'dialogueDelivery', v);
     for (const v of Object.values(c?.dialogueIntent ?? {})) add(w, 'dialogueIntent', v);
-    if (c?.lineCue != null) for (const v of typeof c.lineCue === 'object' ? Object.values(c.lineCue) : [c.lineCue]) add(w, 'lineCue', v); // source/beat-timing.json: printed beside the line
   });
   return t;
 }
@@ -291,7 +286,6 @@ export function gateReport(plan, input, ctx = {}) {
   const gates = [];
   const add = (id, label, ok, detail = '') => gates.push({ id, label, ok, detail });
   const p = paramsOf(plan, input); // the film's pin source/segment-length.json moves the two segment ceilings; no pin = OMNI_PARAMS as before
-  const lineTiming = []; // source/beat-timing.json: line starts (gate action-with-line on a run with the pin)
   const cameraReasons = new Map(); // camera-motion pin: reason sentence -> the segments that used it (the same sentence in a third segment is a stamp)
   const cutMax = cutMaxOf(input, p); // source/cut-length.json: the ceiling of one cut is the content ceiling of a segment; no pin = p.maxCutSeconds as before
   const v3 = isV3(input); // omni-prompt/3 job: v2 + the performance direction contract (segment intent, speech act + audible voice, readable faces, no tic lists)
@@ -356,8 +350,6 @@ export function gateReport(plan, input, ctx = {}) {
 
     const cp = compileSegment(input, seg, { constraints: ctx.constraints ?? [] });
     compiled.set(sid, cp);
-    if (narrativeOn(input)) bad.schema.push(...narrativeIssues(cp, seg, input, scene)); // source/prompt-style.json (narrative.mjs): the delivered text is a continuous sequence with its fixed parts intact
-    if (scriptPresenceOn(input)) bad.perf.push(...scriptPresenceIssues(seg, input, scene, { maxRefs: p.maxRefs, refs: cp.manifest.length }).errors); // R3, pin source/script-presence.json (presence.mjs): a person the script's action beats make the subject of an action is attached to the segment and their action is kept; per segment, never per cut or camera; no pin = as before
     if (cp.declareError) bad.tags.push(`${sid}: ${cp.declareError}`); // the delivered form could not be written: a gate failure of this segment, not a crash of the whole build
     const prompt = ctx.prompts?.get?.(sid) ?? cp.prompt;
     const body = nonDialogue(prompt);
@@ -399,9 +391,7 @@ export function gateReport(plan, input, ctx = {}) {
 
       if (!beats) return;
       // a beat run (one source beat over several consecutive cuts) is judged once, at the cut that owns its beats
-      // source/beat-timing.json (beattiming.mjs): a line is judged in the cut that holds its start (a continues part may), and the seconds per group of cuts below
-      const timedScene = beatTimingOn(input, seg.scene);
-      if (ownsBeats(cut) || timedScene) {
+      if (ownsBeats(cut)) {
         // Speech routing is decided by visibility in the segment (compiler.routeBeat). Every line that stays in the video prompt is spoken by
         // a character listed on screen in the cut that carries it and needs a delivery; a line routed to the external overlay needs neither.
         const spoken = cutDialogue(input, seg, cut, scene);
@@ -442,16 +432,14 @@ export function gateReport(plan, input, ctx = {}) {
           }
         }
 
-        /* timing: the whole run of cuts carries the beats' natural content, minus any end hold inside it (a timed scene: per group of cuts, below the cut loop) */
-        const run = timedScene ? null : runOf.get(cut);
-        if (run) {
+        /* timing: the whole run of cuts carries the beats' natural content, minus any end hold inside it */
+        const run = runOf.get(cut);
         const runSeconds = run.cuts.reduce((n, c) => n + (Number(c.seconds) || 0) - holdOf(c), 0);
         const dlg = beats.filter((b) => b.kind === 'line' || b.kind === 'voice').reduce((n, b) => n + beatSeconds(b, p), 0);
         if (dlg > runSeconds + EPS) bad.fit.push(`${cid}: dialogue / voice needs ~${r1(dlg)}s, ${run.cuts.length > 1 ? `its ${run.cuts.length} cuts give` : 'cut gives'} ${r1(runSeconds)}s`);
         const need = beats.reduce((n, b) => n + beatSeconds(b, p), 0);
         if (runSeconds > need + p.paddingSlackSeconds + EPS) {
           bad.pad.push(`${cid}: ${r1(runSeconds)}s for beats that need ~${r1(need)}s — a cut is not stretched to fill the segment; use an end hold or tighten`);
-        }
         }
       }
 
@@ -461,11 +449,7 @@ export function gateReport(plan, input, ctx = {}) {
       if (cut.endHold != null) {
         const st = clean(cut.endHold?.state);
         if (!(hold > 0)) bad.hold.push(`${cid}: endHold.seconds must be > 0`);
-        else if (holdFillOf(input) != null) {
-          // pin source/hold-fill.json (holdfill.mjs): the clip lasts exactly the pinned seconds, so the hold is what the content leaves; the 1.5s / 40% ceilings belong to the 1s hold
-          const want = holdSecondsFor(r1(segSeconds(seg) - hold), holdFillOf(input));
-          if (Math.abs(hold - want) > EPS) bad.hold.push(`${cid}: hold ${hold}s, but a ${holdFillOf(input)}s clip with ${r1(segSeconds(seg) - hold)}s of content holds ${want}s (source/hold-fill.json)`);
-        } else {
+        else {
           if (hold > p.maxHoldSeconds + EPS) bad.hold.push(`${cid}: hold ${hold}s exceeds ${p.maxHoldSeconds}s`);
           if (hold > cut.seconds * p.maxHoldRatio + EPS) bad.hold.push(`${cid}: hold is more than ${Math.round(p.maxHoldRatio * 100)}% of the cut`);
         }
@@ -518,20 +502,6 @@ export function gateReport(plan, input, ctx = {}) {
       /* tags inside this cut's action */
       for (const t of String(cut.action ?? '').match(TAG_RE) ?? []) if (!tagSet.has(t)) bad.tags.push(`${cid}: ${t} is not attached to this segment`);
     });
-
-    /* source/beat-timing.json (beattiming.mjs): each line starts where the timing puts it (lineStarts, in the cut that holds the start, with the author's lineCue when it waits
-       for something); every group of cuts carries the blocks it claims; a cut marked as the same take keeps the set-up; the opening state is the first frame of cut 1 */
-    if (beatTimingOn(input, seg.scene)) {
-      lineTiming.push(...lineStartIssues(input, seg, scene));
-      for (const g of scheduledGroups(input, seg, scene, p)) {
-        const gid = `${sid}#${g.cuts[0] + 1}`;
-        if (g.lastSpeechEnd > g.seconds + 0.05) bad.fit.push(`${gid}: the lines of beats ${g.from}–${g.to} run to ~${r1(g.lastSpeechEnd)}s, ${g.cuts.length > 1 ? `its ${g.cuts.length} cuts give` : 'the cut gives'} ${r1(g.seconds)}s`);
-        const allowed = Math.max(g.need, p.minCutSeconds) + p.paddingSlackSeconds + (p.wholeSeconds ? 0.5 : 0);
-        if (g.seconds > allowed + EPS) bad.pad.push(`${gid}: ${r1(g.seconds)}s for beats ${g.from}–${g.to}, which the timing (source/beat-timing.json) gives ~${r1(g.need)}s`);
-      }
-      for (const msg of sameTakeIssues(seg)) bad.comp.push(msg);
-      for (const msg of openingFrameIssues(seg)) bad.comp.push(msg);
-    } else if ((seg.cuts ?? []).some((c) => c?.sameTake === true)) bad.comp.push(`${sid}: sameTake (a locked cut that continues the shot before it) needs source/beat-timing.json covering ${seg.scene}`);
 
     /* view geometry (input.viewGeometry, viewgeometry.mjs): the background behind a face and the sides of the frame after a reverse angle */
     if (viewGeometryOn(input)) for (const { cut, msg } of viewGeometryIssues(seg)) bad.comp.push(`${sid}#${cut}: ${msg}`);
@@ -647,7 +617,7 @@ export function gateReport(plan, input, ctx = {}) {
       // 6 a line that continues over several cuts is spoken once and carried across the cut, never restarted or repeated
       const blocks = (prompt.split('\n\n\n').find((x) => x.startsWith('TIMELINE\n\n')) ?? '').split('\n\n').filter((x) => /^\[[\d.]+-[\d.]+s\]/.test(x));
       for (const u of units.filter((x) => x.kind === 'line' && x.dest === DEST.OMNI && x.runCuts > 1)) {
-        const owner = u.timing ? u.timing.cut - 1 : seg.cuts.findIndex((c) => ownsBeats(c) && c.beats?.[0] <= u.beat && u.beat <= c.beats?.[1]); // source/beat-timing.json: the cut that holds the start
+        const owner = seg.cuts.findIndex((c) => ownsBeats(c) && c.beats?.[0] <= u.beat && u.beat <= c.beats?.[1]);
         for (let k = owner + 1; k < owner + u.runCuts; k += 1) if (!/^Dialogue continuation: /m.test(blocks[k] ?? '')) bad.avc.push(`${sid}#${k + 1}: the line of beat ${u.beat} continues over this cut but the cut carries no "Dialogue continuation" instruction`);
       }
     }
@@ -660,7 +630,7 @@ export function gateReport(plan, input, ctx = {}) {
       const by = Object.fromEntries(secs.map((x) => [x.title, x.body]));
       const fixed = (title, want) => { if (by[title] !== want.join('\n')) bad.schema.push(`${sid}: ${title} differs from the canonical text`); };
       if (by['GENERATION GOAL'] !== GOAL_LINES(total).join('\n')) bad.schema.push(`${sid}: GENERATION GOAL differs from the canonical text for ${fmtSeconds(total)}s`);
-      fixed('PERFORMANCE', performanceLines(input)); fixed('CAMERA', cameraLinesFor(input, beatTimingOn(input, seg.scene) ? seg : null)); if (!isLean(input)) fixed('VISUAL', VISUAL_LINES);
+      fixed('PERFORMANCE', performanceLines(input)); fixed('CAMERA', cameraLines(input)); if (!isLean(input)) fixed('VISUAL', VISUAL_LINES);
       if (!audioLinesFor(input, seg, units).every((l) => by.AUDIO.split('\n').includes(l))) bad.schema.push(`${sid}: AUDIO lost one of its canonical lines (${omniLines.length ? 'segment with dialogue' : 'segment with no generated dialogue'})`);
       const boundTags = by['REFERENCE BINDING'].split('\n').filter((l) => l.startsWith('@'));
       if (JSON.stringify(boundTags) !== JSON.stringify(man.map((m) => m.tag))) bad.schema.push(`${sid}: REFERENCE BINDING lists [${boundTags.join(', ')}], the manifest is [${man.map((m) => m.tag).join(', ')}]`);
@@ -808,7 +778,7 @@ export function gateReport(plan, input, ctx = {}) {
       const open = scene.beats[next.cuts[0].beats[0] - 1];
       const together = r1(contentSeconds(seg) + contentSeconds(next));
       const togetherRefs = referenceCount([...seg.cuts, ...next.cuts]);
-      if (together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && !isTimingBreak(input, seg.scene, next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) { // a break of source/beat-timing.json opens a segment on purpose (the planner honours it)
+      if (together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) {
         bad.pack.push(`${seg.id} + ${next.id}: adjacent beats of ${seg.scene} would fit one segment (${together}s of content ≤ ${p.maxContentSeconds}s, ${togetherRefs} references ≤ ${p.maxRefs}) — pack them`);
       }
     }
@@ -850,7 +820,7 @@ export function gateReport(plan, input, ctx = {}) {
       const owners = [];
       for (const seg of segs.filter((s) => s?.scene === scene.id)) (seg.cuts ?? []).forEach((cut, ci) => { if (ownsBeats(cut) && Array.isArray(cut.beats)) owners.push({ at: `${seg.id}#${ci + 1}`, from: cut.beats[0], to: cut.beats[1] }); });
       for (let k = 1; k < (scene.beats ?? []).length; k += 1) {
-        if (beatTimingOn(input, scene.id) || !fusesWithLine(input, scene, k) || owners.some((o) => o.from <= k && k + 1 <= o.to)) continue; // a scene under source/beat-timing.json is never fused by name
+        if (!fusesWithLine(input, scene, k) || owners.some((o) => o.from <= k && k + 1 <= o.to)) continue;
         const cutOf = (n) => owners.find((o) => o.from <= n && n <= o.to)?.at ?? 'nobody';
         apart.push(`${scene.id} beat ${k} (the action that names ${scene.beats[k].speaker}) is claimed by ${cutOf(k)}, the line right after it (beat ${k + 1}) by ${cutOf(k + 1)}`);
       }
@@ -871,7 +841,7 @@ export function gateReport(plan, input, ctx = {}) {
   add('segment-id', `Segment ids run ${epTag}-01, ${epTag}-02, … in order`, bad.id.length === 0, bad.id.join('; '));
   add('cut-length', cutMax === p.maxCutSeconds ? `Each cut is ${p.minCutSeconds}–${p.maxCutSeconds}s (its end hold excluded from the maximum); a longer beat runs over several cuts` : `Each cut is ${p.minCutSeconds}–${cutMax}s (its end hold excluded from the maximum; source/cut-length.json); a longer beat is one cut or is divided by the author`, bad.cutLen.length === 0, bad.cutLen.join('; '));
   add('dialogue-fit', 'Claimed dialogue fits inside the cut — or the run of cuts that carries its beat — minus any end hold', bad.fit.length === 0, bad.fit.join('; '));
-  if (speechFusionOn(input) || anyBeatTiming(input)) add('action-with-line', anyBeatTiming(input) ? 'beat timing (source/beat-timing.json): every line starts in the cut that holds the start the timing gives it (lineStarts), a line that waits for something carries the author lineCue; in a scene the timing does not cover, speech fusion as before' : 'speech fusion: an action beat that names the speaker of the line right after it, and that line, are claimed by the same cut (one run of cuts), so the gesture is made while the words are spoken, never played silently before them', apart.length === 0 && lineTiming.length === 0, [...apart, ...lineTiming].join('; '));
+  if (speechFusionOn(input)) add('action-with-line', 'speech fusion: an action beat that names the speaker of the line right after it, and that line, are claimed by the same cut (one run of cuts), so the gesture is made while the words are spoken, never played silently before them', apart.length === 0, apart.join('; '));
   add('dialogue-verbatim', 'The prompt speaks exactly the on-screen lines of speakers visible in the segment: verbatim, in order, none missing, repeated or extra', bad.verbatim.length === 0, bad.verbatim.join('; '));
   add('external-audio-routing', 'Internal voice, narration, voice-over and every speaker who is not visible in the segment are routed to the external audio overlay and their text never reaches the video prompt; every visible character has a mouth rule; a split line keeps one destination', bad.audio.length === 0, bad.audio.join('; '));
   add('prompt-schema', 'Canonical Omni sections in order; goal, bindings, timeline and constraints match the segment', bad.schema.length === 0, bad.schema.join('; '));

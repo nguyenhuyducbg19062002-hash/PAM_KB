@@ -15,7 +15,7 @@ public class Settings {
     public String effort = "high";
     /**
      * Model riêng theo bước. Khóa: "writer", "reader" (người đọc QC độc lập), "bridge", và tên STAGE của Omni
-     * (SPEAKERS, SPECS, BRIEF, STAGING, TIMING, PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES, TRANSLATE, INPUT…). Trống = model chính.
+     * (SPEAKERS, SPECS, BRIEF, STAGING, PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES, TRANSLATE, INPUT…). Trống = model chính.
      */
     public Map<String, String> stageModels = new LinkedHashMap<>();
     /** Effort riêng theo bước (cùng khóa như stageModels). Trống = effort chính. */

@@ -154,7 +154,7 @@ public class PipelineService {
                     + AgentTools.tail(r.out(), 60_000);
             if ("PLANS".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
                     && runPlansParallel(job, root, node, system, p.film, s)) continue;
-            if (("STAGING".equals(stage) || "TIMING".equals(stage)) && r.code() == 10 && s.parallelWorkers > 1
+            if ("STAGING".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
                     && runSceneStageParallel(job, root, node, system, p.film, s, stage, r.out())) continue;
             runAgent(job, root, node, system, task, s, "", null, p.film, stage == null ? "" : stage);
         }
@@ -294,7 +294,7 @@ public class PipelineService {
 
     /** Số segment mục tiêu cho một worker PLANS (gom cảnh nhỏ; cảnh to hơn vẫn đi một mình — engine: mỗi cảnh một file). */
     static final int PLANS_PACK = 6;
-    /** Số segment mục tiêu cho một worker STAGING / TIMING (việc nhẹ hơn PLANS). */
+    /** Số segment mục tiêu cho một worker STAGING (việc nhẹ hơn PLANS). */
     static final int STAGE_PACK = 10;
 
     /**
@@ -423,27 +423,24 @@ public class PipelineService {
         }
     }
 
-    // ------------------------------------------------------------------ STAGING / TIMING chạy song song theo cảnh
+    // ------------------------------------------------------------------ STAGING chạy song song theo cảnh
 
     /** File nguồn mà mỗi bước ghi theo cảnh, và khóa cảnh trong file đó. */
     private record SceneFile(String file, String listKey, String mapKey) {}
 
     private static List<SceneFile> sceneFiles(String stage) {
-        return "STAGING".equals(stage)
-                ? List.of(new SceneFile("scene-staging.json", "scenes", null), new SceneFile("scene-notes.json", "notes", null))
-                : List.of(new SceneFile("beat-timing.json", null, "timing"));
+        // engine 23/11/2026 bỏ bước TIMING (beat-timing.json) — chỉ còn STAGING chạy song song
+        return List.of(new SceneFile("scene-staging.json", "scenes", null), new SceneFile("scene-notes.json", "notes", null));
     }
 
     private static String checkCommand(String stage) {
-        return "STAGING".equals(stage)
-                ? "`node tools/_show-full.mjs 1` (prints any SCENE-STAGING ERROR lines) and then `node tools/build-input.mjs`"
-                : "`node tools/beat-timing.mjs check`";
+        return "`node tools/_show-full.mjs 1` (prints any SCENE-STAGING ERROR lines) and then `node tools/build-input.mjs`";
     }
 
     /**
-     * STAGING / TIMING song song (CLAUDE.md của engine, TIMING: "Phim dài: chia theo cảnh cho nhiều agent, gộp khối timing vào
-     * một file"). Mỗi worker làm vài cảnh trong bản sao riêng; app gộp đúng các mục của cảnh đó vào file nguồn của phim chính
-     * (scene-staging.json + scene-notes.json theo trường "scene"; beat-timing.json theo khóa timing[cảnh]). Engine không bị sửa;
+     * STAGING song song theo cảnh (cách engine cũ khuyên cho bước TIMING, nay chỉ còn STAGING).
+     * mỗi worker làm vài cảnh trong bản sao riêng; app gộp đúng các mục của cảnh đó vào file nguồn của phim chính
+     * (scene-staging.json + scene-notes.json theo trường "scene"). Engine không bị sửa;
      * lần chạy lại pipeline sau đó là bước kiểm — cảnh còn thiếu / sai được trả lại như thường (ít cảnh thì làm tuần tự).
      * Trả về false nếu không nên chạy song song (dưới 3 cảnh cần làm, hoặc không đọc được danh sách cảnh).
      */

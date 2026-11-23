@@ -1,6 +1,0 @@
-{
-  "schema": "beat-timing/1",
-  "note": "Stage TIMING (tools/beat-timing.mjs, engine scripts/beattiming.mjs): for every scene the AI writes timing[<scene>] = { beats: { <k>: { quote, seconds, why } } for every action beat, links: [{ from, to, start: with | <seconds> | after, pause?, why }] for every line next to an action, breaks?: [k] }. The skeleton of a covered scene is scheduled from it and never fused by name. Delete the file and the film is seeded as before (decide before any plan is written).",
-  "scenes": "all",
-  "timing": {}
-}

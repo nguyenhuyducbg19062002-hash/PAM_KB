@@ -13,12 +13,8 @@
         <span class="stat">Phim: <b>{{ project.film || '(chưa tạo)' }}</b> · bước: <b>{{ project.omniStage || '—' }}</b>
           <template v-if="info.segments"> · {{ info.segments }} segment · {{ info.plans || 0 }} file plan</template></span>
         <span class="grow"></span>
-        <el-radio-group v-model="project.promptStyle" size="small" :disabled="!!info.plans" @change="save">
-          <el-radio-button value="narrative">Văn xuôi Nhánh B (bản gốc)</el-radio-button>
-          <el-radio-button value="timeline">Timeline theo shot</el-radio-button>
-        </el-radio-group>
       </div>
-      <div class="muted" style="margin-top: 4px">Kiểu prompt: bản gốc của sếp ghim văn xuôi Nhánh B (10/11). “Timeline” = bỏ ghim, prompt theo shot như trước. Chỉ đổi được trước khi có plan.</div>
+      <div class="muted" style="margin-top: 4px">Engine: bản Omni-Flash-Pipeline-15s mới (23/11/2026) — prompt theo shot (omni-prompt/4 lean), không còn bước TIMING và kiểu văn xuôi.</div>
     </div>
 
     <!-- dự báo + xác nhận -->
@@ -35,7 +31,7 @@
         </div>
         <div class="muted" style="margin-top: 6px">
           <template v-if="fc.writerMinutes">Writer ước tính <b>{{ fc.writerMinutes }} phút</b> (lời nói ÷ 90, chữ biểu diễn ÷ 200). Segment trung bình ~11s (tối đa 15s). </template>
-          Công thức: ~${{ fc.usdSetup }} dựng phim (SPEAKERS…TIMING) + ${{ fc.usdPerSegLow }}–{{ fc.usdPerSegHigh }} × số segment (PLANS, FIX, VOICETAGS, SUMMARIES);
+          Công thức: ~${{ fc.usdSetup }} dựng phim (SPEAKERS…STAGING) + ${{ fc.usdPerSegLow }}–{{ fc.usdPerSegHigh }} × số segment (PLANS, FIX, VOICETAGS, SUMMARIES);
           {{ fc.wordsPerSegLow }}–{{ fc.wordsPerSegHigh }} chữ / segment — {{ fc.calibratedFrom ? `hiệu chỉnh từ ${fc.calibratedFrom} phim đã làm trong app` : 'hệ số đo trên Page Six / Mayfair' }}.
           Đã tiêu cho Omni: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
           <template v-if="fc.engineCli"> Ở chế độ gói Claude, phim ~{{ fc.segmentsHigh }} segment có thể cần nhiều khung 5 giờ — app tự tạm dừng khi chạm hạn mức.</template>
@@ -99,7 +95,7 @@ import JobLog from './JobLog.vue'
 
 const props = defineProps({ id: String, project: Object, save: Function })
 const emit = defineEmits(['changed'])
-const STAGES = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'TIMING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
+const STAGES = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
 const info = ref({})
 const fc = ref(null)
 const jobId = ref('')

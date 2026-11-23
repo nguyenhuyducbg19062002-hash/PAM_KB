@@ -173,14 +173,11 @@ export function parseScreenplay(text, chars, locs, props) {
 }
 
 /** Scene cast and prop list are derived from what the beats actually say, in order of first appearance. */
-function finishScene(sceneIn, chars, props) {
-  const { castText, ...scene } = sceneIn;
+function finishScene(scene, chars, props) {
   const chIds = [];
   const prIds = [];
   const incidentals = [];
   const note = (arr, id) => arr.includes(id) || arr.push(id);
-  // R2 (2026-11-13): the writer's cast line ("Characters: …") is scene data, not a beat; the people it names join the cast first, exactly as they did when it was beat 1
-  if (castText) for (const c of chars) if (mentions(castText, c)) note(chIds, c.id);
   for (const b of scene.beats) {
     // a visible incidental role (no character entry, no CHAR reference) is listed by function, in order of first appearance
     if (b.kind === 'line' && b.incidental && b.visible && !incidentals.some((r) => r.id === b.role)) incidentals.push({ id: b.role, label: b.speakerLabel, descriptor: b.descriptor });
@@ -236,7 +233,7 @@ function normalizeStructured(script, chars, locs, props) {
       if (typeof text !== 'string' || !text.trim()) throw new Error(`scene ${i + 1} beat ${j + 1}: neither an action nor a line`);
       return { n: j + 1, kind: 'action', text, ...(Number.isFinite(b.seconds) ? { seconds: b.seconds } : {}) };
     });
-    return finishScene({ id: s.id ?? `SC-${i + 1}`, index: i + 1, heading: s.heading ?? loc.name, location: loc.id, time: s.time ?? '', characters: [], props: [], beats, ...(s.cast ? { castText: String(s.cast) } : {}) }, chars, props);
+    return finishScene({ id: s.id ?? `SC-${i + 1}`, index: i + 1, heading: s.heading ?? loc.name, location: loc.id, time: s.time ?? '', characters: [], props: [], beats }, chars, props);
   });
   if (!scenes.length) throw new Error('script has no scenes');
   return { title: script.title ?? null, scenes };
