@@ -141,7 +141,9 @@ public class ApiController {
                 String safe = current.replace("'", "''");
                 ps.append("if (Test-Path '").append(safe).append("') { $f.SelectedPath = '").append(safe).append("' }; ");
             }
-            ps.append("[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.SelectedPath }");
+            // cửa sổ chủ vô hình TopMost → hộp chọn luôn nổi trên cửa sổ app (không bị che phía sau)
+            ps.append("$o = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }; ");
+            ps.append("[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.SelectedPath }; $o.Dispose()");
             Process p = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps.toString()).redirectErrorStream(true).start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
@@ -394,11 +396,30 @@ public class ApiController {
         return Map.of("converted", c.dialogue(), "speakers", c.cues(), "script", c.text());
     }
 
-    /** Xem trước: thư mục kịch bản có sẵn (input.md + kịch bản + characters.md) — app nhận diện file nào là file nào. */
+    /** Nguồn nhập: {files:[{name,text}], label} (chọn trong cửa sổ app) hoặc {folder: đường dẫn file gộp / thư mục}. */
+    private static BridgeService.Sources sourcesOf(Map<String, Object> b) throws Exception {
+        if (b.get("files") instanceof List<?> l && !l.isEmpty()) {
+            List<BridgeService.Upload> ups = new ArrayList<>();
+            for (Object o : l)
+                if (o instanceof Map<?, ?> m && m.get("name") != null && m.get("text") != null)
+                    ups.add(new BridgeService.Upload(String.valueOf(m.get("name")), String.valueOf(m.get("text"))));
+            return BridgeService.fromUploads(ups, "");
+        }
+        String f = str(b, "folder").trim();
+        if (f.isEmpty()) throw new IllegalArgumentException("Chọn file gộp hoặc thư mục trước.");
+        return BridgeService.readSources(Path.of(f));
+    }
+
+    private static String labelOf(Map<String, Object> b) {
+        String l = str(b, "label").trim();
+        return l.isEmpty() ? str(b, "folder").trim() : l;
+    }
+
+    /** Xem trước: app nhận diện phần nào là IDEA / kịch bản / nhân vật (không tốn token). */
     @PostMapping("/projects/{id}/input/scan-folder")
     public Map<String, Object> scanFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         store.get(id);
-        BridgeService.Sources src = BridgeService.readSources(Path.of(str(b, "folder").trim()));
+        BridgeService.Sources src = sourcesOf(b);
         return Map.of("describe", src.describe(), "ideaChars", src.idea().length(),
                 "scriptChars", src.script().length(), "charactersChars", src.characters().length());
     }
@@ -410,30 +431,14 @@ public class ApiController {
         return Map.of("text", BridgeService.combine(p.writerIdea, store.readText(id, ProjectStore.SCRIPT), store.readText(id, ProjectStore.CHARACTERS)));
     }
 
-    /** Hộp chọn một file .md/.txt (file gộp). */
-    @PostMapping("/settings/choose-file")
-    public Map<String, Object> chooseFile() {
-        try {
-            String ps = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; "
-                    + "$f.Filter = 'Kịch bản (*.md;*.txt)|*.md;*.txt|Tất cả|*.*'; "
-                    + "[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.FileName }";
-            Process pr = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps).redirectErrorStream(true).start();
-            String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            pr.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
-            return Map.of("path", out);
-        } catch (Exception e) {
-            return Map.of("path", "");
-        }
-    }
-
-    /** Nhập thư mục kịch bản có sẵn → cầu nối (đổi thoại bằng code, Claude viết characters.md dạng Omni, kiểm parse-source). */
+    /** Nhập file gộp / thư mục → cầu nối (đổi thoại bằng code, Claude viết characters.md dạng Omni, kiểm parse-source). */
     @PostMapping("/projects/{id}/input/import-folder")
     public Map<String, Object> importFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         Project p = store.get(id);
         if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
-        Path folder = Path.of(str(b, "folder").trim());
-        BridgeService.readSources(folder);
-        return jobs.start(id, "bridge", job -> bridge.runFromPath(job, p, folder)).summary();
+        BridgeService.Sources src = sourcesOf(b);
+        String label = labelOf(b);
+        return jobs.start(id, "bridge", job -> bridge.runFromSources(job, p, src, label)).summary();
     }
 
     // ------------------------------------------------------------------ Omni Nhánh B

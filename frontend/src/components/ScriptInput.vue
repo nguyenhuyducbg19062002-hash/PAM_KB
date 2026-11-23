@@ -8,9 +8,11 @@
         Hoặc chọn <b>thư mục</b> có <code>input.md</code> + kịch bản <code>.md</code> + <code>characters.md</code> (vd. KỊCH BẢN CHỊ HÀ\IDEA 22).
       </div>
       <div class="row" style="margin-top: 8px">
-        <el-input v-model="folder" :disabled="busy" placeholder="C:\...\kich-ban-gop.md  hoặc  C:\...\IDEA 22" style="flex: 1" @change="scan" />
-        <el-button :disabled="busy" @click="chooseFile">Chọn file gộp…</el-button>
-        <el-button :disabled="busy" @click="chooseFolder">Chọn thư mục…</el-button>
+        <el-button type="success" plain :disabled="busy" @click="fileInput.click()">📄 Chọn file gộp…</el-button>
+        <el-button plain :disabled="busy" @click="dirInput.click()">📁 Chọn thư mục…</el-button>
+        <el-input v-model="folder" :disabled="busy" placeholder="…hoặc dán đường dẫn file / thư mục rồi Enter" style="flex: 1" @change="scanPath" />
+        <input ref="fileInput" type="file" accept=".md,.txt" style="display: none" @change="onPickFile" />
+        <input ref="dirInput" type="file" webkitdirectory style="display: none" @change="onPickDir" />
         <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ nguồn này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
           <template #reference><el-button type="primary" :disabled="busy || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
         </el-popconfirm>
@@ -104,31 +106,56 @@ async function check() {
   } finally { checking.value = false }
 }
 
+// nguồn nhập: chọn trong cửa sổ app (đọc nội dung ngay tại đây — nhanh, hộp chọn luôn nằm trên) hoặc dán đường dẫn
 const folder = ref('')
 const found = ref(null)
-
-async function chooseFolder() {
-  const r = await api.post('/settings/choose-folder', { current: folder.value }, { timeout: 310000 })
-  if (r.path) { folder.value = r.path; await scan() }
-}
-
 const scanErr = ref('')
 const combinedOpen = ref(false)
 const combined = ref('')
+const fileInput = ref(null)
+const dirInput = ref(null)
+const picked = ref(null) // { files: [{name, text}], label }
 
-async function chooseFile() {
-  const r = await api.post('/settings/choose-file', {}, { timeout: 310000 })
-  if (r.path) { folder.value = r.path; await scan() }
+const isText = (n) => /\.(md|txt)$/i.test(n)
+
+async function onPickFile(e) {
+  const f = e.target.files?.[0]
+  e.target.value = ''
+  if (!f) return
+  picked.value = { files: [{ name: f.name, text: await f.text() }], label: f.name }
+  folder.value = ''
+  await scan()
+}
+
+async function onPickDir(e) {
+  const all = Array.from(e.target.files || [])
+  e.target.value = ''
+  if (!all.length) return
+  // chỉ các file .md/.txt nằm ngay trong thư mục đã chọn (bỏ thư mục con như KET QUA…)
+  const top = all.filter((f) => (f.webkitRelativePath || f.name).split('/').length === 2 && isText(f.name))
+  const dirName = (all[0].webkitRelativePath || '').split('/')[0] || 'thư mục'
+  picked.value = { files: await Promise.all(top.map(async (f) => ({ name: f.name, text: await f.text() }))), label: dirName }
+  folder.value = ''
+  await scan()
+}
+
+async function scanPath() {
+  picked.value = null
+  await scan()
+}
+
+function source() {
+  return picked.value ? { files: picked.value.files, label: picked.value.label } : { folder: folder.value.trim() }
 }
 
 async function scan() {
   found.value = null
   scanErr.value = ''
-  if (!folder.value.trim()) return
+  if (!picked.value && !folder.value.trim()) return
   try {
-    found.value = await api.post(`/projects/${props.id}/input/scan-folder`, { folder: folder.value.trim() })
+    found.value = await api.post(`/projects/${props.id}/input/scan-folder`, source())
   } catch (e) {
-    scanErr.value = e?.response?.data?.message || e?.message || String(e)
+    scanErr.value = e?.response?.data?.error || e?.message || String(e)
   }
 }
 
@@ -143,7 +170,7 @@ async function copyCombined() {
 }
 
 async function importFolder() {
-  await api.post(`/projects/${props.id}/input/import-folder`, { folder: folder.value.trim() })
+  await api.post(`/projects/${props.id}/input/import-folder`, source())
   ElMessage.success('Đang nhập + chuyển — xem tiến độ ở nhật ký tác vụ')
   emit('changed')
 }
