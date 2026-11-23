@@ -37,6 +37,21 @@ public class Project {
     public String promptStyle = "narrative";
     /** đã giao 6 file vào đâu */
     public String deliveredTo = "";
+    /** thư mục lưu kết quả người dùng chọn; trống = mặc định (xem deliverDest) */
+    public String deliverDir = "";
+    /** thư mục IDEA / kịch bản đã nhập (để mặc định lưu kết quả ngay trong đó) */
+    public String sourceDir = "";
+
+    /**
+     * Thư mục giao 6 file: đã chọn → dùng đúng thư mục đó; trống + có thư mục IDEA đã nhập → <IDEA>\KET QUA - <tên dự án>;
+     * không có cả hai → <Cài đặt: thư mục giao>\KB <tên dự án>.
+     */
+    public java.nio.file.Path deliverDest(String deliverRoot) {
+        String safe = name == null ? "du-an" : name.replaceAll("[\\\\/:*?\"<>|]", "-").trim();
+        if (deliverDir != null && !deliverDir.isBlank()) return java.nio.file.Path.of(deliverDir.trim());
+        if (sourceDir != null && !sourceDir.isBlank()) return java.nio.file.Path.of(sourceDir.trim()).resolve("KET QUA - " + safe);
+        return java.nio.file.Path.of(deliverRoot).resolve("KB " + safe);
+    }
     /** người dùng đã xác nhận dự báo khối lượng trước khi chạy Omni (số segment ước tính lúc xác nhận) */
     public int forecastAcceptedSegments = 0;
 }

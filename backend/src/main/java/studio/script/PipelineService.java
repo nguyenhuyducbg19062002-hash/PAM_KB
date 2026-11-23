@@ -933,8 +933,7 @@ public class PipelineService {
     private void deliver(Job job, Path root, Project p) throws Exception {
         Path out = root.resolve("output").resolve(p.film);
         Settings s = settings.get();
-        String folderName = "KB " + p.name.replaceAll("[\\\\/:*?\"<>|]", "-").trim();
-        Path dest = Path.of(s.deliverRoot).resolve(folderName);
+        Path dest = p.deliverDest(s.deliverRoot);
         Files.createDirectories(dest);
         for (String sub : List.of("phim", "Ảnh tham chiếu", "Ảnh chờ duyệt/lỗi")) Files.createDirectories(dest.resolve(sub));
         int n = 0;

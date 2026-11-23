@@ -8,17 +8,25 @@
         Hoặc chọn <b>thư mục</b> có <code>input.md</code> + kịch bản <code>.md</code> + <code>characters.md</code> (vd. KỊCH BẢN CHỊ HÀ\IDEA 22).
       </div>
       <div class="row" style="margin-top: 8px">
-        <el-button type="success" plain :disabled="busy" @click="fileInput.click()">📄 Chọn file gộp…</el-button>
-        <el-button plain :disabled="busy" @click="dirInput.click()">📁 Chọn thư mục…</el-button>
+        <el-button type="success" plain :disabled="busy || picking" @click="pick('file')">📄 Chọn file gộp…</el-button>
+        <el-button plain :disabled="busy || picking" @click="pick('folder')">📁 Chọn thư mục…</el-button>
         <el-input v-model="folder" :disabled="busy" placeholder="…hoặc dán đường dẫn file / thư mục rồi Enter" style="flex: 1" @change="scanPath" />
-        <input ref="fileInput" type="file" accept=".md,.txt" style="display: none" @change="onPickFile" />
-        <input ref="dirInput" type="file" webkitdirectory style="display: none" @change="onPickDir" />
         <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ nguồn này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
           <template #reference><el-button type="primary" :disabled="busy || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
         </el-popconfirm>
       </div>
       <div v-if="found" class="ok-box" style="margin-top: 6px">Nhận được: {{ found.describe }}</div>
       <div v-if="scanErr" class="warn-box" style="margin-top: 6px">{{ scanErr }}</div>
+      <div class="row" style="margin-top: 10px">
+        <b style="white-space: nowrap">💾 Thư mục lưu kết quả</b>
+        <el-input v-model="deliverDir" :disabled="busy" placeholder="Để trống = mặc định (xem bên dưới)" style="flex: 1" @change="saveDeliverDir" />
+        <el-button :disabled="busy || picking" @click="pickDeliver">Chọn…</el-button>
+        <el-button v-if="deliverDir" :disabled="busy" @click="deliverDir = ''; saveDeliverDir()">Dùng mặc định</el-button>
+      </div>
+      <div class="muted" style="margin-top: 4px">
+        6 file kết quả sẽ lưu vào: <code>{{ deliverDest || '…' }}</code>
+        <template v-if="!deliverDir"> — mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA - &lt;tên dự án&gt;</code> ngay trong thư mục đó; không thì theo ⚙ Cài đặt.</template>
+      </div>
       <div class="muted" style="margin-top: 4px">
         Thoại <code>**TÊN** (ghi chú) "lời"</code> được đổi bằng code (không đổi chữ); hồ sơ nhân vật được viết lại thành <code>## TÊN — TUỔI</code> + Id/Aliases/Visual/Voice; kiểm bằng bộ đọc của Omni.
         Bản chép nguyên + bản gộp <code>TAT-CA-GOP.md</code> ở <code>input/imported/</code>.
@@ -80,9 +88,28 @@ const tab = ref('script')
 const checkOut = ref(null)
 const checking = ref(false)
 
+const deliverDir = ref('')
+const deliverDest = ref('')
+
 async function load() {
   const r = await api.get(`/projects/${props.id}`)
   d.value = { script: r.script, characters: r.characters, bridgeReport: r.bridgeReport }
+  deliverDir.value = r.project?.deliverDir || ''
+  deliverDest.value = r.deliverDest || ''
+}
+
+async function saveDeliverDir() {
+  const r = await api.put(`/projects/${props.id}`, { deliverDir: deliverDir.value.trim() })
+  deliverDest.value = r.deliverDest || ''
+  ElMessage.success('Đã lưu thư mục lưu kết quả')
+}
+
+async function pickDeliver() {
+  picking.value = true
+  try {
+    const r = await api.post('/settings/choose-folder', { current: deliverDir.value || deliverDest.value }, { timeout: 0 })
+    if (r.path) { deliverDir.value = r.path; await saveDeliverDir() }
+  } finally { picking.value = false }
 }
 
 async function saveDocs() {
@@ -106,37 +133,21 @@ async function check() {
   } finally { checking.value = false }
 }
 
-// nguồn nhập: chọn trong cửa sổ app (đọc nội dung ngay tại đây — nhanh, hộp chọn luôn nằm trên) hoặc dán đường dẫn
+// nguồn nhập: hộp chọn của Windows (chạy nền sẵn → mở ngay, nổi trên cửa sổ app; có đường dẫn thật để lưu kết quả cạnh IDEA)
 const folder = ref('')
 const found = ref(null)
 const scanErr = ref('')
 const combinedOpen = ref(false)
 const combined = ref('')
-const fileInput = ref(null)
-const dirInput = ref(null)
-const picked = ref(null) // { files: [{name, text}], label }
+const picked = ref(null) // (dự phòng) { files: [{name, text}], label }
+const picking = ref(false)
 
-const isText = (n) => /\.(md|txt)$/i.test(n)
-
-async function onPickFile(e) {
-  const f = e.target.files?.[0]
-  e.target.value = ''
-  if (!f) return
-  picked.value = { files: [{ name: f.name, text: await f.text() }], label: f.name }
-  folder.value = ''
-  await scan()
-}
-
-async function onPickDir(e) {
-  const all = Array.from(e.target.files || [])
-  e.target.value = ''
-  if (!all.length) return
-  // chỉ các file .md/.txt nằm ngay trong thư mục đã chọn (bỏ thư mục con như KET QUA…)
-  const top = all.filter((f) => (f.webkitRelativePath || f.name).split('/').length === 2 && isText(f.name))
-  const dirName = (all[0].webkitRelativePath || '').split('/')[0] || 'thư mục'
-  picked.value = { files: await Promise.all(top.map(async (f) => ({ name: f.name, text: await f.text() }))), label: dirName }
-  folder.value = ''
-  await scan()
+async function pick(kind) {
+  picking.value = true
+  try {
+    const r = await api.post(kind === 'file' ? '/settings/choose-file' : '/settings/choose-folder', { current: folder.value }, { timeout: 0 })
+    if (r.path) { folder.value = r.path; await scanPath() }
+  } finally { picking.value = false }
 }
 
 async function scanPath() {

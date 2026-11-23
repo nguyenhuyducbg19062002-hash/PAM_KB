@@ -41,11 +41,13 @@ public class ApiController {
     private final EpisodeMetaService episodes;
     private final VisualBible bible;
     private final ImportService importer;
+    private final DialogHost dialogs;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
                          RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
-                         ImportService importer) {
+                         ImportService importer, DialogHost dialogs) {
+        this.dialogs = dialogs;
         this.importer = importer;
         this.episodes = episodes;
         this.bible = bible;
@@ -134,23 +136,14 @@ public class ApiController {
     @PostMapping("/settings/choose-folder")
     public Map<String, Object> chooseFolder(@RequestBody(required = false) Map<String, String> body) {
         String current = body != null ? body.get("current") : null;
-        try {
-            StringBuilder ps = new StringBuilder("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; ");
-            ps.append("$f.Description = 'Chọn thư mục'; $f.ShowNewFolderButton = $true; ");
-            if (current != null && !current.isBlank()) {
-                String safe = current.replace("'", "''");
-                ps.append("if (Test-Path '").append(safe).append("') { $f.SelectedPath = '").append(safe).append("' }; ");
-            }
-            // cửa sổ chủ vô hình TopMost → hộp chọn luôn nổi trên cửa sổ app (không bị che phía sau)
-            ps.append("$o = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }; ");
-            ps.append("[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.SelectedPath }; $o.Dispose()");
-            Process p = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps.toString()).redirectErrorStream(true).start();
-            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
-            return Map.of("path", out);
-        } catch (Exception e) {
-            return Map.of("path", "");
-        }
+        return Map.of("path", dialogs.choose("folder", current));
+    }
+
+    /** Hộp chọn một file .md/.txt (file gộp) — mở ngay, nổi trên cửa sổ app. */
+    @PostMapping("/settings/choose-file")
+    public Map<String, Object> chooseFile(@RequestBody(required = false) Map<String, String> body) {
+        String current = body != null ? body.get("current") : null;
+        return Map.of("path", dialogs.choose("file", current));
     }
 
     // ------------------------------------------------------------------ quy chuẩn nội dung (quy chế làm video)
@@ -222,6 +215,7 @@ public class ApiController {
         m.put("script", store.readText(id, ProjectStore.SCRIPT));
         m.put("characters", store.readText(id, ProjectStore.CHARACTERS));
         m.put("bridgeReport", store.readText(id, "bridge-report.md"));
+        m.put("deliverDest", p.deliverDest(settings.get().deliverRoot).toString());
         m.put("cost", ledger.total(id));
         Job running = jobs.running(id);
         m.put("running", running == null ? null : running.summary());
@@ -247,6 +241,7 @@ public class ApiController {
         if (b.get("series") instanceof String v) p.series = v.strip();
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
+        if (b.get("deliverDir") instanceof String v) p.deliverDir = v.trim();
         if (b.get("writerScenes") instanceof Number v) p.writerScenes = Math.max(0, Math.min(400, v.intValue()));
         if (b.get("ruleIds") instanceof List<?> v) p.ruleIds = new ArrayList<>(v.stream().map(String::valueOf).toList());
         if (b.get("promptStyle") instanceof String v && (v.equals("timeline") || v.equals("narrative"))) {
@@ -438,6 +433,16 @@ public class ApiController {
         if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
         BridgeService.Sources src = sourcesOf(b);
         String label = labelOf(b);
+        String f = str(b, "folder").trim();
+        if (!(b.get("files") instanceof List<?> l && !l.isEmpty()) && !f.isEmpty()) {
+            // nhớ thư mục IDEA → mặc định lưu kết quả ngay trong đó (KET QUA - <tên dự án>)
+            Path src0 = Path.of(f).toAbsolutePath().normalize();
+            Path dir = Files.isRegularFile(src0) ? src0.getParent() : src0;
+            if (dir != null) {
+                p.sourceDir = dir.toString();
+                store.save(p);
+            }
+        }
         return jobs.start(id, "bridge", job -> bridge.runFromSources(job, p, src, label)).summary();
     }
 
