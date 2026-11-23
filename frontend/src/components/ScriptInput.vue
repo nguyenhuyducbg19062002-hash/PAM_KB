@@ -1,20 +1,31 @@
 <template>
   <div>
     <div class="card">
-      <div class="row"><b>📁 Nhập thư mục kịch bản có sẵn</b><span class="muted">kiểu Writer: <code>input.md</code> (IDEA, không bắt buộc) + kịch bản <code>.md</code> + <code>characters.md</code> — vd. KỊCH BẢN CHỊ HÀ\IDEA 22</span></div>
+      <div class="row"><b>📄 Nhập kịch bản có sẵn — 1 file gộp (hoặc thư mục)</b></div>
+      <div class="muted" style="margin-top: 4px">
+        <b>1 file gộp</b> (.md/.txt) gồm 3 phần, mỗi phần mở đầu bằng một dòng đánh dấu:
+        <code>===== IDEA =====</code> · <code>===== KỊCH BẢN =====</code> · <code>===== NHÂN VẬT =====</code> (IDEA có thể để trống).
+        Hoặc chọn <b>thư mục</b> có <code>input.md</code> + kịch bản <code>.md</code> + <code>characters.md</code> (vd. KỊCH BẢN CHỊ HÀ\IDEA 22).
+      </div>
       <div class="row" style="margin-top: 8px">
-        <el-input v-model="folder" :disabled="busy" placeholder="C:\...\IDEA 22" style="flex: 1" @change="scan" />
-        <el-button :disabled="busy" @click="chooseFolder">Chọn…</el-button>
-        <el-button :disabled="busy || !folder" @click="scan">Xem file</el-button>
-        <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ thư mục này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
+        <el-input v-model="folder" :disabled="busy" placeholder="C:\...\kich-ban-gop.md  hoặc  C:\...\IDEA 22" style="flex: 1" @change="scan" />
+        <el-button :disabled="busy" @click="chooseFile">Chọn file gộp…</el-button>
+        <el-button :disabled="busy" @click="chooseFolder">Chọn thư mục…</el-button>
+        <el-popconfirm title="Ghi đè kịch bản + nhân vật trong input/ bằng bản chuyển từ nguồn này? (Claude viết lại characters.md theo định dạng Omni — 1–3 lượt; file gốc không bị sửa)" @confirm="importFolder">
           <template #reference><el-button type="primary" :disabled="busy || !found">⬇ Nhập + chuyển sang dạng Omni</el-button></template>
         </el-popconfirm>
       </div>
-      <div v-if="found" class="muted" style="margin-top: 6px">
-        Kịch bản: <b>{{ found.script }}</b> · Nhân vật: <b>{{ found.characters }}</b> · IDEA: <b>{{ found.idea || '(không có)' }}</b>
-        <template v-if="found.skipped && found.skipped.length"> · bỏ qua: {{ found.skipped.join(', ') }}</template>
+      <div v-if="found" class="ok-box" style="margin-top: 6px">Nhận được: {{ found.describe }}</div>
+      <div v-if="scanErr" class="warn-box" style="margin-top: 6px">{{ scanErr }}</div>
+      <div class="muted" style="margin-top: 4px">
+        Thoại <code>**TÊN** (ghi chú) "lời"</code> được đổi bằng code (không đổi chữ); hồ sơ nhân vật được viết lại thành <code>## TÊN — TUỔI</code> + Id/Aliases/Visual/Voice; kiểm bằng bộ đọc của Omni.
+        Bản chép nguyên + bản gộp <code>TAT-CA-GOP.md</code> ở <code>input/imported/</code>.
+        <el-button link type="primary" @click="showCombined">Xem file gộp của dự án này</el-button>
       </div>
-      <div class="muted" style="margin-top: 4px">Thoại <code>**TÊN** (ghi chú) "lời"</code> được đổi bằng code (không đổi chữ); hồ sơ nhân vật được viết lại thành <code>## TÊN — TUỔI</code> + Id/Aliases/Visual/Voice; kiểm bằng bộ đọc của Omni. Bản chép nguyên ở <code>input/imported/</code>.</div>
+      <el-dialog v-model="combinedOpen" title="File gộp (IDEA + kịch bản + nhân vật hiện tại)" width="80%">
+        <el-input :model-value="combined" class="mono" type="textarea" :rows="24" readonly />
+        <template #footer><el-button type="primary" @click="copyCombined">📋 Chép</el-button></template>
+      </el-dialog>
     </div>
 
     <div class="card">
@@ -101,10 +112,34 @@ async function chooseFolder() {
   if (r.path) { folder.value = r.path; await scan() }
 }
 
+const scanErr = ref('')
+const combinedOpen = ref(false)
+const combined = ref('')
+
+async function chooseFile() {
+  const r = await api.post('/settings/choose-file', {}, { timeout: 310000 })
+  if (r.path) { folder.value = r.path; await scan() }
+}
+
 async function scan() {
   found.value = null
+  scanErr.value = ''
   if (!folder.value.trim()) return
-  found.value = await api.post(`/projects/${props.id}/input/scan-folder`, { folder: folder.value.trim() })
+  try {
+    found.value = await api.post(`/projects/${props.id}/input/scan-folder`, { folder: folder.value.trim() })
+  } catch (e) {
+    scanErr.value = e?.response?.data?.message || e?.message || String(e)
+  }
+}
+
+async function showCombined() {
+  combined.value = (await api.get(`/projects/${props.id}/input/combined`)).text
+  combinedOpen.value = true
+}
+
+async function copyCombined() {
+  await navigator.clipboard.writeText(combined.value)
+  ElMessage.success('Đã chép file gộp')
 }
 
 async function importFolder() {

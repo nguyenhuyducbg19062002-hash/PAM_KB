@@ -89,12 +89,52 @@ public class BridgeService {
     /** Các file nhận diện được trong một thư mục kịch bản có sẵn (kiểu Writer: input.md + kịch bản + characters.md). */
     public record FolderFiles(Path idea, Path script, Path characters, List<String> skipped) {}
 
+    /** Ba phần đầu vào (IDEA không bắt buộc) + mô tả nguồn + các file gốc để chép vào input/imported/. */
+    public record Sources(String idea, String script, String characters, String describe, List<Path> originals) {}
+
+    /** Dòng đánh dấu của file gộp: "===== IDEA =====", "===== KỊCH BẢN =====", "===== NHÂN VẬT =====" (nhận cả SCRIPT / CHARACTERS). */
+    private static final Pattern MARK = Pattern.compile("^\\s*(?:#+\\s*)?={3,}\\s*([^=]+?)\\s*={3,}\\s*$");
+
+    private static String part(String label) {
+        String n = ProjectStore.slug(label);
+        if (n.startsWith("idea") || n.startsWith("y-tuong") || n.equals("input")) return "idea";
+        if (n.startsWith("kich-ban") || n.startsWith("script") || n.startsWith("screenplay")) return "script";
+        if (n.startsWith("nhan-vat") || n.startsWith("character")) return "chars";
+        return null;
+    }
+
+    /** Ghép ba phần thành một file gộp. */
+    public static String combine(String idea, String script, String chars) {
+        return "===== IDEA =====\n" + (idea == null ? "" : idea.strip()) + "\n\n"
+                + "===== KỊCH BẢN =====\n" + script.strip() + "\n\n"
+                + "===== NHÂN VẬT =====\n" + chars.strip() + "\n";
+    }
+
+    /** Tách file gộp theo dòng đánh dấu: [idea, script, characters]. Trả null nếu file không có dấu nào. */
+    public static String[] splitCombined(String text) {
+        StringBuilder[] parts = {new StringBuilder(), new StringBuilder(), new StringBuilder()};
+        StringBuilder cur = null;
+        boolean any = false;
+        for (String line : text.replace("\r\n", "\n").split("\n", -1)) {
+            Matcher m = MARK.matcher(line);
+            String k = m.matches() ? part(m.group(1)) : null;
+            if (k != null) {
+                any = true;
+                cur = parts["idea".equals(k) ? 0 : "script".equals(k) ? 1 : 2];
+                continue;
+            }
+            if (cur != null) cur.append(line).append('\n');
+        }
+        if (!any) return null;
+        return new String[]{parts[0].toString().strip(), parts[1].toString().strip(), parts[2].toString().strip()};
+    }
+
     /**
      * Nhận diện file .md/.txt trong thư mục (không vào thư mục con): nhân vật = tên có "character" / "nhân vật";
      * kịch bản = tên có "kịch bản" / "script" (không có thì file còn lại lớn nhất); IDEA = input.md / tên có "idea" (không bắt buộc).
      */
     public static FolderFiles detectFolder(Path folder) throws Exception {
-        if (folder == null || !Files.isDirectory(folder)) throw new IllegalArgumentException("Không thấy thư mục: " + folder);
+        if (folder == null || !Files.isDirectory(folder)) throw new IllegalArgumentException("Không thấy thư mục hoặc file: " + folder);
         List<Path> files;
         try (var s = Files.list(folder)) {
             files = s.filter(Files::isRegularFile).filter(f -> f.getFileName().toString().toLowerCase().matches(".*\\.(md|txt)$")).sorted().toList();
@@ -120,25 +160,40 @@ public class BridgeService {
         return new FolderFiles(idea, script, chars, rest.stream().map(f -> f.getFileName().toString()).toList());
     }
 
-    /** Nhập một thư mục kịch bản có sẵn (vd. KỊCH BẢN CHỊ HÀ/IDEA 22) rồi chạy cầu nối như sau khi Duyệt Writer. File gốc không bị sửa. */
-    public void runFromFolder(Job job, Project p, Path folder) throws Exception {
-        FolderFiles ff = detectFolder(folder);
-        job.log("info", "Thư mục: " + folder + " · kịch bản: " + ff.script().getFileName() + " · nhân vật: " + ff.characters().getFileName()
-                + " · IDEA: " + (ff.idea() == null ? "(không có)" : ff.idea().getFileName())
-                + (ff.skipped().isEmpty() ? "" : " · bỏ qua: " + String.join(", ", ff.skipped())));
-        String idea = ff.idea() == null ? "" : WriterPipelineService.read(ff.idea());
-        String script = WriterPipelineService.read(ff.script());
-        String chars = WriterPipelineService.read(ff.characters());
-        // bản chép nguyên các file đã nhập (file gốc trong thư mục của người dùng không bị đụng)
+    /** Đọc nguồn: một FILE GỘP (có dòng đánh dấu) hoặc một THƯ MỤC (3 file riêng). */
+    public static Sources readSources(Path path) throws Exception {
+        if (path != null && Files.isRegularFile(path)) {
+            String[] s = splitCombined(WriterPipelineService.read(path));
+            if (s == null) throw new IllegalArgumentException("File không có dòng đánh dấu ===== IDEA ===== / ===== KỊCH BẢN ===== / ===== NHÂN VẬT =====: " + path.getFileName());
+            if (s[1].isBlank()) throw new IllegalArgumentException("File gộp thiếu phần ===== KỊCH BẢN =====.");
+            if (s[2].isBlank()) throw new IllegalArgumentException("File gộp thiếu phần ===== NHÂN VẬT =====.");
+            return new Sources(s[0], s[1], s[2], "file gộp " + path.getFileName() + " · IDEA " + (s[0].isBlank() ? "(trống)" : s[0].length() + " ký tự")
+                    + " · kịch bản " + s[1].length() + " ký tự · nhân vật " + s[2].length() + " ký tự", List.of(path));
+        }
+        FolderFiles ff = detectFolder(path);
+        List<Path> orig = new ArrayList<>();
+        for (Path f : new Path[]{ff.idea(), ff.script(), ff.characters()}) if (f != null) orig.add(f);
+        return new Sources(ff.idea() == null ? "" : WriterPipelineService.read(ff.idea()), WriterPipelineService.read(ff.script()),
+                WriterPipelineService.read(ff.characters()),
+                "thư mục · kịch bản " + ff.script().getFileName() + " · nhân vật " + ff.characters().getFileName()
+                        + " · IDEA " + (ff.idea() == null ? "(không có)" : ff.idea().getFileName())
+                        + (ff.skipped().isEmpty() ? "" : " · bỏ qua: " + String.join(", ", ff.skipped())), orig);
+    }
+
+    /** Nhập file gộp hoặc thư mục kịch bản có sẵn rồi chạy cầu nối như sau khi Duyệt Writer. File gốc không bị sửa. */
+    public void runFromPath(Job job, Project p, Path path) throws Exception {
+        Sources src = readSources(path);
+        job.log("info", path + " — " + src.describe());
+        // bản chép nguyên các file đã nhập + bản gộp (file gốc của người dùng không bị đụng)
         Path orig = store.inputDir(p.id).resolve("imported");
         Files.createDirectories(orig);
-        for (Path f : new Path[]{ff.idea(), ff.script(), ff.characters()})
-            if (f != null) Files.copy(f, orig.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
-        if (!idea.isBlank() && (p.writerIdea == null || p.writerIdea.isBlank())) {
-            p.writerIdea = idea;
+        for (Path f : src.originals()) Files.copy(f, orig.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
+        Files.writeString(orig.resolve("TAT-CA-GOP.md"), combine(src.idea(), src.script(), src.characters()), StandardCharsets.UTF_8);
+        if (!src.idea().isBlank() && (p.writerIdea == null || p.writerIdea.isBlank())) {
+            p.writerIdea = src.idea();
             store.save(p);
         }
-        bridge(job, p, idea, script, chars, "Nhập từ thư mục: `" + folder + "`", "thư mục " + folder.getFileName());
+        bridge(job, p, src.idea(), src.script(), src.characters(), "Nhập từ: `" + path + "`", path.getFileName().toString());
     }
 
     private void bridge(Job job, Project p, String idea, String script, String chars, String sourceLine, String sourceShort) throws Exception {

@@ -398,13 +398,32 @@ public class ApiController {
     @PostMapping("/projects/{id}/input/scan-folder")
     public Map<String, Object> scanFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         store.get(id);
-        BridgeService.FolderFiles ff = BridgeService.detectFolder(Path.of(str(b, "folder").trim()));
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("script", ff.script().getFileName().toString());
-        m.put("characters", ff.characters().getFileName().toString());
-        m.put("idea", ff.idea() == null ? "" : ff.idea().getFileName().toString());
-        m.put("skipped", ff.skipped());
-        return m;
+        BridgeService.Sources src = BridgeService.readSources(Path.of(str(b, "folder").trim()));
+        return Map.of("describe", src.describe(), "ideaChars", src.idea().length(),
+                "scriptChars", src.script().length(), "charactersChars", src.characters().length());
+    }
+
+    /** File gộp (IDEA + kịch bản + nhân vật) của input/ hiện tại — để xem / lưu ra ngoài. */
+    @GetMapping("/projects/{id}/input/combined")
+    public Map<String, Object> combinedInput(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        return Map.of("text", BridgeService.combine(p.writerIdea, store.readText(id, ProjectStore.SCRIPT), store.readText(id, ProjectStore.CHARACTERS)));
+    }
+
+    /** Hộp chọn một file .md/.txt (file gộp). */
+    @PostMapping("/settings/choose-file")
+    public Map<String, Object> chooseFile() {
+        try {
+            String ps = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; "
+                    + "$f.Filter = 'Kịch bản (*.md;*.txt)|*.md;*.txt|Tất cả|*.*'; "
+                    + "[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $f.FileName }";
+            Process pr = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", ps).redirectErrorStream(true).start();
+            String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            pr.waitFor(300, java.util.concurrent.TimeUnit.SECONDS);
+            return Map.of("path", out);
+        } catch (Exception e) {
+            return Map.of("path", "");
+        }
     }
 
     /** Nhập thư mục kịch bản có sẵn → cầu nối (đổi thoại bằng code, Claude viết characters.md dạng Omni, kiểm parse-source). */
@@ -413,8 +432,8 @@ public class ApiController {
         Project p = store.get(id);
         if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
         Path folder = Path.of(str(b, "folder").trim());
-        BridgeService.detectFolder(folder);
-        return jobs.start(id, "bridge", job -> bridge.runFromFolder(job, p, folder)).summary();
+        BridgeService.readSources(folder);
+        return jobs.start(id, "bridge", job -> bridge.runFromPath(job, p, folder)).summary();
     }
 
     // ------------------------------------------------------------------ Omni Nhánh B
