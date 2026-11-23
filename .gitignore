@@ -13,3 +13,4 @@ engines/omni-flash-b/input-*/
 engines/omni-flash-b/work/
 engines/omni-flash-b/output/
 engines/omni-flash-b/inbox/
+dist/

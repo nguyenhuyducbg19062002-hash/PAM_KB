@@ -70,3 +70,7 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 - Chưa chạy trọn một phim thật từ IDEA tới 6 file trong app mới. Đã chạy thật vòng Omni (SPEAKERS → INPUT → SPECS rồi bấm Dừng) và các API không tốn token. Luồng Writer giữ nguyên logic của app cũ (chỉ sửa phần nạp nghiên cứu và phần xử lý tạm dừng).
 - Chưa đóng gói thành `.exe` (jpackage) như app cũ. Hiện chạy bằng `start.bat`.
 - Dự án của app cũ chưa được chuyển sang. Có thể chép `data/projects/<id>` của app cũ sang; các trường cũ sẽ bị bỏ qua.
+
+## Gửi app cho đồng nghiệp
+
+Chạy `build.bat` rồi `build-package.bat` → `dist\Script-Studio-2.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `Script Studio 2.bat`. Không cần cài gì khác.
