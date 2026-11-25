@@ -17,6 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -112,6 +113,13 @@ class ProjectRulesTest {
             int i = l.indexOf("  ");
             manifest.put(l.substring(i + 2), l.substring(0, i));
         }
+        // bản vá đạo diễn 25/11/2026 (docs/patches/engine-dao-dien-2026-11-25.patch): file sửa/thêm có hash riêng, mọi file khác vẫn phải đúng bản gốc
+        Path patch = engines.resolve("PATCH-DAO-DIEN.sha256");
+        if (Files.exists(patch)) for (String l : Files.readAllLines(patch, StandardCharsets.UTF_8)) {
+            if (l.isBlank()) continue;
+            int i = l.indexOf("  ");
+            manifest.put(l.substring(i + 2), l.substring(0, i));
+        }
         List<String> v = new ArrayList<>();
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         for (var e : manifest.entrySet()) {
@@ -125,7 +133,7 @@ class ProjectRulesTest {
         try (Stream<Path> s = Files.walk(engines)) {
             for (Path p : s.filter(Files::isRegularFile).toList()) {
                 String rel = engines.relativize(p).toString().replace('\\', '/');
-                if (rel.equals("MANIFEST.sha256") || runtime.matcher(rel).matches()) continue;
+                if (rel.equals("MANIFEST.sha256") || rel.equals("PATCH-DAO-DIEN.sha256") || runtime.matcher(rel).matches()) continue;
                 if (!manifest.containsKey(rel)) v.add("file lạ trong engine (không có trong bản gốc): " + rel);
             }
         }
@@ -336,5 +344,27 @@ class ProjectRulesTest {
     void rDir5_releaseQuotesAreVerbatim() throws Exception {
         String m = code(javaFiles().get("EpisodeMetaService.java"));
         assertTrue(m.contains("!text.contains(th)"), "R-DIR-5: EpisodeMetaService phải bỏ thumbnail không trích đúng nguyên văn kịch bản");
+    }
+
+    /** R-DIR-6: luật máy quay / cut / dàn cảnh (bộ OMNI_ONLY) chỉ vào bước Omni, không vào khâu viết; dự án mới không tick sẵn bộ đó. */
+    @Test
+    void rDir6_cameraRulesStayOutOfWriting() throws Exception {
+        String r = code(javaFiles().get("RulesStore.java"));
+        assertTrue(r.contains("OMNI_ONLY = java.util.Set.of(\"technique-i2v-space-lock\")") && r.contains("if (!omni && OMNI_ONLY.contains(r.id)) continue;")
+                && r.contains("return build(ids, false);") && r.contains("return build(all, true);"),
+                "R-DIR-6: RulesStore.block() (khâu viết) phải bỏ bộ OMNI_ONLY, chỉ omniBlock() mới nạp");
+        assertFalse(code(javaFiles().get("Project.java")).contains("\"technique-i2v-space-lock\""), "R-DIR-6: ruleIds mặc định của dự án không được có bộ luật máy quay");
+    }
+
+    /** R-DIR-7: bảng góc máy của chủ app có trong engine và được nạp đúng chỗ (template ghim bảng, brief bắt đọc director-craft.md, gate gọi bảng). */
+    @Test
+    void rDir7_cameraGrammarIsWired() throws Exception {
+        Path e = ROOT.resolve("engines/omni-flash-b");
+        assertTrue(Files.exists(e.resolve("production-template/source/camera-grammar.json")), "R-DIR-7: thiếu production-template/source/camera-grammar.json");
+        String sk = "production/seedance/shuohao-skills/skills/seedance-production/";
+        assertTrue(Files.readString(e.resolve(sk + "references/author-brief.template.md")).contains("director-craft.md"), "R-DIR-7: brief phải bắt đọc director-craft.md");
+        assertTrue(Files.readString(e.resolve(sk + "scripts/gates.mjs")).contains("cameraGrammarIssues(seg, input)"), "R-DIR-7: gates.mjs phải gọi bảng góc máy");
+        assertTrue(Files.readString(e.resolve("production-template/tools/pipeline.mjs")).contains("cameraGrammarBrief("), "R-DIR-7: brief phải in bảng góc máy");
+        assertTrue(code(javaFiles().get("PipelineService.java")).contains("grammar.applyToFilm(root, p.film)"), "R-DIR-7: app phải đưa bảng của người dùng vào phim mới");
     }
 }

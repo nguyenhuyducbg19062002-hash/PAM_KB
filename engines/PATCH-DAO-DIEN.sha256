@@ -1,0 +1,12 @@
+66793bf12dbb8f37861ff92c3141205e5bfe97bbd75bf4ff7093156b38fff077  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
+0b0ebb083bd06ef248409fece71d9b2a90abdc53ebfde34be4cde9d787c8d3ee  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
+85a1b6991fbfb079718342facaec1d221cf21cceeab6f6dff5ec156d2d8ba099  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/performance.md
+356381d3026477f522a5ffe91a73bc8092edf74863ec0e33229a6699b0bae4c6  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/cameragrammar.mjs
+4dd5c30f5c982602897024b6c13420a942dba13c0be5ae9301936373de2405b6  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
+4b41612b89de3ce74bd81baca3df58e9c17608394aaee4cfd272d1f445e5bdbf  omni-flash-b/production-template/source/camera-grammar.json
+a259887b5428fca025eb3873b67d1b1dd92bfbd096e3d7d69a1342818242e8ce  omni-flash-b/production-template/tools/build-full-video-prompts.mjs
+6a52d42e6bdc440f984c9a0ba98b7da5845803d2325a6e46a5446eddc5614fec  omni-flash-b/production-template/tools/build-input.mjs
+359857d7763424a36eb0e67cd2a8c229527a00e77a72c68d851ee3f7382f1c03  omni-flash-b/production-template/tools/camera-grammar-test.mjs
+aaba61128be263c288a765b5d253b1d6f76b07a26700150ddc7ff7d7e4483eb2  omni-flash-b/production-template/tools/pipeline.mjs
+83060c25d5effdfb59e3ffba166a37c0a6925488f8379e8fcc46ce2128c22f7b  omni-flash-b/production-template/tools/scene-staging.mjs
+923aa6db7322bbf6972def4e472b4df68ce69b734b34d6082d7d6f2302e84db0  omni-flash-b/run-pipeline.mjs

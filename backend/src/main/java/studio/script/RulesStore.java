@@ -40,6 +40,9 @@ public class RulesStore {
                     // bổ sung bộ mặc định mới (nếu bản app mới thêm) mà không ghi đè bản người dùng đã sửa
                     for (RuleSet d : defaults())
                         if (cached.stream().noneMatch(r -> r.id.equals(d.id))) cached.add(d);
+                    // bộ mặc định đã viết lại: bản người dùng CHƯA sửa (trùng nguyên văn bản cũ) thì thay bằng bản mới; bản đã sửa giữ nguyên
+                    for (RuleSet d : defaults())
+                        cached.replaceAll(r -> r.id.equals(d.id) && r.builtin && OLD_DEFAULTS.contains(sha(r.rules)) ? d : r);
                 } else {
                     cached = defaults();
                 }
@@ -49,6 +52,16 @@ public class RulesStore {
             }
         }
         return cached;
+    }
+
+    /** sha256 của bản mặc định cũ đã được thay (25/11/2026: technique-i2v-space-lock bản 23/11 — "beat dài thì tách cut 3–5s" trái khung cut khóa của engine) */
+    private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad");
+
+    static String sha(String s) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest((s == null ? "" : s.strip().replace("\r\n", "\n")).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(h);
+        } catch (Exception e) { return ""; }
     }
 
     public synchronized void save(List<RuleSet> sets) throws Exception {
@@ -79,10 +92,18 @@ public class RulesStore {
 
     /** Khối luật để đưa vào prompt của Claude. Rỗng nếu không chọn bộ nào. */
     public synchronized String block(List<String> ids) {
+        return build(ids, false);
+    }
+
+    /** Bộ chỉ dành cho bước Omni (máy quay / cut / dàn cảnh): không nạp vào Writer, Bridge, Idea, Meta — khâu viết không nhận luật quay. */
+    public static final java.util.Set<String> OMNI_ONLY = java.util.Set.of("technique-i2v-space-lock");
+
+    private String build(List<String> ids, boolean omni) {
         if (ids == null || ids.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
         for (RuleSet r : list()) {
             if (!ids.contains(r.id)) continue;
+            if (!omni && OMNI_ONLY.contains(r.id)) continue;
             sb.append("\n### ").append(r.name).append(" (").append(r.group).append(")\n").append(r.rules == null ? "" : r.rules.strip()).append('\n');
         }
         if (sb.length() == 0) return "";
@@ -94,7 +115,7 @@ public class RulesStore {
                 code words or misspellings (circumventing safety filters is itself a policy violation). When the story \
                 needs a sensitive moment, keep it in the story but stage it in a compliant way (implication, cut-away, \
                 reaction shot, aftermath, off-screen sound).
-                """ + CRAFT + sb;
+                """ + (omni ? CRAFT + CRAFT_OMNI : CRAFT) + sb;
     }
 
     /** Bộ kỹ thuật luôn áp dụng ở bước Omni, dù dự án có tick hay không (giữ bối cảnh / vị trí đồ vật / hướng nhìn). */
@@ -104,7 +125,7 @@ public class RulesStore {
     public synchronized String omniBlock(List<String> ids) {
         List<String> all = new java.util.ArrayList<>(ids == null ? List.of() : ids);
         if (!all.contains(OMNI_ALWAYS)) all.add(OMNI_ALWAYS);
-        return block(all);
+        return build(all, true);
     }
 
     /**
@@ -119,9 +140,9 @@ public class RulesStore {
             film-language tools (they show the emotion, not the prohibited act):
             1. Before → cut → after: show the moment just before (raised hand, step forward, door opening) and the moment \
             just after (stunned face, red cheek, shattered glass on the floor). The viewer's mind fills the gap (Kuleshov effect).
-            2. The witness's face carries the scene: give the emotional peak to a reaction close-up with concrete physical \
-            signs — eyes widening, breath catching, lip trembling, tears welling but not falling, jaw tightening, a frozen smile \
-            fading, knuckles whitening on a bag strap.
+            2. The witness's face carries the scene: give the emotional peak to a reaction close-up with ONE readable expression \
+            and its cause — eyes widening, tears welling but not falling, a frozen smile fading, a look that drops away; a muscle \
+            detail (trembling lip, tightening jaw, knuckles whitening on a bag strap) at most once in a segment, never as the default.
             3. Sound tells what the picture doesn't: an off-screen slap sound over the cut, a door slamming, a glass breaking, \
             muffled shouting through a wall, a heart-monitor tone, rain growing louder, sudden silence.
             4. Objects as evidence and symbol: a wedding ring slipped off and set on the table, lipstick on a collar, two wine \
@@ -143,6 +164,19 @@ public class RulesStore {
             hand, cut on the sound, red cheek, a held stare; fight → the first swing, cut, aftermath; intimacy → a kiss, \
             the door closes, morning light on two coffee cups; death → the monitor tone, a hand going still, a family \
             breaking down; self-harm → never shown or described; show the character's pain and someone reaching out to help.
+            """;
+
+    /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo bảng góc máy, khung cut do engine khóa. */
+    public static final String CRAFT_OMNI = """
+
+            OMNI STEP NOTES (they override the craft list above where the two differ)
+            - The camera (shot size, movement, stability, set-up role) is the producer's camera table: source/camera-grammar.json, \
+            printed in AUTHOR-BRIEF.md under "Camera grammar". You name each cut's situation (shotType); the table decides how it is shot. \
+            Item 6 above only helps you recognise the situation, it never adds a move or an angle the table does not give.
+            - The cut skeleton (beats, seconds, end hold) is locked by the engine: "end each segment on an emotional hold" means choosing \
+            what the locked last cut holds, and a long beat is divided only with a split, never by re-timing.
+            - Delivery fits the engine's budget (words / 2.6 + 0.3 s per line): pauses only where the cut has room.
+            - How to decide a cut, the acting and where the picture changes: references/director-craft.md (READ IT before writing plans).
             """;
 
     // ------------------------------------------------------------------ bộ mặc định
@@ -249,12 +283,13 @@ public class RulesStore {
                 "Chống lỗi bối cảnh / đồ vật bị loạn và hai người nói chuyện mà không nhìn nhau. Làm TRONG khuôn khổ gate của engine, không nới gate.",
                 """
                 - [Kinh nghiệm] Mỗi cut chỉ MỘT thay đổi lớn: hoặc nhân vật di chuyển, hoặc máy chuyển động, hoặc biểu cảm đổi. Không gộp đi lại + máy xoay + đổi nét mặt trong cùng một cut — AI sẽ tự vẽ lại phông nền và đồ vật.
-                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi engine bắt segment phải có một cut máy chuyển động, chọn cú êm nhất hợp nghĩa cảnh (slow push-in, slow pull-out) đặt vào cut ít người di chuyển nhất; tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng.
-                - [Kinh nghiệm] Cut ngắn: nhắm 3–5 giây mỗi cut khi beat cho phép (engine cho tối đa 9s); beat dài thì tách thành nhiều cut cùng setup thay vì một cut dài. Cut càng dài, bố cục càng trôi.
+                - [Bảng góc máy] Cỡ cảnh, chuyển động máy, độ rung và vai set-up theo BẢNG GÓC MÁY của chủ app (source/camera-grammar.json, mục "Camera grammar" trong AUTHOR-BRIEF.md): mỗi cut ghi shotType, bảng quyết cách quay. Không tự thêm chuyển động hay góc ngoài bảng.
+                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi bảng cho máy chuyển động: chọn cú êm nhất hợp nghĩa cảnh, chỉ trên cut từ 3 giây, tối đa 1 cut chuyển động mỗi segment, đặt vào cut ít người di chuyển nhất; ghi cameraMove có điểm bắt đầu và điểm kết thúc. Tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng. Giữ máy cố định cả segment là lựa chọn hợp lệ.
+                - [Kinh nghiệm] Độ dài cut do engine khóa (beat dài là MỘT cut, tối đa 9s). Chỉ tách bằng split (mỗi phần từ 1,2s; phần phản ứng nên từ 2s) khi cảnh thật sự cần một hình khác — không tách chỉ để cut ngắn. Cut dài thì giữ bố cục bằng mốc cố định (mục dưới).
                 - [Kinh nghiệm] Neo đồ vật vào mốc cố định của địa điểm, có phía trái/phải của khung hình: "the glass of water stays where it is on the wooden table, frame-left of him" — không chỉ gọi tên đồ vật. Đồ vật không ai chạm thì ghi rõ nó đứng yên (trong composition / endState của cut), và giữ nguyên chỗ đó qua các cut, các segment của cùng cảnh.
                 - [Kinh nghiệm] Bối cảnh giữ nguyên: khi cảnh có đồ vật/phông dễ bị vẽ lại, ghi một lần trong composition của cut: "the room around them stays exactly as established, nothing appears or disappears". Không thêm mục mới vào prompt, không lặp câu này ở mọi cut (prompt lean bỏ dòng hằng số).
                 - [Kinh nghiệm] Hai người đối thoại: bảng vị trí (STAGING) đặt người A ở một bên khung, người B ở bên kia và đã nghiêng thân/đầu về phía nhau ngay từ khung đầu (blocking, startState). Không để hai người đứng thẳng nhìn vào máy rồi bắt AI tự quay mặt.
-                - [Kinh nghiệm] Ưu tiên shot / reverse shot (qua vai hoặc góc 3/4) thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Hai góc đối nhau giữ đúng trục (axis): A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh.
+                - [Kinh nghiệm] Ưu tiên shot / reverse shot bằng các set-up qua vai (B/C) và cận (D/E) mà STAGING đã đặt, thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Giữ đúng trục (axis) của cảnh: A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh; không tự đặt vị trí máy mới ngoài set-up.
                 - [Kinh nghiệm] Trường eyeline luôn ghi người được nhìn VÀ phía khung: "looks frame-right at Diane, holding eye contact" — không viết "talking" hay "looking" trống. Người nghe cũng có eyeline nhìn về người nói.
                 - [Kinh nghiệm] Ảnh reference địa điểm: bố cục rõ trái/phải, mốc cố định dễ nhận, đồ vật chính đặt ở chỗ rõ ràng — ảnh mơ hồ thì video khuếch đại lỗi đó.
                 """));

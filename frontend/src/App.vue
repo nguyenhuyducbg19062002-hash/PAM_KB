@@ -16,6 +16,7 @@
       <div class="side-foot row">
         <el-button class="grow" @click="settingsOpen = true">⚙ Cài đặt</el-button>
         <el-button class="grow" @click="rulesOpen = true">🛡 Quy chuẩn</el-button>
+        <el-button style="width: 100%; margin: 6px 0 0" @click="grammarOpen = true">🎥 Bảng góc máy</el-button>
       </div>
     </aside>
 
@@ -82,6 +83,7 @@
     </el-dialog>
     <SettingsDialog v-model="settingsOpen" />
     <RulesDialog v-model="rulesOpen" />
+    <CameraGrammarDialog v-model="grammarOpen" />
   </div>
 </template>
 
@@ -91,6 +93,7 @@ import api from './api'
 import ProjectView from './components/ProjectView.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import RulesDialog from './components/RulesDialog.vue'
+import CameraGrammarDialog from './components/CameraGrammarDialog.vue'
 
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
 const list = ref([])
@@ -100,6 +103,7 @@ const newName = ref('')
 const newMode = ref('FULL')
 const settingsOpen = ref(false)
 const rulesOpen = ref(false)
+const grammarOpen = ref(false)
 const importOpen = ref(false)
 const importPath = ref('')
 const found = ref([])

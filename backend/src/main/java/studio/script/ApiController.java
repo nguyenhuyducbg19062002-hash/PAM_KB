@@ -42,11 +42,13 @@ public class ApiController {
     private final VisualBible bible;
     private final ImportService importer;
     private final DialogHost dialogs;
+    private final CameraGrammarStore grammar;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
                          RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
-                         ImportService importer, DialogHost dialogs) {
+                         ImportService importer, DialogHost dialogs, CameraGrammarStore grammar) {
+        this.grammar = grammar;
         this.dialogs = dialogs;
         this.importer = importer;
         this.episodes = episodes;
@@ -161,6 +163,32 @@ public class ApiController {
     public List<RulesStore.RuleSet> resetRule(@PathVariable String id) throws Exception {
         rules.resetBuiltin(id);
         return rules.list();
+    }
+
+    // ------------------------------------------------------------------ bảng góc máy (AI chỉ chọn tình huống, bảng quyết góc)
+
+    @GetMapping("/camera-grammar")
+    public Map<String, Object> getGrammar() throws Exception {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("grammar", grammar.get(Engines.omni(settings.get())));
+        out.put("customized", grammar.customized());
+        out.put("sizes", CameraGrammarStore.SIZES);
+        out.put("cameras", CameraGrammarStore.CAMERAS);
+        out.put("stability", CameraGrammarStore.STABILITY);
+        out.put("roles", CameraGrammarStore.ROLES);
+        return out;
+    }
+
+    @PutMapping("/camera-grammar")
+    public Map<String, Object> putGrammar(@RequestBody com.fasterxml.jackson.databind.JsonNode g) throws Exception {
+        grammar.save(g);
+        return getGrammar();
+    }
+
+    @PostMapping("/camera-grammar/reset")
+    public Map<String, Object> resetGrammar() throws Exception {
+        grammar.reset();
+        return getGrammar();
     }
 
     // ------------------------------------------------------------------ dự án + bảng tổng quan

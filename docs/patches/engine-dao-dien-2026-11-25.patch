@@ -1,0 +1,534 @@
+--- a/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
++++ b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
+@@ -13,7 +13,7 @@
+ 
+ 1. `node tools/_show-full.mjs <fromAllIndex> <toAllIndex>` (your range is in your assignment): the locked cuts (beats, seconds), the script beats verbatim with the route of every line, the scene cast and props. Under a segment: **NOTE** (facts several authors depend on), **DECISION NEEDED** (nobody has decided), **OPENING** (the segment opens a scene or a jump). At the head of a scene: the **LOCATION** (its layout, landmarks and lighting state: use its words for places and distances) and the **SCENE DESIGN** the lead wrote at STAGING. None of this is copied into a prompt.
+ 2. The writer's story, for meaning, and the cast data: the files named in the film section below.
+-3. `{{SKILL_REFS}}/performance.md` (READ IT: how to direct and act a scene, "Source fidelity", the reason for each rule) and `{{SKILL_REFS}}/contract.md` (plan shape and the gates). `{{SKILL_REFS}}/../scripts/gates.mjs` / `protocol.mjs` hold the exact checks if a gate message is unclear.
++3. `{{SKILL_REFS}}/performance.md` (READ IT: how to direct and act a scene, "Source fidelity", the reason for each rule), `{{SKILL_REFS}}/performance-direction.md` (READ IT: how a line is voiced and how a face moves), `{{SKILL_REFS}}/director-craft.md` (READ IT: how to decide a cut, the acting and where the picture changes) and `{{SKILL_REFS}}/contract.md` (plan shape and the gates). `{{SKILL_REFS}}/../scripts/gates.mjs` / `protocol.mjs` hold the exact checks if a gate message is unclear.
+ 4. A FORMAT TEMPLATE of a finished, passing plan file, if the film section names one. Study how a good segment is written; do not copy its content.
+ 
+ ## 2. File layout
+@@ -59,8 +59,8 @@
+ - **Use the set-ups of the scene.** `setup: 'A'` gives the cut its camera position, word for word, from one place; write no `cameraPosition` beside it. Coming back to a set-up is how a room stays readable. When the beat asks for a picture no set-up gives, write `setup: 'new'` with your own `cameraPosition`. `shows` and `behind` of a set-up tell you what it frames and what is truly behind the subject from there: use those words in `composition`.
+ - **Serve the turns.** `turn: <beat>` marks the cut that lets the viewer see a change the design lists. Every turn of the scene needs one.
+ - **Say why the picture changes.** `cutReason`, on every cut but the last of a segment: the line ended, a reaction, a reveal, an action or a look that carries over.
+-- **`size`, `lens`, `camera` follow from `purpose`.** Fixed and moving are both choices; a move needs about 3s to be seen. `composition` says who is nearer and who is further, `lighting` names the source and where it falls from this camera.
+-- **The acting is bold and readable with the sound off** (`performance.md`): antagonists actively aggravate, victims visibly pay, reversals change body AND voice, intensity matches the beat. No comedy, parody or invented violence. Show the beat; do not invent plot, props, characters, events or dialogue, and keep `action` to what the camera sees (≈ 25–60 words).
++- **`size`, `lens`, `camera` follow from `purpose`.** On a film with `source/camera-grammar.json` the section "Camera grammar" of this brief decides size, camera, stability and the set-up role from the cut's `shotType`: follow it, not this line. Otherwise fixed and moving are both choices; a move needs 3s or more to be seen, so a cut or a split part shorter than that stays fixed. `composition` says who is nearer and who is further, `lighting` names the source and where it falls from this camera.
++- **The acting is readable with the sound off and exactly as strong as the beat** (`performance-direction.md`, `director-craft.md`): each person plays what they want from the other (an action verb aimed at a person), not a mood; no register is the default, not loud, not low; an antagonist who presses presses, a person who loses visibly pays, a reversal changes body AND voice. No comedy, parody or invented violence. Show the beat; do not invent plot, props, characters, events or dialogue, and keep `action` to what the camera sees (≈ 25–60 words).
+ - A run without the pin has no `setup`, `purpose`, `turn`, `cutReason`: there a segment of fixed cuts says "fixed because ..." in a cut `note`, three cuts of one size say "same size because ...", and the same sentence cannot serve a third segment.
+ 
+ ## 4. Constraints the gates enforce
+@@ -100,7 +100,7 @@
+ - **Inner life** (`source/inner-life.json`): each person who acts has `inner`: `feeling`, `hides`, `to.feeling` are NOUN PHRASES of at least four words ("fear of the shouting and a wish to look away from it"), `want` starts with "to", `level` and `to.level` are 0–10. Every `performance` entry has a `level`: the first cut within 1 of `inner.level`, the last within 1 of `to.level`, a middle cut may peak above both. A move of 3 or more needs `turn`, using a word of the beats. A continuing segment's opening `feeling` and `level` are the previous `to` (the lock copies them); a segment that opens a scene or a jump writes its own. The same level over four segments of a scene says "steady because ..." in a note. No names in these fields.
+ 
+ **Dialogue and audio** ("External audio", `performance-direction.md`)
+-- **Delivery**: each on-screen spoken beat has `dialogueDelivery: { <beat>: '...' }`: at least 3 facets, at least one of pace / volume / pitch / breath, at most 60 words, no colon, stress in curly single quotes on real plain words (never a name or a word with an apostrophe). The line belongs to the cut that owns it; `continues` cuts add picture only. A segment with on-screen dialogue has one `voiceAcoustics` sentence; others `''`.
++- **Delivery**: each on-screen spoken beat has `dialogueDelivery: { <beat>: '...' }`: at least two AUDIBLE dimensions named in words the gate reads: pace, volume, pitch movement, stressed words, pauses, attack (`performance-direction.md` section 1; breath, jaw and body are not a voice direction), at most 60 words, no colon, stress in curly single quotes on real plain words (never a name or a word with an apostrophe). The line belongs to the cut that owns it; `continues` cuts add picture only. A segment with on-screen dialogue has one `voiceAcoustics` sentence; others `''`.
+ - **Routing**: a line whose speaker is listed in a cut of the segment is spoken on screen; the pipeline writes the words. INTERNAL_VOICE and an unlisted phone / off-screen speaker are external audio: never quote, paraphrase or show them speaking; write what the visible people hear and do. `_show-full` prints every route.
+ - **Mouths** are automatic: a person with a line in the segment is not shown silently talking in earlier cuts.
+ 
+--- a/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
++++ b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
+@@ -0,0 +1,77 @@
++# Director craft: deciding a cut, the acting and where the picture changes
++
++Added 2026-11-25 (app owner request "nâng cấp tư duy đạo diễn"). This page does not add a gate and does not repeat `performance.md` or
++`performance-direction.md`: it is the way of THINKING that turns those rules into decisions. It is written in our own words from three working
++traditions of film craft (shot design and coverage as taught by Steven D. Katz, editing as described by Walter Murch, actor direction as taught by
++Judith Weston). On a film pinned with `source/camera-grammar.json` the camera itself (size, move, angle, set-up role) is the owner's table: here you
++only decide WHAT each cut is (`shotType`), and everything else below still applies.
++
++## 1. The one question of every cut
++
++Before you write a cut, answer: **what must the viewer feel or understand at this moment, and through whose face or which thing?** Write the answer in
++`purpose`. Everything else follows from it: the situation (`shotType`), who is in the frame, the acting and where the picture changes.
++
++When two answers compete, decide in this order (most important first):
++1. **Emotion**: the feeling of the moment is true and lands.
++2. **Story**: the cut moves the story on (something is learned, decided, lost).
++3. **Rhythm**: the cut comes at a moment that feels right, not early, not late.
++4. **Where the eye is**: the viewer's eye finds the subject at once after the cut (the new subject sits where the eye already was, or the cut is motivated by a look).
++5. **Screen direction**: left stays left, the line of looks is kept (the axis of the scene).
++6. **Space**: the room reads the same from cut to cut.
++Never give up a higher one to save a lower one: a cut that breaks screen direction but carries the emotion is right; a clean cut that loses the feeling is wrong.
++
++## 2. Where the picture changes (`cutReason`, splits)
++
++The skeleton fixes the seconds; you decide which picture each part of time carries and, with a split, where inside a long beat the picture changes.
++
++- **Cut on a change of thought, not on the end of a sentence.** The best moment is when a person decides, understands, or is hit: the picture moves to
++  whoever the change happens to. A line that lands on someone belongs, from that moment, to the listener's face.
++- **Let a reaction land before you leave it.** A face needs time to receive, register and answer (about 2s or more). Do not split a reaction part below
++  that; split the speech instead.
++- **Hold after a turn.** The cut right after a turn of the design is the one the viewer needs to breathe in: give it to the person who pays for the turn,
++  do not hurry to the next speaker.
++- **A speech is covered, not looped.** Over a long line: speaker → the listener when a word lands → the thing the words are about → back to the speaker only
++  if their face changes. Every cut shows something the cut before did not.
++- **Rhythm follows tension.** As a scene tightens, the pictures change more often (more splits, closer situations); grief, shock and isolation hold longer.
++  A scene played at one pulse from start to end is flat even when every cut is correct.
++- **Eye-trace.** Write `eyeline` so a look carries across the cut: she looks off frame left, the next cut shows what she sees from her side.
++
++## 3. Acting: what the actor plays
++
++Write the performance the way a director talks to an actor, not the way a critic describes a result.
++
++- **Play an action, not a mood.** Each person, in each cut, is DOING something to someone: to corner, to shame, to beg, to test, to brush off, to win back.
++  `inner.want` is the goal of the scene ("to make him admit it in front of everyone"); the speech act of a line is how they try now. "Angry" is a result
++  the audience concludes; "to make him flinch" is what the actor plays.
++- **Every want meets an obstacle.** The other person, a secret, a rule, their own fear. The struggle between want and obstacle is what the face shows:
++  write the obstacle into `stimulus`, the push against it into `response`.
++- **Subtext: the line says one thing, the body plays the want.** `inner.hides` is what the person must not show. Let it leak only where the beat lets it
++  (a glance at the door, a hand that stops), never as a stated feeling.
++- **Listening is acting.** The listener reacts to the exact words just said (name them in `stimulus`), is changed by them (`shift`) and answers with a
++  visible act (`response`). A listener who only "listens" is a dead cut.
++- **Give the hands something true to do.** An action with a prop of the scene (folding the napkin, holding the phone tighter) carries the inner state
++  better than a facial detail. Do not invent props: use what the scene has.
++- **Status shows in stillness.** The one with power moves less, speaks without hurry and does not look away first; the one losing power adjusts,
++  hesitates, looks for support. A reversal of power swaps these.
++- **Intensity follows the scene's arc.** Start below the peak so there is somewhere to go; the peak is where the design's `emotion` / `closest` says.
++
++## 4. For the lead at STAGING: the scene before the cuts
++
++- **Find the turns first** (`turns`): where information, emotion, power or a relationship changes. Every later decision serves them.
++- **Whose scene is it?** The camera stays on the side of the person whose experience the scene follows (their over-the-shoulder and close set-ups are
++  the ones the scene leans on). Put it in `strategy`.
++- **One axis, kept.** Place the set-ups on one side of the line between the two main people; cross it only with a move the audience sees, or a master.
++- **Distance is the relation.** Where people stand is the first piece of direction: who takes space, who is pushed to the edge, who crosses to whom
++  (`space`). Plan the walk of a turn here, not in the plan.
++- **Power uses height.** When a scene has a power beat, give the strong person a set-up a little below the eyes and the weak one a set-up a little above.
++- **End on an image** (`end`) that holds the scene's result: the person left alone, the object left on the table, two faces that no longer look at each other.
++
++## 5. Choosing `shotType` (camera grammar films)
++
++Name the situation the viewer is in, not the line of dialogue. Examples:
++- "She slides the DNA result across the table" → the paper is the point: `REVEAL_OBJECT` on an insert set-up; her face after it is `REACTION` or `REVEAL_INFO`.
++- "He keeps asking where she was last night, she keeps dodging" → `TALK_PRESSURE` on the one dodging; when she finally answers with a lie he sees
++  through → `TURN_DECISION` on him.
++- "The mother-in-law tells her to kneel and apologise in front of the guests" → `POWER_DOMINANT` on the mother-in-law, `POWER_VICTIM` on her.
++- "Everyone leaves the party, she stays in the empty hall" → `ISOLATION`; the scene's last cut → `END_HOLD`.
++- An ordinary exchange before the conflict starts → `TALK_NEUTRAL`. Do not use a stronger situation than the beat has: the table makes it look stronger.
+--- a/production/seedance/shuohao-skills/skills/seedance-production/references/performance.md
++++ b/production/seedance/shuohao-skills/skills/seedance-production/references/performance.md
+@@ -227,12 +227,12 @@
+ 
+ Aim for: action → reaction → counter-action → revelation / dialogue → reaction → new state.
+ 
+-- 2–5s per cut, around 3 is the pulse (a run pinned with `source/cut-length.json`, on in the template: a cut may be as long as the content of the segment, up to 9s, so a beat of 6–8s is ONE cut unless you divide it; use the length when the shot is one continuous thing to watch, a walk, a push in, a held look, and divide it when the scene needs another picture). Do not lengthen a cut to use up the segment; end the segment instead. There is no limit on the number of cuts of a segment: a cut is worth having when it shows something the cut before did not, and each part of a divided cut is at least 1.2s.
++- 2–5s per cut is the usual pulse of dialogue (a run pinned with `source/cut-length.json`, on in the template: a cut may be as long as the content of the segment, up to 9s, so a beat of 6–8s is ONE cut unless you divide it; use the length when the shot is one continuous thing to watch, a walk, a push in, a held look, and divide it when the scene needs another picture). Do not lengthen a cut to use up the segment; end the segment instead. There is no limit on the number of cuts of a segment: a cut is worth having when it shows something the cut before did not, and each part of a divided cut is at least 1.2s.
+ - A speech too long for one cut runs over several consecutive cuts (`continues: true`, same `beats`; the seed already lays them out). Cover it like a scene, not a loop: medium → close-up → the listener's reaction → an insert of the object, hand or document the moment turns on → back to the speaker. Cutaways stay in the same location and moment and add no person, prop, event or word. The line is spoken once and carried across the cuts of its run (the compiler adds the continuation instruction). Cover it so the speaker is never mistaken: keep the speaker on screen, or cut to the listener whose face is the reaction while the voice continues; only the named speaker speaks.
+ - A line of dialogue gets its own cut when it carries the scene; cut to the listener after a heavy line.
+ - A line is delivered inside its cut: the seed budgets `words ÷ 2.6 + 0.3` s, so do not ask for slow, drawn-out or heavily paused delivery unless the act needs it and the cut has room; a delivery that runs past its cut lands on the next shot's face.
+ - One camera move per cut (`camera` is a single enum value). Choose fixed or a move by what the cut has to do: fixed when the performance or the arrangement carries the beat, a move when it shows something the viewer must follow (a person crossing to someone, a reveal, a closing distance). Neither is the default. On a run pinned with `source/camera-motion.json` (on in the template) the choice is written down: see "The camera is a written choice" below. The speed of a move belongs to the cut (with `source/direction.json` a `push-in` prints as "push in", not "slow push in").
+-- Every segment closes with a natural end hold of about one second (`endHold: { seconds: 1 }` on the LAST cut only; the seed adds it). Omni content is capped at 9s per segment and the generated video at 10s: duration = natural content + that hold. 9s is a ceiling, not a target. Never slow speech, stretch a reaction, add a gesture or a camera move to fill time.
++- Every segment closes with a natural end hold of about one second (`endHold: { seconds: 1 }` on the LAST cut only; the seed adds it). Omni content is capped per segment by `source/segment-length.json` (the 15s package: 14s of content and 15s generated, whole seconds; without the pin 9s and 10s): duration = natural content + that hold. The ceiling is not a target. Never slow speech, stretch a reaction, add a gesture or a camera move to fill time.
+ - `endHold` may also name the state that is held: `{ seconds ≤ 1.5, state: "the folder resting between them as their eyes stay locked" }`.
+   It names a held *state*. It never contains a verb of change, speech, a reaction beat or a camera move.
+ - Segment boundaries inside one scene are edit points: end on the image the next segment opens from, and write `endState` / `startState` to match.
+--- a/production/seedance/shuohao-skills/skills/seedance-production/scripts/cameragrammar.mjs
++++ b/production/seedance/shuohao-skills/skills/seedance-production/scripts/cameragrammar.mjs
+@@ -0,0 +1,153 @@
++// Camera grammar (pin source/camera-grammar.json { "cameraGrammar": 1, rules, roles, types }; a film without the file builds byte for byte as before).
++//
++// Why (2026-11-25, app owner): the camera is the owner's table, not the author's taste. The author of a plan only names the situation of each cut
++// (`shotType`, one id of the table); code fills the shot size, camera and stability the author leaves out with the first value of that row, and refuses
++// any value outside the row. Set-ups of a scene are named by role (A master, B/C over-the-shoulder, D/E single close, I insert; a digit may follow: D1, D2),
++// and a cut may only use a set-up whose role its row allows ("new" when the row lists it).
++//
++// Blocking (a gate):  shotType missing or unknown · size / camera / stability outside the row · set-up role outside the row (when the scene has a set-up of
++//                     an allowed role) · a moving camera on a cut shorter than rules.moveMinSeconds · more than rules.maxMovesPerSegment moving cuts in a segment.
++// Warnings only:      a power row whose set-up height does not read low / high · two cuts in a row on the same set-up and size (rules.sameFramingAdjacent = "warn")
++//                     unless the row allows a repeat (repeatOk) · a scene whose set-ups have no role name.
++// Messages carry no semicolon (the blockers report splits on it). Nothing here is printed into a prompt.
++
++const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
++
++export const cameraGrammarOn = (input) => Number(input?.cameraGrammar?.cameraGrammar ?? input?.cameraGrammar?.on) >= 1 && Array.isArray(input?.cameraGrammar?.types);
++export const ROLE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'I'];
++const rulesOf = (g) => ({ moveMinSeconds: 3, maxMovesPerSegment: 1, sameFramingAdjacent: 'warn', ...(g?.rules ?? {}) });
++const typeOf = (g, id) => (g?.types ?? []).find((t) => t.id === id) ?? null;
++export const roleOf = (setupId) => (setupId === 'new' ? 'new' : String(setupId ?? '').charAt(0));
++const isMoving = (c) => Boolean(c?.camera) && c.camera !== 'static';
++const setupsOf = (input, scene) => input?.sceneDirection?.scenes?.[scene]?.setups ?? [];
++const LOW_RE = /\b(?:low|below|knee|waist|looking up|upward)\b/i;
++const HIGH_RE = /\b(?:high|raised|above|overhead|looking down|downward)\b/i;
++
++/** the plan with every cut's missing size / camera / stability taken from its row (the first value; a moving first value is skipped for static when the row has it). No pin: the same plan. */
++export function applyCameraGrammar(input, plan) {
++  if (!cameraGrammarOn(input)) return plan;
++  const g = input.cameraGrammar;
++  const pick = (list, fallback) => (Array.isArray(list) && list.length ? (list.includes(fallback) ? fallback : list[0]) : undefined);
++  return {
++    ...plan,
++    segments: (plan?.segments ?? []).map((seg) => ({
++      ...seg,
++      cuts: (seg.cuts ?? []).map((c) => {
++        const t = typeOf(g, c?.shotType);
++        if (!t) return c;
++        const out = { ...c };
++        if (!clean(out.size)) out.size = t.sizes?.[0];
++        if (!clean(out.camera)) out.camera = pick(t.cameras, 'static');
++        if (!clean(out.stability)) out.stability = t.stability?.[0];
++        return out;
++      }),
++    })),
++  };
++}
++
++/** blocking problems of one segment */
++export function cameraGrammarIssues(seg, input) {
++  if (!cameraGrammarOn(input)) return [];
++  const g = input.cameraGrammar;
++  const r = rulesOf(g);
++  const ids = (g.types ?? []).map((t) => t.id);
++  const out = [];
++  const sid = seg?.id;
++  const cuts = seg?.cuts ?? [];
++  const setups = setupsOf(input, seg?.scene);
++  cuts.forEach((c, i) => {
++    const cid = `${sid}#${i + 1}`;
++    const t = typeOf(g, c?.shotType);
++    if (!clean(c?.shotType)) { out.push(`${cid}: no shotType. Name the situation of this cut with one id of source/camera-grammar.json (${ids.join(', ')}) and the table gives its size, camera and set-up`); return; }
++    if (!t) { out.push(`${cid}: shotType ${c.shotType} is not in source/camera-grammar.json (${ids.join(', ')})`); return; }
++    if (Array.isArray(t.sizes) && c.size && !t.sizes.includes(c.size)) out.push(`${cid}: shotType ${t.id} allows size ${t.sizes.join(' or ')}, not ${c.size}. Leave size out (the table fills it) or pick one of these`);
++    if (Array.isArray(t.cameras) && c.camera && !t.cameras.includes(c.camera)) out.push(`${cid}: shotType ${t.id} allows camera ${t.cameras.join(' or ')}, not ${c.camera}. Leave camera out (the table fills it) or pick one of these`);
++    if (Array.isArray(t.stability) && c.stability && !t.stability.includes(c.stability)) out.push(`${cid}: shotType ${t.id} allows stability ${t.stability.join(' or ')}, not ${c.stability}`);
++    if (Array.isArray(t.roles) && clean(c?.setup)) {
++      const role = roleOf(c.setup);
++      const sceneHasRole = setups.some((s) => t.roles.includes(roleOf(s.id)));
++      if (!t.roles.includes(role) && (sceneHasRole || role === 'new')) out.push(`${cid}: shotType ${t.id} is shot from a set-up of role ${t.roles.join(' or ')} (A master, B/C over-the-shoulder, D/E single close, I insert), not ${c.setup}${sceneHasRole ? `. This scene has ${setups.filter((s) => t.roles.includes(roleOf(s.id))).map((s) => s.id).join(', ')}` : ''}`);
++    }
++    if (isMoving(c) && Number(c?.seconds) < r.moveMinSeconds) out.push(`${cid}: camera ${c.camera} on a ${c.seconds}s cut. A move needs ${r.moveMinSeconds}s or more to be seen: make it static (or a row without a move)`);
++  });
++  const moving = cuts.map((c, i) => ({ c, i })).filter(({ c }) => isMoving(c));
++  if (moving.length > r.maxMovesPerSegment) out.push(`${sid}: ${moving.length} cuts move the camera (${moving.map(({ i }) => `#${i + 1}`).join(', ')}). At most ${r.maxMovesPerSegment} per segment: keep the move where the beat lands and make the others static`);
++  return out;
++}
++
++/** warnings of a whole plan (never a gate) */
++export function cameraGrammarWarnings(plan, input) {
++  if (!cameraGrammarOn(input)) return [];
++  const g = input.cameraGrammar;
++  const r = rulesOf(g);
++  const out = [];
++  const warnedScenes = new Set();
++  for (const seg of plan?.segments ?? []) {
++    const setups = setupsOf(input, seg.scene);
++    if (setups.length && !warnedScenes.has(seg.scene) && !setups.some((s) => ROLE_LETTERS.includes(roleOf(s.id)))) { warnedScenes.add(seg.scene); out.push(`${seg.scene}: no set-up is named by role (A, B, C, D, E, I), so no role is checked in this scene`); }
++    (seg.cuts ?? []).forEach((c, i) => {
++      const cid = `${seg.id}#${i + 1}`;
++      const t = typeOf(g, c?.shotType);
++      if (!t) return;
++      if (t.height) {
++        const pos = c.setup === 'new' ? clean(c.cameraPosition) || clean(c.view?.height) : clean(setups.find((s) => s.id === c.setup)?.position);
++        const want = t.height === 'low' ? LOW_RE : HIGH_RE;
++        if (pos && !want.test(pos)) out.push(`${cid}: ${t.id} wants a ${t.height} camera but set-up ${c.setup} reads "${pos.slice(0, 60)}"`);
++      }
++      const prev = (seg.cuts ?? [])[i - 1];
++      if (r.sameFramingAdjacent === 'warn' && prev && !t.repeatOk && prev.setup && prev.setup !== 'new' && prev.setup === c.setup && prev.size === c.size && c.continues !== true && !c.split) out.push(`${cid}: same set-up ${c.setup} and size ${c.size} as the cut before it`);
++    });
++  }
++  return out;
++}
++
++/** shotType counts of a plan, for the report */
++export function cameraGrammarCounts(plan) {
++  const n = {};
++  for (const seg of plan?.segments ?? []) for (const c of seg.cuts ?? []) { const k = c?.shotType || '(none)'; n[k] = (n[k] ?? 0) + 1; }
++  return n;
++}
++
++/** planning/CAMERA-GRAMMAR-REPORT.md */
++export function cameraGrammarMarkdown(plan, input, warnings) {
++  const g = input.cameraGrammar;
++  const n = cameraGrammarCounts(plan);
++  const total = Object.values(n).reduce((a, b) => a + b, 0) || 1;
++  const rows = [...(g.types ?? []).map((t) => [t.id, t.vi ?? '', n[t.id] ?? 0]), ...Object.keys(n).filter((k) => !typeOf(g, k)).map((k) => [k, '(không có trong bảng)', n[k]])];
++  return [
++    '# Camera grammar report', '',
++    `Bảng: source/camera-grammar.json · ${total} cut · ${warnings.length} cảnh báo`, '',
++    '| shotType | Tình huống | Số cut | % |', '| --- | --- | ---: | ---: |',
++    ...rows.map(([id, vi, k]) => `| ${id} | ${vi} | ${k} | ${Math.round((k / total) * 100)}% |`), '',
++    `## Cảnh báo (${warnings.length})`, '', ...(warnings.length ? warnings.map((w) => `- ${w}`) : ['Không có.']), '',
++  ].join('\n');
++}
++
++/** the table as markdown for the author brief and the STAGING stop */
++export function cameraGrammarTable(g) {
++  const roles = Object.entries(g?.roles ?? {}).map(([k, v]) => `${k} = ${v}`).join(' · ');
++  return [
++    '| shotType | when | size | camera | stability | set-up roles |', '| --- | --- | --- | --- | --- | --- |',
++    ...(g?.types ?? []).map((t) => `| \`${t.id}\` | ${t.when ?? t.vi ?? ''}${t.height ? ` (camera ${t.height})` : ''} | ${(t.sizes ?? []).join(' / ')} | ${(t.cameras ?? []).join(' / ')} | ${(t.stability ?? []).join(' / ')} | ${(t.roles ?? []).join(' ')} |`),
++    '', `Roles: ${roles}`,
++  ].join('\n');
++}
++
++/** the section of the author brief (pipeline.mjs brief) on a film pinned with source/camera-grammar.json */
++export function cameraGrammarBrief(g) {
++  const r = rulesOf(g);
++  return [
++    '## Camera grammar (source/camera-grammar.json: the owner\'s table, it overrides every other advice on size, camera and angle)', '',
++    'The camera is not your choice on this film. You decide WHAT each cut is (its situation); the table decides how it is shot.',
++    '',
++    '- Every cut writes `shotType: \'<ID>\'`, one id of the table below. Leave `size`, `camera` and `stability` out: code fills them from the row (a fixed camera when the row allows it). Write one of them only to take ANOTHER value of the same row (e.g. `camera: \'push-in\'` on TALK_PRESSURE), and a moving camera still writes `cameraMove`.',
++    `- A move only on a cut of ${r.moveMinSeconds}s or more, at most ${r.maxMovesPerSegment} moving cut per segment. Put it where the beat lands.`,
++    '- `setup` is a set-up of the scene whose role the row lists (the letter of its id: A master, B/C over-the-shoulder, D/E single close, I insert, `new` only where the row lists it). The lead named the set-ups by role at STAGING.',
++    '- `lens` stays yours, matched to the size (wide 24–35mm, medium 35–50mm, close and extreme-close 50–85mm). `purpose`, `turn`, `cutReason`, composition, light and the acting stay yours.',
++    '- Choosing the situation, first match wins: a hit, shove or struggle → CONFRONT_PHYSICAL · first cut of a scene or a new place → ESTABLISH · someone walks in or out → ENTER_EXIT · walking while talking → WALK_TALK · an object, evidence, a hand → REVEAL_OBJECT · a phone or a screen read → SCREEN · a secret or a shock comes out → REVEAL_INFO · the person decides or changes attitude (a turn of the design) → TURN_DECISION · a silent listener after a line lands → REACTION · the one holding power speaks → POWER_DOMINANT · the one losing power, humiliated → POWER_VICTIM · one side presses → TALK_PRESSURE · tenderness, comfort, a whisper → INTIMATE · someone alone, left behind → ISOLATION · the last cut of the scene, the held feeling → END_HOLD · otherwise → TALK_NEUTRAL.',
++    '- Two cuts in a row on the same set-up and size are reported (a warning): change the set-up or the situation unless it is a REACTION.',
++    '',
++    cameraGrammarTable(g),
++    '',
++  ].join('\n');
++}
+--- a/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
++++ b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
+@@ -26,6 +26,7 @@
+ import { nameMatchingOn, namesInProse } from './namematch.mjs';
+ import { cameraMotionIssues, cameraMotionOn, cameraMoveIssues, cutMaxOf, reasonReuseIssues } from './cameramotion.mjs';
+ import { cutDirectionIssues, sceneDirectionOn, sceneTurnIssues } from './scenedirection.mjs';
++import { cameraGrammarIssues, cameraGrammarOn } from './cameragrammar.mjs';
+ export { viewGeometryWarnings };
+ import { POSITION_RULE, positionFacingOn, positionIssues, positionLines } from './positions.mjs';
+ import { BACKGROUND_RULE, backgroundIssues, backgroundLine, backgroundOf, backgroundOn, checkBackground } from './background.mjs';
+@@ -334,6 +335,7 @@
+     for (const msg of propPersistenceIssues(seg, propPersistenceOf(input))) bad.perf.push(msg); // pin source/prop-persistence.json; no pin = no rules = nothing
+     for (const msg of scenePresenceIssues(seg, scenePresenceOf(input))) bad.perf.push(msg); // pin source/scene-presence.json; no pin = no groups = nothing
+     if (castContinuityOn(input)) for (const msg of castContinuityIssues(seg, scenePresenceOf(input))) bad.perf.push(msg); // pin source/cast-continuity.json (the template pins it); no pin = as before
++    if (cameraGrammarOn(input)) for (const msg of cameraGrammarIssues(seg, input)) bad.perf.push(msg); // pin source/camera-grammar.json: the owner's table decides size, camera, stability and set-up role per shotType
+     if (sceneDirectionOn(input)) for (const msg of cutDirectionIssues(seg, input)) bad.perf.push(msg); // pin source/scene-direction.json: each cut names its set-up and says what it does; form only, nothing is counted
+     if (cameraMotionOn(input)) for (const msg of [...cameraMotionIssues(seg, { reasons: !sceneDirectionOn(input) }), ...cameraMoveIssues(seg), ...(sceneDirectionOn(input) ? [] : reasonReuseIssues(seg, cameraReasons))]) bad.perf.push(msg); // pin source/camera-motion.json (the template pins it): a fixed camera is a written choice; no pin = as before
+     const total = segSeconds(seg);
+--- a/production-template/source/camera-grammar.json
++++ b/production-template/source/camera-grammar.json
+@@ -0,0 +1,35 @@
++{
++  "cameraGrammar": 1,
++  "reason": "2026-11-25, chủ app: góc máy do người dùng định sẵn, AI không tự chọn. Mỗi cut ghi shotType (một mã dưới đây); code điền size / camera / stability còn trống bằng giá trị đầu tiên của dòng đó và gate chặn mọi giá trị ngoài dòng. Set-up của cảnh đặt tên theo vai (A toàn, B/C qua vai, D/E cận từng người, I cận vật; thêm số khi cần: D1, D2). Bỏ file này = phim chạy như trước. Sửa bảng trong app (tab Bảng góc máy) hoặc ở đây.",
++  "rules": {
++    "moveMinSeconds": 3,
++    "maxMovesPerSegment": 1,
++    "sameFramingAdjacent": "warn"
++  },
++  "roles": {
++    "A": "master: the whole space, everyone and the way in",
++    "B": "over-the-shoulder toward the first person of the axis",
++    "C": "over-the-shoulder toward the second person, same side of the axis",
++    "D": "single close on the first person",
++    "E": "single close on the second person",
++    "I": "insert: the object, hand or screen"
++  },
++  "types": [
++    { "id": "ESTABLISH", "vi": "Mở cảnh / đổi địa điểm", "when": "first cut of a scene or a change of place", "sizes": ["wide", "extreme-wide"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["A"] },
++    { "id": "ENTER_EXIT", "vi": "Nhân vật vào / ra khung", "when": "a person enters or leaves the frame or the room", "sizes": ["wide"], "cameras": ["static", "pan-left", "pan-right"], "stability": ["stable"], "roles": ["A"] },
++    { "id": "TALK_NEUTRAL", "vi": "Đối thoại thường, chưa căng", "when": "ordinary exchange, no pressure yet", "sizes": ["medium"], "cameras": ["static"], "stability": ["stable"], "roles": ["B", "C"] },
++    { "id": "TALK_PRESSURE", "vi": "Một bên dồn ép, căng dần", "when": "one side presses, tension rises", "sizes": ["medium", "close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["B", "C", "D", "E"], "moveOn": "the person under pressure" },
++    { "id": "POWER_DOMINANT", "vi": "Người nắm quyền nói", "when": "the one holding power speaks or acts", "sizes": ["medium"], "cameras": ["static"], "stability": ["stable"], "roles": ["B", "C", "D", "E"], "height": "low" },
++    { "id": "POWER_VICTIM", "vi": "Người yếu thế, bị hạ nhục", "when": "the one losing power, humiliated", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E"], "height": "high" },
++    { "id": "REACTION", "vi": "Phản ứng không lời", "when": "a silent reaction after a line lands", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E"], "repeatOk": true },
++    { "id": "REVEAL_INFO", "vi": "Lộ bí mật / tin sốc", "when": "a secret or shocking news comes out", "sizes": ["close", "extreme-close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["D", "E"] },
++    { "id": "REVEAL_OBJECT", "vi": "Đồ vật / bằng chứng quan trọng", "when": "an object or a piece of evidence matters", "sizes": ["extreme-close"], "cameras": ["static", "tilt-down", "tilt-up"], "stability": ["stable"], "roles": ["I", "new"] },
++    { "id": "SCREEN", "vi": "Điện thoại / màn hình", "when": "a phone or a screen is read", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["I", "new"] },
++    { "id": "CONFRONT_PHYSICAL", "vi": "Tát, xô, giằng co", "when": "a slap, a shove, a struggle", "sizes": ["medium"], "cameras": ["static"], "stability": ["slight-shake", "handheld"], "roles": ["A", "B", "C"] },
++    { "id": "TURN_DECISION", "vi": "Quyết định / đổi thái độ", "when": "a person decides or changes attitude", "sizes": ["close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["D", "E"] },
++    { "id": "INTIMATE", "vi": "Tình cảm, an ủi, thì thầm", "when": "tenderness, comfort, a whisper", "sizes": ["close"], "cameras": ["static", "arc"], "stability": ["stable"], "roles": ["B", "C", "D", "E", "new"] },
++    { "id": "ISOLATION", "vi": "Cô đơn, bị bỏ rơi", "when": "a person alone, abandoned", "sizes": ["wide"], "cameras": ["static", "pull-out"], "stability": ["stable"], "roles": ["A"] },
++    { "id": "WALK_TALK", "vi": "Vừa đi vừa nói", "when": "people talk while walking", "sizes": ["medium"], "cameras": ["tracking", "static"], "stability": ["slight-shake", "stable"], "roles": ["new", "A"] },
++    { "id": "END_HOLD", "vi": "Cut cuối cảnh, giữ cảm xúc", "when": "the last cut of a scene, the emotional hold", "sizes": ["close", "wide"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E", "A"] }
++  ]
++}
+--- a/production-template/tools/build-full-video-prompts.mjs
++++ b/production-template/tools/build-full-video-prompts.mjs
+@@ -55,6 +55,7 @@
+ const { cutSplitOf, matchSkeleton } = await imp(SKILL, 'cutsplit.mjs');
+ const { openingConflicts } = await imp(SKILL, 'direction.mjs');
+ const { resolveSetups } = await imp(SKILL, 'scenedirection.mjs');
++const { applyCameraGrammar, cameraGrammarMarkdown, cameraGrammarOn, cameraGrammarWarnings } = await imp(SKILL, 'cameragrammar.mjs');
+ const { designOf, loadSceneStaging, stagingChecks, stagingSummary, writePositionLockReport } = await imp(TOOLS, 'scene-staging.mjs');
+ const { frameProgression, frameProgressionMarkdown, progressionLine } = await imp(TOOLS, 'frame-progression.mjs');
+ 
+@@ -159,6 +160,9 @@
+   segments: planSegs.map((p) => ({ id: p.seedId, scene: p.scene, blocking: p.blocking, startState: p.startState, endState: p.endState, soundscape: p.soundscape, music: p.music, voiceAcoustics: p.voiceAcoustics ?? '', ...(p.intent != null ? { intent: p.intent } : {}), ...(p.appearanceChange ? { appearanceChange: p.appearanceChange } : {}), ...Object.fromEntries(['positions', 'inner'].filter((k) => p[k] != null).map((k) => [k, p[k]])), cuts: p.cuts })), // intent: omni-prompt/3 segment intent
+ };
+ 
++// camera grammar (skill cameragrammar.mjs, pin source/camera-grammar.json): a cut that names its shotType and leaves size / camera / stability out gets them from the owner's table. No pin: the same plan.
++planAuthored.segments = applyCameraGrammar(input, planAuthored).segments;
++
+ // spatial model (tools/space.mjs, pin source/spatial-model.json): a cut with its own camera (setup: 'new' + view { at, side?, looks, height, framing? }) gets its
+ // cameraPosition from the space, the same way a set-up does; then every cut is checked against the space (who is behind the lens, which side of the frame each
+ // person really falls on). The failures belong to the segment (like the locked skeleton); a camera that crosses the line between two people is only a warning.
+@@ -221,6 +225,12 @@
+ // frame progression (tools/frame-progression.mjs, pin source/frame-progression.json): each cut's size beside the intensity of the people in it, and warnings
+ // where the design's closest beat or a detail is played wider than asked. Never a gate. No pin: nothing is computed or written.
+ const frames = input.frameProgression ? frameProgression(plan, (id) => designOf(staging.entries, id)) : null;
++// camera grammar report (never a gate): how many cuts of each situation, and the warnings
++if (cameraGrammarOn(input)) {
++  const cgw = cameraGrammarWarnings(plan, input);
++  writeFileSync(join(TRIAL, 'planning', 'CAMERA-GRAMMAR-REPORT.md'), cameraGrammarMarkdown(plan, input, cgw));
++  console.log(`CAMERA GRAMMAR: ${cgw.length} warning(s) - planning/CAMERA-GRAMMAR-REPORT.md`);
++}
+ if (frames) {
+   writeFileSync(join(TRIAL, 'planning', 'FRAME-PROGRESSION-REPORT.md'), frameProgressionMarkdown(frames));
+   writeFileSync(join(TRIAL, 'planning', 'frame-progression.json'), `${JSON.stringify(frames, null, 2)}\n`);
+@@ -284,6 +294,7 @@
+   for (const w of spatialWarns.filter((x) => targetIds.has(x.split('#')[0]))) console.log(`WARNING (not a gate): ${w}`);
+   if (Number(input.direction) >= 1) for (const x of plan.segments.filter((y) => targetIds.has(y.id))) for (const c of openingConflicts(x)) console.log(`WARNING (not a gate): ${x.id}: blocking turns ${c.who} toward ${c.blocking}, the opening state toward ${c.opening}; the prompt prints the opening state only: make blocking and action agree with it`);
+   for (const l of splitLog) console.log(`CUT SPLIT (source/cut-split.json): ${l}`);
++  for (const w of cameraGrammarWarnings({ segments: plan.segments.filter((x) => targetIds.has(x.id)) }, input)) console.log(`WARNING (not a gate): camera grammar: ${w}`);
+   if (frames) {
+     const mineScenes = new Set(plan.segments.filter((x) => targetIds.has(x.id)).map((x) => x.scene));
+     for (const s of frames.scenes.filter((x) => mineScenes.has(x.scene))) {
+--- a/production-template/tools/build-input.mjs
++++ b/production-template/tools/build-input.mjs
+@@ -389,6 +389,9 @@
+   if (existsSync(ilFile) && Number(readJson(ilFile).innerLife) >= 1) input.innerLife = 1;
+   // scene direction (skill scenedirection.mjs): source/scene-direction.json { "sceneDirection": 1 } — the design block of a scene (scene-staging.json) carries its turns and camera set-ups; every cut names its set-up and says what it does; absent = as before
+   const sdFile = join(TRIAL, 'source', 'scene-direction.json');
++  // camera grammar (skill cameragrammar.mjs): source/camera-grammar.json { "cameraGrammar": 1, rules, roles, types } — every cut names its situation (shotType) and the owner's table gives size, camera, stability and set-up role; absent = no key, as before
++  const cgFile = join(TRIAL, 'source', 'camera-grammar.json');
++  if (existsSync(cgFile) && Number(readJson(cgFile).cameraGrammar) >= 1) input.cameraGrammar = readJson(cgFile);
+   // spatial model (tools/space.mjs): source/spatial-model.json { "spatialModel": 1 } — the space of each location is data; staging positions, set-up positions and the checks of a cut come from it; absent = no key, as before
+   const spaces = spatialSpaces();
+   if (spaces) input.spatialModel = 1;
+--- a/production-template/tools/camera-grammar-test.mjs
++++ b/production-template/tools/camera-grammar-test.mjs
+@@ -0,0 +1,58 @@
++// Unit test of the camera grammar (skill cameragrammar.mjs, pin source/camera-grammar.json). Run: node tools/camera-grammar-test.mjs (from a production folder or production-template).
++import { readFileSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const TOOLS = dirname(fileURLToPath(import.meta.url));
++const SKILL = resolve(TOOLS, '..', '..', 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
++const { applyCameraGrammar, cameraGrammarIssues, cameraGrammarWarnings, cameraGrammarBrief, cameraGrammarOn } = await import(pathToFileURL(join(SKILL, 'cameragrammar.mjs')).href);
++const grammar = JSON.parse(readFileSync(join(TOOLS, '..', 'source', 'camera-grammar.json'), 'utf8'));
++let fails = 0;
++const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
++
++const input = { cameraGrammar: grammar, sceneDirection: { on: 1, scenes: { S1: { setups: [
++  { id: 'A', position: 'at eye level, by the door' }, { id: 'B', position: 'at eye level, over her shoulder' }, { id: 'C', position: 'at eye level, over his shoulder' },
++  { id: 'D', position: 'low, at waist height, looking up at him' }, { id: 'E', position: 'at eye level, close on her' }, { id: 'I', position: 'above the table' } ] } } } };
++ok(cameraGrammarOn(input) && !cameraGrammarOn({}) && !cameraGrammarOn({ cameraGrammar: { cameraGrammar: 0, types: [] } }), 'the pin turns the grammar on, no pin or 0 leaves it off');
++ok(grammar.types.length === 16 && new Set(grammar.types.map((t) => t.id)).size === 16, 'the table has 16 unique situations');
++
++const plan = { segments: [{ id: 'E01-01', scene: 'S1', cuts: [
++  { shotType: 'ESTABLISH', setup: 'A', seconds: 3 },
++  { shotType: 'TALK_PRESSURE', setup: 'B', seconds: 4, camera: 'push-in', cameraMove: 'starts on her shoulder and closes to his face as the question lands' },
++  { shotType: 'REACTION', setup: 'E', seconds: 2 },
++] }] };
++const filled = applyCameraGrammar(input, plan);
++const [c1, c2, c3] = filled.segments[0].cuts;
++ok(c1.size === 'wide' && c1.camera === 'static' && c1.stability === 'stable', 'ESTABLISH fills wide / static / stable');
++ok(c2.size === 'medium' && c2.camera === 'push-in', 'an author value inside the row is kept (push-in), the rest filled');
++ok(c3.size === 'close' && c3.camera === 'static', 'REACTION fills close / static');
++ok(applyCameraGrammar({}, plan) === plan, 'no pin: the same plan object');
++ok(cameraGrammarIssues(filled.segments[0], input).length === 0, 'a plan that follows the table passes');
++
++const bad = (cuts) => cameraGrammarIssues({ id: 'E01-02', scene: 'S1', cuts }, input);
++ok(bad([{ setup: 'A', seconds: 3, size: 'wide', camera: 'static' }]).some((m) => /no shotType/.test(m)), 'a cut without shotType is refused');
++ok(bad([{ shotType: 'NOPE', setup: 'A', seconds: 3 }]).some((m) => /not in source\/camera-grammar/.test(m)), 'an unknown shotType is refused');
++ok(bad([{ shotType: 'REACTION', setup: 'E', seconds: 3, size: 'wide', camera: 'static', stability: 'stable' }]).some((m) => /allows size/.test(m)), 'a size outside the row is refused');
++ok(bad([{ shotType: 'REACTION', setup: 'E', seconds: 3, size: 'close', camera: 'pan-left', stability: 'stable', cameraMove: 'x' }]).some((m) => /allows camera/.test(m)), 'a camera outside the row is refused');
++ok(bad([{ shotType: 'REACTION', setup: 'A', seconds: 3, size: 'close', camera: 'static', stability: 'stable' }]).some((m) => /set-up of role/.test(m)), 'a set-up role outside the row is refused');
++ok(bad([{ shotType: 'TALK_PRESSURE', setup: 'B', seconds: 2, size: 'medium', camera: 'push-in', stability: 'stable' }]).some((m) => /needs 3s/.test(m)), 'a move on a cut under 3s is refused');
++ok(bad([
++  { shotType: 'TALK_PRESSURE', setup: 'B', seconds: 4, size: 'medium', camera: 'push-in', stability: 'stable' },
++  { shotType: 'REVEAL_INFO', setup: 'D', seconds: 4, size: 'close', camera: 'push-in', stability: 'stable' },
++]).some((m) => /2 cuts move the camera/.test(m)), 'two moving cuts in a segment are refused');
++
++const lone = { ...input, sceneDirection: { on: 1, scenes: { S1: { setups: [{ id: 'A', position: 'by the window' }] } } } };
++ok(cameraGrammarIssues({ id: 'E01-03', scene: 'S1', cuts: [{ shotType: 'TALK_NEUTRAL', setup: 'A', seconds: 3, size: 'medium', camera: 'static', stability: 'stable' }] }, lone).length === 0, 'a scene with no set-up of the allowed role accepts its own set-up');
++
++const w = cameraGrammarWarnings({ segments: [{ id: 'E01-04', scene: 'S1', cuts: [
++  { shotType: 'POWER_DOMINANT', setup: 'B', seconds: 3, size: 'medium' },
++  { shotType: 'TALK_NEUTRAL', setup: 'B', seconds: 3, size: 'medium' },
++  { shotType: 'POWER_DOMINANT', setup: 'D', seconds: 3, size: 'medium' },
++] }] }, input);
++ok(w.some((m) => /E01-04#1: POWER_DOMINANT wants a low camera/.test(m)), 'a power cut on an eye-level set-up is warned');
++ok(!w.some((m) => /E01-04#3/.test(m) && /low camera/.test(m)), 'a power cut on a low set-up is not warned');
++ok(w.some((m) => /E01-04#2: same set-up B and size medium/.test(m)), 'two cuts in a row on the same set-up and size are warned');
++ok(/## Camera grammar/.test(cameraGrammarBrief(grammar)) && /`END_HOLD`/.test(cameraGrammarBrief(grammar)), 'the brief section prints the table');
++
++console.log(fails ? `\n${fails} FAILED` : '\nall camera grammar tests pass');
++process.exit(fails ? 1 : 0);
+--- a/production-template/tools/pipeline.mjs
++++ b/production-template/tools/pipeline.mjs
+@@ -428,6 +428,9 @@
+ 
+ const SKILL_DIR = resolve(TOOLS, '..', '..', 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production');
+ export const BRIEF_FILE = join(TRIAL, 'planning', 'AUTHOR-BRIEF.md');
++// camera grammar (skill cameragrammar.mjs, pin source/camera-grammar.json): the owner's table is printed into the brief
++const { cameraGrammarBrief } = await import(pathToFileURL(join(SKILL_DIR, 'scripts', 'cameragrammar.mjs')).href);
++const cameraGrammarOfRun = () => { const f = join(TRIAL, 'source', 'camera-grammar.json'); if (!existsSync(f)) return null; const g = JSON.parse(readFileSync(f, 'utf8')); return Number(g.cameraGrammar) >= 1 && Array.isArray(g.types) ? g : null; };
+ const BRIEF_STAMP = /^<!-- brief-rules: ([0-9a-f]{12}) -->/;
+ const lf = (s) => String(s).replace(/\r\n/g, '\n');
+ /** The rules of the brief: the skill's template (the stamp covers it). */
+@@ -454,7 +457,8 @@
+     .split('{{WORKSPACE}}').join(TRIAL)
+     .split('{{SKILL_REFS}}').join(join(SKILL_DIR, 'references'))
+     .split('content ≤ 9s + a ~1s end hold').join(`content ≤ ${briefContentCeiling()}s + a ~1s end hold`)
+-    .split('{{FILM}}').join(`${spatialModelOn(TRIAL) ? `${SPACE_BRIEF}
++    .split('{{FILM}}').join(`${cameraGrammarOfRun() ? `${cameraGrammarBrief(cameraGrammarOfRun())}
++` : ''}${spatialModelOn(TRIAL) ? `${SPACE_BRIEF}
+ ` : ''}${frameProgressionOn(TRIAL) ? `${FRAME_BRIEF}
+ ` : ''}${film}`); // source/spatial-model.json: how the authors use the space (space.mjs); source/frame-progression.json: how close the camera comes (frame-progression.mjs)
+   return { text: `<!-- brief-rules: ${briefStamp(template)} -->\n${body}`, stamp: briefStamp(template), hasFilm: existsSync(filmFile) };
+--- a/production-template/tools/scene-staging.mjs
++++ b/production-template/tools/scene-staging.mjs
+@@ -178,7 +178,13 @@
+     // the people the sheet places, not the cast of the scene: a person the scene only mentions (a name on a phone) makes no axis
+     const placed = (entries ?? []).find((e) => e.scene === s.id && e.beat === 1)?.positions ?? [];
+     if (placed.length >= 2 && !filled(d?.axis) && !input?.spatialModel) missing.push('axis'); // spatial model: the axis is computed from the space
+-    if (input?.frameProgression && (s.characters ?? []).length && !d?.closest) missing.push('closest'); // source/frame-progression.json: where the camera comes closest
++    if (input?.frameProgression && (s.characters ?? []).length && !d?.closest) missing.push('closest');
++    // source/camera-grammar.json: set-ups are named by role (A master, B/C over-the-shoulder, D/E single close, I insert; a digit may follow), and a scene with people has its master A
++    if (input?.cameraGrammar && Array.isArray(d?.setups) && d.setups.length) {
++      const badIds = d.setups.map((x) => String(x?.id ?? '')).filter((id) => !/^[ABCDEI][0-9]{0,2}$/.test(id));
++      if (badIds.length) missing.push(`setups named by role A/B/C/D/E/I (not ${badIds.join(', ')})`);
++      else if ((s.characters ?? []).length && !d.setups.some((x) => String(x.id).startsWith('A'))) missing.push('setup A (master)');
++    } // source/frame-progression.json: where the camera comes closest
+     if (missing.length) rows.push({ scene: s.id, missing });
+   }
+   return rows;
+--- a/run-pipeline.mjs
++++ b/run-pipeline.mjs
+@@ -214,6 +214,8 @@
+ }
+ 
+ // source/spatial-model.json: the staging sheet places people IN the space of the location (tools/space.mjs)
++// bảng góc máy của chủ app (skill cameragrammar.mjs, ghim source/camera-grammar.json): set-up đặt tên theo vai, plan chỉ chọn shotType
++const CAMERA_GRAMMAR_STAGING_VI = '  Phim ghim source/camera-grammar.json (BẢNG GÓC MÁY của chủ app, AI không tự chọn góc): đặt id set-up THEO VAI — A = toàn cảnh (master, bắt buộc khi cảnh có người), B / C = qua vai về phía người thứ nhất / thứ hai của trục (cùng một phía trục), D / E = cận từng người (cảnh 3+ người: D1, D2, E1…), I = cận đồ vật / màn hình; thêm số khi cần (A2, B2). Cảnh có beat quyền lực (một người áp đảo, một người bị hạ nhục) thì thêm một set-up cận/trung có height thấp ("low, at waist height, looking up") cho người mạnh và một set-up height cao ("raised, looking down") cho người yếu. Không tạo set-up ngoài các vai này; cỡ cảnh, chuyển động máy do bảng quyết theo shotType của từng cut (bảng ở source/camera-grammar.json của phim). strategy chỉ nói cảnh dựa vào vai nào, vì sao. Cách nghĩ khi dựng cảnh: production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md mục 4.';
+ const SPATIAL_STAGING_VI = '  Phim ghim source/spatial-model.json (không gian của địa điểm là dữ liệu, tools/space.mjs; _show-full in khối SPACE): mỗi người trong positions có "at" (ô lưới NW..SE, điểm [x, y] tính bằng mét, id trong space của địa điểm như SOFA / MAIN-DOOR, hoặc id một nhân vật khác) + "side" tùy chọn (hướng so với at: north…north-west) + "dist" tùy chọn (mét theo side; mặc định 1 m cạnh người khác, 0,45 m từ mép đồ vật; hai người đứng sát vai khoảng 0,6 m) + "facing" bắt buộc (hướng, id, hoặc nhân vật); hai người cách nhau dưới 0,3 m bị từ chối (đứng trùng chỗ). "place" (câu tả, tùy chọn) không dùng trái/phải hay từ chỉ hướng và phải nêu đúng vật mà at chỉ tới. Người đi lại: "moves": [{ "beat", "who", "to", "side"?, "dist"?, "via"?, "facing"? }] (đi thẳng xuyên qua vật có blocks: true bị từ chối, thêm via; đi tới đứng trùng người khác bị từ chối). Vật của riêng cảnh (ly nước, ghế bị kéo): "items": [{ "what" hoặc "id" (vật movable), "at" }]; vật fixed của địa điểm không được dời. Cửa đóng/mở là dữ liệu: "state" của opening trong space (open | closed | ajar, trạng thái khi cảnh mở) và "doors": [{ "id", "state", "beat"? }] trong bảng vị trí (beat = beat có người mở/đóng cửa); người đi qua cửa thì cửa phải mở trong dữ liệu. Máy nào thấy cửa sẽ in cửa ở bên nào của khung, xa hay gần, đóng hay mở. Set-up máy trong design, một trong hai dạng: { "id", "shows", "at", "side"?, "dist"?, "looks" (hướng, id, hoặc nhân vật), "height" ("at eye level"…), "framing"? } hoặc máy qua vai { "id", "shows", "over": "CHAR-A", "shoulder": "left" | "right" (vai của chính người đó), "toward": "CHAR-B" (hoặc id, hướng), "height", "framing"? }; "beat"? = beat có vị trí người mà set-up được tính theo (mặc định 1). KHÔNG viết position/behind (code sinh từ không gian, in vào prompt), KHÔNG viết axis (code tính), KHÔNG viết qua vai bằng chữ trong framing.';
+ 
+ async function stagePlans(slug) {
+@@ -262,7 +264,8 @@
+       throw new Stop(10, 'STAGING', [
+         `${noDirection.length} cảnh chưa đủ chỉ đạo hình trong khối design của source/scene-staging.json: ${noDirection.slice(0, 20).map((r) => `${r.scene} (thiếu ${r.missing.join(', ')})`).join('; ')}${noDirection.length > 20 ? ` … và ${noDirection.length - 20} cảnh nữa` : ''}.`,
+         'Phim ghim source/scene-direction.json: khối design của mỗi cảnh có thêm dữ liệu mà plan dùng được: turns, setups, strategy, end, và axis khi bảng vị trí đặt từ hai người trở lên. Không có chỉ tiêu nào về số góc máy, cỡ cảnh hay chuyển động.',
+-        `VIỆC CỦA CLAUDE: đọc kịch bản từng cảnh + planning/POSITION-LOCK-REPORT.md, rồi thêm vào khối "design" của mỗi cảnh trong production-${slug}/source/scene-staging.json: "turns": [ { "beat": <số beat>, "change": "information" | "emotion" | "power" | "relationship", "what": "điều đổi ở beat này" } ] (rỗng nếu cảnh không đổi gì), "axis": "đường nối hai chủ thể chính và phía máy đứng", "setups": [ { "id": "A", "shows": "cho thấy gì", "position": "máy đứng đâu, nhìn về đâu (viết tiếng Anh, chữ này in vào prompt)", "behind": "nền thật sau chủ thể từ vị trí này" } ] (vài set-up thật sự cần), "strategy": "cảnh dựa vào cú rộng, mặt hay chi tiết, vì sao", "end": "hình kết cảnh". Luật: references/performance.md mục "Scene direction". Rồi chạy lại: node run-pipeline.mjs ${slug}`,
++        `VIỆC CỦA CLAUDE: đọc kịch bản từng cảnh + planning/POSITION-LOCK-REPORT.md, rồi thêm vào khối "design" của mỗi cảnh trong production-${slug}/source/scene-staging.json: "turns": [ { "beat": <số beat>, "change": "information" | "emotion" | "power" | "relationship", "what": "điều đổi ở beat này" } ] (rỗng nếu cảnh không đổi gì), "axis": "đường nối hai chủ thể chính và phía máy đứng", "setups": [ { "id": "A", "shows": "cho thấy gì", "position": "máy đứng đâu, nhìn về đâu (viết tiếng Anh, chữ này in vào prompt)", "behind": "nền thật sau chủ thể từ vị trí này" } ] (vài set-up thật sự cần), "strategy": "cảnh dựa vào cú rộng, mặt hay chi tiết, vì sao", "end": "hình kết cảnh". Luật: production/seedance/shuohao-skills/skills/seedance-production/references/performance.md mục "Scene direction"; cách nghĩ (tìm turn trước, cảnh của ai, trục, khoảng cách, góc cao/thấp cho quyền lực, hình kết): references/director-craft.md mục 4 — ĐỌC trước khi viết. Rồi chạy lại: node run-pipeline.mjs ${slug}`,
++        ...(existsSync(join(ws, 'source', 'camera-grammar.json')) ? [CAMERA_GRAMMAR_STAGING_VI] : []),
+         ...(existsSync(join(ws, 'source', 'frame-progression.json')) ? ['  Phim ghim source/frame-progression.json: mỗi cảnh có người thêm vào khối design "closest": { "beat": <beat máy đến gần nhân vật nhất>, "size": "extreme-wide" | "wide" | "medium" | "close" | "extreme-close", "why": "vì sao khoảnh khắc này (ít nhất 4 chữ)" } (cảnh cố ý giữ khoảng cách thì ghi size medium/wide kèm lý do), và tùy chọn "details": [ { "beat", "what": "vật/bàn tay/hành động nhỏ cần thấy cận", "why": "điều nó kể mà khuôn mặt không kể được" } ]. Lấy từ chính cảnh: đỉnh cảm xúc, điểm chuyển biến (turns), điều brief nói nhân vật thể hiện không bằng lời. Code chỉ cảnh báo khi plan quay beat đó rộng hơn mức thiết kế; không đếm, không chặn.'] : []),
+       ]);
+     }
+@@ -315,7 +318,7 @@
+ async function stageFinish(slug, st) {
+   const ws = wsOf(slug);
+   const build = () => runTool(ws, 'build-full-video-prompts.mjs');
+-  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
++  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Sửa mà GIỮ ý đồ của cut: purpose, turn, shotType (phim có source/camera-grammar.json) và diễn xuất chỉ đổi phần gate nêu; lỗi bảng góc máy thì đổi giá trị trong đúng dòng của shotType (hoặc đổi shotType khi tình huống thật sự khác), không đổi khung cut. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
+ 
+   let b = build();
+   let m = readManifest(ws);
+@@ -613,6 +616,10 @@
+     ok(readJson(join(ws, 'source', 'cut-length.json')).maxCutSeconds === 9, 'a new film is created with the cut-length pin (source/cut-length.json: a cut may run to 9s)');
+     ok(readJson(join(ws, 'source', 'inner-life.json')).innerLife === 1, 'a new film is created with the inner-life rule pinned on (source/inner-life.json: feeling, want, hides, level; the performance and the next segment follow it)');
+     ok(readJson(join(ws, 'source', 'scene-direction.json')).sceneDirection === 1, 'a new film is created with the scene-direction rule pinned on (source/scene-direction.json: turns and set-ups of a scene, the purpose of a cut)');
++    // camera grammar (skill cameragrammar.mjs): a new film is created with the owner's table pinned on. The sample's plans were written before it (no shotType), so it is pinned OFF here;
++    // the table itself is covered by production-template/tools/camera-grammar-test.mjs.
++    ok(readJson(join(ws, 'source', 'camera-grammar.json')).cameraGrammar === 1, 'a new film is created with the camera grammar pinned on (source/camera-grammar.json: the table of the owner decides size, camera and set-up role per shotType)');
++    writeFileSync(join(ws, 'source', 'camera-grammar.json'), JSON.stringify({ cameraGrammar: 0, reason: 'self-test sample: its plans were written before the camera grammar' }));
+     // the 15s package ships source/segment-length.json (15s generated, 14s of content, whole seconds), the 10s package does not. The sample's plans were written against the 9s skeleton, so the pin is OFF here;
+     // the pinned skeleton, gates and brief are covered by production-template/tools/segment-length-test.mjs.
+     if (existsSync(join(ws, 'source', 'segment-length.json'))) {

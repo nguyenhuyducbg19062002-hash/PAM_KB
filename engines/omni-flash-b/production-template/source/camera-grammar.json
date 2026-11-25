@@ -1,0 +1,35 @@
+{
+  "cameraGrammar": 1,
+  "reason": "2026-11-25, chủ app: góc máy do người dùng định sẵn, AI không tự chọn. Mỗi cut ghi shotType (một mã dưới đây); code điền size / camera / stability còn trống bằng giá trị đầu tiên của dòng đó và gate chặn mọi giá trị ngoài dòng. Set-up của cảnh đặt tên theo vai (A toàn, B/C qua vai, D/E cận từng người, I cận vật; thêm số khi cần: D1, D2). Bỏ file này = phim chạy như trước. Sửa bảng trong app (tab Bảng góc máy) hoặc ở đây.",
+  "rules": {
+    "moveMinSeconds": 3,
+    "maxMovesPerSegment": 1,
+    "sameFramingAdjacent": "warn"
+  },
+  "roles": {
+    "A": "master: the whole space, everyone and the way in",
+    "B": "over-the-shoulder toward the first person of the axis",
+    "C": "over-the-shoulder toward the second person, same side of the axis",
+    "D": "single close on the first person",
+    "E": "single close on the second person",
+    "I": "insert: the object, hand or screen"
+  },
+  "types": [
+    { "id": "ESTABLISH", "vi": "Mở cảnh / đổi địa điểm", "when": "first cut of a scene or a change of place", "sizes": ["wide", "extreme-wide"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["A"] },
+    { "id": "ENTER_EXIT", "vi": "Nhân vật vào / ra khung", "when": "a person enters or leaves the frame or the room", "sizes": ["wide"], "cameras": ["static", "pan-left", "pan-right"], "stability": ["stable"], "roles": ["A"] },
+    { "id": "TALK_NEUTRAL", "vi": "Đối thoại thường, chưa căng", "when": "ordinary exchange, no pressure yet", "sizes": ["medium"], "cameras": ["static"], "stability": ["stable"], "roles": ["B", "C"] },
+    { "id": "TALK_PRESSURE", "vi": "Một bên dồn ép, căng dần", "when": "one side presses, tension rises", "sizes": ["medium", "close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["B", "C", "D", "E"], "moveOn": "the person under pressure" },
+    { "id": "POWER_DOMINANT", "vi": "Người nắm quyền nói", "when": "the one holding power speaks or acts", "sizes": ["medium"], "cameras": ["static"], "stability": ["stable"], "roles": ["B", "C", "D", "E"], "height": "low" },
+    { "id": "POWER_VICTIM", "vi": "Người yếu thế, bị hạ nhục", "when": "the one losing power, humiliated", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E"], "height": "high" },
+    { "id": "REACTION", "vi": "Phản ứng không lời", "when": "a silent reaction after a line lands", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E"], "repeatOk": true },
+    { "id": "REVEAL_INFO", "vi": "Lộ bí mật / tin sốc", "when": "a secret or shocking news comes out", "sizes": ["close", "extreme-close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["D", "E"] },
+    { "id": "REVEAL_OBJECT", "vi": "Đồ vật / bằng chứng quan trọng", "when": "an object or a piece of evidence matters", "sizes": ["extreme-close"], "cameras": ["static", "tilt-down", "tilt-up"], "stability": ["stable"], "roles": ["I", "new"] },
+    { "id": "SCREEN", "vi": "Điện thoại / màn hình", "when": "a phone or a screen is read", "sizes": ["close"], "cameras": ["static"], "stability": ["stable"], "roles": ["I", "new"] },
+    { "id": "CONFRONT_PHYSICAL", "vi": "Tát, xô, giằng co", "when": "a slap, a shove, a struggle", "sizes": ["medium"], "cameras": ["static"], "stability": ["slight-shake", "handheld"], "roles": ["A", "B", "C"] },
+    { "id": "TURN_DECISION", "vi": "Quyết định / đổi thái độ", "when": "a person decides or changes attitude", "sizes": ["close"], "cameras": ["static", "push-in"], "stability": ["stable"], "roles": ["D", "E"] },
+    { "id": "INTIMATE", "vi": "Tình cảm, an ủi, thì thầm", "when": "tenderness, comfort, a whisper", "sizes": ["close"], "cameras": ["static", "arc"], "stability": ["stable"], "roles": ["B", "C", "D", "E", "new"] },
+    { "id": "ISOLATION", "vi": "Cô đơn, bị bỏ rơi", "when": "a person alone, abandoned", "sizes": ["wide"], "cameras": ["static", "pull-out"], "stability": ["stable"], "roles": ["A"] },
+    { "id": "WALK_TALK", "vi": "Vừa đi vừa nói", "when": "people talk while walking", "sizes": ["medium"], "cameras": ["tracking", "static"], "stability": ["slight-shake", "stable"], "roles": ["new", "A"] },
+    { "id": "END_HOLD", "vi": "Cut cuối cảnh, giữ cảm xúc", "when": "the last cut of a scene, the emotional hold", "sizes": ["close", "wide"], "cameras": ["static"], "stability": ["stable"], "roles": ["D", "E", "A"] }
+  ]
+}

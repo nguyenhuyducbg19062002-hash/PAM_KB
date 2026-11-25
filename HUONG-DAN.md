@@ -24,10 +24,13 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 
 **Engine: dùng bản gốc, không sửa.** `engines/writer-pipeline` chép nguyên từ `D:\Dev\Tai nguyen`. Từ 23/11/2026 `engines/omni-flash-b` là bản chép nguyên `C:\Users\admin\Desktop\New folder\Omni-Flash-Pipeline-15s` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED). Bản này bỏ bước TIMING và kiểu prompt văn xuôi (chỉ còn prompt theo shot, omni-prompt/4 lean). Bản Omni cũ cất ở `D:\Dev\Script-Studio-2-engine-backup-20261123`.
 
+**Bản vá đạo diễn 25/11/2026 (sửa có chủ đích, có ghi lại).** Engine = bản gốc của sếp + đúng 12 file trong `engines/PATCH-DAO-DIEN.sha256` (test R-DEV-1 khóa cả hai). Patch: `docs/patches/engine-dao-dien-2026-11-25.patch`; bản gốc của các file đó: `docs/patches/goc-20261123/`. Sếp gửi engine mới → áp lại patch (`patch -p1 < …`), chạy `node production-template/tools/camera-grammar-test.mjs` và `--selftest`. Chi tiết: `docs/NANG-CAP-DAO-DIEN-2026-11-25.md`.
+- **🎥 Bảng góc máy** (nút ở cột trái): AI không tự chọn góc. Mỗi cut AI chỉ ghi tình huống (`shotType`), engine điền cỡ cảnh / chuyển động / độ rung theo bảng và chặn giá trị ngoài bảng. Sửa bảng trong app; bảng áp dụng cho phim mới (phim đã có plan giữ bảng cũ).
+
 **Chi phí và độ ổn định**
 
 - *Sổ chi phí* `data/projects/<id>/cost-ledger.jsonl`: mỗi lượt gọi Claude được ghi ngay. Tab 💰 gộp theo bước / model / tập-cảnh / luồng và tính $ trên mỗi phút phim. App cũ cộng chi phí lúc job kết thúc, nên app tắt giữa chừng là mất số.
-- *Chọn model và effort theo bước* (Cài đặt). Mặc định để trống, tức dùng model chính, chất lượng như cũ. Nút "💡 Gợi ý tiết kiệm" hạ PLANS/FIX/TIMING xuống Sonnet, VOICETAGS/SUMMARIES xuống Haiku.
+- *Chọn model và effort theo bước* (Cài đặt). Mặc định để trống, tức dùng model chính, chất lượng như cũ. Nút "💡 Gợi ý tiết kiệm" hạ PLANS/FIX xuống Sonnet, VOICETAGS/SUMMARIES xuống Haiku.
   Đã thử thật: hạ SPEAKERS xuống Haiku thì engine phải dừng ở INPUT cho Opus sửa, phần sửa đắt gấp ~30 lần số tiết kiệm được. Vì vậy gợi ý không động tới SPEAKERS.
 - *Gói Claude chạm hạn mức 5 giờ*: app TẠM DỪNG cả job, giữ tiến độ, không sinh thêm worker. App cũ coi đây là lỗi worker nên cứ sinh worker mới (232 phiên chết ngay ở phim Mayfair).
 - *Worker PLANS bị ngắt*: nếu file plan đã qua `--check` thì app vẫn gộp về, không phải làm lại.
