@@ -34,6 +34,13 @@ public class JobRegistry {
     }
 
     public synchronized Job start(String projectId, String kind, Work work) {
+        return start(projectId, kind, work, null);
+    }
+
+    /** Việc nối tiếp (tự chạy bước sau) — chỉ chạy khi job xong trọn vẹn (DONE), không chạy khi dừng / lỗi / tạm dừng. */
+    public interface After { void run(Job done) throws Exception; }
+
+    public synchronized Job start(String projectId, String kind, Work work, After after) {
         evictOld();
         for (Job j : jobs.values()) {
             if (!j.finished() && j.projectId.equals(projectId))
@@ -50,6 +57,10 @@ public class JobRegistry {
             try {
                 work.run(job);
                 if (!job.finished()) job.status = job.cancelRequested ? Job.Status.CANCELLED : Job.Status.DONE;
+                if (after != null && job.status == Job.Status.DONE) {
+                    try { after.run(job); }
+                    catch (Throwable t) { job.log("error", "Không tự chạy được bước tiếp: " + t.getMessage()); }
+                }
             } catch (Throwable t) {
                 if (t instanceof ClaudeCli.RateLimitPause) {
                     job.status = Job.Status.PAUSED;

@@ -18,6 +18,14 @@
       <el-select v-model="p.mode" style="width: 190px" :disabled="!!d.running" @change="saveAll">
         <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
       </el-select>
+      <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
+                  content="Duyệt kịch bản xong (hoặc nhập kịch bản có sẵn xong) thì tự chạy cầu nối rồi chạy luôn Omni, tự xác nhận dự báo — không chờ bấm. Vẫn dừng khi Claude cần bạn quyết, chạm giới hạn chi phí hoặc hạn mức Claude.">
+        <el-checkbox v-model="p.autoRun" border @change="saveAll">⏭ Tự chạy hết</el-checkbox>
+      </el-tooltip>
+      <el-tooltip v-if="p.mode !== 'SCRIPT'" placement="bottom" :show-after="300"
+                  content="Tự duyệt kịch bản theo quyết định QC của người đọc độc lập: “Đạt” → duyệt luôn; “Sửa cục bộ / Sửa cấu trúc” → tự chạy một vòng sửa rồi duyệt bản sau sửa; “Chưa đủ dữ liệu” hoặc không đọc ra → dừng chờ bạn. Khác quy trình gốc (chủ dự án tự đọc QC rồi duyệt).">
+        <el-checkbox v-model="p.autoApprove" border @change="saveAll">✅ Tự duyệt</el-checkbox>
+      </el-tooltip>
       <el-popconfirm title="Xóa dự án này (cả thư mục data/projects/…)? Phim trong engine và bộ 6 file đã giao không bị xóa." @confirm="del">
         <template #reference><el-button type="danger" plain :disabled="!!d.running">Xóa</el-button></template>
       </el-popconfirm>
@@ -87,7 +95,7 @@ async function saveAll() {
   const r = await api.put(`/projects/${props.id}`, {
     name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
-    promptStyle: p.value.promptStyle,
+    promptStyle: p.value.promptStyle, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
   })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })

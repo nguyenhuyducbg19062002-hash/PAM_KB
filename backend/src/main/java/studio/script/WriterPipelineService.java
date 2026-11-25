@@ -106,6 +106,43 @@ public class WriterPipelineService {
         return Files.exists(f) ? M.readValue(f.toFile(), State.class) : null;
     }
 
+    /** Các quyết định nội dung của QC V1.4 (mục 8), nặng nhất trước: Chưa đủ dữ liệu / Sửa cấu trúc / Sửa cục bộ / Đạt. */
+    public static final List<String> QC_DECISIONS = List.of("Chưa đủ dữ liệu", "Sửa cấu trúc", "Sửa cục bộ", "Đạt");
+    private static final java.util.regex.Pattern QC_DECISION_LINE = java.util.regex.Pattern.compile(
+            "^.{0,40}quyết định(?: nội dung)?[^\\n:]{0,30}[:：]([^\\n]*)",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE | java.util.regex.Pattern.MULTILINE);
+
+    /**
+     * Quyết định nội dung mà người đọc độc lập ghi trong qc-reader.md (dòng "Quyết định …: <mức>"); null nếu không đọc ra được.
+     * Dùng cho chế độ tự duyệt.
+     */
+    public String qcDecision(String projectId) throws Exception {
+        Path f = dir(projectId).resolve("qc-reader.md");
+        return Files.exists(f) ? decisionOf(read(f)) : null;
+    }
+
+    /**
+     * Mức quyết định trong một bài QC. Có nhiều dòng thì lấy mức NẶNG nhất (thà sửa thêm còn hơn duyệt nhầm);
+     * "không đạt" / "chưa đạt" không bao giờ là Đạt (tính là Sửa cấu trúc). Không đọc ra → null (chế độ tự duyệt dừng chờ người).
+     */
+    static String decisionOf(String text) {
+        java.util.regex.Matcher m = QC_DECISION_LINE.matcher(String.valueOf(text).replace("*", ""));
+        String worst = null;
+        while (m.find()) {
+            String v = m.group(1).toLowerCase(java.util.Locale.ROOT);
+            String d = null;
+            int best = Integer.MAX_VALUE;
+            for (String c : QC_DECISIONS) {
+                int i = v.indexOf(c.toLowerCase(java.util.Locale.ROOT));
+                if (i >= 0 && i < best) { best = i; d = c; }
+            }
+            if (d == null || best > 15) continue; // mức phải đứng ngay sau dấu hai chấm
+            if (d.equals("Đạt") && v.substring(0, best).matches(".*\\b(không|chưa)\\s*$")) d = "Sửa cấu trúc";
+            if (worst == null || QC_DECISIONS.indexOf(d) < QC_DECISIONS.indexOf(worst)) worst = d;
+        }
+        return worst;
+    }
+
     private void save(Path w, State st) throws Exception {
         Files.createDirectories(w);
         M.writeValue(w.resolve("state.json").toFile(), st);

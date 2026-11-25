@@ -13,6 +13,10 @@ public class Project {
     public long createdAt;
     public long updatedAt;
     public String mode = "FULL";
+    /** Tự chạy bước tiếp: duyệt xong → cầu nối → Omni (tự xác nhận dự báo), không chờ bấm */
+    public boolean autoRun = false;
+    /** Tự duyệt kịch bản theo quyết định QC: Đạt → duyệt draft-1; Sửa cục bộ / Sửa cấu trúc → chạy 1 vòng sửa rồi duyệt draft-2; Chưa đủ dữ liệu → dừng chờ người */
+    public boolean autoApprove = false;
     /** tên series (để dùng chung Visual Bible: nhân vật + ảnh đã duyệt giữa các phim / tập) — trống = phim lẻ */
     public String series = "";
 

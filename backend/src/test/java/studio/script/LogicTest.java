@@ -134,4 +134,15 @@ class LogicTest {
         assertTrue(c.text().contains("**CLARA (cold):** Get out."), c.text());
         assertTrue(c.text().contains("**INT. HALL — NIGHT**"));
     }
+
+    @Test
+    void qcDecisionForAutoApprove() {
+        assertEquals("Đạt", WriterPipelineService.decisionOf("## Kết luận\n**Quyết định nội dung:** Đạt — lý do"));
+        assertEquals("Sửa cục bộ", WriterPipelineService.decisionOf("Quyết định: Sửa cục bộ (EP03)"));
+        assertEquals("Sửa cấu trúc", WriterPipelineService.decisionOf("Quyết định: không đạt"));
+        assertEquals("Sửa cấu trúc", WriterPipelineService.decisionOf("Quyết định: Đạt\nQuyết định cuối: Sửa cấu trúc"));
+        assertEquals("Chưa đủ dữ liệu", WriterPipelineService.decisionOf("- Quyết định nội dung: Chưa đủ dữ liệu"));
+        assertNull(WriterPipelineService.decisionOf("Các cảnh quyết định cần thêm hành động."));
+        assertNull(WriterPipelineService.decisionOf("Quyết định: xem mục dưới, nhiều chỗ cần cân nhắc trước khi đạt"));
+    }
 }

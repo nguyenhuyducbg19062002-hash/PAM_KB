@@ -238,6 +238,8 @@ public class ApiController {
         Project p = store.get(id);
         if (b.get("name") instanceof String v && !v.isBlank()) p.name = v.trim();
         if (b.get("mode") instanceof String v && Project.MODES.contains(v)) p.mode = v;
+        if (b.get("autoRun") instanceof Boolean v) p.autoRun = v;
+        if (b.get("autoApprove") instanceof Boolean v) p.autoApprove = v;
         if (b.get("series") instanceof String v) p.series = v.strip();
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
@@ -326,13 +328,79 @@ public class ApiController {
         Project p = store.get(id);
         if (p.writerIdea == null || p.writerIdea.isBlank()) throw new IllegalArgumentException("Dán IDEA trước");
         if (!writer.found()) throw new IllegalArgumentException("Không thấy bộ Writer Pipeline. Kiểm tra thư mục trong Cài đặt.");
-        return jobs.start(id, "writer", job -> writer.run(job, p)).summary();
+        return jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done)).summary();
     }
 
     @PostMapping("/projects/{id}/writer/fix")
     public Map<String, Object> writerFix(@PathVariable String id) throws Exception {
         Project p = store.get(id);
-        return jobs.start(id, "writer", job -> writer.fix(job, p)).summary();
+        return jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done)).summary();
+    }
+
+    // ------------------------------------------------------------------ tự chạy / tự duyệt (Project.autoRun, Project.autoApprove)
+
+    /** Writer xong (đã có QC): tự duyệt theo quyết định QC của người đọc độc lập. */
+    private void afterWriter(String id, Job done) throws Exception {
+        Project p = store.get(id);
+        WriterPipelineService.State st = writer.state(id);
+        if (!p.autoApprove || st == null || !st.qcDone || !st.approvedAt.isBlank()) return;
+        String d = writer.qcDecision(id);
+        if (d == null || d.equals("Chưa đủ dữ liệu")) {
+            done.log("info", "⏸ Tự duyệt: " + (d == null ? "không đọc ra quyết định QC" : "QC ghi “Chưa đủ dữ liệu”")
+                    + " — chờ chủ dự án đọc QC-REPORT và duyệt tay.");
+            return;
+        }
+        if (d.equals("Đạt") || st.fixDone) {
+            autoApprove(id, done, "QC: " + d + (st.fixDone ? " (đã chạy vòng sửa)" : ""));
+            return;
+        }
+        done.log("info", "⏭ Tự duyệt: QC ghi “" + d + "” → tự chạy vòng sửa (một vòng), xong sẽ tự duyệt draft-2.");
+        jobs.start(id, "writer", job -> writer.fix(job, p), next -> afterFix(id, next));
+    }
+
+    /** Vòng sửa xong: tự duyệt draft-2 (RUN_PROMPT chỉ cho đúng một vòng sửa). */
+    private void afterFix(String id, Job done) throws Exception {
+        Project p = store.get(id);
+        WriterPipelineService.State st = writer.state(id);
+        if (!p.autoApprove || st == null || !st.fixDone || !st.approvedAt.isBlank()) return;
+        autoApprove(id, done, "sau một vòng sửa, QC ban đầu: " + writer.qcDecision(id));
+    }
+
+    private void autoApprove(String id, Job done, String why) throws Exception {
+        Project p = store.get(id);
+        writer.approve(p, "Tự duyệt (bật “Tự duyệt” trong dự án) — " + why);
+        done.log("info", "✅ Tự duyệt kịch bản — " + why + ".");
+        startBridge(id, done);
+    }
+
+    /** Sau khi duyệt: chế độ khác “Chỉ viết kịch bản” thì chạy cầu nối; bật “Tự chạy” thì cầu nối xong chạy luôn Omni. */
+    private Job startBridge(String id, Job done) throws Exception {
+        Project fresh = store.get(id);
+        if ("WRITER".equals(fresh.mode)) return null;
+        if (done != null) done.log("info", "⏭ Chạy cầu nối Writer → Omni.");
+        return jobs.start(id, "bridge", job -> bridge.run(job, fresh), next -> afterBridge(id, next));
+    }
+
+    private void afterBridge(String id, Job done) throws Exception {
+        Project p = store.get(id);
+        if (!p.autoRun || "WRITER".equals(p.mode)) return;
+        if (!p.film.isBlank() && hasPlans(p)) {
+            done.log("info", "⏸ Tự chạy: phim đã có plan — không tự chạy lại Omni (bấm ở tab ③ nếu muốn).");
+            return;
+        }
+        Map<String, Object> f = forecast.forecast(p);
+        done.log("info", "⏭ Tự chạy Omni (tự xác nhận dự báo: " + f.get("segmentsLow") + "–" + f.get("segmentsHigh") + " segment).");
+        startOmni(id, !p.film.isBlank(), true); // phim cũ chưa có plan: dựng lại từ kịch bản vừa duyệt
+    }
+
+    private Job startOmni(String id, boolean fresh, boolean accept) throws Exception {
+        Project p = store.get(id);
+        if (accept) {
+            Map<String, Object> f = forecast.forecast(p);
+            p.forecastAcceptedSegments = ((Number) f.get("segmentsHigh")).intValue();
+            store.save(p);
+        }
+        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh));
     }
 
     @PostMapping("/projects/{id}/writer/reset")
@@ -357,15 +425,14 @@ public class ApiController {
         Project p = store.get(id);
         if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy. Chờ xong hoặc bấm Dừng.");
         writer.approve(p, b.get("note"));
-        Project fresh = store.get(id);
-        if (!"WRITER".equals(fresh.mode)) jobs.start(id, "bridge", job -> bridge.run(job, fresh));
+        startBridge(id, null);
         return writerInfo(id);
     }
 
     @PostMapping("/projects/{id}/bridge")
     public Map<String, Object> runBridge(@PathVariable String id) throws Exception {
         Project p = store.get(id);
-        return jobs.start(id, "bridge", job -> bridge.run(job, p)).summary();
+        return jobs.start(id, "bridge", job -> bridge.run(job, p), done -> afterBridge(id, done)).summary();
     }
 
     // ------------------------------------------------------------------ đầu vào Omni (kịch bản có sẵn)
@@ -443,7 +510,7 @@ public class ApiController {
                 store.save(p);
             }
         }
-        return jobs.start(id, "bridge", job -> bridge.runFromSources(job, p, src, label)).summary();
+        return jobs.start(id, "bridge", job -> bridge.runFromSources(job, p, src, label), done -> afterBridge(id, done)).summary();
     }
 
     // ------------------------------------------------------------------ Omni Nhánh B
