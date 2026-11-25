@@ -544,6 +544,130 @@ public class ApiController {
         return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh)).summary();
     }
 
+    // ------------------------------------------------------------------ thanh tiến độ (mọi tab)
+
+    /** Các bước Omni hiện trên thanh tiến độ, theo thứ tự engine chạy. */
+    static final List<String> OMNI_STEPS = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX", "VOICETAGS", "SUMMARIES");
+    private static final Map<String, String> OMNI_LABEL = Map.of(
+            "SPEAKERS", "Người nói", "SPECS", "Hồ sơ NV/bối cảnh", "BRIEF", "Brief", "STAGING", "Dàn cảnh",
+            "PLANS", "Viết plan", "FIX", "Sửa lỗi", "VOICETAGS", "Giọng", "SUMMARIES", "Tóm tắt");
+
+    /**
+     * Toàn bộ quy trình của dự án trên một thanh: các bước (xong / đang làm / chưa), job đang chạy hoặc job gần nhất,
+     * và việc nên làm tiếp (nút bấm). Không tốn token.
+     */
+    @GetMapping("/projects/{id}/progress")
+    public Map<String, Object> progress(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        WriterPipelineService.State st = "SCRIPT".equals(p.mode) ? null : writer.state(id);
+        boolean qcDone = st != null && st.qcDone, approved = st != null && !st.approvedAt.isBlank();
+        boolean fixRunning = st != null && st.fixPlanned && !st.fixDone;
+        boolean bridged = !store.readText(id, "bridge-report.md").isBlank() && !store.readText(id, ProjectStore.SCRIPT).isBlank();
+        boolean filmStarted = p.film != null && !p.film.isBlank();
+        boolean omniDone = "DONE".equals(p.omniStage);
+        boolean delivered = omniDone && p.deliveredTo != null && !p.deliveredTo.isBlank();
+
+        Job run = jobs.running(id);
+        Job last = run;
+        if (last == null) for (String k : List.of("writer", "bridge", "omni", "idea", "meta")) {
+            Job j = jobs.latestFor(id, k);
+            if (j != null && (last == null || j.startedAt > last.startedAt)) last = j;
+        }
+
+        // bước: key, nhãn, trạng thái done | now | todo
+        List<Map<String, Object>> steps = new ArrayList<>();
+        java.util.function.BiConsumer<String, Object[]> add = (key, a) -> {
+            Map<String, Object> s = new LinkedHashMap<>();
+            s.put("key", key); s.put("label", a[0]); s.put("state", a[1]); s.put("tab", a[2]);
+            steps.add(s);
+        };
+        String runKind = run == null ? "" : run.kind;
+        if (!"SCRIPT".equals(p.mode)) {
+            add.accept("writer", new Object[]{"Viết kịch bản + QC", qcDone ? "done" : runKind.equals("writer") && !fixRunning ? "now" : "todo", "writer"});
+            add.accept("approve", new Object[]{st != null && st.fixDone ? "Sửa 1 vòng + duyệt" : "Duyệt", approved ? "done" : runKind.equals("writer") && qcDone ? "now" : "todo", "writer"});
+        }
+        if (!"WRITER".equals(p.mode)) {
+            add.accept("bridge", new Object[]{"SCRIPT".equals(p.mode) ? "Nhập kịch bản" : "Chuyển sang Omni", bridged ? "done" : runKind.equals("bridge") ? "now" : "todo", "input"});
+            int cur = omniDone ? OMNI_STEPS.size() : OMNI_STEPS.indexOf(p.omniStage);
+            if (cur < 0 && filmStarted) cur = 0; // INPUT / TRANSLATE / EXIT …: trước SPEAKERS
+            for (int i = 0; i < OMNI_STEPS.size(); i++) {
+                String s = OMNI_STEPS.get(i);
+                String state = !filmStarted ? "todo" : i < cur ? "done" : i == cur ? (runKind.equals("omni") ? "now" : "todo") : "todo";
+                if (i == cur && !omniDone && filmStarted && !runKind.equals("omni")) state = "stopped";
+                add.accept("omni-" + s, new Object[]{OMNI_LABEL.get(s), state, "omni"});
+            }
+            add.accept("deliver", new Object[]{"Giao 6 file", delivered ? "done" : "todo", "render"});
+        }
+        long done = steps.stream().filter(s -> "done".equals(s.get("state"))).count();
+
+        // việc tiếp theo
+        Map<String, Object> next = new LinkedHashMap<>();
+        if (run != null) {
+            next.put("action", "running");
+            next.put("label", "Đang chạy");
+        } else if (last != null && List.of("PAUSED", "FAILED", "CANCELLED").contains(last.status.name()) && !"meta".equals(last.kind) && !"idea".equals(last.kind)) {
+            boolean omni = last.kind.equals("omni");
+            next.put("action", omni ? "omni" : last.kind.equals("writer") ? (qcDone && !approved ? "writer-fix" : "writer") : "goto");
+            next.put("tab", omni ? "omni" : last.kind.equals("bridge") ? "input" : "writer");
+            next.put("label", "▶ Chạy tiếp " + (omni ? "Omni" : last.kind.equals("writer") ? "Writer" : "(xem tab)"));
+            next.put("why", (last.status.name().equals("PAUSED") ? "Đã tạm dừng" : last.status.name().equals("FAILED") ? "Lỗi" : "Đã dừng")
+                    + (last.message == null || last.message.isBlank() ? "" : ": " + last.message));
+        } else if (!"SCRIPT".equals(p.mode) && !qcDone) {
+            next.put("action", "goto"); next.put("tab", "writer");
+            next.put("label", "Sang tab Kịch bản để chạy Writer"); next.put("why", "Chưa có kịch bản.");
+        } else if (!"SCRIPT".equals(p.mode) && !approved) {
+            next.put("action", "goto"); next.put("tab", "writer");
+            next.put("label", "Đọc QC và Duyệt"); next.put("why", "Kịch bản đã chấm QC, chờ duyệt" + (p.autoApprove ? " (QC chưa đủ điều kiện tự duyệt)." : "."));
+        } else if ("WRITER".equals(p.mode)) {
+            next.put("action", "none"); next.put("label", "Xong"); next.put("why", "Dự án chỉ viết kịch bản: đã duyệt.");
+        } else if (!bridged) {
+            next.put("action", "SCRIPT".equals(p.mode) ? "goto" : "bridge"); next.put("tab", "input");
+            next.put("label", "SCRIPT".equals(p.mode) ? "Sang tab Kịch bản có sẵn để nhập" : "▶ Chạy chuyển sang Omni");
+            next.put("why", "Chưa có kịch bản dạng Omni.");
+        } else if (!filmStarted) {
+            Map<String, Object> f = forecast.forecast(p);
+            next.put("action", "omni-first"); next.put("tab", "omni");
+            next.put("label", "▶ Chạy Omni");
+            next.put("why", "Kịch bản đã sẵn sàng. Dự báo " + f.get("segmentsLow") + "–" + f.get("segmentsHigh") + " segment.");
+        } else if (!omniDone) {
+            next.put("action", "omni"); next.put("tab", "omni");
+            next.put("label", "▶ Chạy tiếp Omni"); next.put("why", "Omni dừng ở bước " + p.omniStage + ".");
+        } else if (!delivered) {
+            next.put("action", "goto"); next.put("tab", "render"); next.put("label", "Sang tab Giao & Render"); next.put("why", "Omni xong, chưa giao 6 file.");
+        } else {
+            next.put("action", "goto"); next.put("tab", "render"); next.put("label", "Xem 6 file"); next.put("why", "Đã xong, đã giao 6 file.");
+        }
+
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("steps", steps);
+        m.put("done", done);
+        m.put("total", steps.size());
+        m.put("job", last == null ? null : last.summary());
+        m.put("running", run != null);
+        m.put("omniStage", p.omniStage);
+        m.put("next", next);
+        m.put("autoRun", p.autoRun);
+        m.put("autoApprove", p.autoApprove);
+        return m;
+    }
+
+    /** Nút "việc tiếp theo" trên thanh tiến độ: chạy tiếp Omni / Writer / cầu nối (không cần sang tab). */
+    @PostMapping("/projects/{id}/progress/next")
+    public Map<String, Object> progressNext(@PathVariable String id, @RequestBody Map<String, String> b) throws Exception {
+        Project p = store.get(id);
+        if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
+        String a = b.getOrDefault("action", "");
+        Job j = switch (a) {
+            case "omni" -> startOmni(id, false, false);
+            case "omni-first" -> startOmni(id, false, true);
+            case "bridge" -> startBridge(id, null);
+            case "writer" -> jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done));
+            case "writer-fix" -> jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done));
+            default -> throw new IllegalArgumentException("Không có việc tự chạy cho “" + a + "”.");
+        };
+        return j == null ? Map.of() : j.summary();
+    }
+
     /** Trạng thái phim trong engine: STAGE, REPORT.md, HANDOFF.md, số plan / số segment. */
     @GetMapping("/projects/{id}/omni")
     public Map<String, Object> omniInfo(@PathVariable String id) throws Exception {

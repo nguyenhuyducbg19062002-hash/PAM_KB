@@ -31,7 +31,9 @@
       </el-popconfirm>
     </div>
 
-    <el-tabs v-model="tab" @tab-change="onTab">
+    <ProgressBar :id="id" @tab="(t) => (tab = t)" @changed="onProgress" />
+
+    <el-tabs :key="panelKey" v-model="tab" @tab-change="onTab">
       <el-tab-pane v-if="p.mode !== 'SCRIPT'" label="① Kịch bản (Writer Pipeline)" name="writer">
         <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" @approved="reload" />
       </el-tab-pane>
@@ -65,6 +67,7 @@ import RenderBoard from './RenderBoard.vue'
 import CostPanel from './CostPanel.vue'
 import ReleasePanel from './ReleasePanel.vue'
 import RulesDialog from './RulesDialog.vue'
+import ProgressBar from './ProgressBar.vue'
 
 const props = defineProps({ id: String })
 const emit = defineEmits(['changed', 'deleted'])
@@ -74,6 +77,13 @@ const p = ref(null)
 const tab = ref('writer')
 const rules = ref([])
 const rulesOpen = ref(false)
+const panelKey = ref(0)
+
+/** Thanh tiến độ báo một tác vụ vừa bắt đầu / kết thúc: tải lại dự án và các tab để thấy trạng thái mới. */
+async function onProgress() {
+  await reload()
+  panelKey.value++
+}
 
 function firstTab() {
   const m = p.value.mode

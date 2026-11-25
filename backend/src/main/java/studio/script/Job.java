@@ -217,6 +217,7 @@ public class Job {
         m.put("cacheReadTokens", cacheReadTokens);
         m.put("rateLimitHits", rateLimitHits);
         m.put("startedAt", startedAt);
+        m.put("endedAt", endedAt);
         return m;
     }
 }
