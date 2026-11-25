@@ -26,7 +26,6 @@ import { innerIssues, innerLifeOn, innerSceneIssues, withoutIntensity } from './
 import { nameMatchingOn, namesInProse } from './namematch.mjs';
 import { cameraMotionIssues, cameraMotionOn, cameraMoveIssues, cutMaxOf, reasonReuseIssues } from './cameramotion.mjs';
 import { cutDirectionIssues, sceneDirectionOn, sceneTurnIssues } from './scenedirection.mjs';
-import { cameraGrammarIssues, cameraGrammarOn } from './cameragrammar.mjs';
 export { viewGeometryWarnings };
 import { POSITION_RULE, positionFacingOn, positionIssues, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundIssues, backgroundLine, backgroundOf, backgroundOn, checkBackground } from './background.mjs';
@@ -335,7 +334,6 @@ export function gateReport(plan, input, ctx = {}) {
     for (const msg of propPersistenceIssues(seg, propPersistenceOf(input))) bad.perf.push(msg); // pin source/prop-persistence.json; no pin = no rules = nothing
     for (const msg of scenePresenceIssues(seg, scenePresenceOf(input))) bad.perf.push(msg); // pin source/scene-presence.json; no pin = no groups = nothing
     if (castContinuityOn(input)) for (const msg of castContinuityIssues(seg, scenePresenceOf(input))) bad.perf.push(msg); // pin source/cast-continuity.json (the template pins it); no pin = as before
-    if (cameraGrammarOn(input)) for (const msg of cameraGrammarIssues(seg, input)) bad.perf.push(msg); // pin source/camera-grammar.json: the owner's table decides size, camera, stability and set-up role per shotType
     if (sceneDirectionOn(input)) for (const msg of cutDirectionIssues(seg, input)) bad.perf.push(msg); // pin source/scene-direction.json: each cut names its set-up and says what it does; form only, nothing is counted
     if (cameraMotionOn(input)) for (const msg of [...cameraMotionIssues(seg, { reasons: !sceneDirectionOn(input) }), ...cameraMoveIssues(seg), ...(sceneDirectionOn(input) ? [] : reasonReuseIssues(seg, cameraReasons))]) bad.perf.push(msg); // pin source/camera-motion.json (the template pins it): a fixed camera is a written choice; no pin = as before
     const total = segSeconds(seg);

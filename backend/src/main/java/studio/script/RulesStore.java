@@ -55,7 +55,8 @@ public class RulesStore {
     }
 
     /** sha256 của bản mặc định cũ đã được thay (25/11/2026: technique-i2v-space-lock bản 23/11 — "beat dài thì tách cut 3–5s" trái khung cut khóa của engine) */
-    private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad");
+    private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad",
+            "97a734ac53fe888b9ab0d9eba2de1f149162b703da1aad3ae5726d449431999c"); // bản 25/11 sáng (theo bảng góc máy, đã bỏ)
 
     static String sha(String s) {
         try {
@@ -166,13 +167,13 @@ public class RulesStore {
             breaking down; self-harm → never shown or described; show the character's pain and someone reaching out to help.
             """;
 
-    /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo bảng góc máy, khung cut do engine khóa. */
+    /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo thiết kế cảnh của engine, khung cut do engine khóa. */
     public static final String CRAFT_OMNI = """
 
             OMNI STEP NOTES (they override the craft list above where the two differ)
-            - The camera (shot size, movement, stability, set-up role) is the producer's camera table: source/camera-grammar.json, \
-            printed in AUTHOR-BRIEF.md under "Camera grammar". You name each cut's situation (shotType); the table decides how it is shot. \
-            Item 6 above only helps you recognise the situation, it never adds a move or an angle the table does not give.
+            - The camera follows the engine's own scene direction: the set-ups, strategy and closest beat the lead wrote at STAGING, \
+            and each cut's purpose. Item 6 above is a vocabulary of what a choice can mean, never a default: no move, size or angle \
+            is added because a list mentions it, and fixed and moving are both choices.
             - The cut skeleton (beats, seconds, end hold) is locked by the engine: "end each segment on an emotional hold" means choosing \
             what the locked last cut holds, and a long beat is divided only with a split, never by re-timing.
             - Delivery fits the engine's budget (words / 2.6 + 0.3 s per line): pauses only where the cut has room.
@@ -283,13 +284,13 @@ public class RulesStore {
                 "Chống lỗi bối cảnh / đồ vật bị loạn và hai người nói chuyện mà không nhìn nhau. Làm TRONG khuôn khổ gate của engine, không nới gate.",
                 """
                 - [Kinh nghiệm] Mỗi cut chỉ MỘT thay đổi lớn: hoặc nhân vật di chuyển, hoặc máy chuyển động, hoặc biểu cảm đổi. Không gộp đi lại + máy xoay + đổi nét mặt trong cùng một cut — AI sẽ tự vẽ lại phông nền và đồ vật.
-                - [Bảng góc máy] Cỡ cảnh, chuyển động máy, độ rung và vai set-up theo BẢNG GÓC MÁY của chủ app (source/camera-grammar.json, mục "Camera grammar" trong AUTHOR-BRIEF.md): mỗi cut ghi shotType, bảng quyết cách quay. Không tự thêm chuyển động hay góc ngoài bảng.
-                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi bảng cho máy chuyển động: chọn cú êm nhất hợp nghĩa cảnh, chỉ trên cut từ 3 giây, tối đa 1 cut chuyển động mỗi segment, đặt vào cut ít người di chuyển nhất; ghi cameraMove có điểm bắt đầu và điểm kết thúc. Tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng. Giữ máy cố định cả segment là lựa chọn hợp lệ.
+                - [Kinh nghiệm] Góc máy theo thiết kế cảnh của engine: cut chọn một set-up của cảnh (setups mà STAGING đã ghi), cỡ cảnh và cố định/chuyển động suy ra từ purpose và từ beat gần nhất (closest) của cảnh. Không đặt mặc định, không chỉ tiêu số góc hay số chuyển động.
+                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi beat có thứ để máy đi theo (người băng qua, điều được hé lộ, khoảng cách khép lại): chọn cú êm nhất hợp nghĩa cảnh, trên cut đủ dài để thấy (khoảng 3 giây), đặt vào cut ít người di chuyển nhất; ghi cameraMove có điểm bắt đầu và điểm kết thúc. Tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng. Giữ máy cố định là lựa chọn hợp lệ khi diễn xuất hay bố trí đã mang beat.
                 - [Kinh nghiệm] Độ dài cut do engine khóa (beat dài là MỘT cut, tối đa 9s). Chỉ tách bằng split (mỗi phần từ 1,2s; phần phản ứng nên từ 2s) khi cảnh thật sự cần một hình khác — không tách chỉ để cut ngắn. Cut dài thì giữ bố cục bằng mốc cố định (mục dưới).
                 - [Kinh nghiệm] Neo đồ vật vào mốc cố định của địa điểm, có phía trái/phải của khung hình: "the glass of water stays where it is on the wooden table, frame-left of him" — không chỉ gọi tên đồ vật. Đồ vật không ai chạm thì ghi rõ nó đứng yên (trong composition / endState của cut), và giữ nguyên chỗ đó qua các cut, các segment của cùng cảnh.
                 - [Kinh nghiệm] Bối cảnh giữ nguyên: khi cảnh có đồ vật/phông dễ bị vẽ lại, ghi một lần trong composition của cut: "the room around them stays exactly as established, nothing appears or disappears". Không thêm mục mới vào prompt, không lặp câu này ở mọi cut (prompt lean bỏ dòng hằng số).
                 - [Kinh nghiệm] Hai người đối thoại: bảng vị trí (STAGING) đặt người A ở một bên khung, người B ở bên kia và đã nghiêng thân/đầu về phía nhau ngay từ khung đầu (blocking, startState). Không để hai người đứng thẳng nhìn vào máy rồi bắt AI tự quay mặt.
-                - [Kinh nghiệm] Ưu tiên shot / reverse shot bằng các set-up qua vai (B/C) và cận (D/E) mà STAGING đã đặt, thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Giữ đúng trục (axis) của cảnh: A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh; không tự đặt vị trí máy mới ngoài set-up.
+                - [Kinh nghiệm] Ưu tiên shot / reverse shot bằng các set-up qua vai và cận mà STAGING đã đặt, thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Giữ đúng trục (axis) của cảnh: A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh; không tự đặt vị trí máy mới ngoài set-up.
                 - [Kinh nghiệm] Trường eyeline luôn ghi người được nhìn VÀ phía khung: "looks frame-right at Diane, holding eye contact" — không viết "talking" hay "looking" trống. Người nghe cũng có eyeline nhìn về người nói.
                 - [Kinh nghiệm] Ảnh reference địa điểm: bố cục rõ trái/phải, mốc cố định dễ nhận, đồ vật chính đặt ở chỗ rõ ràng — ảnh mơ hồ thì video khuếch đại lỗi đó.
                 """));

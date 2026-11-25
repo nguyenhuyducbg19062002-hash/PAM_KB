@@ -1,44 +1,29 @@
 # Nâng cấp tư duy đạo diễn AI — 25/11/2026
 
-Theo yêu cầu IT "Nâng cấp tư duy đạo diễn AI" + quyết định của chủ app: **góc máy do chủ app định sẵn, AI không tự chọn góc quay**.
-Chưa chạy thử một phim thật (tốn ~$25–30): mới kiểm bằng test tự động và chạy giả trên phim mẫu.
+Theo yêu cầu IT "Nâng cấp tư duy đạo diễn AI". Quyết định cuối của chủ app: **dùng cơ chế chọn góc máy có sẵn của engine gốc** (thiết kế cảnh ở STAGING: `turns` / `axis` / `setups` / `strategy` / `closest` / `details` / `end`; mỗi cut: `setup` / `purpose` / `turn` / `cutReason`; không bảng, không chỉ tiêu — xem `docs/dao-dien-hinh-audit-thiet-ke-2026-11-07.md` trong engine), chỉ nâng cấp trên nền đó.
 
-## 1. Bối cảnh
+Lịch sử: sáng 25/11 có thử một "bảng góc máy" (shotType → cỡ cảnh/máy cố định, gate chặn). Đã gỡ hoàn toàn vì đi ngược cơ chế gốc có số liệu: mặc định về máy tĩnh (lỗi 452/476 cut tĩnh của phim Bennett), chỉ tiêu "1 chuyển động/segment" (loại luật sếp đã gỡ vì ép đổi góc vô cớ), lệch với `closest`.
 
-- Engine 23/11 **không còn bước TIMING**: số giây của cut do code chia (`planner.mjs`), khung cut ở PLANS bị khóa. Tư duy nhịp cắt nằm ở STAGING (thiết kế cảnh) và PLANS (viết cut, `cutReason`, split).
-- Trước nâng cấp, STAGING không bắt đọc tài liệu đạo diễn nào; worker PLANS không được bắt đọc `performance.md`; luật cũ/mới mâu thuẫn (9s ↔ 14s, "≥3 facet kể cả hơi thở" ↔ gate "≥2 chiều nghe được", "diễn đậm" ↔ performance-direction rev2, luật app "tách cut 3–5s" ↔ khung cut khóa…).
+## Đã làm
 
-## 2. Đã làm
-
-### Engine (bản vá, 12 file — `docs/patches/engine-dao-dien-2026-11-25.patch`)
+### Engine — bản vá 4 file chữ (`docs/patches/engine-dao-dien-2026-11-25.patch`), không đụng code gate / planner / compiler
 | File | Thay đổi |
 |---|---|
-| `production-template/source/camera-grammar.json` (mới) | **Bảng góc máy** 16 tình huống → cỡ cảnh / máy / độ rung / vai set-up / góc thấp-cao; luật chung: máy chuyển động chỉ trên cut ≥3s, tối đa 1 cut chuyển động/segment, 2 cut liền nhau cùng set-up + cỡ cảnh → cảnh báo |
-| `scripts/cameragrammar.mjs` (mới) | Điền size/camera/stability còn trống theo bảng; gate chặn giá trị ngoài bảng, thiếu `shotType`, sai vai set-up, máy chuyển động trên cut <3s, >1 cut chuyển động; cảnh báo góc thấp/cao, lặp khung; báo cáo `planning/CAMERA-GRAMMAR-REPORT.md` (số cut mỗi tình huống); phần brief |
-| `scripts/gates.mjs` | Gọi gate bảng góc máy (chỉ khi phim có ghim) |
-| `tools/build-input.mjs`, `tools/build-full-video-prompts.mjs` | Nạp ghim, điền theo bảng trước mọi kiểm tra, in cảnh báo, ghi báo cáo |
-| `tools/pipeline.mjs` | AUTHOR-BRIEF in mục "Camera grammar" (bảng + cách chọn tình huống) |
-| `tools/scene-staging.mjs`, `run-pipeline.mjs` | STAGING bắt đặt tên set-up theo vai A/B/C/D/E/I (+ số), có A; lời giao việc STAGING trỏ `director-craft.md` mục 4; FIX nhắc giữ ý đồ (purpose/turn/shotType); selftest tắt ghim cho phim mẫu (plan mẫu viết trước bảng) |
-| `references/director-craft.md` (mới) | Cách nghĩ đạo diễn (viết lại bằng lời mình, theo truyền thống Katz / Murch / Weston): câu hỏi của mỗi cut, thứ tự ưu tiên khi cắt (cảm xúc > chuyện > nhịp > mắt > hướng màn hình > không gian), cắt theo thay đổi ý nghĩ, giữ phản ứng, diễn bằng động từ hành động + mục tiêu/chướng ngại/ẩn ý/lắng nghe/vị thế, dựng cảnh ở STAGING, ví dụ chọn shotType |
-| `references/author-brief.template.md` | Bắt đọc `performance-direction.md` + `director-craft.md`; luật giọng = ≥2 chiều nghe được (đúng gate); "diễn đậm" → "đúng mức beat, chơi động từ"; dòng size/camera nhường bảng góc máy |
-| `references/performance.md` | Trần segment theo `segment-length.json` (14s+1s), bỏ "9s/10s" cứng |
-| `tools/camera-grammar-test.mjs` (mới) | 19 kiểm tra đơn vị |
-
-Phim đang làm dở (không có `source/camera-grammar.json`) chạy y như cũ.
+| `references/director-craft.md` (mới) | Cách nghĩ đạo diễn trên đúng các trường gốc, viết lại bằng lời mình theo truyền thống Katz / Murch / Weston: câu hỏi của mỗi cut (`purpose`), thứ tự ưu tiên khi cắt (cảm xúc > chuyện > nhịp > mắt > hướng màn hình > không gian); chọn khung: cỡ cảnh = khoảng cách cảm xúc, dồn dần tới `closest`, người nói không mặc nhiên là chủ thể, quay lại `setups`, cảnh của ai, góc cao/thấp chỉ khi cảnh về quyền lực, máy chỉ chuyển động khi có thứ để đi theo, dùng `details`; nơi đổi hình (`cutReason`, split): cắt theo thay đổi ý nghĩ, giữ phản ứng ≥2s, giữ sau turn, phủ lời thoại dài; STAGING: tìm turn trước, cung cảm xúc, trục, vài set-up mỗi cái một việc, khoảng cách là quan hệ, hình kết; diễn xuất: động từ hành động, mục tiêu/chướng ngại, ẩn ý, lắng nghe, tay có việc thật, vị thế bằng sự tĩnh |
+| `references/author-brief.template.md` | Bắt đọc `performance-direction.md` + `director-craft.md`; luật giọng = ≥2 chiều nghe được, đúng tên gate đọc (trước dạy "≥3 facet kể cả hơi thở", trái gate v4); "diễn đậm" → "đúng mức beat, chơi động từ"; cỡ cảnh dồn tới `closest`, chuyển động cần ~3s |
+| `references/performance.md` | Trần segment theo `segment-length.json` (14s + 1s), bỏ "9s / 10s" cứng; nhịp 2–5s là nhịp thoại thường |
+| `run-pipeline.mjs` (chỉ chữ giao việc) | STAGING: đường dẫn đầy đủ tới performance.md và bắt đọc `director-craft.md` mục 4; khối design gợi ý `emotion` (cung cảm xúc — trường engine đã nhận nhưng trước giờ không được yêu cầu); FIX: sửa mà giữ setup / purpose / turn / cutReason |
 
 ### App
-- `CameraGrammarStore` + API `/api/camera-grammar` (GET/PUT/reset) + **nút 🎥 Bảng góc máy** (sửa bảng dạng bảng, kiểm hợp lệ). Bảng của người dùng lưu `data/camera-grammar.json`, được đưa vào phim mới lúc tạo (phim đã có plan giữ bảng cũ).
-- `RulesStore`: bộ `technique-i2v-space-lock` viết lại (theo bảng góc máy, bỏ "tách cut 3–5s", máy cố định là hợp lệ, dùng set-up B/C/D/E); bản cũ chưa sửa trong `data/rules.json` tự thay bằng bản mới (so hash). Bộ này chỉ vào Omni (`OMNI_ONLY`), không vào Writer/Bridge/Idea/Meta; dự án mới không tick sẵn. CRAFT: phản ứng = một biểu cảm đọc được, chi tiết cơ mặt tối đa 1 lần/segment; thêm `CRAFT_OMNI` (máy theo bảng, khung cut khóa, ngân sách thoại, đọc director-craft).
-- `PipelineService`: worker PLANS được dặn đọc performance/performance-direction/director-craft, bỏ dòng `cd` về workspace chính trong brief, dùng shotType; hết log sai "Kiểu prompt: văn xuôi".
-- Test: R-DEV-1 = bản gốc + `PATCH-DAO-DIEN.sha256`; thêm R-DIR-6 (luật máy không vào khâu viết), R-DIR-7 (bảng góc máy nối đúng chỗ). 29/29 test qua.
+- `technique-i2v-space-lock` viết lại theo cơ chế gốc (cut chọn set-up của cảnh, cỡ/chuyển động suy từ purpose và closest, không mặc định, không chỉ tiêu; bỏ "tách cut 3–5s" trái khung cut khóa). Bản cũ chưa sửa trong `data/rules.json` tự thay bằng bản mới (so hash).
+- Bộ đó chỉ vào Omni (`OMNI_ONLY`), không vào Writer/Bridge/Idea/Meta; dự án mới không tick sẵn. CRAFT: phản ứng = một biểu cảm đọc được, chi tiết cơ mặt ≤1 lần/segment; `CRAFT_OMNI`: máy theo thiết kế cảnh của engine, danh sách CRAFT chỉ là từ vựng không phải mặc định, khung cut khóa, ngân sách thoại, đọc director-craft.
+- Worker PLANS: đọc performance / performance-direction / director-craft; bỏ dòng `cd` về workspace chính của brief (làm trong bản sao). Hết log sai "Kiểu prompt: văn xuôi".
+- Test: R-DEV-1 = bản gốc + `PATCH-DAO-DIEN.sha256`; R-DIR-6 (luật máy không vào khâu viết), R-DIR-7 (không ghim bảng góc máy, director-craft nạp ở brief / STAGING / worker).
 
-## 3. Đã kiểm
-- `camera-grammar-test.mjs`: 19/19 · `--selftest` engine trong app và engine Desktop: PASSED · `mvn package`: 29/29.
-- Bật bảng trên phim mẫu: gate bắt đúng plan cũ chọn góc tự do (thiếu shotType, handheld ngoài dòng, 2 cut chuyển động, push-in trên cut 2,5s…); STAGING dừng đúng khi set-up tên F/G; brief có bảng.
-- App thật: API đọc/lưu/khôi phục bảng OK, bảng sai bị từ chối, luật space-lock trong `data/rules.json` tự cập nhật.
+## Đã kiểm
+- `mvn package` 29/29 test; `--selftest` PASSED ở engine trong app và engine Desktop (đã đồng bộ, giống hệt).
+- App thật: luật space-lock tự cập nhật, API bảng góc máy đã gỡ (404).
 
-## 4. Còn lại
-1. **Chạy thử 1 phim ngắn thật** (~$25–30) để đo: số lần FIX vì bảng, chi phí, phân bố tình huống trong `CAMERA-GRAMMAR-REPORT.md`, xem mù vài segment.
-2. Cập nhật bản cài `D:\Dev\app test\Script-Studio-2` (dựng Setup.exe mới, cài /SILENT). Phần engine đã có hiệu lực ngay vì app dùng engine Desktop.
-3. Sau chạy thử: chỉnh bảng (thêm/bớt dòng) nếu hình đều đều hoặc FIX nhiều.
-4. Chưa làm: cập nhật số gate "24/25" trong contract.md, tài liệu cũ còn nhắc TIMING trong `docs/YEU-CAU-VA-LUAT-CODE.md` (số liệu lịch sử 21/11, giữ nguyên).
+## Còn lại
+1. Chạy thử 1 phim ngắn thật (~$25–30), so với phim cũ cùng kịch bản: số vòng FIX, chi phí, phân bố cỡ cảnh/chuyển động (`planning/FRAME-PROGRESSION-REPORT.md`), xem mù vài segment.
+2. Cập nhật bản cài `D:\Dev\app test\Script-Studio-2` (Setup.exe mới) cho phần app; phần engine đã có hiệu lực ngay (app dùng engine Desktop).

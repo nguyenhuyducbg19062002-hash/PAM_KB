@@ -356,15 +356,16 @@ class ProjectRulesTest {
         assertFalse(code(javaFiles().get("Project.java")).contains("\"technique-i2v-space-lock\""), "R-DIR-6: ruleIds mặc định của dự án không được có bộ luật máy quay");
     }
 
-    /** R-DIR-7: bảng góc máy của chủ app có trong engine và được nạp đúng chỗ (template ghim bảng, brief bắt đọc director-craft.md, gate gọi bảng). */
+    /** R-DIR-7: chọn góc máy theo cơ chế gốc của engine (setups / purpose / closest, không bảng, không chỉ tiêu); kiến thức đạo diễn được nạp đúng chỗ. */
     @Test
-    void rDir7_cameraGrammarIsWired() throws Exception {
+    void rDir7_directingUsesTheEngineMechanism() throws Exception {
         Path e = ROOT.resolve("engines/omni-flash-b");
-        assertTrue(Files.exists(e.resolve("production-template/source/camera-grammar.json")), "R-DIR-7: thiếu production-template/source/camera-grammar.json");
         String sk = "production/seedance/shuohao-skills/skills/seedance-production/";
+        assertFalse(Files.exists(e.resolve("production-template/source/camera-grammar.json")), "R-DIR-7: không ghim bảng góc máy (engine gốc chọn góc bằng setups + purpose + closest)");
         assertTrue(Files.readString(e.resolve(sk + "references/author-brief.template.md")).contains("director-craft.md"), "R-DIR-7: brief phải bắt đọc director-craft.md");
-        assertTrue(Files.readString(e.resolve(sk + "scripts/gates.mjs")).contains("cameraGrammarIssues(seg, input)"), "R-DIR-7: gates.mjs phải gọi bảng góc máy");
-        assertTrue(Files.readString(e.resolve("production-template/tools/pipeline.mjs")).contains("cameraGrammarBrief("), "R-DIR-7: brief phải in bảng góc máy");
-        assertTrue(code(javaFiles().get("PipelineService.java")).contains("grammar.applyToFilm(root, p.film)"), "R-DIR-7: app phải đưa bảng của người dùng vào phim mới");
+        assertTrue(Files.readString(e.resolve("run-pipeline.mjs")).contains("director-craft.md"), "R-DIR-7: STAGING phải trỏ director-craft.md");
+        String craft = Files.readString(e.resolve(sk + "references/director-craft.md"));
+        assertTrue(craft.contains("closest") && craft.contains("setups") && !craft.contains("shotType"), "R-DIR-7: director-craft.md dùng trường gốc của engine, không có shotType");
+        assertTrue(code(javaFiles().get("PipelineService.java")).contains("director-craft.md"), "R-DIR-7: worker PLANS phải được dặn đọc director-craft.md");
     }
 }

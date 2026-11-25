@@ -58,12 +58,10 @@ public class PipelineService {
     private final RulesStore rules;
     private final ClaudeCli cli;
     private final RenderLedger renders;
-    private final CameraGrammarStore grammar;
     private final Object copyLock = new Object();
 
     public PipelineService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, ClaudeCli cli,
-                           RenderLedger renders, CameraGrammarStore grammar) {
-        this.grammar = grammar;
+                           RenderLedger renders) {
         this.settings = settings;
         this.store = store;
         this.claude = claude;
@@ -101,7 +99,7 @@ public class PipelineService {
         for (int round = 1; round <= MAX_ROUNDS; round++) {
             checkCancel(job);
             checkBudget(job, s);
-            if (!p.film.isBlank()) { applyPromptStyle(job, root, p); applyCameraGrammar(job, root, p); }
+            if (!p.film.isBlank()) applyPromptStyle(job, root, p);
             List<String> cmd = new ArrayList<>(List.of(node, "run-pipeline.mjs"));
             if (p.film.isBlank()) cmd.addAll(List.of("--script", script.toString(), "--characters", chars.toString()));
             else cmd.add(p.film);
@@ -119,7 +117,6 @@ public class PipelineService {
                     job.log("info", "Tên phim trong pipeline: " + p.film);
                     // kiểu prompt phải đặt trước khi viết plan (ghim của template có sẵn ngay khi tạo phim)
                     applyPromptStyle(job, root, p);
-                    applyCameraGrammar(job, root, p);
                 }
             }
             String stage = match(r.out(), "^STAGE: (\\w+)");
@@ -348,7 +345,6 @@ public class PipelineService {
                 + "1. Read " + copy + "/planning/AUTHOR-BRIEF.md carefully (the author rules) — once, it applies to all your scenes. "
                 + "Read the reference pages it marks READ IT (performance.md, performance-direction.md, director-craft.md). "
                 + "Its 'Work dir' / cd lines name the main workspace: ignore them and run every command in " + copy + "/. "
-                + "When it has a 'Camera grammar' section, every cut names its shotType from that table and the table decides size, camera and set-up role."
                 + (pilot ? "\n" : " Also read " + lessons + " and, as the one worked example, the pilot's finished plan production-" + film
                 + "/planning/full-plan/sc-" + pilotScene + ".mjs (read only; do not read the other finished plans).\n")
                 + "2. For each of your scenes, look at its segments: run `node tools/_show-full.mjs <from> <to>` in " + copy + " for each range.\n"
@@ -935,16 +931,6 @@ public class PipelineService {
             }
         } catch (Exception e) {
             job.log("error", "Không đặt được kiểu prompt: " + e.getMessage());
-        }
-    }
-
-    /** Bảng góc máy (CameraGrammarStore) → production-<phim>/source/camera-grammar.json, chỉ khi phim chưa có plan. */
-    private void applyCameraGrammar(Job job, Path root, Project p) {
-        try {
-            String msg = grammar.applyToFilm(root, p.film);
-            if (msg != null) job.log("info", msg);
-        } catch (Exception e) {
-            job.log("error", "Không đưa được bảng góc máy vào phim: " + e.getMessage());
         }
     }
 
