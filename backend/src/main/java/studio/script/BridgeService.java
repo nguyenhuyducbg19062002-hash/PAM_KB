@@ -39,10 +39,12 @@ public class BridgeService {
     private final WriterPipelineService writer;
 
     private final VisualBible bible;
+    private final CastGuard cast;
 
     public BridgeService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, WriterPipelineService writer,
-                         VisualBible bible) {
+                         VisualBible bible, CastGuard cast) {
         this.bible = bible;
+        this.cast = cast;
         this.settings = settings;
         this.store = store;
         this.claude = claude;
@@ -259,6 +261,9 @@ public class BridgeService {
                 + "\n\n===== SCRIPT (final script.md) =====\n" + c.text();
         String omniChars = complete(job, system, user);
         Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
+        // nhân vật có tên lặp lại nhiều tập mà bản trên bỏ sót → bổ sung (không thì Omni xếp họ vào vai phụ, không có ảnh tham chiếu)
+        if (cast.fill(job, p, in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS)) > 0)
+            omniChars = Files.readString(in.resolve(ProjectStore.CHARACTERS), StandardCharsets.UTF_8);
 
         job.stage = "Cầu nối 3/3: kiểm bằng bộ đọc của Omni (parse-source --dry)";
         job.log("stage", "▶ " + job.stage);

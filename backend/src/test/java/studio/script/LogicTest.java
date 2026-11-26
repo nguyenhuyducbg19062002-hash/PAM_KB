@@ -145,4 +145,56 @@ class LogicTest {
         assertNull(WriterPipelineService.decisionOf("Các cảnh quyết định cần thêm hành động."));
         assertNull(WriterPipelineService.decisionOf("Quyết định: xem mục dưới, nhiều chỗ cần cân nhắc trước khi đạt"));
     }
+
+    @Test
+    void castGuardFindsRecurringNamedPeopleMissingFromCharacters() {
+        String chars = """
+                # Characters
+
+                ## Clara Bennett — 27
+                the bride
+
+                ## Sheriff Ward Tolliver — 48
+                Id: CHAR-TOLLIVER
+                Aliases: Tolliver
+
+                ## Widow Greta Kessler — 71
+                """;
+        String script = """
+                # EPISODE 1 — "ONE"
+                Characters: Clara Bennett, Ephraim Toll, Platform Crowd, Ashcroft Driver, Pike's Drivers
+                **TOLL** "Consignee's supposed to sign."
+                **CLARA** "Sixty-four pounds."
+                # EPISODE 2 — "TWO"
+                Characters: Clara Bennett, Ephraim Toll, Silas Fenn, Greta Kessler, Sheriff Ward Tolliver, Miner
+                **TOLL:** Next.
+                **MINER** "Ha."
+                # EPISODE 3 — "THREE"
+                Characters: Clara Bennett, Silas Fenn, Holt, Second Driver
+                **HOLT** "Sixty."
+                # EPISODE 4 — "FOUR"
+                Characters: Clara Bennett, Abel Stroud
+                **HOLT** "Again."
+                """;
+        var miss = CastGuard.missing(script, chars);
+        var names = miss.stream().map(CastGuard.Missing::name).toList();
+        assertEquals(List.of("Ephraim Toll", "Silas Fenn", "Holt"), names, "Abel Stroud chỉ 1 tập; vai chung chung bị bỏ qua");
+        assertEquals(List.of(1, 2), miss.get(0).units());
+        assertEquals(2, miss.get(0).lines());
+        assertEquals(0, miss.get(1).lines(), "người không thoại vẫn được tính");
+        assertEquals(List.of(3, 4), miss.get(2).units(), "cue không có trong dòng Characters vẫn được đếm");
+
+        String full = chars + "\n## Ephraim Toll — 50\nId: CHAR-EPHRAIM\nAliases: Toll\n\n## Silas Fenn — 40\n\n## Holt — 45\n";
+        assertTrue(CastGuard.missing(script, full).isEmpty());
+    }
+
+    @Test
+    void castGuardNamedRoleFilter() {
+        assertTrue(CastGuard.isNamed("Holt"));
+        assertTrue(CastGuard.isNamed("Sheriff Ward Tolliver"));
+        assertFalse(CastGuard.isNamed("Road Commissioner"));
+        assertFalse(CastGuard.isNamed("Pike's Drivers"));
+        assertFalse(CastGuard.isNamed("Sheriff"));
+        assertFalse(CastGuard.isNamed("the miner"));
+    }
 }

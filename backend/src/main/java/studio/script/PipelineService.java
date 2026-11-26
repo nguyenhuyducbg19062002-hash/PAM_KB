@@ -58,16 +58,32 @@ public class PipelineService {
     private final RulesStore rules;
     private final ClaudeCli cli;
     private final RenderLedger renders;
+    private final CastGuard castGuard;
     private final Object copyLock = new Object();
 
+    /**
+     * App chạy tự động nên không ai trả lời câu "thiếu nhân vật quan trọng thì hỏi người dùng" của engine: Claude từng xếp người có tên,
+     * lặp lại nhiều tập (Ephraim Toll, Holt, Gus Kimball ở IDEA 22) vào vai phụ → không có ảnh tham chiếu. Thay câu hỏi bằng luật rõ.
+     */
+    static final String SPEAKERS_NOTE = """
+            THIS APP RUNS UNATTENDED — instead of asking the user about a missing important character, apply this rule:
+            a label that is a PROPER NAME (e.g. TOLL, HOLT, KIMBALL) and that appears in 2 or more scenes or episodes is a recurring
+            character, never an incidental role. Add a block for it at the end of input-<film>/characters.md in the same layout as the
+            other entries (## FULL NAME — AGE, a role line, Id: CHAR-<FIRSTNAME>, Aliases, Visual, Voice; appearance not in the script
+            → an ordinary fictional proposal ending in "(proposed)"), and do not list it in incidental-speakers.json. Only generic
+            roles (a miner, the conductor, a driver) and one-off people go into incidental-speakers.json.
+
+            """;
+
     public PipelineService(SettingsStore settings, ProjectStore store, ClaudeService claude, RulesStore rules, ClaudeCli cli,
-                           RenderLedger renders) {
+                           RenderLedger renders, CastGuard castGuard) {
         this.settings = settings;
         this.store = store;
         this.claude = claude;
         this.rules = rules;
         this.cli = cli;
         this.renders = renders;
+        this.castGuard = castGuard;
     }
 
     public void run(Job job, String projectId, boolean fresh) throws Exception {
@@ -88,6 +104,9 @@ public class PipelineService {
             throw new IllegalStateException("Chưa có kịch bản hoặc danh sách nhân vật trong input/ của dự án. Duyệt kịch bản Writer (cầu nối) hoặc dán kịch bản có sẵn trước.");
 
         if (rules.block(p.ruleIds).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
+        // phim mới: nhân vật có tên lặp lại nhiều tập mà characters.md thiếu thì bổ sung trước, để Omni làm ảnh tham chiếu cho họ
+        // (kịch bản dán tay ở tab Kịch bản có sẵn không qua cầu nối — IDEA 22 thiếu Toll / Holt / Kimball / Fenn vì vậy)
+        if (p.film.isBlank()) castGuard.fill(job, p, script, chars);
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
         String ruleBlock = rules.omniBlock(p.ruleIds);
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
@@ -151,6 +170,7 @@ public class PipelineService {
             String task = (r.code() == 2
                     ? "The pipeline stopped with EXIT 2: it needs a decision from the USER. Read the message, inspect what you need, then ask the user a clear question in Vietnamese and apply the answer (e.g. edit the input copy in input-" + p.film + "/, never the originals).\n\n"
                     : "The pipeline stopped with EXIT 10. Do exactly the work described under VIỆC CỦA CLAUDE below.\n\n")
+                    + ("SPEAKERS".equals(stage) ? SPEAKERS_NOTE.replace("<film>", p.film) : "")
                     + "Film: " + p.film + "\nWorkspace: production-" + p.film + "/\n\n--- pipeline output ---\n"
                     + AgentTools.tail(r.out(), 60_000);
             if ("PLANS".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
