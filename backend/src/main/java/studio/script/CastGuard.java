@@ -43,7 +43,8 @@ public class CastGuard {
     private static final Pattern SCENE = Pattern.compile("^\\s*#*\\s*\\**\\s*(?:INT|EXT|I/E)[.\\s/].*$");
     private static final Pattern CAST_LINE = Pattern.compile("^\\s*\\**\\s*(?:Characters|Nhân vật|Cast)\\s*:?\\s*\\**\\s*:?\\s*(.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern CUE = Pattern.compile("^\\s*\\*\\*([^*]+?)\\*\\*");
-    private static final Pattern HEADING = Pattern.compile("^##\\s+(.+?)\\s*$");
+    /** "## TÊN — TUỔI" (Omni) hoặc "### TÊN — tuổi, vai" (Writer, khi "##" là tên nhóm). */
+    private static final Pattern HEADING = Pattern.compile("^#{2,4}\\s+(.+?)\\s*$");
     private static final Pattern LABEL = Pattern.compile("^(Id|Aliases)\\s*:\\s*(.+)$");
 
     /** Từ chỉ vai chung chung: tên kết thúc bằng một từ này là vai phụ, không phải nhân vật riêng. */
@@ -57,11 +58,14 @@ public class CastGuard {
             "bystanders", "crew", "team", "all", "others", "everyone", "group", "family", "guests", "guest", "student", "students",
             "teacher", "receptionist", "secretary", "assistant", "manager", "hand", "hands", "rider", "riders", "cowboy", "cowboys",
             "men", "gunman", "gunmen", "thug", "thugs", "henchman", "henchmen", "vendor", "vendors", "villager", "villagers",
-            "bride", "groom", "witness", "witnesses", "audience", "spectators", "jury", "o.s.", "v.o.", "radio", "tv", "phone"));
+            "bride", "groom", "witness", "witnesses", "banker", "bankers", "neighbor", "neighbors", "neighbour", "teen", "teens", "teenager",
+            "counsel", "lawyer", "lawyers", "attorney", "inspector", "buyer", "buyers", "lender", "dispatcher", "trooper", "troopers",
+            "detective", "detectives", "agents", "paramedic", "paramedics", "photographer", "planner", "chef", "cook", "cashier",
+            "security", "valet", "nanny", "intern", "employee", "employees", "executive", "executives", "investor", "investors", "audience", "spectators", "jury", "o.s.", "v.o.", "radio", "tv", "phone"));
     /** Danh xưng / tước: không dùng làm khóa so tên. */
     private static final Set<String> TITLE = Set.copyOf(List.of("sheriff", "widow", "deputy", "u.s.", "us", "marshal", "mr", "mr.", "mrs", "mrs.",
             "miss", "ms", "ms.", "dr", "dr.", "sir", "lady", "lord", "old", "young", "the", "captain", "judge", "father", "mother",
-            "uncle", "aunt", "reverend", "rev.", "doc", "ông", "bà", "cô", "chú", "anh", "chị", "em", "bác", "dì", "cậu"));
+            "uncle", "aunt", "reverend", "rev.", "doc", "det", "det.", "detective", "special", "agent", "officer", "ông", "bà", "cô", "chú", "anh", "chị", "em", "bác", "dì", "cậu"));
 
     /** Đối chiếu kịch bản với characters.md (bằng code, không tốn token). */
     public static List<Missing> missing(String script, String characters) {
