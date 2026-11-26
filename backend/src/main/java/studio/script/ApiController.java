@@ -42,11 +42,13 @@ public class ApiController {
     private final VisualBible bible;
     private final ImportService importer;
     private final DialogHost dialogs;
+    private final KbImportService kb;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
                          RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
-                         ImportService importer, DialogHost dialogs) {
+                         ImportService importer, DialogHost dialogs, KbImportService kb) {
+        this.kb = kb;
         this.dialogs = dialogs;
         this.importer = importer;
         this.episodes = episodes;
@@ -472,6 +474,15 @@ public class ApiController {
         return BridgeService.readSources(Path.of(f));
     }
 
+    /** Đường dẫn trỏ tới bộ biên kịch (thư mục / file .docx / .xlsx có cặp Word + Excel)? null nếu là nguồn .md/.txt. */
+    private static Path kbPath(Map<String, Object> b) {
+        if (b.get("files") instanceof List<?> l && !l.isEmpty()) return null;
+        String f = str(b, "folder").trim();
+        if (f.isEmpty()) return null;
+        Path p = Path.of(f);
+        return KbImportService.isKb(p) ? p : null;
+    }
+
     private static String labelOf(Map<String, Object> b) {
         String l = str(b, "label").trim();
         return l.isEmpty() ? str(b, "folder").trim() : l;
@@ -481,6 +492,17 @@ public class ApiController {
     @PostMapping("/projects/{id}/input/scan-folder")
     public Map<String, Object> scanFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         store.get(id);
+        Path kbPath = kbPath(b);
+        if (kbPath != null) { // bộ biên kịch: Word kịch bản + Excel danh mục
+            KbImportService.Loaded L = KbImportService.load(kbPath);
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("kind", "kb");
+            r.put("describe", KbSource.describe(L.files(), L.script(), L.catalog()));
+            r.put("warnings", L.script().warnings);
+            r.put("episodes", L.script().episodes.size());
+            r.put("dialogue", L.script().count(KbSource.Kind.CUE));
+            return r;
+        }
         BridgeService.Sources src = sourcesOf(b);
         return Map.of("describe", src.describe(), "ideaChars", src.idea().length(),
                 "scriptChars", src.script().length(), "charactersChars", src.characters().length());
@@ -498,9 +520,19 @@ public class ApiController {
     public Map<String, Object> importFolder(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         Project p = store.get(id);
         if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy.");
+        String f = str(b, "folder").trim();
+        Path kbPath = kbPath(b);
+        if (kbPath != null) {
+            KbImportService.load(kbPath); // đọc thử ngay: lỗi định dạng báo liền, không mở tác vụ
+            Path dir = Files.isRegularFile(kbPath) ? kbPath.toAbsolutePath().getParent() : kbPath.toAbsolutePath();
+            if (dir != null) {
+                p.sourceDir = dir.toString();
+                store.save(p);
+            }
+            return jobs.start(id, "bridge", job -> kb.run(job, p, kbPath), done -> afterBridge(id, done)).summary();
+        }
         BridgeService.Sources src = sourcesOf(b);
         String label = labelOf(b);
-        String f = str(b, "folder").trim();
         if (!(b.get("files") instanceof List<?> l && !l.isEmpty()) && !f.isEmpty()) {
             // nhớ thư mục IDEA → mặc định lưu kết quả ngay trong đó (KET QUA - <tên dự án>)
             Path src0 = Path.of(f).toAbsolutePath().normalize();

@@ -6,6 +6,9 @@
         <b>1 file gộp</b> (.md/.txt) gồm 3 phần, mỗi phần mở đầu bằng một dòng đánh dấu:
         <code>===== IDEA =====</code> · <code>===== KỊCH BẢN =====</code> · <code>===== NHÂN VẬT =====</code> (IDEA có thể để trống).
         Hoặc chọn <b>thư mục</b> có <code>input.md</code> + kịch bản <code>.md</code> + <code>characters.md</code> (vd. KỊCH BẢN CHỊ HÀ\IDEA 22).
+        <br><b>Bộ biên kịch Word + Excel</b>: chọn thư mục (hoặc file .docx) có đúng 1 file kịch bản <code>.docx</code>
+        (TẬP / CẢNH, mã <code>@CHAR-…</code> <code>@LOC-…</code>) và 1 file danh mục <code>.xlsx</code> (nhân vật, trang phục, địa điểm, phân bổ theo tập).
+        Thoại giữ nguyên chữ; phần tiếng Việt được Claude dịch sang tiếng Anh, mỗi tập một lượt (~15–25 phút cho 15 tập).
       </div>
       <div class="row" style="margin-top: 8px">
         <el-button type="success" plain :disabled="busy || picking" @click="pick('file')">📄 Chọn file gộp…</el-button>
@@ -17,10 +20,14 @@
       </div>
       <div v-if="running" class="run-box" style="margin-top: 8px">
         ⏳ Đang chạy <b>{{ running.kind === 'bridge' ? 'cầu nối (nhập kịch bản)' : running.kind }}</b>: {{ running.stage || '…' }}
-        <template v-if="running.kind === 'bridge'"> — Claude đang viết lại hồ sơ nhân vật, thường mất 2–5 phút.</template>
+        <template v-if="running.kind === 'bridge'"> — {{ found?.kind === 'kb' ? 'Claude đang dịch danh mục và từng tập (thoại giữ nguyên), khoảng 1–2 phút mỗi tập.' : 'Claude đang viết lại hồ sơ nhân vật, thường mất 2–5 phút.' }}</template>
         Chờ xong rồi mới bấm tiếp (hoặc bấm Dừng ở thanh trên). Tiến độ chi tiết ở nhật ký tác vụ.
       </div>
-      <div v-if="found" class="ok-box" style="margin-top: 6px">Nhận được: {{ found.describe }}</div>
+      <div v-if="found" class="ok-box" style="margin-top: 6px">Nhận được: {{ found.describe }}
+        <ul v-if="found.warnings?.length" style="margin: 4px 0 0; padding-left: 18px">
+          <li v-for="(w, i) in found.warnings" :key="i">{{ w }}</li>
+        </ul>
+      </div>
       <div v-if="scanErr" class="warn-box" style="margin-top: 6px">{{ scanErr }}</div>
       <div class="row" style="margin-top: 10px">
         <b style="white-space: nowrap">💾 Thư mục lưu kết quả</b>

@@ -275,6 +275,24 @@ public class RenderLedger {
      * "Ảnh tham chiếu" (mọi cấp con), tên file = ID (vd. Images/CHAR-LEO-1.jpg; chấp nhận cả "12. CHAR-LEO-1.png").
      * Không tốn token, không chặn — chỉ báo segment nào đã sẵn sàng render, ảnh nào còn thiếu và bao nhiêu segment chờ ảnh đó.
      */
+    static List<String> csvCells(String line) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean q = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (q) {
+                if (ch == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') { cur.append('"'); i++; }
+                else if (ch == '"') q = false;
+                else cur.append(ch);
+            } else if (ch == '"') q = true;
+            else if (ch == ',') { out.add(cur.toString()); cur.setLength(0); }
+            else cur.append(ch);
+        }
+        out.add(cur.toString());
+        return out;
+    }
+
     public synchronized Map<String, Object> readiness(String projectId, Path deliverDir) throws Exception {
         Map<String, Object> m = new LinkedHashMap<>();
         Ledger l = get(projectId);
@@ -293,8 +311,15 @@ public class RenderLedger {
                 for (Path f : walk.filter(Files::isRegularFile).toList()) {
                     String n = f.getFileName().toString();
                     if (!n.matches("(?i).+\\.(jpe?g|png|webp)$")) continue;
-                    have.add(n.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").strip().toUpperCase(Locale.ROOT));
+                    have.add(n.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").replaceFirst("^@", "").strip().toUpperCase(Locale.ROOT));
                 }
+            }
+        // bộ biên kịch: ảnh đặt tên theo mã của biên kịch (LOC-BENNETT-MASTER-1) được tính cho mã giao tương ứng (LOC-3) theo BANG-DOI-MA.csv
+        Path map = deliverDir.resolve("BANG-DOI-MA.csv");
+        if (Files.isRegularFile(map))
+            for (String line : Files.readAllLines(map, StandardCharsets.UTF_8)) {
+                List<String> c = csvCells(line.replace("﻿", ""));
+                if (c.size() >= 4 && !c.get(3).isBlank() && have.contains(c.get(1).toUpperCase(Locale.ROOT))) have.add(c.get(3).strip().toUpperCase(Locale.ROOT));
             }
         Map<String, Integer> waiting = new TreeMap<>();
         int ready = 0, readyTodo = 0;

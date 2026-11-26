@@ -67,6 +67,15 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
   Muốn ra bản tiếng khác thì phải dịch thoại trong prompt rồi render lại, hoặc làm phụ đề. Việc này cần chủ dự án quyết.
 - *Sắp lại prompt Writer để cache trúng hơn*: ở chế độ Claude Code CLI mỗi lượt gọi là một tiến trình mới, chỉ phần system prompt (giống nhau giữa các lượt) được cache. Sắp lại phần user không giúp được, nên không sửa.
 
+**Bộ biên kịch Word + Excel (26/11/2026)** — tab "Kịch bản có sẵn", chọn thư mục có 1 `.docx` kịch bản + 1 `.xlsx` danh mục (mẫu: TEARS CAN'T BUY BACK LOVE). Kế hoạch: `docs/KE-HOACH-NHAP-KICH-BAN-DOCX-XLSX.md`.
+
+- *Đọc bằng code* (`KbSource`): Word `TẬP n — …` (Heading 1) / `CẢNH n — …` (Heading 2) / dòng `00:00–00:18 | địa điểm – giờ` / `PHÂN ĐOẠN` (Heading 3); Excel đọc theo tên cột (nhân vật, trang phục theo mã, địa điểm, vai phụ, phân bổ theo tập). Bấm xem trước là thấy số tập / cảnh / câu thoại và lỗi gõ trong Word.
+- *Thoại giữ nguyên từng chữ*, không gửi đi dịch. Claude chỉ dịch phần tiếng Việt (hành động, ghi chú diễn xuất): 1 lượt cho danh mục + 1 lượt mỗi tập; mỗi lượt lưu ở `input/kb-cache/`, nhập lại cùng nguồn không tốn thêm. Engine Omni chỉ chạy tiếng Anh (bước TRANSLATE), nên phải dịch trước.
+- *Chuyển cấu trúc*: hồi tưởng, phân đoạn và chỗ "cắt sang nơi khác" thành cảnh Omni riêng (đúng địa điểm, đúng trang phục); `OFF-SCREEN — CÙNG LÚC …` giữ là thoại trong cảnh (phần máy quay thành ghi chú); "qua điện thoại" → kênh `on phone`; tin nhắn `ZOLA: "…"` và chữ màn hình `FROM:` / email → hành động có chữ trong ngoặc kép (không thành người nói); `HẾT TẬP` → `END OF EPISODE.`
+- *characters.md* dạng `### CHAR-MAYA — Maya Bennett`, mỗi mã trang phục của biên kịch kèm đúng các cảnh Omni dùng nó (để bước SPECS tách outfit đúng). Không gán alias họ chung ("Mrs. Bennett").
+- *Giữ mã khi giao*: sau SPECS, app ghim số ảnh outfit theo mã biên kịch vào `source/reference-id-aliases.json` (CHAR-MARCUS-3 vẫn là CHAR-MARCUS-3), không sửa engine. Địa điểm engine giao `LOC-1, LOC-2…` → app kèm `BANG-DOI-MA.csv` + bản gốc Word/Excel trong thư mục giao; tab ④ nhận cả ảnh đặt tên theo mã biên kịch.
+- *Kiểm*: bộ đọc của Omni phải đọc đúng số câu thoại của Word (TEARS: 349/349), báo cáo đối chiếu cảnh Word → cảnh Omni ở `input/bridge-report.md`.
+
 ## Chưa làm / cần biết
 
 - Chưa chạy trọn một phim thật từ IDEA tới 6 file trong app mới. Đã chạy thật vòng Omni (SPEAKERS → INPUT → SPECS rồi bấm Dừng) và các API không tốn token. Luồng Writer giữ nguyên logic của app cũ (chỉ sửa phần nạp nghiên cứu và phần xử lý tạm dừng).

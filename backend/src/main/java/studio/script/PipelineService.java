@@ -106,7 +106,9 @@ public class PipelineService {
         if (rules.block(p.ruleIds).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
         // phim mới: nhân vật có tên lặp lại nhiều tập mà characters.md thiếu thì bổ sung trước, để Omni làm ảnh tham chiếu cho họ
         // (kịch bản dán tay ở tab Kịch bản có sẵn không qua cầu nối — IDEA 22 thiếu Toll / Holt / Kimball / Fenn vì vậy)
-        if (p.film.isBlank()) castGuard.fill(job, p, script, chars);
+        // bộ biên kịch (Word + Excel): dàn nhân vật lấy đủ từ Excel, characters.md dạng layout C — không bổ sung kiểu cũ
+        boolean kb = KbCodes.codes(store.inputDir(projectId)) != null;
+        if (p.film.isBlank() && !kb) castGuard.fill(job, p, script, chars);
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
         String ruleBlock = rules.omniBlock(p.ruleIds);
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
@@ -119,6 +121,8 @@ public class PipelineService {
             checkCancel(job);
             checkBudget(job, s);
             if (!p.film.isBlank()) applyPromptStyle(job, root, p);
+            // giữ mã ảnh của biên kịch: ghim số ảnh outfit ngay khi SPECS đã viết outfit, trước bản build/giao đầu tiên
+            if (kb && !p.film.isBlank()) KbCodes.pin(job, root.resolve("production-" + p.film), store.inputDir(projectId), !p.deliveredTo.isBlank());
             List<String> cmd = new ArrayList<>(List.of(node, "run-pipeline.mjs"));
             if (p.film.isBlank()) cmd.addAll(List.of("--script", script.toString(), "--characters", chars.toString()));
             else cmd.add(p.film);
@@ -974,6 +978,13 @@ public class PipelineService {
         } catch (Exception e) {
             job.log("error", "Không tạo được Kịch bản.docx: " + e.getMessage());
         }
+        if (KbCodes.table(job, root.resolve("production-" + p.film), store.inputDir(p.id), dest) != null)
+            try (var ls = Files.list(store.inputDir(p.id).resolve("imported"))) { // bộ biên kịch: kèm nguyên bản Word + Excel của biên kịch
+                for (Path f : ls.filter(x -> x.getFileName().toString().toLowerCase().matches(".*\\.(docx|xlsx)$")).toList())
+                    Files.copy(f, dest.resolve("Bản gốc biên kịch - " + f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception e) {
+                job.log("error", "Không chép được bản gốc Word/Excel: " + e.getMessage());
+            }
         p.deliveredTo = dest.toString();
         p.omniStage = "DONE";
         store.save(p);

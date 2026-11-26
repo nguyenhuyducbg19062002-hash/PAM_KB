@@ -42,7 +42,7 @@ public class DialogHost {
                   if ($d.ShowDialog($o) -eq 'OK') { $res = $d.SelectedPath }
                 } else {
                   $d = New-Object System.Windows.Forms.OpenFileDialog
-                  $d.Filter = 'Kich ban (*.md;*.txt)|*.md;*.txt|Tat ca|*.*'
+                  $d.Filter = 'Kich ban (*.md;*.txt;*.docx;*.xlsx)|*.md;*.txt;*.docx;*.xlsx|Tat ca|*.*'
                   if ($init -and (Test-Path -LiteralPath $init)) { $d.InitialDirectory = $init }
                   if ($d.ShowDialog($o) -eq 'OK') { $res = $d.FileName }
                 }
