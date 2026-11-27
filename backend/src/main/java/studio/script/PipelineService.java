@@ -1020,6 +1020,17 @@ public class PipelineService {
             } catch (Exception e) {
                 job.log("error", "Không chép được bản gốc Word/Excel: " + e.getMessage());
             }
+        try { // thời lượng thoại: câu không đủ giờ trong shot / bị cắt cuối clip / giọng điện thoại lẫn người trên hình
+            SpeechFit.Report sf = SpeechFit.scan(root.resolve("production-" + p.film));
+            if (sf.lines() > 0) {
+                SpeechFit.write(sf, dest);
+                job.log(sf.issues().isEmpty() ? "info" : "error", String.format(
+                        "🗣 Kiểm thoại: %d câu · %d câu có thể bị cắt cuối clip · %d câu tràn shot · %d segment giọng điện thoại lẫn người trên hình → %s",
+                        sf.lines(), sf.count("END"), sf.count("TIME"), sf.count("PHONE"), SpeechFit.MD));
+            }
+        } catch (Exception e) {
+            job.log("error", "Không kiểm được thời lượng thoại: " + e.getMessage());
+        }
         p.deliveredTo = dest.toString();
         p.omniStage = "DONE";
         store.save(p);

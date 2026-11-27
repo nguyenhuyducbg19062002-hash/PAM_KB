@@ -14,6 +14,41 @@
         <code>@CHAR-/@LOC-/@PROP-</code> (cột Reference IDs), render từng segment trên Flow, tạo giọng theo <code>voice-overlay.xlsx</code>.</div>
     </div>
 
+    <div v-if="sf.lines" class="card">
+      <div class="row">
+        <b>🗣 Kiểm thời lượng thoại</b>
+        <span class="muted">{{ sf.lines }} câu · {{ sf.segments }} segment · ước {{ sf.wps }} từ/giây + trễ mở miệng sau mỗi lần cắt + ngắt câu (engine chỉ tính 2,6 từ/giây) · không tốn token</span>
+        <span class="grow"></span>
+        <el-button size="small" @click="loadSf">↻ Kiểm lại</el-button>
+      </div>
+      <div class="kpis">
+        <div><div class="big" :class="{ bad: sf.end }">{{ sf.end }}</div><div class="muted">câu dễ bị <b>cắt cụt cuối clip</b></div></div>
+        <div><div class="big" :class="{ warnc: sf.time }">{{ sf.time }}</div><div class="muted">câu <b>tràn sang shot sau</b> (&gt;1 s)</div></div>
+        <div><div class="big" :class="{ warnc: sf.phone }">{{ sf.phone }}</div><div class="muted">segment giọng điện thoại + người trên hình cùng nói</div></div>
+      </div>
+      <div v-if="!sf.issues.length" class="muted">✅ Mọi câu thoại đủ thời gian trong shot của nó.</div>
+      <template v-else>
+        <div class="muted" style="margin-bottom: 6px">Khi render các segment dưới đây: nghe kỹ chữ cuối; nếu bị cụt thì tăng thời lượng segment hoặc bỏ bớt chỉ dẫn
+          ngắt nghỉ / kéo dài của câu đó rồi render lại. Giọng điện thoại: kiểm giọng người trên hình có bị nghẹt theo không.
+          Báo cáo đầy đủ: <code>KIEM-TRA-THOAI.md</code> / <code>.csv</code> trong thư mục giao.</div>
+        <el-radio-group v-model="sfKind" size="small" style="margin-bottom: 6px">
+          <el-radio-button value="END">Cắt cuối clip</el-radio-button>
+          <el-radio-button value="TIME">Tràn shot</el-radio-button>
+          <el-radio-button value="PHONE">Giọng điện thoại</el-radio-button>
+        </el-radio-group>
+        <el-table :data="sfRows" size="small" max-height="360">
+          <el-table-column prop="segment" label="Segment" width="80" />
+          <el-table-column prop="scene" label="Cảnh" width="100" />
+          <el-table-column v-if="sfKind !== 'PHONE'" prop="shot" label="Giây" width="90" />
+          <el-table-column v-if="sfKind !== 'PHONE'" label="Có / cần" width="100">
+            <template #default="{ row }">{{ row.seconds }}s / <b>{{ row.needed }}s</b></template>
+          </el-table-column>
+          <el-table-column prop="speaker" :label="sfKind === 'PHONE' ? 'Người nói trên hình' : 'Người nói'" width="140" />
+          <el-table-column v-if="sfKind !== 'PHONE'" prop="text" label="Câu" min-width="260" />
+        </el-table>
+      </template>
+    </div>
+
     <div class="card">
       <div class="row">
         <b>🎞 Bảng render</b>
@@ -122,7 +157,17 @@ const rows = computed(() => (ledger.value?.segments || []).filter((s) => !filter
 
 const rd = ref({ ready: false, missing: [] })
 function apply(r) { ledger.value = r.ledger; st.value = r.stats; if (r.readiness) rd.value = r.readiness }
-async function load() { apply(await api.get(`/projects/${props.id}/renders`)) }
+async function load() { apply(await api.get(`/projects/${props.id}/renders`)); loadSf() }
+
+const sf = ref({ lines: 0, issues: [] })
+const sfKind = ref('END')
+const sfRows = computed(() => sf.value.issues.filter((i) => i.kind === sfKind.value))
+async function loadSf() {
+  try {
+    sf.value = await api.get(`/projects/${props.id}/speech-fit`)
+    if (!sf.value.end) sfKind.value = sf.value.time ? 'TIME' : 'PHONE'
+  } catch { /* chưa có phim trong engine */ }
+}
 async function init() { apply(await api.post(`/projects/${props.id}/renders/init`)); ElMessage.success('Đã lập lại bảng (giữ kết quả của segment có prompt không đổi)') }
 
 async function mark(row, result) {
@@ -156,6 +201,8 @@ defineExpose({ load })
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
 .kpis > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
 .big { font-size: 20px; font-weight: 700; }
+.big.bad { color: #dc2626; }
+.big.warnc { color: #d97706; }
 .bulk { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
 .check-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
 .check-box.ok { background: #f0fdf4; border-color: #86efac; }

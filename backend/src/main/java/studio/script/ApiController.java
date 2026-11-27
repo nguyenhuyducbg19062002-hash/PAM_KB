@@ -742,6 +742,22 @@ public class ApiController {
         return m;
     }
 
+    /** Kiểm thời lượng thoại trong prompt đã tạo (đọc video-full của engine, không tốn token). */
+    @GetMapping("/projects/{id}/speech-fit")
+    public Map<String, Object> speechFit(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        SpeechFit.Report r = SpeechFit.scan(pipeline.workspace(p));
+        Map<String, Object> m = new HashMap<>();
+        m.put("segments", r.segments());
+        m.put("lines", r.lines());
+        m.put("end", r.count("END"));
+        m.put("time", r.count("TIME"));
+        m.put("phone", r.count("PHONE"));
+        m.put("wps", SpeechFit.WORDS_PER_SECOND);
+        m.put("issues", r.issues().size() > 400 ? r.issues().subList(0, 400) : r.issues());
+        return m;
+    }
+
     @PostMapping("/projects/{id}/renders/init")
     public Map<String, Object> initRenders(@PathVariable String id) throws Exception {
         Project p = store.get(id);
