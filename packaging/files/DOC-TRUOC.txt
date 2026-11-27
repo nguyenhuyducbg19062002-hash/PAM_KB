@@ -1,0 +1,22 @@
+﻿SCRIPT STUDIO 2 - ĐỌC TRƯỚC KHI CÀI
+====================================
+
+Trong thư mục này:
+  - Script-Studio-2-Setup.exe   : bộ cài app
+  - HuongDan-ScriptStudio2.pdf  : hướng dẫn sử dụng đầy đủ, có ảnh giao diện
+
+CẦN CÓ
+  Windows 10/11 64-bit, Internet, và tài khoản Claude Pro hoặc Max của riêng bạn.
+  Không cần cài Java, Node hay Python.
+
+CÀI ĐẶT (5 phút)
+  1. Bấm đúp Script-Studio-2-Setup.exe.
+     Nếu Windows hiện "Windows protected your PC": bấm "More info" > "Run anyway".
+  2. Cuối bộ cài, để nguyên dấu tick "Cài / đăng nhập Claude Code". Một cửa sổ đen mở ra:
+     đăng nhập tài khoản Claude của bạn (gõ /login nếu nó không tự hỏi), xong gõ /exit.
+  3. Mở "Script Studio 2" từ Desktop. Vào ⚙ Cài đặt, kiểm có dấu ✅ ở dòng Claude Code.
+
+Sau đó đọc file HuongDan-ScriptStudio2.pdf (mục 1-3 trước, rồi mục 4 hoặc 5).
+
+Avast / Windows Defender chặn: thêm ngoại lệ cho thư mục
+  %LOCALAPPDATA%\Programs\Script-Studio-2
