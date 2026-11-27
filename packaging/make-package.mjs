@@ -45,6 +45,10 @@ fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'data', 'rules.json'), path.join(OUT, 'data', 'rules.json'));
 for (const f of ['Script Studio 2.bat', 'Dang-nhap-Claude.bat', 'HUONG-DAN-DONG-NGHIEP.md'])
   fs.copyFileSync(path.join(ROOT, 'packaging', 'files', f), path.join(OUT, f));
+// hướng dẫn đầy đủ (PDF có ảnh giao diện) — dựng lại bằng docs/huong-dan/pdf.js khi giao diện đổi
+const GUIDE = path.join(ROOT, 'docs', 'HuongDan-ScriptStudio2.pdf');
+if (fs.existsSync(GUIDE)) fs.copyFileSync(GUIDE, path.join(OUT, 'HuongDan-ScriptStudio2.pdf'));
+else log('  (chưa có docs/HuongDan-ScriptStudio2.pdf — bộ cài sẽ thiếu hướng dẫn PDF)');
 
 log('Nén zip…');
 const zip = path.join(ROOT, 'dist', 'Script-Studio-2.zip');
@@ -60,11 +64,27 @@ const iscc = [
   'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
   'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
 ].find((p) => fs.existsSync(p));
+const exe = path.join(ROOT, 'dist', 'Script-Studio-2-Setup.exe');
 if (!iscc) {
   log('Không thấy Inno Setup 6 (ISCC.exe) — bỏ qua bộ cài .exe; vẫn gửi được file zip.');
 } else {
   log('Dựng bộ cài .exe (Inno Setup)…');
   execFileSync(iscc, ['/Q', path.join(ROOT, 'packaging', 'script-studio-2.iss')], { stdio: 'inherit' });
-  const exe = path.join(ROOT, 'dist', 'Script-Studio-2-Setup.exe');
   log(`      ${exe} (${(fs.statSync(exe).size / 1048576).toFixed(0)} MB)`);
 }
+
+// thư mục gửi người dùng: chỉ bộ cài + hướng dẫn (gửi cả thư mục hoặc file zip của nó)
+const SEND = path.join(ROOT, 'dist', 'Gui-cho-nguoi-dung');
+log('Thư mục gửi người dùng…');
+fs.rmSync(SEND, { recursive: true, force: true });
+fs.mkdirSync(SEND, { recursive: true });
+if (iscc && fs.existsSync(exe)) fs.copyFileSync(exe, path.join(SEND, 'Script-Studio-2-Setup.exe'));
+else fs.copyFileSync(zip, path.join(SEND, 'Script-Studio-2.zip')); // không có bộ cài thì gửi bản giải nén chạy ngay
+if (fs.existsSync(GUIDE)) fs.copyFileSync(GUIDE, path.join(SEND, 'HuongDan-ScriptStudio2.pdf'));
+fs.copyFileSync(path.join(ROOT, 'packaging', 'files', 'DOC-TRUOC.txt'), path.join(SEND, 'DOC-TRUOC.txt'));
+const sendZip = path.join(ROOT, 'dist', 'Script-Studio-2-Gui-cho-nguoi-dung.zip');
+fs.rmSync(sendZip, { force: true });
+execFileSync('powershell', ['-NoProfile', '-Command',
+  `Compress-Archive -Path '${SEND.replace(/'/g, "''")}\\*' -DestinationPath '${sendZip.replace(/'/g, "''")}' -CompressionLevel Optimal`], { stdio: 'inherit' });
+for (const f of fs.readdirSync(SEND)) log(`      ${f} (${(fs.statSync(path.join(SEND, f)).size / 1048576).toFixed(1)} MB)`);
+log(`Gửi người dùng: ${SEND}\n             hoặc ${sendZip} (${(fs.statSync(sendZip).size / 1048576).toFixed(0)} MB)`);

@@ -18,4 +18,6 @@ Nhấp đúp **`Script Studio 2.bat`** → app mở trong cửa sổ riêng. Đ�
   `===== IDEA =====` · `===== KỊCH BẢN =====` · `===== NHÂN VẬT =====` (hoặc chọn thư mục có `input.md` + kịch bản `.md` + `characters.md`)
   → *Nhập + chuyển sang dạng Omni* → duyệt các dòng "(proposed)" ở nhân vật → tab Omni.
 
+Hướng dẫn đầy đủ có ảnh: **`HuongDan-ScriptStudio2.pdf`** (cùng thư mục, hoặc Start Menu → Script Studio 2 → Hướng dẫn sử dụng).
+
 Dữ liệu dự án nằm trong `data/` của thư mục này. Kết quả giao (6 file) ra Desktop (đổi được trong ⚙ Cài đặt).

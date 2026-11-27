@@ -87,3 +87,7 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 Chạy `build.bat` rồi `build-package.bat` → `dist\Script-Studio-2.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `Script Studio 2.bat`. Không cần cài gì khác.
 
 Có Inno Setup 6 thì `build-package.bat` dựng thêm **bộ cài** `dist\Script-Studio-2-Setup.exe` (~150 MB): cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%\Programs\Script-Studio-2`, tạo lối tắt Desktop + Start menu, lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
+
+**Gửi cho người dùng:** `build-package.bat` cũng tạo `dist\Gui-cho-nguoi-dung\` (và `dist\Script-Studio-2-Gui-cho-nguoi-dung.zip`) gồm đúng 3 file: `Script-Studio-2-Setup.exe` + `HuongDan-ScriptStudio2.pdf` + `DOC-TRUOC.txt`. Gửi thư mục / file zip đó là đủ. PDF cũng nằm trong thư mục cài (Start Menu → Script Studio 2 → Hướng dẫn sử dụng (PDF)).
+
+**Hướng dẫn PDF** (`docs/HuongDan-ScriptStudio2.pdf`, nguồn `docs/huong-dan/`): giao diện đổi thì chụp lại ảnh bằng `docs/huong-dan/shots.js` (chạy với một bản app riêng ở cổng 18096, `studio.home` tạm — không chụp bản đang dùng), sửa `guide.html`, rồi `node docs/huong-dan/pdf.js <playwright-core> docs/huong-dan/guide.html docs/HuongDan-ScriptStudio2.pdf`.

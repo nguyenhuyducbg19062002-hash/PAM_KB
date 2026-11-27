@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng dẫn sử dụng Script Studio 2</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink: #1d2230; --muted: #5b6275; --line: #dfe2ea; --brand: #2b59c3; --accent: #ffd166; --soft: #f6f7fa; --warn: #fff6e0; --warn-line: #f0c454; --tip: #eef8ef; --tip-line: #7cc68a; --bad: #fdecee; --bad-line: #e5838d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: var(--ink); font: 10.5pt/1.55 "Segoe UI", Arial, sans-serif; }
+  h1, h2, h3 { line-height: 1.25; color: var(--ink); }
+  h2 { font-size: 18pt; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 3px solid var(--brand); break-after: avoid; }
+  h2 .num { color: var(--brand); margin-right: 6px; }
+  h3 { font-size: 12.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.5pt; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  b.ui { background: #e6edfb; color: #1d3f8f; border-radius: 4px; padding: 0 5px; font-weight: 600; white-space: nowrap; }
+  section.chapter { break-before: page; }
+  figure { margin: 10px 0 14px; break-inside: avoid; }
+  figure img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figure.narrow img { width: 72%; margin: 0 auto; }
+  figure.small img { width: 52%; margin: 0 auto; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 4px; text-align: center; }
+  .note { border-left: 4px solid; border-radius: 6px; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .note b.t { display: block; margin-bottom: 2px; }
+  .note.warn { background: var(--warn); border-color: var(--warn-line); }
+  .note.tip { background: var(--tip); border-color: var(--tip-line); }
+  .note.bad { background: var(--bad); border-color: var(--bad-line); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 30px; margin: 6px 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 9pt; display: grid; place-items: center; }
+  .tree { font-family: Consolas, monospace; font-size: 9.3pt; background: #1d2230; color: #e8ebf2; border-radius: 8px; padding: 12px 14px; line-height: 1.6; white-space: pre; break-inside: avoid; }
+  .tree .c { color: #9aa3b8; }
+  .tree .k { color: var(--accent); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .pill { display: inline-block; border-radius: 10px; padding: 0 7px; font-size: 9pt; font-weight: 600; }
+  .p-run { background: #e3ecff; color: #23468f; } .p-wait { background: #fff0cc; color: #8a5a00; } .p-done { background: #dff4e5; color: #1e6b35; }
+  .p-err { background: #c0000f; color: #fff; } .p-stop { background: #eceef3; color: #444b5c; } .p-pause { background: #ffe2c2; color: #8a4200; }
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; padding: 18mm 6mm 6mm; background: linear-gradient(160deg, #142f73 0%, #2b59c3 55%, #4f86ea 100%); color: #fff; border-radius: 10px; margin: -2mm -2mm 0; }
+  .cover .logo { width: 70px; height: 70px; border-radius: 18px; background: var(--accent); color: #142f73; font: 800 40px/70px "Segoe UI", Arial; text-align: center; }
+  .cover h1 { color: #fff; font-size: 34pt; margin: 22px 0 6px; letter-spacing: -0.5px; }
+  .cover .sub { font-size: 14pt; opacity: .92; max-width: 150mm; }
+  .cover ul { font-size: 11pt; opacity: .95; padding-left: 18px; }
+  .cover .meta { font-size: 10pt; opacity: .85; }
+  .toc ol { padding-left: 18px; }
+  .toc li { margin: 5px 0; font-size: 11pt; }
+  .toc li span { color: var(--muted); font-size: 9.5pt; }
+  .checklist li { list-style: none; margin-left: -18px; }
+  .checklist li::before { content: "☐ "; color: var(--brand); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <div>
+    <div class="logo">S2</div>
+    <h1>Script Studio 2</h1>
+    <div class="sub">Hướng dẫn sử dụng: từ IDEA hoặc kịch bản có sẵn đến bộ 6 file prompt video và bảng theo dõi render</div>
+  </div>
+  <ul>
+    <li>Cài app, đăng nhập Claude lần đầu, cài đặt và quy chuẩn nội dung</li>
+    <li>3 luồng làm việc: Trọn gói · Chỉ viết kịch bản · Kịch bản có sẵn</li>
+    <li>Cấu trúc file đầu vào (file gộp, thư mục, bộ Word + Excel) kèm ví dụ</li>
+    <li>Chạy bước Omni, trả lời câu hỏi của Claude, tạm dừng / chạy tiếp</li>
+    <li>Bộ 6 file, ảnh tham chiếu, bảng render, chi phí và các lưu ý quan trọng</li>
+  </ul>
+  <div class="meta">Phiên bản app 2.0 · Cập nhật 27/11/2026<br>Ảnh minh hoạ chụp từ giao diện thật của app (dự án trong ảnh là dự án mẫu).</div>
+</div>
+
+<!-- ============ TOC ============ -->
+<section class="chapter">
+  <h2>Mục lục</h2>
+  <div class="toc"><ol>
+    <li>Cài đặt app và đăng nhập Claude <span>· bộ cài, lần mở đầu tiên, giao diện chính</span></li>
+    <li>Cài đặt và quy chuẩn nội dung <span>· ⚙ Cài đặt, 🛡 Quy chuẩn</span></li>
+    <li>Tạo dự án và chọn luồng làm việc <span>· Trọn gói / Chỉ kịch bản / Kịch bản có sẵn</span></li>
+    <li>Luồng “Kịch bản có sẵn” <span>· cấu trúc file gộp, thư mục, Word + Excel, duyệt nhân vật</span></li>
+    <li>Luồng “Trọn gói” và “Chỉ viết kịch bản” <span>· IDEA, Writer Pipeline, QC, Duyệt</span></li>
+    <li>Bước Omni: làm prompt video <span>· dự báo, chạy, theo dõi, trả lời Claude</span></li>
+    <li>Bộ 6 file và bảng render <span>· thư mục giao, ảnh tham chiếu, ghi kết quả render</span></li>
+    <li>Phát hành và chi phí <span>· Visual Bible, tiêu đề A/B, sổ chi phí</span></li>
+    <li>Trạng thái tác vụ và xử lý sự cố <span>· tạm dừng, lỗi, log, câu hỏi thường gặp</span></li>
+    <li>Những điểm cần lưu ý <span>· danh sách kiểm tra nhanh</span></li>
+  </ol></div>
+
+  <h3>Script Studio 2 làm gì?</h3>
+  <p>App nhận một <b>IDEA</b> (hoặc một <b>kịch bản đã viết sẵn</b>) và cho ra bộ <b>6 file</b> để làm video AI: prompt video theo từng segment 15 giây, danh sách và prompt ảnh tham chiếu (nhân vật, bối cảnh, đạo cụ), và file thoại ngoài hình. Mọi việc viết đều do <b>Claude</b> làm, chạy trên tài khoản Claude của chính bạn.</p>
+  <div class="tree"><span class="k">IDEA</span>  →  <span class="k">Writer Pipeline</span> (viết kịch bản, QC độc lập)  →  <span class="k">bạn Duyệt</span>
+        →  <span class="k">cầu nối</span> (đổi sang định dạng Omni)  →  <span class="k">Omni Nhánh B 15s</span>  →  <span class="k">6 file</span>  →  <span class="k">bảng render</span>
+<span class="c">Luồng "Kịch bản có sẵn" bắt đầu thẳng từ bước cầu nối.</span></div>
+  <div class="note tip"><b class="t">Đọc nhanh</b>Người mới chỉ cần đọc mục 1, 2, 3 rồi mục 4 (nếu đã có kịch bản) hoặc mục 5 (nếu bắt đầu từ IDEA), sau đó mục 6 và 7. Mục 10 là danh sách kiểm tra trước mỗi lần chạy.</div>
+</section>
+
+<!-- ============ 1 ============ -->
+<section class="chapter">
+  <h2><span class="num">1</span>Cài đặt app và đăng nhập Claude</h2>
+  <h3>Cần có</h3>
+  <ul>
+    <li>Windows 10/11 64-bit, có Microsoft Edge (Windows có sẵn) và Internet.</li>
+    <li>Một tài khoản <b>Claude Pro hoặc Max</b> của riêng bạn. App gọi Claude qua <b>Claude Code</b>, dùng hạn mức của gói Claude, không cần API key.</li>
+    <li>Không cần cài Java, Node hay Python: tất cả đã nằm sẵn trong app.</li>
+  </ul>
+  <h3>Cài app</h3>
+  <ol class="steps">
+    <li>Bấm đúp file <code>Script-Studio-2-Setup.exe</code>. Nếu Windows hiện “Windows protected your PC”: bấm <b class="ui">More info</b> → <b class="ui">Run anyway</b>.</li>
+    <li>Bộ cài không cần quyền admin. App được cài vào <code>%LOCALAPPDATA%\Programs\Script-Studio-2</code>, có lối tắt <b>Script Studio 2</b> trên Desktop và Start Menu.</li>
+    <li>Nếu máy chưa có Claude Code, cuối bộ cài có ô <b class="ui">Cài / đăng nhập Claude Code</b> (để nguyên dấu tick). Một cửa sổ đen mở ra, tự cài Claude Code (cần Internet) rồi mở Claude.</li>
+    <li>Trong cửa sổ đó, đăng nhập bằng tài khoản Claude của <b>bạn</b> (nếu nó không tự hỏi thì gõ <code>/login</code>). Đăng nhập xong gõ <code>/exit</code>, đóng cửa sổ.</li>
+    <li>Mở <b>Script Studio 2</b> từ Desktop. App mở trong một cửa sổ riêng (không có thanh địa chỉ).</li>
+  </ol>
+  <div class="note warn"><b class="t">Lưu ý khi cài</b>
+    Cần làm lại bước đăng nhập (Start Menu → <b>Script Studio 2</b> → <b>Đăng nhập Claude (lần đầu)</b>) khi đổi tài khoản Claude hoặc khi app báo không gọi được Claude.<br>
+    Nếu Avast / Windows Defender chặn hoặc xoá file: cho phép (thêm ngoại lệ) thư mục cài app.<br>
+    Cài lại bản mới đè lên bản cũ: dự án và bộ quy chuẩn bạn đã sửa được giữ nguyên.</div>
+  <h3>Giao diện chính</h3>
+  <figure><img src="img/01-overview.jpg"><figcaption>Màn hình Tổng quan: danh sách dự án, chế độ, bước Omni, tiến độ render, chi phí. Dấu ⏳ là dự án đang chạy.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Vị trí</th><th>Dùng để</th></tr>
+    <tr><td><b class="ui">＋ Dự án mới</b></td><td>Tạo dự án (mỗi phim một dự án), chọn luồng làm việc.</td></tr>
+    <tr><td><b class="ui">⤓ Nhập từ app cũ</b></td><td>Nhập dự án từ Script Studio bản cũ (IDEA, kịch bản, thư mục Writer, 6 file đã giao, chi phí cũ).</td></tr>
+    <tr><td>Danh sách bên trái</td><td><b>📊 Tổng quan</b> và từng dự án. Dòng dưới tên: chế độ · trạng thái · chi phí.</td></tr>
+    <tr><td><b class="ui">⚙ Cài đặt</b> / <b class="ui">🛡 Quy chuẩn</b></td><td>Cách gọi Claude, model, nơi giao file… / bộ luật nội dung đưa cho Claude (mục 2).</td></tr>
+  </table>
+  <p>Đóng cửa sổ là tắt app, trừ khi còn tác vụ đang chạy (khi đó app chạy nền tới khi xong).</p>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="chapter">
+  <h2><span class="num">2</span>Cài đặt và quy chuẩn nội dung</h2>
+  <h3>⚙ Cài đặt (làm 1 lần khi mới cài)</h3>
+  <figure class="narrow"><img src="img/03a-settings.jpg"><figcaption>Phần trên của Cài đặt: cách gọi Claude, model chính, model riêng theo bước.</figcaption></figure>
+  <ul>
+    <li><b>Cách gọi Claude</b>: để <b>Claude Code (gói Claude đã đăng nhập)</b>. Dòng bên dưới phải có dấu ✅ và đường dẫn <code>claude.exe</code>. Nếu là ❌: chạy lại “Đăng nhập Claude (lần đầu)”.</li>
+    <li><b>Model chính / Effort chính</b>: để mặc định (Claude Opus 5.5, high) trừ khi người phụ trách dặn khác.</li>
+    <li><b>Model riêng theo bước</b>: để trống là dùng model chính. Nút <b class="ui">💡 Gợi ý tiết kiệm</b> hạ PLANS/FIX xuống Sonnet và VOICETAGS/SUMMARIES xuống Haiku. Hãy thử trên 1 phim trước rồi so chi phí và chất lượng.</li>
+  </ul>
+  <figure class="narrow"><img src="img/03b-settings.jpg"><figcaption>Phần dưới: bộ engine tích hợp sẵn, nơi giao 6 file, giới hạn chi phí, số Claude song song, giá credit render.</figcaption></figure>
+  <table>
+    <tr><th style="width:34%">Mục</th><th>Ý nghĩa / nên để</th></tr>
+    <tr><td>Bộ viết kịch bản, bộ làm prompt video</td><td>Để trống = dùng bản gốc tích hợp sẵn. Phải có 2 dấu ✅ và dòng Node / Python có đường dẫn.</td></tr>
+    <tr><td>Nơi giao 6 file</td><td>Thư mục chung để lưu kết quả (mỗi dự án một thư mục con <code>KB &lt;tên dự án&gt;</code>). Nhập từ thư mục IDEA thì kết quả nằm ngay trong thư mục đó (xem mục 4).</td></tr>
+    <tr><td>Giới hạn chi phí mỗi lần chạy</td><td>USD quy đổi; 0 = không giới hạn. Chạm giới hạn thì app <b>tạm dừng</b>, giữ tiến độ.</td></tr>
+    <tr><td>Số Claude song song ở PLANS</td><td>Mặc định 8. Nhiều hơn thì nhanh hơn nhưng chạm hạn mức gói Claude sớm hơn.</td></tr>
+    <tr><td>Giá 1 credit render (USD)</td><td>Để tính chi phí render / phút phim ở tab Chi phí. Không bắt buộc.</td></tr>
+  </table>
+  <p>Bấm <b class="ui">Lưu</b> để áp dụng.</p>
+
+  <h3>🛡 Quy chuẩn nội dung</h3>
+  <p>Quy chuẩn là các bộ luật (mỗi dòng một luật) được nạp vào <b>mọi</b> bước viết kịch bản, cầu nối và Omni: luật của nền tảng (Google Flow / Veo, BytePlus Seedance), thể loại phim, kỹ thuật dàn cảnh. <b>[Chính thức]</b> = trích từ chính sách nền tảng; <b>[Kinh nghiệm]</b> = cách dàn cảnh an toàn.</p>
+  <figure><img src="img/04-rules.jpg"><figcaption>🛡 Quy chuẩn ở góc dưới bên trái: xem và sửa các bộ luật. Bộ có sẵn bấm “Khôi phục bản gốc” để về như cũ.</figcaption></figure>
+  <div class="two">
+    <figure><img src="img/06-project-rules.jpg"><figcaption>Nút “🛡 Quy chuẩn (n)” trong mỗi dự án: tick các bộ áp dụng cho phim này.</figcaption></figure>
+    <div>
+      <div class="note warn"><b class="t">Bắt buộc chọn ít nhất 1 bộ</b>Dự án chưa chọn bộ quy chuẩn nào thì nút hiện màu đỏ và app <b>không chạy</b>.</div>
+      <div class="note tip"><b class="t">Bị nền tảng chặn prompt?</b>Thêm một dòng luật mô tả điều cần tránh vào bộ phù hợp. Lần chạy sau Claude sẽ tuân theo.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="chapter">
+  <h2><span class="num">3</span>Tạo dự án và chọn luồng làm việc</h2>
+  <p>Bấm <b class="ui">＋ Dự án mới</b>, gõ tên phim, chọn luồng rồi bấm <b class="ui">Tạo</b>.</p>
+  <figure class="narrow"><img src="img/02-new-project.jpg"><figcaption>Hộp “Dự án mới”.</figcaption></figure>
+  <table>
+    <tr><th style="width:24%">Luồng</th><th style="width:38%">Khi nào dùng</th><th>Các tab trong dự án</th></tr>
+    <tr><td>🚀 <b>Trọn gói</b></td><td>Chỉ có IDEA, muốn app viết kịch bản rồi làm luôn prompt video.</td><td>① Kịch bản (Writer) · ② Đầu vào Omni · ③ Prompt Omni · ④ Giao &amp; Render · 📣 Phát hành · 💰 Chi phí</td></tr>
+    <tr><td>✍ <b>Chỉ viết kịch bản</b></td><td>Chỉ cần kịch bản, dừng sau khi duyệt.</td><td>① Kịch bản · 📣 Phát hành · 💰 Chi phí</td></tr>
+    <tr><td>📄 <b>Kịch bản có sẵn</b></td><td>Đã có kịch bản + danh sách nhân vật (tự viết, biên kịch gửi, bộ Word + Excel).</td><td>② Kịch bản có sẵn · ③ · ④ · 📣 · 💰</td></tr>
+  </table>
+  <h3>Thanh đầu dự án</h3>
+  <figure><img src="img/13b-progress.jpg"><figcaption>Thanh tiến độ: bước đang chạy, thời gian, chi phí lần chạy, các bước đã xong (✔), đang làm (▶), chưa làm (○). Nút bên phải đổi theo tình huống.</figcaption></figure>
+  <ul>
+    <li><b>Ô chọn chế độ</b>: đổi luồng của dự án (khi không có tác vụ đang chạy).</li>
+    <li><b class="ui">⏭ Tự chạy hết</b>: duyệt kịch bản xong (hoặc nhập kịch bản xong) thì app tự chạy cầu nối rồi chạy luôn Omni, không chờ bấm. Vẫn dừng khi Claude cần bạn quyết, khi chạm giới hạn chi phí hoặc hạn mức Claude.</li>
+    <li><b class="ui">✅ Tự duyệt</b> (luồng có Writer): tự duyệt kịch bản theo quyết định QC của người đọc độc lập. “Đạt” thì duyệt luôn; “Sửa cục bộ / Sửa cấu trúc” thì tự chạy một vòng sửa rồi duyệt; còn lại thì dừng chờ bạn.</li>
+    <li><b class="ui">Xóa</b>: xoá dự án trong app. Bộ 6 file đã giao <b>không</b> bị xoá.</li>
+    <li>Nút bên phải thanh tiến độ: <b class="ui">■ Dừng</b> khi đang chạy; khi không chạy nó gợi ý việc tiếp theo, ví dụ <b class="ui">▶ Chạy tiếp Omni</b>, <b class="ui">Đọc QC và Duyệt</b>, <b class="ui">Sang tab Kịch bản có sẵn để nhập</b>. Bấm vào tên một bước để nhảy tới tab của bước đó.</li>
+  </ul>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="chapter">
+  <h2><span class="num">4</span>Luồng “Kịch bản có sẵn”</h2>
+  <p>Vào tab <b class="ui">② Kịch bản có sẵn</b>. Có 3 cách đưa kịch bản vào: <b>1 file gộp</b>, <b>1 thư mục</b>, hoặc <b>bộ biên kịch Word + Excel</b>.</p>
+  <figure><img src="img/05-script-empty.jpg"><figcaption>Dự án “Kịch bản có sẵn” vừa tạo: chưa có kịch bản trong input/.</figcaption></figure>
+
+  <h3>Cách 1: một file gộp (.md hoặc .txt)</h3>
+  <p>File gồm 3 phần, mỗi phần mở đầu bằng <b>đúng một dòng đánh dấu</b>. Phần IDEA có thể để trống. Kịch bản nên viết bằng tiếng Anh; tiếng khác thì engine tự dịch ở bước TRANSLATE.</p>
+  <div class="tree"><span class="k">===== IDEA =====</span>
+Phim ngắn gia đình ~6 phút: con dâu bị mẹ chồng vu ăn trộm tiền két trước mặt khách.
+
+<span class="k">===== KỊCH BẢN =====</span>
+# THE RECEIPT
+<span class="c"># EPISODE 1 — "THIEVES GET SEARCHED"          ← tập: # EPISODE N — "TÊN"</span>
+<span class="c">## Scene 1                                    ← cảnh</span>
+**INT. WALSH'S BAKERY — BACK OFFICE — LATE AFTERNOON**
+DIANE WALSH (56) slides a white envelope into her handbag.
+**DIANE (loud, for the room):** Drawer's short again.   <span class="c">← thoại: **TÊN (ghi chú):** lời</span>
+**TESS:** Third time this week.
+
+<span class="k">===== NHÂN VẬT =====</span>
+# Characters
+## NORA KELLY — 29                            <span class="c">← ## TÊN — TUỔI</span>
+Bookkeeper for her in-laws' bakery, accused of stealing from the till.
+Id: CHAR-NORA
+Aliases: Nora, Nora Kelly
+Visual: Slim, medium height, narrow face, faint freckles… (ngoại hình, trang phục)
+Voice: Mid-range female voice, clipped and precise…</div>
+  <ul>
+    <li>Thoại kiểu Writer <code>**TÊN** (ghi chú) "lời"</code> cũng được: app đổi sang dạng Omni bằng code, không đổi chữ.</li>
+    <li>Nhân vật thiếu Visual / Voice không sao: Claude viết lại hồ sơ nhân vật theo định dạng Omni và đánh dấu phần tự đề xuất bằng <b>(proposed)</b>.</li>
+    <li>Dòng <code># EPISODE N — "TÊN TẬP"</code> giúp tab Phát hành đọc được tên tập và hook.</li>
+  </ul>
+
+  <h3>Cách 2: một thư mục</h3>
+  <div class="tree"><span class="k">IDEA 30\</span>
+├─ input.md            <span class="c">← IDEA</span>
+├─ THE RECEIPT.md      <span class="c">← kịch bản (.md)</span>
+└─ characters.md       <span class="c">← danh sách nhân vật</span></div>
+
+  <h3>Cách 3: bộ biên kịch Word + Excel</h3>
+  <p>Thư mục (hoặc chọn file .docx) có <b>đúng 1</b> file kịch bản <code>.docx</code> và <b>đúng 1</b> file danh mục <code>.xlsx</code>.</p>
+  <ul>
+    <li>Word: tiêu đề <code>TẬP n — …</code> (Heading 1), <code>CẢNH n — …</code> (Heading 2), dòng <code>00:00–00:18 | địa điểm – giờ</code>, mã <code>@CHAR-…</code>, <code>@LOC-…</code>.</li>
+    <li>Excel: các sheet nhân vật, trang phục theo mã, địa điểm, vai phụ, phân bổ theo tập (đọc theo tên cột).</li>
+    <li><b>Thoại giữ nguyên từng chữ.</b> Claude chỉ dịch phần tiếng Việt (hành động, ghi chú diễn xuất) sang tiếng Anh, mỗi tập một lượt, khoảng 15–25 phút cho 15 tập. Mã nhân vật / trang phục của biên kịch được giữ khi giao, kèm <code>BANG-DOI-MA.csv</code>.</li>
+  </ul>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Nhập vào app</h3>
+  <ol class="steps">
+    <li>Bấm <b class="ui">📄 Chọn file gộp…</b> hoặc <b class="ui">📁 Chọn thư mục…</b> (hoặc dán đường dẫn vào ô rồi Enter).</li>
+    <li>Ô xanh <b>“Nhận được: …”</b> cho biết app đã nhận ra phần IDEA / kịch bản / nhân vật (bao nhiêu ký tự; với Word + Excel là số tập, cảnh, câu thoại và các lỗi gõ). Bước này <b>không tốn token</b>. Đọc kỹ các cảnh báo nếu có.</li>
+    <li>Kiểm dòng <b>💾 Thư mục lưu kết quả</b>: nơi sẽ chứa 6 file. Để trống = mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA - &lt;tên dự án&gt;</code> ngay trong thư mục đó.</li>
+    <li>Bấm <b class="ui">⬇ Nhập + chuyển sang dạng Omni</b> → xác nhận. Claude viết lại hồ sơ nhân vật (thường 2–5 phút; bộ Word + Excel lâu hơn). Chờ xong rồi mới bấm tiếp.</li>
+  </ol>
+  <figure><img src="img/07-script-scanned.jpg"><figcaption>Đã chọn file gộp: app nhận được IDEA, kịch bản và nhân vật; hiện sẵn nơi sẽ lưu 6 file.</figcaption></figure>
+
+  <h3>Kiểm và duyệt trước khi chạy Omni</h3>
+  <figure><img src="img/08-input-characters.jpg"><figcaption>Phần dưới tab ②: kịch bản và nhân vật ở định dạng Omni, có thể sửa tay. Kết quả “✅ Bộ đọc của Omni đọc được”.</figcaption></figure>
+  <ul>
+    <li>Mở tab <b>Nhân vật (characters.md)</b>, đọc các chỗ có <b>(proposed)</b>: đó là ngoại hình, trang phục, giọng do Claude tự đề xuất. Sửa nếu cần, rồi bấm <b class="ui">💾 Lưu</b>.</li>
+    <li><b class="ui">🔍 Kiểm bằng bộ đọc của Omni</b>: kiểm định dạng, không tốn token. Báo lỗi thì sửa theo <code>file:dòng</code> được chỉ ra (hoặc để engine giao Claude sửa ở bước INPUT).</li>
+    <li><b class="ui">🔁 Đổi định dạng thoại Writer → Omni</b>: khi bạn dán tay kịch bản có thoại kiểu Writer.</li>
+    <li><b>bridge-report.md</b>: báo cáo cầu nối, ví dụ đối chiếu cảnh Word → cảnh Omni.</li>
+  </ul>
+  <div class="note tip"><b class="t">Xong bước này</b>Sang tab <b>③ Prompt Omni</b> (mục 6). Nếu đã bật <b>⏭ Tự chạy hết</b>, app tự chạy Omni ngay sau khi nhập xong.</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="chapter">
+  <h2><span class="num">5</span>Luồng “Trọn gói” và “Chỉ viết kịch bản”</h2>
+  <p>Tab <b class="ui">① Kịch bản (Writer Pipeline)</b> chạy quy trình viết: <b>hiểu IDEA → thiết kế cụm sự kiện → chia tập → viết từng đợt → ước tính thời lượng → đóng băng draft-1 → người đọc QC độc lập → QC-REPORT</b> → (tuỳ chọn, đúng 1 vòng) sửa → <b>bạn duyệt</b>.</p>
+  <h3>Bước 1: IDEA và mục tiêu sản xuất</h3>
+  <figure><img src="img/22-writer-new.jpg"><figcaption>Dự án Trọn gói mới: ô IDEA, khung 🎯 Mục tiêu sản xuất.</figcaption></figure>
+  <ul>
+    <li>Có 3 cách có IDEA: <b class="ui">✍ Tự nhập</b>; <b class="ui">🤖 AI gợi ý</b> (nhập thể loại, chủ đề, tông, kiểu mở đầu → <b class="ui">✨ Gợi ý 3 IDEA</b> → <b class="ui">👉 Dùng IDEA này</b>); <b class="ui">🕵️ Cải biên từ đối thủ</b> (dán tóm tắt phim đối thủ → <b class="ui">⚡ Bóc tách &amp; cải biên</b>).</li>
+    <li>IDEA nên có: tên phim, thời lượng, nhân vật, lời hứa cảm xúc, món nợ, khoảnh khắc bắt buộc, kết quả, và mục <b>CẤM</b> (ràng buộc cứng).</li>
+    <li><b>🎯 Mục tiêu sản xuất</b>: nhập số phút video → <b class="ui">Tính</b> → app ước số cảnh, số chữ, thời gian, chi phí → <b class="ui">Áp vào TARGET_DURATION + số cảnh</b>. Cảnh 4–6 segment là mức rẻ và nhanh nhất.</li>
+  </ul>
+  <figure><img src="img/23-idea-ai.jpg"><figcaption>Thẻ 🤖 AI gợi ý và kết quả tính mục tiêu sản xuất.</figcaption></figure>
+  <p>Bấm <b class="ui">▶ Chạy Writer Pipeline</b>. Sau khi chạy, IDEA bị khoá; muốn đổi IDEA thì bấm <b class="ui">Làm lại từ đầu</b> (thư mục cũ được giữ thành <code>writer-old-…</code>). Bị dừng giữa chừng thì bấm <b class="ui">▶ Chạy tiếp</b>.</p>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Bước 2: theo dõi và đọc QC</h3>
+  <figure><img src="img/18-writer-top.jpg"><figcaption>Writer đã xong tới QC-REPORT (✔ Thiết kế · Chia tập · Viết tập 7/7 · … · QC-REPORT), đang chờ duyệt.</figcaption></figure>
+  <figure><img src="img/21-qc-report.jpg"><figcaption>Các tab file: QC-REPORT.md, kịch bản hiện hành, draft-1 (đóng băng), nhân vật, story plan. Nút 📂 Mở thư mục để xem file trên máy.</figcaption></figure>
+  <h3>Bước 3: Duyệt</h3>
+  <figure><img src="img/19-approve.jpg"><figcaption>Khung ✔ Duyệt kịch bản.</figcaption></figure>
+  <ol class="steps">
+    <li>Đọc QC-REPORT: quyết định của người đọc, điều kiện chặn, dòng “Đủ dữ liệu chuyển sang storyboard”. App <b>không</b> tự tuyên bố ĐẠT theo điểm.</li>
+    <li>Cần sửa: bấm <b class="ui">🔧 Chạy vòng sửa (đúng 1 vòng)</b> → ra draft-2.</li>
+    <li>Gõ lý do duyệt vào ô (bắt buộc) → <b class="ui">✔ Duyệt draft-1</b> (hoặc draft-2).</li>
+    <li>Luồng Trọn gói: app tự chuyển kịch bản + nhân vật sang định dạng Omni (cầu nối) rồi đưa vào tab ②. Kiểm các dòng <b>(proposed)</b> như mục 4 rồi sang tab ③. Luồng Chỉ viết kịch bản dừng ở đây.</li>
+  </ol>
+  <div class="note tip"><b class="t">✋ Can thiệp của chủ dự án</b>Mỗi lần bạn nhắc lại yêu cầu, thêm chỉ dẫn, tự quyết thay hay sửa hướng, hãy ghi vào khung “Can thiệp” (chọn loại a/b/c/d, gõ nội dung, bấm Ghi). Lần bấm Dừng, chạm giới hạn chi phí hoặc hạn mức Claude được app tự ghi.</div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="chapter">
+  <h2><span class="num">6</span>Bước Omni: làm prompt video</h2>
+  <p>Tab <b class="ui">③ Prompt Omni (Nhánh B 15s)</b>. App chạy engine Omni gốc; mỗi lần engine dừng ở một bước cần Claude, app giao việc cho Claude rồi chạy lại, tới khi xuất đủ 6 file.</p>
+  <figure><img src="img/09-omni-done.jpg"><figcaption>Tab ③ của một phim đã xong (DONE): các bước, dự báo, nút chạy lại, REPORT.md.</figcaption></figure>
+  <h3>Dự báo và xác nhận</h3>
+  <p>Trước khi chạy, khung <b>📊 Dự báo khối lượng &amp; chi phí</b> đếm chữ kịch bản (chưa gọi Claude) và ước: số segment 15s, phút video, $ quy đổi, token. Lần chạy đầu phải tick <b class="ui">Tôi đã xem dự báo và muốn chạy</b> rồi bấm <b class="ui">▶ Chạy Omni</b>.</p>
+  <h3>Các bước của Omni</h3>
+  <table>
+    <tr><th style="width:18%">Bước</th><th style="width:24%">Tên trên thanh tiến độ</th><th>Làm gì</th></tr>
+    <tr><td>SPEAKERS</td><td>Người nói</td><td>Phân loại người nói, vai phụ.</td></tr>
+    <tr><td>SPECS</td><td>Hồ sơ NV/bối cảnh</td><td>Spec nhân vật, trang phục, địa điểm, đạo cụ.</td></tr>
+    <tr><td>BRIEF</td><td>Brief</td><td>Brief phim.</td></tr>
+    <tr><td>STAGING</td><td>Dàn cảnh</td><td>Bảng vị trí nhân vật, thiết kế góc máy từng cảnh.</td></tr>
+    <tr><td>PLANS</td><td>Viết plan</td><td>Plan từng segment. Bước <b>lâu và tốn nhất</b> (~85–90% token): cảnh đầu làm thử, các cảnh còn lại chia cho nhiều Claude chạy song song theo đợt.</td></tr>
+    <tr><td>FIX · CONFLICTS</td><td>Sửa lỗi</td><td>Sửa plan bị engine từ chối; xử lý mâu thuẫn trong kịch bản.</td></tr>
+    <tr><td>VOICETAGS</td><td>Giọng</td><td>Tag giọng cho thoại ngoài hình.</td></tr>
+    <tr><td>SUMMARIES</td><td>Tóm tắt</td><td>Tóm tắt tiếng Việt từng segment.</td></tr>
+    <tr><td>DONE</td><td>Giao 6 file</td><td>Xuất 6 file và chép vào thư mục giao, lập bảng render.</td></tr>
+  </table>
+  <h3>Các nút</h3>
+  <ul>
+    <li><b class="ui">▶ Tiếp tục</b>: chạy tiếp từ bước đang dừng (không mất phần đã làm).</li>
+    <li><b class="ui">Chạy lại từ đầu</b>: tạo phim mới trong engine từ input/ hiện tại (phim cũ vẫn còn). Chỉ dùng khi đã sửa kịch bản / nhân vật.</li>
+    <li><b class="ui">▶ Chạy lại để kiểm / xuất lại</b> (khi đã DONE): kiểm lại và xuất lại 6 file.</li>
+    <li><b class="ui">📂 Thư mục phim (engine)</b>, <b class="ui">📜 Log</b>: mở thư mục làm việc của engine và thư mục log.</li>
+  </ul>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Khi Omni đang chạy</h3>
+  <figure><img src="img/13-running-top.jpg"><figcaption>Đang chạy bước PLANS song song: 12/76 cảnh xong, đã chạy 20 phút, $18.84 cho lần chạy này.</figcaption></figure>
+  <figure><img src="img/15-joblog.jpg"><figcaption>Nhật ký tác vụ: trạng thái, bước, chi phí, token vào / ra / cache, và từng việc Claude đang làm.</figcaption></figure>
+  <h3>Claude cần bạn quyết định</h3>
+  <p>Khi gặp chỗ kịch bản không rõ, Claude hỏi lại. Trạng thái đổi thành <span class="pill p-wait">Chờ bạn trả lời</span> và một khung viền cam hiện dưới nhật ký:</p>
+  <figure><img src="img/14-question.jpg"><figcaption>Câu hỏi của Claude kèm vị trí trong kịch bản (EP07-S2+EP12-S6). Gõ câu trả lời rồi bấm Gửi.</figcaption></figure>
+  <div class="note warn"><b class="t">Đừng bỏ quên câu hỏi</b>Phần việc liên quan sẽ chờ tới khi bạn trả lời. Trả lời ngắn, rõ, chọn một phương án cụ thể (ví dụ: “Chọn indistinct cho cả hai câu”).</div>
+  <h3>📈 Thống kê bước</h3>
+  <figure><img src="img/16-stage-stats.jpg"><figcaption>Mỗi bước: số vòng, số lần lặp lại (Claude chưa xử lý được, màu đỏ), số phút và $.</figcaption></figure>
+  <p>Bước nào lặp nhiều là chỗ cần báo người phụ trách engine. Phim dài có thể chạy nhiều giờ; app có thể chạy nền, không cần ngồi canh, chỉ cần quay lại khi có câu hỏi hoặc khi tạm dừng.</p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="chapter">
+  <h2><span class="num">7</span>Bộ 6 file và bảng render</h2>
+  <figure><img src="img/10-render-top.jpg"><figcaption>Tab ④ Giao &amp; Render: 6 file (bấm để tải), bảng render, kiểm ảnh tham chiếu trước khi render.</figcaption></figure>
+  <h3>6 file kết quả</h3>
+  <table>
+    <tr><th style="width:32%">File</th><th>Nội dung</th></tr>
+    <tr><td><code>FINAL_VIDEO_PROMPTS.txt</code></td><td>Toàn bộ prompt video, từng segment 15s.</td></tr>
+    <tr><td><code>all-video-prompts.xlsx</code></td><td>Như trên dạng bảng: số thứ tự, thời lượng, cột Reference IDs, tóm tắt tiếng Việt. Bảng render lập từ file này.</td></tr>
+    <tr><td><code>reference-id-list.txt</code></td><td>Danh sách ID ảnh tham chiếu cần tạo (CHAR-…, LOC-…, PROP-…).</td></tr>
+    <tr><td><code>reference-prompts.txt</code> / <code>.xlsx</code></td><td>Prompt để tạo từng ảnh tham chiếu.</td></tr>
+    <tr><td><code>voice-overlay.xlsx</code></td><td>Thoại ngoài hình (nội tâm, V.O.) để tạo giọng riêng. Thoại trên hình nằm sẵn trong prompt video.</td></tr>
+  </table>
+  <h3>Thư mục giao</h3>
+  <div class="tree"><span class="k">KET QUA - THE RECEIPT\</span>          <span class="c">(hoặc KB &lt;tên dự án&gt; trong "Nơi giao 6 file")</span>
+├─ FINAL_VIDEO_PROMPTS.txt, all-video-prompts.xlsx, … <span class="c">(6 file)</span>
+├─ <span class="k">Ảnh tham chiếu\</span>   <span class="c">← ảnh đã duyệt, TÊN FILE = ID: CHAR-NORA-1.jpg, LOC-2.png</span>
+├─ <span class="k">Ảnh chờ duyệt\</span>    <span class="c">← ảnh đang xem xét (lỗi\, từ bible\)</span>
+└─ <span class="k">phim\</span>             <span class="c">← để clip đã render</span></div>
+  <h3>Việc còn lại ngoài app</h3>
+  <ol class="steps">
+    <li>Tạo ảnh tham chiếu theo <code>reference-prompts</code>, lưu vào <code>Ảnh tham chiếu</code>, đặt tên file đúng ID (ví dụ <code>CHAR-NORA-1.jpg</code>; <code>12. CHAR-NORA-1.png</code> cũng được).</li>
+    <li>Render từng segment trên Flow / Seedance, gắn ảnh theo cột Reference IDs.</li>
+    <li>Tạo giọng theo <code>voice-overlay.xlsx</code>.</li>
+  </ol>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">🔎 Kiểm trước khi render</h3>
+  <p>App đối chiếu ID ảnh mỗi segment cần với ảnh có trong <code>Ảnh tham chiếu</code> (không tốn token): có bao nhiêu ảnh, bao nhiêu segment đã đủ ảnh, và <b>ảnh nào còn thiếu, đang chặn bao nhiêu segment</b>. Tạo trước các ảnh chặn nhiều segment nhất. Thêm ảnh xong bấm <b class="ui">↻ Kiểm lại</b>.</p>
+  <h3>🎞 Bảng render</h3>
+  <figure><img src="img/11-render-table.jpg"><figcaption>Chỉ số (segment đạt, phút đạt, số lần render, % render thừa, credit), ô ghi nhanh, bộ lọc và bảng từng segment.</figcaption></figure>
+  <ul>
+    <li>Ghi từng dòng bằng nút <b class="ui">Đạt</b> / <b class="ui">Lại</b> / <b class="ui">Chặn</b> (Lại và Chặn hỏi thêm lỗi / ghi chú).</li>
+    <li>Hoặc ghi nhanh nhiều dòng trong ô văn bản rồi bấm <b class="ui">Ghi</b>. Mỗi dòng: <code>&lt;số&gt;[-&lt;số&gt;] &lt;ok|lại|chặn&gt; [lỗi / ghi chú] [credit]</code></li>
+  </ul>
+  <div class="tree">1-12 ok 20
+13 chặn PROMINENT_PEOPLE_FILTER_FAILED
+14 lại mặt lệch so với ref 20</div>
+  <ul>
+    <li>Cuối bảng có thống kê <b>lỗi hay gặp</b> và <b>ảnh tham chiếu hay đi kèm lỗi</b>: đổi ảnh đó hoặc thêm luật vào Quy chuẩn.</li>
+    <li>Dấu ⚠ cạnh một segment: prompt đã đổi sau lần render trước, clip cũ không còn khớp, cần render lại.</li>
+    <li><b class="ui">↻ Lập lại từ all-video-prompts.xlsx</b>: lập lại bảng sau khi xuất lại 6 file (giữ kết quả của segment có prompt không đổi).</li>
+  </ul>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="chapter">
+  <h2><span class="num">8</span>Phát hành và chi phí</h2>
+  <h3>📣 Phát hành</h3>
+  <figure><img src="img/12-release.jpg"><figcaption>Tab 📣 Phát hành: Visual Bible theo series và thông tin phát hành theo tập.</figcaption></figure>
+  <ul>
+    <li><b>🎭 Visual Bible theo series</b>: gõ tên series, bấm <b class="ui">💾 Lưu nhân vật + ảnh của phim này vào bible</b> sau khi đã duyệt ảnh tham chiếu. Phim sau cùng series sẽ dùng lại nguyên Visual / Voice (khuôn mặt đã qua bộ lọc), ảnh trùng ID được chép vào <code>Ảnh chờ duyệt\từ bible</code> để xem lại (app không tự gắn).</li>
+    <li><b>📣 Phát hành theo tập</b>: tên tập, cảnh mở, End Hook, segment đầu / cuối của mỗi tập (dùng để cắt bản ngắn TikTok / Reels). <b class="ui">✨ Gợi ý tiêu đề A/B + hook</b> gọi 1 lượt Claude. Có nút tải <b class="ui">⬇ CSV</b>.</li>
+  </ul>
+  <h3>💰 Chi phí</h3>
+  <figure><img src="img/17-cost.jpg"><figcaption>Tab 💰 Chi phí: tổng $, token, render, phút video, $ / phút phim; chia theo bước, model, tập / cảnh, luồng.</figcaption></figure>
+  <div class="note tip"><b class="t">“Chi phí” là giá quy đổi</b>Khi dùng gói Claude (Claude Code), số $ là giá tính theo bảng giá API để so sánh, <b>không phải tiền bị trừ</b>. Cái thật sự bị tiêu là <b>hạn mức</b> của gói Claude. Mỗi lượt gọi được ghi ngay vào sổ, tắt app giữa chừng cũng không mất số.</div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section class="chapter">
+  <h2><span class="num">9</span>Trạng thái tác vụ và xử lý sự cố</h2>
+  <table>
+    <tr><th style="width:24%">Trạng thái</th><th>Ý nghĩa</th><th style="width:30%">Làm gì</th></tr>
+    <tr><td><span class="pill p-run">Đang chạy</span></td><td>Claude / engine đang làm.</td><td>Chờ. Muốn ngừng: <b>■ Dừng</b>.</td></tr>
+    <tr><td><span class="pill p-wait">Chờ bạn trả lời</span></td><td>Claude hỏi một quyết định.</td><td>Trả lời ở khung viền cam, bấm Gửi.</td></tr>
+    <tr><td><span class="pill p-pause">Tạm dừng</span></td><td>Gói Claude chạm hạn mức 5 giờ, hoặc chạm giới hạn chi phí. Tiến độ được giữ.</td><td>Chờ hạn mức hồi (hoặc tăng giới hạn) rồi bấm <b>▶ Chạy tiếp</b>.</td></tr>
+    <tr><td><span class="pill p-stop">Đã dừng</span></td><td>Bạn đã bấm Dừng.</td><td><b>▶ Chạy tiếp</b> làm tiếp từ chỗ dừng.</td></tr>
+    <tr><td><span class="pill p-err">Lỗi</span></td><td>Có lỗi; dòng thông báo nằm trên nhật ký.</td><td>Đọc thông báo, xử lý theo bảng dưới, rồi <b>▶ Chạy tiếp</b>.</td></tr>
+    <tr><td><span class="pill p-done">Xong</span></td><td>Tác vụ hoàn tất.</td><td>Sang bước tiếp theo.</td></tr>
+  </table>
+  <h3>Lỗi thường gặp</h3>
+  <table>
+    <tr><th style="width:36%">Hiện tượng</th><th>Cách xử lý</th></tr>
+    <tr><td>Cài đặt báo ❌ không thấy claude.exe; tác vụ lỗi ngay khi gọi Claude</td><td>Chạy “Đăng nhập Claude (lần đầu)” trong Start Menu, đăng nhập lại, mở lại app.</td></tr>
+    <tr><td>Nút chạy bị mờ, có dòng “Chưa chọn bộ quy chuẩn nội dung”</td><td>Bấm “🛡 Quy chuẩn (0)” ở đầu dự án, tick ít nhất 1 bộ.</td></tr>
+    <tr><td>“Dự án đang có tác vụ chạy”</td><td>Chờ tác vụ trước xong (hoặc Dừng). Không bấm một nút nhiều lần.</td></tr>
+    <tr><td>Bộ đọc của Omni báo lỗi</td><td>Sửa đúng dòng được chỉ trong tab ②, hoặc cứ chạy Omni để engine giao Claude sửa ở bước INPUT.</td></tr>
+    <tr><td>Một bước lặp lại nhiều lần (📈 Thống kê bước, cột Lặp lại đỏ)</td><td>Dừng, chụp màn hình thống kê + gửi log cho người phụ trách.</td></tr>
+    <tr><td>Antivirus báo / xoá file của app</td><td>Thêm ngoại lệ cho thư mục cài app, cài lại.</td></tr>
+  </table>
+  <h3>Dữ liệu và log nằm ở đâu</h3>
+  <div class="tree"><span class="k">%LOCALAPPDATA%\Programs\Script-Studio-2\</span>
+├─ data\settings.json, rules.json     <span class="c">← cài đặt, quy chuẩn</span>
+├─ data\projects\&lt;dự án&gt;\            <span class="c">← input/, writer/, cost-ledger.jsonl</span>
+│   └─ <span class="k">logs\</span>                         <span class="c">← log từng tác vụ (gửi kèm khi báo lỗi)</span>
+└─ engines\omni-flash-b\production-&lt;phim&gt;\   <span class="c">← thư mục làm việc của engine</span></div>
+  <p>Mở nhanh bằng nút <b class="ui">📜 Log</b> và <b class="ui">📂 Thư mục phim (engine)</b> ở tab ③. Gỡ app trong Cài đặt Windows → Ứng dụng → Script Studio 2; bộ gỡ hỏi có xoá luôn dữ liệu dự án hay không (chọn No để giữ).</p>
+
+  <h3 style="margin-top:18px">Câu hỏi thường gặp</h3>
+  <p><b>Tắt máy giữa chừng có sao không?</b> Không mất phần đã xong. Mở lại app, vào dự án, bấm <b>▶ Chạy tiếp</b>.</p>
+  <p><b>Có cần ngồi canh không?</b> Không. Chỉ cần quay lại khi có câu hỏi (Chờ bạn trả lời) hoặc khi tạm dừng.</p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section class="chapter">
+  <h2><span class="num">10</span>Những điểm cần lưu ý</h2>
+  <h3>Trước khi chạy</h3>
+  <ul class="checklist">
+    <li>Đã đăng nhập Claude Code bằng tài khoản của mình; ⚙ Cài đặt có 3 dấu ✅ (Claude Code, Writer, Omni) và Node / Python có đường dẫn.</li>
+    <li>Dự án đã chọn ít nhất 1 bộ 🛡 Quy chuẩn phù hợp nền tảng render (Flow / Seedance) và thể loại phim.</li>
+    <li>Kịch bản có đủ 3 phần, dòng đánh dấu <code>===== … =====</code> viết đúng; tập dạng <code># EPISODE N — "TÊN"</code>.</li>
+    <li>Đã đọc và sửa các chỗ <b>(proposed)</b> trong nhân vật; bấm 🔍 Kiểm bằng bộ đọc của Omni ra ✅.</li>
+    <li>Đã xem dự báo segment / chi phí, kiểm 💾 Thư mục lưu kết quả.</li>
+  </ul>
+  <h3>Trong khi chạy</h3>
+  <ul class="checklist">
+    <li>Không bấm cùng một nút nhiều lần; chờ nút hết xoay.</li>
+    <li>Quay lại trả lời ngay khi trạng thái là “Chờ bạn trả lời”.</li>
+    <li>Tạm dừng do hạn mức là bình thường: chờ rồi ▶ Chạy tiếp. Đừng bấm “Chạy lại từ đầu” (sẽ làm lại toàn bộ, tốn gấp đôi).</li>
+    <li>Không sửa file trong thư mục engine khi đang chạy.</li>
+  </ul>
+  <h3>Sau khi có 6 file</h3>
+  <ul class="checklist">
+    <li>Đặt tên ảnh tham chiếu đúng ID (<code>CHAR-NORA-1.jpg</code>), để trong <code>Ảnh tham chiếu</code>; tạo trước ảnh đang chặn nhiều segment.</li>
+    <li>Ghi kết quả render vào bảng render để biết tỷ lệ render thừa và lỗi hay gặp.</li>
+    <li>Segment bị chặn: ghi đúng mã lỗi; lỗi lặp lại thì thêm luật vào Quy chuẩn.</li>
+    <li>Phim thuộc series: lưu Visual Bible để phim sau giữ đúng khuôn mặt nhân vật.</li>
+  </ul>
+  <div class="note bad"><b class="t">Không làm</b>
+    Không chạy app từ trong file zip · không chép thư mục cài app sang máy khác (cài bằng bộ cài) · không gửi kèm thư mục <code>data</code> khi chia sẻ app (trong đó có dự án và cài đặt của bạn) · không đăng nhập Claude bằng tài khoản người khác.</div>
+</section>
+
+</body>
+</html>
