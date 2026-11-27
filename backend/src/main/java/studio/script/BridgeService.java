@@ -269,7 +269,20 @@ public class BridgeService {
         job.log("stage", "▶ " + job.stage);
         StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- " + sourceLine + "\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
         String dry = dryRun(job, in);
-        for (int fixRound = 0; fixRound < 2 && dry.contains("input errors"); fixRound++) {
+        // lỗi ở kịch bản (cảnh chèn không có INT./EXT.) sửa bằng code — Claude chỉ viết lại characters.md, không sửa được lỗi này
+        if (dry.contains("has no slugline")) {
+            SlugFix.Result sf = SlugFix.fix(Files.readString(in.resolve(ProjectStore.SCRIPT), StandardCharsets.UTF_8));
+            if (sf.changed()) {
+                Files.writeString(in.resolve(ProjectStore.SCRIPT), sf.text(), StandardCharsets.UTF_8);
+                job.log("info", "Kịch bản có " + sf.merged().size() + " cảnh chèn không có INT./EXT. — đã gộp vào cảnh ngay trước thành dòng \"Insert — …\": "
+                        + String.join("; ", sf.merged()));
+                report.append("- Cảnh chèn đã gộp vào cảnh trước: ").append(String.join("; ", sf.merged())).append("\n");
+                dry = dryRun(job, in);
+            }
+            if (!sf.left().isEmpty())
+                job.log("error", "Cảnh đầu tập không có INT./EXT. (không gộp được): " + String.join("; ", sf.left()));
+        }
+        for (int fixRound = 0; fixRound < 2 && dry.contains("input errors") && charactersError(dry); fixRound++) {
             job.log("info", "Bộ đọc của Omni báo lỗi characters.md — Claude sửa đúng các lỗi này (lần " + (fixRound + 1) + ").");
             omniChars = complete(job, system, user + "\n\n===== YOUR PREVIOUS OUTPUT =====\n" + omniChars
                     + "\n\n===== PARSER ERRORS (fix exactly these, keep everything else) =====\n" + AgentTools.tail(dry, 4000));
@@ -282,7 +295,10 @@ public class BridgeService {
         report.append("- Omni đọc được: ").append(read < 0 ? "(không đọc được kết quả)" : read + " dòng thoại").append("\n\n```\n").append(AgentTools.tail(dry, 3000)).append("\n```\n");
         Files.writeString(in.resolve("bridge-report.md"), report.toString(), StandardCharsets.UTF_8);
         if (dry.contains("input errors"))
-            throw new IllegalStateException("Bộ đọc của Omni vẫn báo lỗi ở characters.md sau 2 lần sửa. Xem log, sửa tay ở tab “Kịch bản có sẵn” rồi chạy lại.");
+            throw new IllegalStateException(charactersError(dry)
+                    ? "Bộ đọc của Omni vẫn báo lỗi ở characters.md sau 2 lần sửa. Xem log, sửa tay ở tab “Kịch bản có sẵn” rồi chạy lại."
+                    : "Bộ đọc của Omni báo lỗi ở kịch bản (final script.md), không phải characters.md — xem input/bridge-report.md (số dòng ở đầu mỗi lỗi), "
+                      + "sửa kịch bản gốc rồi nhập lại.");
         if (read == 0 && c.dialogue() > 0)
             throw new IllegalStateException("Omni không đọc được dòng thoại nào (kịch bản có " + c.dialogue() + ") — xem input/bridge-report.md.");
         if (read != c.dialogue())
@@ -292,6 +308,13 @@ public class BridgeService {
         job.message = "Kịch bản và nhân vật đã sẵn sàng cho bước làm prompt (Omni Nhánh B): " + read + "/" + c.dialogue() + " dòng thoại đọc đúng. "
                 + "Duyệt các dòng Visual/Voice có “(proposed)” trong characters.md trước khi chạy.";
         job.log("stage", "✅ " + job.message);
+    }
+
+    /** Bộ đọc báo lỗi có dòng nào chỉ vào characters.md không (lỗi kịch bản thì Claude viết lại nhân vật cũng vô ích). */
+    static boolean charactersError(String dry) {
+        for (String l : dry.split("\r?\n"))
+            if (l.strip().startsWith("characters.md")) return true;
+        return !dry.matches("(?s).*\\n\\s*final script\\.md:\\d+.*"); // không rõ file → giữ cách cũ
     }
 
     private String complete(Job job, String system, String user) throws Exception {
