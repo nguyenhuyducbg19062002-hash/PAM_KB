@@ -2,6 +2,8 @@ package studio.script;
 
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -13,6 +15,9 @@ public class JobRegistry {
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final Map<String, String> lastByProjectKind = new ConcurrentHashMap<>();
     private final ExecutorService pool = Executors.newCachedThreadPool();
+    /** Omni không được chạy hai bản cùng lúc (CLAUDE.md của engine): dự án sau xếp hàng ở đây, tự chạy khi Omni rảnh */
+    private record Queued(Job job, Work work, After after) {}
+    private final Deque<Queued> omniQueue = new ArrayDeque<>();
     private final CostLedger ledger;
     private final ProjectStore store;
 
@@ -42,17 +47,57 @@ public class JobRegistry {
 
     public synchronized Job start(String projectId, String kind, Work work, After after) {
         evictOld();
+        Job ahead = null;
         for (Job j : jobs.values()) {
             if (!j.finished() && j.projectId.equals(projectId))
                 throw new IllegalStateException("Dự án đang chạy " + label(j.kind) + (j.stage == null || j.stage.isBlank() ? "" : " — " + j.stage)
                         + ". Chờ xong (xem nhật ký tác vụ) hoặc bấm Dừng rồi làm lại.");
-            // CLAUDE.md của Omni: "Không chạy hai lần build cùng lúc"
-            if (!j.finished() && kind.equals("omni") && j.kind.equals("omni"))
-                throw new IllegalStateException("Đang có một lần chạy Omni khác (dự án " + j.projectId + "). Omni không được chạy hai bản cùng lúc.");
+            // CLAUDE.md của Omni: "Không chạy hai lần build cùng lúc" → dự án sau xếp hàng chờ, không báo lỗi
+            if (!j.finished() && kind.equals("omni") && j.kind.equals("omni") && j.status != Job.Status.QUEUED) ahead = j;
         }
         Job job = new Job(UUID.randomUUID().toString().substring(0, 8), projectId, kind, ledger, store.dir(projectId).resolve("logs"));
         jobs.put(job.id, job);
         lastByProjectKind.put(projectId + "|" + kind, job.id);
+        omniQueue.removeIf(q -> q.job().status != Job.Status.QUEUED); // dự án đã bấm Dừng khi đang chờ
+        if (kind.equals("omni") && (ahead != null || !omniQueue.isEmpty())) {
+            omniQueue.addLast(new Queued(job, work, after));
+            job.status = Job.Status.QUEUED;
+            job.message = "Xếp hàng chờ Omni: sẽ tự chạy khi dự án trước xong.";
+            if (ahead == null) { nextOmni(); return job; } // không ai đang chạy: đầu hàng chạy ngay
+            queueLabels(ahead.projectId);
+            job.log("stage", job.stage + ". Tự chạy khi tới lượt — không cần bấm lại; bấm Dừng để bỏ khỏi hàng.");
+            return job;
+        }
+        submit(job, work, after);
+        return job;
+    }
+
+    /** Omni vừa rảnh: chạy dự án đầu hàng (bỏ qua dự án đã bị Dừng khi đang chờ). */
+    private synchronized void nextOmni() {
+        Queued q;
+        while ((q = omniQueue.pollFirst()) != null) {
+            if (q.job().status != Job.Status.QUEUED) continue;
+            q.job().status = Job.Status.RUNNING;
+            q.job().stage = "";
+            q.job().message = "";
+            q.job().log("stage", "▶ Omni đã rảnh — bắt đầu chạy.");
+            queueLabels(q.job().projectId);
+            submit(q.job(), q.work(), q.after());
+            return;
+        }
+    }
+
+    /** Ghi lên mỗi dự án đang chờ: ai đang chạy Omni và mình đứng thứ mấy. */
+    private void queueLabels(String runningProject) {
+        int pos = 1;
+        for (Queued r : omniQueue) {
+            if (r.job().status != Job.Status.QUEUED) continue;
+            r.job().stage = "⏳ Chờ Omni rảnh — dự án " + runningProject + " đang chạy" + (pos > 1 ? " (thứ " + pos + " trong hàng)" : "");
+            pos++;
+        }
+    }
+
+    private void submit(Job job, Work work, After after) {
         pool.submit(() -> {
             try {
                 work.run(job);
@@ -78,9 +123,9 @@ public class JobRegistry {
                 }
             } finally {
                 job.closeLog();
+                if (job.kind.equals("omni")) nextOmni();
             }
         });
-        return job;
     }
 
     /** Bỏ khỏi RAM các job đã xong quá 24 giờ (trừ job mới nhất của mỗi dự án/loại). Log vẫn còn trong file. */

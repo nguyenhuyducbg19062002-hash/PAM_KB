@@ -37,9 +37,9 @@ const replies = reactive({})
 let timer = null
 let fails = 0
 
-const running = computed(() => job.value && ['RUNNING', 'WAITING_USER'].includes(job.value.status))
-const statusLabel = computed(() => ({ RUNNING: 'Đang chạy', WAITING_USER: 'Chờ bạn trả lời', DONE: 'Xong', FAILED: 'Lỗi', CANCELLED: 'Đã dừng', PAUSED: 'Tạm dừng' })[job.value?.status] || '…')
-const tagType = computed(() => ({ RUNNING: 'primary', WAITING_USER: 'warning', DONE: 'success', FAILED: 'danger', CANCELLED: 'info', PAUSED: 'warning' })[job.value?.status] || 'info')
+const running = computed(() => job.value && ['RUNNING', 'WAITING_USER', 'QUEUED'].includes(job.value.status))
+const statusLabel = computed(() => ({ RUNNING: 'Đang chạy', WAITING_USER: 'Chờ bạn trả lời', QUEUED: 'Xếp hàng chờ Omni', DONE: 'Xong', FAILED: 'Lỗi', CANCELLED: 'Đã dừng', PAUSED: 'Tạm dừng' })[job.value?.status] || '…')
+const tagType = computed(() => ({ RUNNING: 'primary', WAITING_USER: 'warning', QUEUED: 'warning', DONE: 'success', FAILED: 'danger', CANCELLED: 'info', PAUSED: 'warning' })[job.value?.status] || 'info')
 const k = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : n || 0)
 const prefix = (e) => ({ claude: '🤖 ', tool: '   · ', 'tool-result': '     ', question: '❓ ', user: '👤 ', error: '⚠ ' })[e.type] || ''
 
@@ -59,7 +59,7 @@ async function poll() {
     emit('update', r)
     if (atBottom || !was) nextTick(() => box.value && (box.value.scrollTop = box.value.scrollHeight))
     fails = 0
-    if (!['RUNNING', 'WAITING_USER'].includes(r.status)) {
+    if (!['RUNNING', 'WAITING_USER', 'QUEUED'].includes(r.status)) {
       stop()
       if (was) emit('finished', r)
       return

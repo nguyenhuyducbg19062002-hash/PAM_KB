@@ -118,10 +118,11 @@ async function run(fresh) {
   const j = await api.post(`/projects/${props.id}/omni`, { fresh, acceptForecast: !props.project.film || fresh })
   jobId.value = j.id
   running.value = true
+  if (j.status === 'QUEUED') ElMessage.info('Omni đang chạy dự án khác — dự án này đã vào hàng chờ, sẽ tự chạy khi tới lượt.')
 }
 
 function onUpdate(j) {
-  running.value = ['RUNNING', 'WAITING_USER'].includes(j.status)
+  running.value = ['RUNNING', 'WAITING_USER', 'QUEUED'].includes(j.status)
   const m = /Bước\s+([A-Z]+)/.exec(j.stage || '')
   if (m) props.project.omniStage = m[1]
 }

@@ -23,7 +23,8 @@ import java.util.concurrent.TimeoutException;
  * app tắt giữa chừng không còn làm mất số; (2) log ghi song song ra data/projects/&lt;id&gt;/logs/; (3) log trong RAM có giới hạn.
  */
 public class Job {
-    public enum Status { RUNNING, WAITING_USER, DONE, FAILED, CANCELLED, PAUSED }
+    /** QUEUED = đang xếp hàng chờ Omni rảnh (dự án khác đang chạy Omni) — tự chạy khi tới lượt, không coi là xong */
+    public enum Status { RUNNING, WAITING_USER, DONE, FAILED, CANCELLED, PAUSED, QUEUED }
 
     public record Event(int seq, long time, String type, String text) {}
 
@@ -180,6 +181,15 @@ public class Job {
 
     public void cancel() {
         cancelRequested = true;
+        synchronized (this) {
+            if (status == Status.QUEUED) { // chưa chạy: bỏ khỏi hàng chờ luôn
+                status = Status.CANCELLED;
+                message = "Đã bỏ khỏi hàng chờ Omni.";
+                log("info", "Đã bỏ khỏi hàng chờ Omni.");
+                closeLog();
+                return;
+            }
+        }
         for (Process p : processes) {
             p.descendants().forEach(ProcessHandle::destroy);
             p.destroy();
