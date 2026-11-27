@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -269,7 +270,7 @@ public class PipelineService {
                         if (!job.cancelRequested) salvageAndMerge(job, root, node, film, group, copy, name, merged);
                         throw stop;
                     } catch (Exception err) {
-                        job.log("error", "[" + label + "] worker lỗi: " + err.getMessage());
+                        job.log("error", "[" + label + "] worker lỗi: " + err.getClass().getSimpleName() + ": " + err.getMessage());
                         if (!salvageAndMerge(job, root, node, film, group, copy, name, merged)) failed.addAll(group);
                         return null;
                     }
@@ -290,7 +291,7 @@ public class PipelineService {
                 Throwable c = ex.getCause();
                 if (c instanceof ClaudeCli.RateLimitPause || c instanceof BudgetPause || c instanceof ClaudeService.CancelledException) {
                     if (stop == null || c instanceof ClaudeCli.RateLimitPause) stop = (RuntimeException) c;
-                } else job.log("error", "Một worker lỗi: " + c.getMessage() + " (cảnh đó sẽ được làm lại ở vòng sau)");
+                } else job.log("error", "Một worker lỗi: " + c.getClass().getSimpleName() + ": " + c.getMessage() + " (cảnh đó sẽ được làm lại ở vòng sau)");
             }
         }
         appendHandoff(root, film, "Đợt song song " + run + ": gộp " + merged.size() + "/" + scenes.size() + " cảnh"
@@ -382,30 +383,70 @@ public class PipelineService {
                 + "Do not write anything for other scenes. Do not run run-pipeline.mjs (the app merges and re-runs). End with a one-line Vietnamese summary.";
     }
 
-    /** Tạo bản sao cho tác giả bằng lệnh của engine; nếu engine không tạo được liên kết tới production/ (Windows từ chối junction)
-     *  thì app tự nối bằng `mklink /J`, không được nữa thì chép engine vào bản sao (đánh dấu .engine-copy). Engine không bị sửa. */
+    /**
+     * Tạo bản sao cho tác giả bằng lệnh của engine, rồi THAY liên kết production/ (junction engine tạo) bằng bản chép thật của
+     * engine (45 file nhỏ, đánh dấu .engine-copy). Lý do (đo 27/11 trên máy chạy app): Windows chặn tiến trình app đi qua junction
+     * do người dùng thường tạo ("The path cannot be traversed because it contains an untrusted mount point") — Java thấy
+     * production/ "không có", Claude/node trong bản sao cũng không tới được engine, và cả 47 worker PLANS chết trước khi chạy.
+     * Engine gốc không bị sửa.
+     */
     private void authorCopy(Job job, Path root, String node, String film, String name) throws Exception {
         synchronized (copyLock) {
             Path base = root.resolve("work").resolve(film + "-" + name);
+            if (Files.exists(base, LinkOption.NOFOLLOW_LINKS)) removeCopy(job, root, base); // sót lại từ lần trước cùng tên
             AgentTools.ProcResult c = AgentTools.exec(List.of(node, "run-pipeline.mjs", film, "--author-copy", name), root, job, 10);
-            if (c.code() == 0 && Files.exists(base.resolve("production"))) return;
-            if (Files.isDirectory(base.resolve("production-" + film).resolve("planning")) && !Files.exists(base.resolve("production"))) {
-                Process mk = new ProcessBuilder("cmd", "/c", "mklink", "/J", base.resolve("production").toString(), root.resolve("production").toString())
-                        .redirectErrorStream(true).start();
-                mk.getInputStream().readAllBytes();
-                if (mk.waitFor() == 0 && Files.exists(base.resolve("production"))) {
-                    job.log("info", "[" + name + "] engine không tạo được liên kết — app đã nối bằng mklink /J.");
-                    return;
-                }
-                copyTree(root.resolve("production"), base.resolve("production"));
-                Files.writeString(base.resolve("production").resolve(".engine-copy"), "copied by Script Studio 2\n");
-                job.log("info", "[" + name + "] không nối được engine — đã chép engine vào bản sao.");
-                return;
+            if (!Files.isDirectory(base.resolve("production-" + film).resolve("planning")))
+                throw new IllegalStateException("Không tạo được bản sao " + name + ": " + AgentTools.tail(c.out(), 400));
+            Path eng = base.resolve("production");
+            if (Files.exists(eng, LinkOption.NOFOLLOW_LINKS)) {
+                if (!isLink(eng)) throw new IllegalStateException("Bản sao " + name + " có production/ không phải liên kết — không đụng tới, xóa tay " + base);
+                unlink(eng);
+                if (Files.exists(eng, LinkOption.NOFOLLOW_LINKS))
+                    throw new IllegalStateException("Không gỡ được liên kết engine trong bản sao " + name + " (" + eng + ")");
             }
-            removeCopy(job, root, base);
-            c = AgentTools.exec(List.of(node, "run-pipeline.mjs", film, "--author-copy", name), root, job, 10);
-            if (c.code() != 0) throw new IllegalStateException("Không tạo được bản sao " + name + ": " + AgentTools.tail(c.out(), 400));
+            copyTree(root.resolve("production"), eng);
+            Files.writeString(eng.resolve(".engine-copy"), "copied by Script Studio 2\n");
         }
+    }
+
+    /** Junction / symlink? (đọc thuộc tính của chính liên kết, không đi qua nó) */
+    static boolean isLink(Path p) {
+        try {
+            var a = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (a.isSymbolicLink() || a.isOther()) return true;
+            Object dos = Files.getAttribute(p, "dos:attributes", LinkOption.NOFOLLOW_LINKS);
+            return dos instanceof Integer i && (i & 0x400) != 0; // FILE_ATTRIBUTE_REPARSE_POINT
+        } catch (Exception e) {
+            return true; // không đọc được: coi là liên kết để không bao giờ đi vào trong
+        }
+    }
+
+    /** Gỡ liên kết (chỉ liên kết, không đụng thư mục đích). */
+    private static void unlink(Path link) {
+        try {
+            Files.delete(link);
+        } catch (Exception e) {
+            try {
+                new ProcessBuilder("cmd", "/c", "rmdir", link.toString()).redirectErrorStream(true).start().waitFor();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** Xóa cây thư mục; gặp liên kết thì chỉ gỡ liên kết (Files.walk coi junction là thư mục và sẽ đi vào engine). */
+    static void deleteTree(Path p) throws Exception {
+        if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return;
+        if (isLink(p)) {
+            unlink(p);
+            if (Files.exists(p, LinkOption.NOFOLLOW_LINKS)) throw new java.io.IOException("Không gỡ được liên kết " + p);
+            return;
+        }
+        if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) {
+            List<Path> kids;
+            try (var s = Files.list(p)) { kids = s.toList(); }
+            for (Path k : kids) deleteTree(k);
+        }
+        Files.deleteIfExists(p);
     }
 
     /** File plan của cảnh trong bản sao đã qua --check? (để giữ việc đã xong của worker bị ngắt) */
@@ -526,7 +567,7 @@ public class PipelineService {
                         if (!job.cancelRequested) mergeSceneEntries(job, ws, root.resolve(copy), stage, group, merged);
                         throw stop;
                     } catch (Exception err) {
-                        job.log("error", "[" + label + "] worker lỗi: " + err.getMessage());
+                        job.log("error", "[" + label + "] worker lỗi: " + err.getClass().getSimpleName() + ": " + err.getMessage());
                     }
                     mergeSceneEntries(job, ws, root.resolve(copy), stage, group, merged);
                     return null;
@@ -544,7 +585,7 @@ public class PipelineService {
                 Throwable c = ex.getCause();
                 if (c instanceof ClaudeCli.RateLimitPause || c instanceof BudgetPause || c instanceof ClaudeService.CancelledException) {
                     if (stop == null || c instanceof ClaudeCli.RateLimitPause) stop = (RuntimeException) c;
-                } else job.log("error", "Một worker " + stage + " lỗi: " + c.getMessage());
+                } else job.log("error", "Một worker " + stage + " lỗi: " + c.getClass().getSimpleName() + ": " + c.getMessage());
             }
         }
         appendHandoff(root, film, stage + " song song " + run + ": gộp " + merged.size() + "/" + owed.size() + " cảnh"
@@ -694,22 +735,16 @@ public class PipelineService {
     /** Xóa bản sao work/<film>-<tên>/: gỡ junction tới engine TRƯỚC (chỉ xóa liên kết), rồi mới xóa phần còn lại. */
     private void removeCopy(Job job, Path root, Path base) {
         try {
-            if (!Files.exists(base)) return;
+            if (!Files.exists(base, LinkOption.NOFOLLOW_LINKS)) return;
             Path junction = base.resolve("production");
-            if (Files.exists(junction.resolve(".engine-copy"))) {
-                try (var walk = Files.walk(junction)) {
-                    for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+            if (Files.exists(junction, LinkOption.NOFOLLOW_LINKS) && isLink(junction)) {
+                unlink(junction);
+                if (Files.exists(junction, LinkOption.NOFOLLOW_LINKS)) {
+                    job.log("info", "Giữ lại bản sao " + root.relativize(base) + " (không gỡ được liên kết engine, xóa tay sau).");
+                    return;
                 }
-            } else if (Files.exists(junction, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                new ProcessBuilder("cmd", "/c", "rmdir", junction.toString()).redirectErrorStream(true).start().waitFor();
             }
-            if (Files.exists(junction, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                job.log("info", "Giữ lại bản sao " + root.relativize(base) + " (không gỡ được liên kết engine, xóa tay sau).");
-                return;
-            }
-            try (var walk = Files.walk(base)) {
-                for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-            }
+            deleteTree(base);
             if (!Files.isDirectory(root.resolve("production")))
                 job.log("error", "CẢNH BÁO: không thấy engine production/ sau khi dọn bản sao — kiểm tra thư mục pipeline!");
         } catch (Exception e) {

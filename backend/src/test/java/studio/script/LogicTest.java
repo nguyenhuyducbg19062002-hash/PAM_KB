@@ -197,4 +197,23 @@ class LogicTest {
         assertFalse(CastGuard.isNamed("Sheriff"));
         assertFalse(CastGuard.isNamed("the miner"));
     }
+    @Test
+    void deleteTreeOnlyUnlinksJunctionsAndNeverEntersTheEngine() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("win"));
+        Path tmp = Files.createTempDirectory("ss2-junction");
+        Path engine = Files.createDirectories(tmp.resolve("production"));
+        Files.writeString(engine.resolve("tool.mjs"), "x");
+        Path base = Files.createDirectories(tmp.resolve("work").resolve("film-a1"));
+        Files.createDirectories(base.resolve("production-film").resolve("planning"));
+        Path link = base.resolve("production");
+        Process mk = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), engine.toString()).redirectErrorStream(true).start();
+        mk.getInputStream().readAllBytes();
+        assertEquals(0, mk.waitFor());
+        assertTrue(PipelineService.isLink(link), "junction phải được nhận là liên kết");
+        assertFalse(PipelineService.isLink(engine), "thư mục thật không phải liên kết");
+        PipelineService.deleteTree(base);
+        assertFalse(Files.exists(base, java.nio.file.LinkOption.NOFOLLOW_LINKS), "bản sao phải được xóa");
+        assertTrue(Files.isRegularFile(engine.resolve("tool.mjs")), "engine gốc không được bị xóa qua junction");
+        PipelineService.deleteTree(tmp);
+    }
 }
