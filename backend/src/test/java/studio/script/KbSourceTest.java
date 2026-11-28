@@ -126,6 +126,15 @@ class KbSourceTest {
         return new KbSource.EpEn(text, notes, where, splits);
     }
 
+    /** Bản dịch giả: nhãn "DR. BROOKS" / "DETECTIVE CARTER" → người có họ trùng chữ cuối (bước dịch thật do Claude gán). */
+    static String fakeCue(KbSource.CatalogEn en, String label) {
+        String[] w = KbSource.norm(label).split(" ");
+        String last = w[w.length - 1];
+        for (KbSource.PersonEn p : en.people()) if (KbSource.norm(p.name()).endsWith(" " + last) && KbSource.norm(p.name()).startsWith(w[0].replace(".", "").substring(0, 1))) return p.cue();
+        for (KbSource.PersonEn p : en.people()) if (KbSource.norm(p.name()).endsWith(" " + last)) return p.cue();
+        return en.people().get(0).cue();
+    }
+
     static KbSource.CatalogEn fakeEn(KbSource.Catalog cat) {
         Map<String, List<KbSource.Wear>> by = new LinkedHashMap<>();
         for (KbSource.Wear w : cat.wears()) by.computeIfAbsent(cat.engineId(w.code()), k -> new ArrayList<>()).add(w);
@@ -135,7 +144,9 @@ class KbSourceTest {
             String name = KbSource.norm(p.name());
             Map<String, String> wd = new LinkedHashMap<>();
             for (KbSource.Wear w : e.getValue()) wd.put(w.code(), KbSource.norm(w.wardrobe()).toLowerCase());
-            String cue = name.split(" ")[0].equals("QUAN") ? "MATRON" : name.split(" ")[0];
+            String first = name.split(" ")[0];
+            boolean shared = by.keySet().stream().filter(k -> !k.equals(e.getKey())).map(k -> KbSource.norm(cat.person(by.get(k).get(0).root()).name()).split(" ")[0]).anyMatch(first::equals);
+            String cue = first.equals("QUAN") ? "MATRON" : shared ? name.replace("1", "ONE").replace("2", "TWO").replace("3", "THREE").replaceAll("[^A-Z ]", "").strip() : first;
             people.add(new KbSource.PersonEn(e.getKey(), cue.equals("MATRON") ? "Matron" : p.name(), cue, List.of(p.name(), "Mrs. Stone"), p.age(), "woman", "role", "look", "voice (proposed)", wd));
         }
         List<KbSource.LocEn> locs = new ArrayList<>();
@@ -225,6 +236,78 @@ class KbSourceTest {
         assertEquals("to Maya, camera on Marcus — he stares", KbSource.safeNote("to Maya, (camera on Marcus: he stares), off-screen"));
     }
 
+    /** Mẫu 2 (EPISODE / SCENE Heading 3 / slugline / VO / video / HOOK / END OF EPISODE) đọc song song với mẫu 1. */
+    @Test
+    void secondLayoutEpisodeSceneSluglineAndChannels() {
+        List<KbSource.Para> ps = List.of(
+                new KbSource.Para("Title", "THE SECOND LIFE"),
+                new KbSource.Para("Heading 1", "EPISODE 01 – THE LAST BETRAYAL"),
+                new KbSource.Para("normal", "Thời lượng dự kiến: 2:07–2:40 (phút:giây)."),
+                new KbSource.Para("Heading 2", "4. KỊCH BẢN CHI TIẾT"),
+                new KbSource.Para("Heading 3", "SCENE 1 – HOOK"),
+                new KbSource.Para("normal", "INT. HOSPITAL ROOM – EVENING"),
+                new KbSource.Para("normal", "Characters: CHAR-AUDREY-1, CHAR-TESSA-1."),
+                new KbSource.Para("normal", "Location: LOC-01."),
+                new KbSource.Para("normal", "HOOK"),
+                new KbSource.Para("normal", "TEXT: “OCTOBER 18, 2025”"),
+                new KbSource.Para("normal", "TESSA (nhếch mép cười, nhìn và nói với Audrey cùng lúc): “Don't worry, sweetheart.”"),
+                new KbSource.Para("normal", "NỘI DUNG HIỂN THỊ TRÊN MÀN HÌNH ĐIỆN THOẠI: tin nhắn mới"),
+                new KbSource.Para("normal", "MARCUS"),
+                new KbSource.Para("normal", "“Come home tomorrow.”"),
+                new KbSource.Para("Heading 3", "SCENE 2 – FLASHBACK"),
+                new KbSource.Para("normal", "INT. HAYES HOLDINGS CEO OFFICE – DAY"),
+                new KbSource.Para("normal", "AUDREY (VO – INTERNAL MONOLOGUE, giọng đau đớn): “I gave up my own career.”"),
+                new KbSource.Para("normal", "FEMALE GUEST 2 (ghé sát nhóm khách): “Poor Marcus.”"),
+                new KbSource.Para("normal", "MARCUS (VOICE OFF-SCREEN FROM VIDEO): “You really don't remember?”"),
+                new KbSource.Para("normal", "ELEANOR (VOICE OFF-SCREEN, giọng nhẹ nhàng): “Audrey, darling!”"),
+                new KbSource.Para("normal", "CUT TO BLACK."),
+                new KbSource.Para("normal", "END OF EPISODE 01."));
+        KbSource.Script s = KbSource.parse(ps, l -> l.equals("MARCUS") || l.equals("AUDREY"));
+        assertEquals(1, s.episodes.size());
+        KbSource.Episode e = s.episodes.get(0);
+        assertEquals("2:40", e.target);
+        assertEquals(2, e.scenes.size());
+        KbSource.Block b1 = e.scenes.get(0).blocks.get(0), b2 = e.scenes.get(1).blocks.get(0);
+        assertEquals("INT. HOSPITAL ROOM – EVENING", b1.place);
+        assertEquals("FLASHBACK", b2.kind);
+        assertTrue(b1.meta.contains("HOOK"));
+        List<KbSource.Kind> k1 = b1.lines.stream().map(l -> l.kind).toList();
+        assertEquals(List.of(KbSource.Kind.SCREEN, KbSource.Kind.CUE, KbSource.Kind.ACTION, KbSource.Kind.MSG), k1);
+        assertEquals("TEXT ON SCREEN: OCTOBER 18, 2025", b1.lines.get(0).text);
+        assertEquals("Come home tomorrow.", b1.lines.get(3).text);
+        List<String> ch = b2.lines.stream().filter(l -> l.kind == KbSource.Kind.CUE).map(l -> l.channel).toList();
+        assertEquals(List.of("V.O.", "", "TV", "off-screen"), ch);
+        assertEquals("FEMALE GUEST 2", b2.lines.get(1).speaker);
+        assertEquals(KbSource.Kind.TRANS, b2.lines.get(4).kind);
+        assertEquals(KbSource.Kind.END, b2.lines.get(5).kind);
+        assertTrue(s.warnings.isEmpty(), s.warnings.toString());
+    }
+
+    /** In bản đọc của một bộ thật (không bắt buộc): KB_DUMP = thư mục Word + Excel, KB_DUMP_OUT = file kết quả. */
+    @Test
+    void dumpRealSample() throws Exception {
+        String dir = System.getenv("KB_DUMP"), outF = System.getenv("KB_DUMP_OUT");
+        if (dir == null || outF == null) return;
+        KbImportService.Loaded L = KbImportService.load(Path.of(dir));
+        StringBuilder o = new StringBuilder(KbSource.describe(L.files(), L.script(), L.catalog())).append("\n\n## Danh mục\n");
+        for (KbSource.Wear w : L.catalog().wears()) o.append(w.code()).append(" root=").append(w.root()).append(" id=").append(L.catalog().engineId(w.code())).append(" | ").append(w.name()).append("\n");
+        for (KbSource.Extra x : L.catalog().extras()) o.append("EXTRA ").append(x.code()).append(" | ").append(x.name()).append("\n");
+        for (KbSource.Loc l : L.catalog().locs()) o.append(l.code()).append(" | ").append(l.name()).append("\n");
+        for (KbSource.EpAlloc a : L.catalog().eps()) o.append("T").append(a.ep()).append(" ").append(a.chars()).append(" ").append(a.locs()).append("\n");
+        o.append("\n## Cảnh báo\n");
+        for (String w : L.script().warnings) o.append("- ").append(w).append("\n");
+        for (KbSource.Episode e : L.script().episodes) {
+            o.append("\n# TẬP ").append(e.no).append(" — ").append(e.title).append(" target=").append(e.target).append("\n");
+            for (KbSource.Scene s : e.scenes)
+                for (KbSource.Block b : s.blocks) {
+                    o.append("## [").append(b.id).append("] ").append(b.kind).append(" sc").append(s.no).append(" ").append(s.title).append(" | place=").append(b.place).append(" | meta=").append(b.meta).append("\n");
+                    for (KbSource.Line l : b.lines)
+                        o.append(l.kind).append(l.channel.isEmpty() ? "" : "{" + l.channel + "}").append(l.speaker.isEmpty() ? "" : " <" + l.speaker + ">").append(" ").append(KbSource.clip(l.text)).append("\n");
+                }
+        }
+        Files.writeString(Path.of(outF), o, StandardCharsets.UTF_8);
+    }
+
     /**
      * Mẫu thật (không bắt buộc): KB_SAMPLE = thư mục có Word + Excel; OMNI_DIR = thư mục engine Omni.
      * Ráp bằng bản dịch giả rồi cho bộ đọc của Omni kiểm: số câu thoại đọc được = số câu trong Word.
@@ -238,7 +321,7 @@ class KbSourceTest {
         Map<String, String> cues = new LinkedHashMap<>();
         for (KbSource.Episode e : L.script().episodes)
             for (KbSource.Line l : e.lines())
-                if (l.kind == KbSource.Kind.CUE) cues.put(l.speaker, KbSource.cueOf(en, L.catalog(), l.speaker) == null ? KbSource.norm(l.speaker).replace(" ", "") : KbSource.cueOf(en, L.catalog(), l.speaker));
+                if (l.kind == KbSource.Kind.CUE) cues.put(l.speaker, KbSource.cueOf(en, L.catalog(), l.speaker) != null ? KbSource.cueOf(en, L.catalog(), l.speaker) : fakeCue(en, l.speaker));
         en = new KbSource.CatalogEn(en.people(), en.extras(), cues, en.locs());
         Map<Integer, KbSource.EpEn> eps = new LinkedHashMap<>();
         for (KbSource.Episode e : L.script().episodes) {
@@ -259,6 +342,8 @@ class KbSourceTest {
                 "--characters", in.resolve("characters.md").toString()), tool.getParent(), null, 2);
         System.out.println(AgentTools.tail(r.out(), 4000));
         assertFalse(r.out().contains("input errors"), r.out());
-        assertTrue(r.out().contains("\"lines\":" + b.spoken()) || r.out().contains("\"lines\": " + b.spoken()), "Omni phải đọc đúng " + b.spoken() + " câu: " + AgentTools.tail(r.out(), 1500));
+        java.util.regex.Matcher lm = java.util.regex.Pattern.compile("\"lines\":\\s*(\\d+).*?\"voiceBeats\":\\s*(\\d+)").matcher(r.out());
+        assertTrue(lm.find(), r.out());
+        assertEquals(b.spoken(), Integer.parseInt(lm.group(1)) + Integer.parseInt(lm.group(2)), "Omni phải đọc đúng " + b.spoken() + " câu (thoại + độc thoại V.O.): " + AgentTools.tail(r.out(), 1500));
     }
 }

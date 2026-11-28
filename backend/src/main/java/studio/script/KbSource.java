@@ -123,6 +123,10 @@ public final class KbSource {
         return out;
     }
 
+    private static String join(String... parts) {
+        return String.join(" — ", java.util.Arrays.stream(parts).filter(x -> x != null && !x.isBlank()).map(String::strip).toList());
+    }
+
     private static String code1(String s) {
         List<String> c = codes(s);
         return c.isEmpty() ? "" : c.get(0);
@@ -134,6 +138,9 @@ public final class KbSource {
         List<Loc> locs = new ArrayList<>();
         List<Extra> extras = new ArrayList<>();
         List<EpAlloc> eps = new ArrayList<>();
+        Map<String, String> inherit = new LinkedHashMap<>(); // mẫu 2: mã → mã kế thừa
+        Map<Integer, Set<String>> sceneChars = new java.util.TreeMap<>(), sceneLocs = new java.util.TreeMap<>();
+        Map<Integer, List<String>> sceneNotes = new LinkedHashMap<>();
         DataFormatter fmt = new DataFormatter();
         try (InputStream in = Files.newInputStream(xlsx); Workbook wb = new XSSFWorkbook(in)) {
             for (Sheet sh : wb) {
@@ -165,7 +172,32 @@ public final class KbSource {
                         }
                         return "";
                     };
-                    if (C.containsKey("MA SU DUNG")) { // 02 Trang phục
+                    if (C.containsKey("MA NHAN VAT") && C.containsKey("MA KE THUA")) { // mẫu 2: 01 Nhân vật & tạo hình (mỗi dòng một mã, có mã kế thừa)
+                        String raw = v.apply("MA NHAN VAT").strip();
+                        String code = code1(raw);
+                        if (code.isEmpty()) {
+                            if (raw.matches("(?i)EXTRAS?-\\S+") && !v.apply("TEN / NHOM").isEmpty())
+                                extras.add(new Extra(v.apply("TEN / NHOM"), raw.toUpperCase(Locale.ROOT), v.apply("TAP/CANH"),
+                                        join(v.apply("VAI TRO"), v.apply("NGOAI HINH"), v.apply("TRANG PHUC")), ""));
+                            continue;
+                        }
+                        if (people.stream().anyMatch(x -> x.code().equals(code))) continue;
+                        people.add(new Person(v.apply("TEN / NHOM"), code, v.apply("TUOI"), "", v.apply("NGOAI HINH"), v.apply("TRANG PHUC"),
+                                v.apply("VAI TRO"), v.apply("TAP/CANH"), join(v.apply("CHIEU CAO"), v.apply("NGUON"))));
+                        inherit.put(code, code1(v.apply("MA KE THUA")));
+                    } else if (C.containsKey("MA LOC")) { // mẫu 2: 03 Địa điểm & biến thể
+                        String code = code1(v.apply("MA LOC"));
+                        if (code.isEmpty() || locs.stream().anyMatch(x -> x.code().equals(code))) continue;
+                        locs.add(new Loc(code, v.apply("TEN DIA DIEM"), "", join(v.apply("THIET KE GOC"), v.apply("BIEN THE")), "", v.apply("TAP/CANH"), ""));
+                    } else if (C.containsKey("ID CANH") && C.containsKey("TAP")) { // mẫu 2: 04 Breakdown cảnh → phân bổ theo tập
+                        String t = v.apply("TAP");
+                        if (!t.matches("\\d+")) continue;
+                        int n = Integer.parseInt(t);
+                        sceneChars.computeIfAbsent(n, k -> new LinkedHashSet<>()).addAll(codes(v.apply("NHAN VAT")));
+                        sceneLocs.computeIfAbsent(n, k -> new LinkedHashSet<>()).addAll(codes(v.apply("DIA DIEM")));
+                        String note = v.apply("GHI CHU");
+                        if (!note.isEmpty()) sceneNotes.computeIfAbsent(n, k -> new ArrayList<>()).add("Cảnh " + v.apply("CANH") + ": " + note);
+                    } else if (C.containsKey("MA SU DUNG")) { // 02 Trang phục
                         String code = code1(v.apply("MA SU DUNG"));
                         if (code.isEmpty() || wears.stream().anyMatch(w -> w.code().equals(code))) continue;
                         String root = code1(v.apply("MA NHAN DIEN GOC"));
@@ -193,6 +225,18 @@ public final class KbSource {
                 }
             }
         }
+        // mẫu 2: mỗi mã là một biến thể tạo hình; mã gốc = đi ngược chuỗi "mã kế thừa" tới mã không kế thừa ai
+        for (Person p : people) {
+            if (!inherit.containsKey(p.code())) continue;
+            String root = p.code();
+            Set<String> seen = new LinkedHashSet<>();
+            while (seen.add(root) && !inherit.getOrDefault(root, "").isEmpty() && inherit.containsKey(inherit.get(root))) root = inherit.get(root);
+            wears.add(new Wear(p.name(), p.code(), root, p.wear(), p.range(), root.equals(p.code()) ? "Mã gốc" : "Biến thể của " + inherit.get(p.code())));
+        }
+        for (var e : sceneChars.entrySet())
+            if (eps.stream().noneMatch(x -> x.ep() == e.getKey()))
+                eps.add(new EpAlloc(e.getKey(), "", "", new ArrayList<>(e.getValue()), new ArrayList<>(sceneLocs.getOrDefault(e.getKey(), Set.of())),
+                        String.join(" · ", sceneNotes.getOrDefault(e.getKey(), List.of()))));
         // người không có dòng trang phục: mã gốc = chính nó
         for (Person p : people)
             if (wears.stream().noneMatch(w -> w.code().equals(p.code())))
@@ -214,8 +258,15 @@ public final class KbSource {
         public final String speaker;
         public final String note;
         public final boolean phone;
+        /** kênh đặt vào ngoặc của cue: "on phone" | "V.O." | "TV" | "off-screen" | "" */
+        public final String channel;
         Line(String id, Kind kind, String text, String speaker, String note, boolean phone) {
-            this.id = id; this.kind = kind; this.text = text; this.speaker = speaker; this.note = note; this.phone = phone;
+            this(id, kind, text, speaker, note, phone ? "on phone" : "");
+        }
+        Line(String id, Kind kind, String text, String speaker, String note, String channel) {
+            this.id = id; this.kind = kind; this.text = text; this.speaker = speaker; this.note = note;
+            this.channel = channel == null ? "" : channel;
+            this.phone = this.channel.equals("on phone");
         }
     }
 
@@ -298,17 +349,32 @@ public final class KbSource {
         return m.find() ? Integer.parseInt(m.group(1)) : 9;
     }
 
-    private static final Pattern EP = Pattern.compile("^TẬP\\s+(\\d+)\\s*[—–:-]\\s*(.+)$");
-    private static final Pattern SC = Pattern.compile("^CẢNH\\s+(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
+    // mẫu 1: "TẬP 1 — …" / "CẢNH 1 — …" + dòng "00:00–00:20 | nơi"; mẫu 2: "EPISODE 01 – …" / "SCENE 1 – …" (Heading 3) + slugline INT./EXT.
+    private static final Pattern EP = Pattern.compile("^(?:TẬP|EPISODE)\\s+(\\d+)\\s*[—–:-]\\s*(.+)$");
+    private static final Pattern SC = Pattern.compile("^(?:CẢNH|SCENE)\\s+(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
     private static final Pattern PART = Pattern.compile("^PHÂN ĐOẠN\\s+\\d+.*$");
     private static final Pattern TIMING = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[–—-]\\s*(\\d{1,2}:\\d{2})\\s*\\|\\s*(.+)$");
-    private static final Pattern TARGET = Pattern.compile("^Thời lượng mục tiêu:\\s*(\\d{1,2}:\\d{2})");
-    private static final Pattern CUE = Pattern.compile("^([\\p{Lu}][\\p{Lu}\\p{M} .'’\\-]{0,40}?)\\s*\\((.*)\\)\\s*:\\s*(.*)$");
+    private static final Pattern SLUG = Pattern.compile("^(?:INT|EXT|I/E|INT\\./EXT|EXT\\./INT)\\.\\s*\\S.*$");
+    private static final Pattern TARGET = Pattern.compile("^Thời lượng (?:mục tiêu|dự kiến):\\s*(\\d{1,2}:\\d{2})(?:\\s*[–—-]\\s*(\\d{1,2}:\\d{2}))?");
+    private static final Pattern CUE = Pattern.compile("^([\\p{Lu}][\\p{Lu}\\p{M}\\p{N} .'’\\-]{0,40}?)\\s*\\((.*)\\)\\s*:\\s*(.*)$");
     private static final Pattern BARE = Pattern.compile("^([\\p{Lu}][\\p{Lu}\\p{M}\\p{N} .'’&/\\-]{0,40}?)\\s*:\\s*(.*)$");
     private static final Pattern FLASH = Pattern.compile("^(FLASHBACK|HỒI TƯỞNG)\\b.*");
-    private static final Pattern BACK = Pattern.compile("^(CẮT (MẠNH |NHANH )?VỀ HIỆN TẠI|KẾT THÚC HỒI TƯỞNG|TRỞ VỀ HIỆN TẠI|QUAY VỀ HIỆN TẠI).*");
-    private static final Pattern META = Pattern.compile("^(Nhân vật|Bối cảnh|Đạo cụ[^:]*|Tập|Thể loại|Mạch drama|Tiếp nối[^:]*|Trạng thái đầu tập)\\s*:.*");
-    private static final Pattern PHONE = Pattern.compile("(?i)(qua điện thoại|vào điện thoại|đầu dây|qua loa ngoài|gọi điện)");
+    private static final Pattern BACK = Pattern.compile("^(CẮT (MẠNH |NHANH )?VỀ HIỆN TẠI|KẾT THÚC HỒI TƯỞNG|TRỞ VỀ HIỆN TẠI|QUAY VỀ HIỆN TẠI|BACK TO PRESENT).*");
+    private static final Pattern META = Pattern.compile("^(Nhân vật|Bối cảnh|Đạo cụ[^:]*|Tập|Thể loại|Mạch drama|Tiếp nối[^:]*|Trạng thái đầu tập|Characters|Location)\\s*:.*");
+    /** Nhãn cấu trúc của mẫu 2 (không phải chữ trên màn hình). */
+    private static final Pattern MARK = Pattern.compile("^(HOOK|CLIFFHANGER|CONTINUE SCENE)[.:!]?$");
+    private static final Pattern TRANS_LINE = Pattern.compile("^(?:CẮT\\b|(?:SMASH |MATCH |JUMP )?CUT TO\\b|FADE (?:OUT|IN|TO)\\b|DISSOLVE TO\\b).*");
+    private static final Pattern PHONE = Pattern.compile("(?i)(qua điện thoại|vào điện thoại|đầu dây|qua loa ngoài|gọi điện|VOICE FROM PHONE)");
+
+    /** Kênh của câu thoại theo ghi chú (mẫu 2 ghi bằng tiếng Anh): độc thoại nội tâm, tiếng từ video/TV, ngoài hình, điện thoại. */
+    static String channel(String note) {
+        String n = note == null ? "" : note.toUpperCase(Locale.ROOT);
+        if (n.matches("(?s)^\\s*(VO|V\\.O\\.?)\\b.*") || n.contains("INTERNAL MONOLOGUE") || n.contains("INNER MONOLOGUE")) return "V.O.";
+        if (n.matches("(?s).*\\bVOICE (OFF-SCREEN )?FROM (THE )?(VIDEO|TV|TELEVISION|BROADCAST)\\b.*")) return "TV";
+        if (PHONE.matcher(note == null ? "" : note).find()) return "on phone";
+        if (n.matches("(?s)^\\s*VOICE OFF-SCREEN\\b.*")) return "off-screen";
+        return "";
+    }
 
     static boolean upper(String s) { return s.equals(s.toUpperCase(Locale.ROOT)) && s.chars().anyMatch(Character::isLetter); }
     static boolean quoted(String s) { return s.startsWith("\"") || s.startsWith("“"); }
@@ -353,21 +419,24 @@ public final class KbSource {
                 continue;
             }
             if (ep == null) { sc.preface.add((lv <= 3 ? "### " : "") + t); continue; }
-            if (lv == 2 && (m = SC.matcher(t)).matches()) {
+            if ((lv == 2 || lv == 3 && t.startsWith("SCENE")) && (m = SC.matcher(t)).matches()) {
                 scene = new Scene(Integer.parseInt(m.group(1)), m.group(2) == null ? "" : m.group(2).strip());
                 ep.scenes.add(scene);
-                block = new Block("B" + (++blockNo[0]), "SCENE", "CẢNH " + scene.no + (scene.title.isEmpty() ? "" : " — " + scene.title));
+                boolean flash = FLASH.matcher(scene.title).matches();
+                block = new Block("B" + (++blockNo[0]), flash ? "FLASHBACK" : "SCENE", "CẢNH " + scene.no + (scene.title.isEmpty() ? "" : " — " + scene.title));
                 scene.blocks.add(block);
                 beforeFlash = null; metaMode = false;
                 if (i + 1 < lines.size() && (m = TIMING.matcher(lines.get(i + 1))).matches()) {
                     block.timing = m.group(1) + "–" + m.group(2);
                     block.place = m.group(3).strip();
                     i++;
-                } else sc.warnings.add("Tập " + ep.no + " cảnh " + scene.no + ": thiếu dòng thời gian `00:00–00:20 | địa điểm – giờ`.");
+                } else if (i + 1 < lines.size() && levels.get(i + 1) > 3 && SLUG.matcher(lines.get(i + 1)).matches()) {
+                    block.place = lines.get(++i); // mẫu 2: slugline ngay dưới tiêu đề cảnh
+                } else sc.warnings.add("Tập " + ep.no + " cảnh " + scene.no + ": thiếu dòng thời gian `00:00–00:20 | địa điểm – giờ` (hoặc slugline INT./EXT.).");
                 continue;
             }
             if (scene == null) { // phần đầu tập: tên phụ, thời lượng, nhân vật, bối cảnh, tiếp nối…
-                if ((m = TARGET.matcher(t)).find()) ep.target = m.group(1);
+                if ((m = TARGET.matcher(t)).find()) ep.target = m.group(2) != null ? m.group(2) : m.group(1); // khoảng "2:07–2:40": lấy mức trên
                 if (!t.matches("^Tập:\\s*\\d+\\s*/\\s*\\d+.*") && !t.startsWith("II. KỊCH BẢN")) ep.notes.add((lv <= 3 ? "### " : "") + t);
                 continue;
             }
@@ -395,8 +464,19 @@ public final class KbSource {
                 scene.blocks.add(block);
                 continue;
             }
+            // mẫu 2: nhãn cấu trúc (HOOK / CLIFFHANGER / CONTINUE SCENE / BACK TO PRESENT sau đoạn phát video) — ghi chú, không phải beat
+            if (MARK.matcher(t).matches() || t.startsWith("BACK TO PRESENT")) { block.meta.add(t); continue; }
+            // mẫu 2: slugline giữa cảnh = sang nơi khác → khối mới
+            if (lv > 3 && SLUG.matcher(t).matches() && upper(t.replaceAll("[^\\p{L}]", ""))) {
+                block = new Block("B" + (++blockNo[0]), "PART", t);
+                block.place = t;
+                scene.blocks.add(block);
+                beforeFlash = null;
+                continue;
+            }
             String id = "L" + (++lineNo[0]);
-            if (t.matches("^HẾT TẬP.*")) { block.lines.add(new Line(id, Kind.END, t, "", "", false)); continue; }
+            if (t.matches("^(HẾT TẬP|END OF EPISODE).*")) { block.lines.add(new Line(id, Kind.END, t, "", "", false)); continue; }
+            if (TRANS_LINE.matcher(t).matches()) { block.lines.add(new Line(id, Kind.TRANS, t, "", "", false)); continue; }
             if ((m = CUE.matcher(t)).matches() && upper(m.group(1).strip())) {
                 String speaker = m.group(1).strip(), note = m.group(2).strip(), rest = m.group(3).strip();
                 StringBuilder said = new StringBuilder(rest);
@@ -422,15 +502,25 @@ public final class KbSource {
                     continue;
                 }
                 String text = unquote(said.toString().replaceAll("[\"”]\\s+[\"“]", " "));
-                block.lines.add(new Line(id, Kind.CUE, text, speaker, note, PHONE.matcher(note).find()));
+                block.lines.add(new Line(id, Kind.CUE, text, speaker, note, channel(note)));
                 continue;
             }
+            // mẫu 2: "VIDEO PLAYBACK 01 – …" / "SCREEN DISPLAY 02 – …" là chỉ dẫn dựng, không phải chữ hiện ra
+            if (t.matches("^(VIDEO PLAYBACK|SCREEN DISPLAY)\\b.*")) { block.lines.add(new Line(id, Kind.ACTION, t, "", "", false)); continue; }
             if ((m = BARE.matcher(t)).matches() && upper(m.group(1).strip())) {
                 String label = m.group(1).strip(), rest = m.group(2).strip();
+                // "NỘI DUNG HIỂN THỊ TRÊN MÀN HÌNH …:" (nhãn tiếng Việt) và "SFX:" là mô tả → hành động (được dịch)
+                if (!speakerKnown.test(label) && (vietnamese(label) || label.matches("SFX|SOUND|NOTE"))) { block.lines.add(new Line(id, Kind.ACTION, t, "", "", false)); continue; }
+                if (label.equals("TEXT") && !rest.isEmpty()) { block.lines.add(new Line(id, Kind.SCREEN, "TEXT ON SCREEN: " + unquote(rest), label, "", false)); continue; }
                 if (speakerKnown.test(label)) { // tin nhắn: "ZOLA: "…"" hoặc "DEREK COLE:" rồi dòng "…"
                     if (rest.isEmpty() && i + 1 < lines.size() && quoted(lines.get(i + 1))) rest = lines.get(++i);
                     block.lines.add(new Line(id, Kind.MSG, unquote(rest), label, "", false));
                 } else block.lines.add(new Line(id, Kind.SCREEN, t, label, "", false));
+                continue;
+            }
+            // mẫu 2: tên người nói đứng riêng một dòng (tiêu đề khung chat) rồi dòng tin nhắn trong ngoặc kép
+            if (upper(t) && speakerKnown.test(t) && i + 1 < lines.size() && quoted(lines.get(i + 1))) {
+                block.lines.add(new Line(id, Kind.MSG, unquote(lines.get(++i)), t, "", false));
                 continue;
             }
             if (quoted(t)) {
@@ -444,10 +534,10 @@ public final class KbSource {
             }
             block.lines.add(new Line(id, t.startsWith("CẮT") ? Kind.TRANS : Kind.ACTION, t, "", "", false));
         }
-        if (sc.episodes.isEmpty()) throw new IllegalArgumentException("Không thấy tiêu đề tập dạng “TẬP 1 — TÊN TẬP” (kiểu Heading 1) trong file Word.");
+        if (sc.episodes.isEmpty()) throw new IllegalArgumentException("Không thấy tiêu đề tập dạng “TẬP 1 — TÊN TẬP” hoặc “EPISODE 01 – TITLE” (kiểu Heading 1) trong file Word.");
         for (Episode e : sc.episodes) {
-            if (e.scenes.isEmpty()) sc.warnings.add("Tập " + e.no + ": không có cảnh nào (tiêu đề “CẢNH 1 — …” kiểu Heading 2).");
-            if (e.target.isEmpty()) sc.warnings.add("Tập " + e.no + ": thiếu dòng “Thời lượng mục tiêu: 02:00”.");
+            if (e.scenes.isEmpty()) sc.warnings.add("Tập " + e.no + ": không có cảnh nào (tiêu đề “CẢNH 1 — …” kiểu Heading 2, hoặc “SCENE 1 – …” kiểu Heading 3).");
+            if (e.target.isEmpty()) sc.warnings.add("Tập " + e.no + ": thiếu dòng “Thời lượng mục tiêu: 02:00” (hoặc “Thời lượng dự kiến: 2:07–2:40”).");
         }
         return sc;
     }
@@ -588,7 +678,7 @@ public final class KbSource {
                                     cue = norm(l.speaker);
                                 }
                                 String note = safeNote(t.notes().getOrDefault(l.id, ""));
-                                String ch = l.phone ? "on phone" : extraChannel(en, l.speaker);
+                                String ch = !l.channel.isEmpty() ? l.channel : extraChannel(en, l.speaker);
                                 String paren = String.join(", ", java.util.stream.Stream.of(ch, note).filter(x -> x != null && !x.isBlank()).toList());
                                 String said = l.text.startsWith("(") ? "— " + l.text : l.text;
                                 out.append("**").append(cue).append(paren.isEmpty() ? "" : " (" + paren + ")").append(":** ").append(said).append("\n\n");

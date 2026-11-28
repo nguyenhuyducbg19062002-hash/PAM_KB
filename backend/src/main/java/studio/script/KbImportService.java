@@ -341,7 +341,7 @@ public class KbImportService {
                         case CUE -> {
                             String n = "N" + l.id.substring(1);
                             want.add(n);
-                            u.append("[").append(n).append("] note of ").append(l.speaker).append(l.phone ? " (phone)" : "").append(": ").append(l.note).append("\n");
+                            u.append("[").append(n).append("] note of ").append(l.speaker).append(l.phone ? " (phone)" : l.channel.isEmpty() ? "" : " (" + l.channel + ")").append(": ").append(l.note).append("\n");
                             u.append("[D] ").append(l.speaker).append(" says: \"").append(l.text).append("\"\n");
                         }
                         case MSG -> u.append("[M] text message from ").append(l.speaker).append(": \"").append(l.text).append("\"\n");
