@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
 public class KbImportService {
     private static final ObjectMapper M = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
     private static final Pattern DRY_JSON = Pattern.compile("^\\{.*\"lines\"\\s*:\\s*(\\d+).*\\}$", Pattern.MULTILINE);
+    private static final Pattern VOICE_BEATS = Pattern.compile("\"voiceBeats\"\\s*:\\s*(\\d+)");
     public static final String CODES = "kb-codes.json";
 
     private final ProjectStore store;
@@ -135,11 +136,15 @@ public class KbImportService {
         job.log("pipeline", AgentTools.tail(dry, 3000));
         Matcher m = DRY_JSON.matcher(dry);
         int read = m.find() ? Integer.parseInt(m.group(1)) : -1;
+        // câu độc thoại nội tâm (V.O.) Omni đếm riêng là "voiceBeats": vẫn là câu thoại của Word
+        Matcher vb = VOICE_BEATS.matcher(dry);
+        int voice = vb.find() ? Integer.parseInt(vb.group(1)) : 0;
+        if (read >= 0) read += voice;
         String report = "# Nhập bộ biên kịch (Word + Excel) → Omni\n\n- Nguồn: `" + L.files().docx().getFileName() + "` + `" + L.files().xlsx().getFileName()
                 + "`\n- Thoại: giữ nguyên chữ của Word (không qua bước dịch). Phần tiếng Việt (hành động, ghi chú) do Claude dịch, mỗi tập một lượt.\n"
                 + "- Câu `OFF-SCREEN — CÙNG LÚC …` giữ là thoại trong cảnh; phần “máy quay chuyển sang …” thành ghi chú diễn xuất.\n"
                 + "- Tin nhắn (`ZOLA: \"…\"`) và chữ trên màn hình (`FROM:` / `AMOUNT:` / email) thành hành động có chữ trong ngoặc kép, không phải thoại.\n"
-                + "- Omni đọc được: " + (read < 0 ? "(không đọc được kết quả)" : read + " câu thoại") + " / " + b.spoken() + " câu trong Word\n"
+                + "- Omni đọc được: " + (read < 0 ? "(không đọc được kết quả)" : read + " câu thoại" + (voice > 0 ? " (gồm " + voice + " câu độc thoại V.O.)" : "")) + " / " + b.spoken() + " câu trong Word\n"
                 + b.report() + "\n## Bộ đọc của Omni (parse-source --dry)\n\n```\n" + AgentTools.tail(dry, 3000) + "\n```\n";
         Files.writeString(in.resolve("bridge-report.md"), report, StandardCharsets.UTF_8);
         if (dry.contains("input errors"))
