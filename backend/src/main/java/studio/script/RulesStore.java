@@ -56,7 +56,8 @@ public class RulesStore {
 
     /** sha256 của bản mặc định cũ đã được thay (25/11/2026: technique-i2v-space-lock bản 23/11 — "beat dài thì tách cut 3–5s" trái khung cut khóa của engine) */
     private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad",
-            "97a734ac53fe888b9ab0d9eba2de1f149162b703da1aad3ae5726d449431999c"); // bản 25/11 sáng (theo bảng góc máy, đã bỏ)
+            "97a734ac53fe888b9ab0d9eba2de1f149162b703da1aad3ae5726d449431999c", // bản 25/11 sáng (theo bảng góc máy, đã bỏ)
+            "0cd52dc1e32221a559609485a8b12f867092a12e863ca1f008744090bfd4ee63"); // market-us bản 30/11 sáng (trước khi có đủ thị trường)
 
     static String sha(String s) {
         try {
@@ -109,6 +110,7 @@ public class RulesStore {
                     .append(r.rules == null ? "" : r.rules.strip()).append('\n');
         }
         if (sb.length() == 0 && market.length() == 0) return "";
+        sb.append(CastLook.BASE); // luật nền tạo hình: mọi dự án, có chọn thị trường hay không
         if (market.length() > 0)
             sb.append(MARKET_HEAD).append(market);
         return """
@@ -125,6 +127,11 @@ public class RulesStore {
     /** Dự án có chọn bộ thị trường Mỹ không. */
     public static boolean marketUs(List<String> ids) {
         return ids != null && ids.contains(CastLook.MARKET_US);
+    }
+
+    /** Có tick bộ thị trường nào không. */
+    public static boolean hasMarket(List<String> ids) {
+        return CastLook.market(ids) != null;
     }
 
     static final String MARKET_HEAD = """
@@ -320,19 +327,9 @@ public class RulesStore {
                 - [Kinh nghiệm] Không dùng hình ảnh / giọng người nổi tiếng hay KOL có thật.
                 - [Kinh nghiệm] Không quảng cáo thuốc lá, vape, cờ bạc, vũ khí.
                 """));
-        l.add(rs(CastLook.MARKET_US, "Thị trường Mỹ — tạo hình nhân vật & bối cảnh", "market",
-                "Phim phát hành cho khán giả Mỹ: dàn diễn viên và bối cảnh mang chất Mỹ chính thống. Áp dụng ở mọi bước thiết kế nhân vật / bối cảnh "
-                        + "(lên ý tưởng, Writer, cầu nối, nhập bộ biên kịch, Omni). Kiểm thêm bằng code (CastLook).",
-                """
-                - Vai chính (nữ chính, nam chính, phản diện chính) và các vai phụ có tên quan trọng: người Mỹ da trắng (White American), tầng lớp trung lưu / thượng lưu, nước da sáng (fair / light / olive). Mỗi nhân vật ghi rõ sắc tộc và màu da trong mô tả ngoại hình (ví dụ "a White American woman with fair skin").
-                - Vai phụ khác và quần chúng: chủ yếu người Mỹ da trắng, pha tự nhiên vài người gốc Latin, châu Á, da đen như một thành phố Mỹ — tối đa khoảng 30% dàn nhân vật có tên, không bao giờ là vai chính.
-                - Tóc, trang điểm, trang phục theo kiểu Mỹ hiện đại: tóc vàng, nâu hạt dẻ, nâu, đỏ, đen, muối tiêu; kiểu tóc tự nhiên của người Mỹ trung lưu; quần áo công sở, đồ thường ngày, đồ dự tiệc kiểu Mỹ.
-                - Giọng nói: General American accent (trừ khi kịch bản ghi rõ giọng khác).
-                - Nhận diện rõ từng người (để video ảnh tham chiếu không tráo mặt): hai người cùng giới, tuổi gần nhau phải khác nhau ngay từ cái nhìn đầu tiên — khác màu tóc VÀ khác độ dài / kiểu tóc (đàn ông khác cả râu), dáng người khác, mỗi người một bảng màu trang phục riêng.
-                - Bối cảnh: nước Mỹ hiện đại — nhà ngoại ô kiểu Colonial / Craftsman / hiện đại có sân cỏ, biệt thự ở Connecticut, Westchester, Orange County; văn phòng kính ở downtown Chicago, Boston, Seattle, New York; diner, quán cà phê, bệnh viện, tòa án, đồn cảnh sát kiểu Mỹ; biển hiệu tiếng Anh, xe hơi Mỹ không lộ logo, cây lá ôn đới, ánh sáng Bắc Mỹ.
-                - Không dùng bối cảnh nhiệt đới, chợ đường phố, nhà mái tôn, đường đất đỏ, cây cọ dày đặc (trừ khi kịch bản đặt ở Florida / California), không đồ vật, hoa văn, trang phục mang chất châu Phi.
-                - Nếu kịch bản / danh mục gốc ghi sắc tộc, màu da, kiểu tóc hoặc vùng miền khác với luật này: thay bằng tạo hình theo luật này. Giữ nguyên tên, tuổi, chiều cao, dáng người, vai trò, trang phục, quan hệ và thoại.
-                """));
+        for (CastLook.Market m : CastLook.MARKETS) // thị trường phát hành: tạo hình nhân vật + bối cảnh (CastLook kiểm bằng code)
+            l.add(rs(m.id(), m.name(), "market", "Phim phát hành cho khán giả " + m.people() + ": dàn diễn viên và bối cảnh mang chất của thị trường này. "
+                    + "Tick MỘT thị trường mỗi dự án. Áp dụng ở mọi bước thiết kế nhân vật / bối cảnh; code kiểm vai chính và tỷ lệ dàn.", m.rules()));
         return l;
     }
 }

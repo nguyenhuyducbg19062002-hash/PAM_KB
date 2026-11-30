@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Kiểm tạo hình nhân vật bằng code (không gọi Claude):
- * 1. Thị trường Mỹ (bộ luật market-us): vai chính không mang tạo hình gốc Phi, tỷ lệ cả dàn không lệch; vai chính phải ghi rõ màu da.
+ * 1. Thị trường (bộ luật market-*, CastLook.MARKETS): vai chính đúng nhóm người của thị trường, ≥ 70% dàn có tên đúng nhóm; không chọn thị trường thì vai chính phải ghi rõ sắc tộc + màu da (luật nền BASE).
  * 2. Hai người cùng giới, tuổi gần nhau mà cùng màu tóc + cùng màu da (+ cùng độ dài tóc hoặc cách nhau ≤ 5 tuổi) → video
  *    text + ảnh tham chiếu dễ tráo mặt (IDEA 30: 14/14 người da nâu, tóc đen; thám tử 47 và bác sĩ 50 gần như một khuôn).
  * 3. Sau Omni: soát FINAL_VIDEO_PROMPTS.txt — cặp giống nhau đứng chung segment, tên nhân vật có trong hình mà không gắn ảnh,
@@ -185,26 +185,167 @@ public final class CastLook {
         return out;
     }
 
-    /** Vấn đề tạo hình, viết bằng tiếng Anh để đưa lại cho Claude sửa. Rỗng = đạt. */
-    public static List<String> issues(List<Person> people, boolean us) {
+    // ------------------------------------------------------------------ thị trường
+
+    /**
+     * Một thị trường phát hành: người xem nhận ra dàn diễn viên và bối cảnh là "của mình".
+     * ethnic: chữ sắc tộc bắt buộc có trong mô tả ngoại hình của vai chính (và ≥ 70% dàn có tên).
+     * noAfricanLeads: vai chính không mang tạo hình gốc Phi / da nâu sẫm (Mỹ, Anh, châu Âu).
+     */
+    public record Market(String id, String name, String people, String example, Pattern ethnic, boolean noAfricanLeads, String rules) {}
+
+    private static Pattern re(String s) { return Pattern.compile(s, Pattern.CASE_INSENSITIVE); }
+
+    private static final String PERSON = "(?:[\\s-]+(?:American|British|Canadian|European|woman|man|girl|boy|lady|gentleman|teen|teenager))";
+
+    private static String rules(String cast, String look, String voice, String setting, String avoid) {
+        return "- Vai chính (nữ chính, nam chính, phản diện chính, tình địch) và các vai phụ có tên quan trọng: " + cast + "\n"
+                + "- Vai phụ khác và quần chúng: phần lớn cùng nhóm người như trên, pha tự nhiên vài người gốc khác như ngoài đời ở nơi đó — tối đa khoảng 30% dàn nhân vật có tên, không bao giờ là vai chính.\n"
+                + "- Mỗi nhân vật ghi rõ sắc tộc / quốc tịch và màu da trong mô tả ngoại hình.\n"
+                + "- Tóc, trang điểm, trang phục: " + look + "\n"
+                + "- Giọng nói: " + voice + " (trừ khi kịch bản ghi rõ giọng khác).\n"
+                + "- Bối cảnh: " + setting + "\n"
+                + "- Không dùng: " + avoid + "\n"
+                + "- Nếu kịch bản / danh mục gốc ghi sắc tộc, màu da, kiểu tóc hoặc vùng miền khác với luật này: thay bằng tạo hình theo luật này. Giữ nguyên tên, tuổi, chiều cao, dáng người, vai trò, trang phục, quan hệ và thoại.";
+    }
+
+    public static final List<Market> MARKETS = List.of(
+            new Market(MARKET_US, "Thị trường Mỹ — tạo hình nhân vật & bối cảnh", "White American", "a White American woman with fair skin",
+                    re("\\b(?:White" + PERSON + "|Caucasian\\b|(?:Irish|Italian|German|Polish|Scandinavian)-American\\b)"), true,
+                    rules("người Mỹ da trắng (White American), tầng lớp trung lưu / thượng lưu, nước da sáng (fair / light / olive).",
+                            "kiểu Mỹ hiện đại — tóc vàng, nâu hạt dẻ, nâu, đỏ, đen, muối tiêu; quần áo công sở, đồ thường ngày, đồ dự tiệc kiểu Mỹ.",
+                            "General American accent",
+                            "nước Mỹ hiện đại — nhà ngoại ô kiểu Colonial / Craftsman có sân cỏ, biệt thự ở Connecticut, Westchester, Orange County; văn phòng kính ở downtown Chicago, Boston, Seattle, New York; diner, quán cà phê, bệnh viện, tòa án, đồn cảnh sát kiểu Mỹ; biển hiệu tiếng Anh, xe hơi không lộ logo, cây lá ôn đới, ánh sáng Bắc Mỹ.",
+                            "bối cảnh nhiệt đới, chợ đường phố, nhà mái tôn, đường đất đỏ, cây cọ dày đặc (trừ khi kịch bản đặt ở Florida / California); đồ vật, hoa văn, trang phục mang chất châu Phi.")),
+            new Market("market-uk", "Thị trường Anh / Ireland — tạo hình nhân vật & bối cảnh", "White British or Irish", "a White British woman with fair skin",
+                    re("\\b(?:White" + PERSON + "|White (?:British|English|Irish|Scottish|Welsh)\\b|(?:British|English|Irish|Scottish|Welsh) (?:woman|man|girl|boy)\\b|Caucasian\\b)"), true,
+                    rules("người Anh / Ireland da trắng (White British / Irish), nước da sáng (fair / light), tầng lớp trung lưu / thượng lưu.",
+                            "kiểu Anh — tóc nâu, vàng tro, đỏ, đen; áo khoác len, trench coat, đồ công sở London, đồ dự tiệc kiểu Anh.",
+                            "giọng Anh chuẩn (RP / London) hoặc giọng Ireland",
+                            "nước Anh / Ireland hiện đại — nhà gạch terraced, biệt thự đồng quê, căn hộ London, văn phòng ở the City, pub, quán trà, bệnh viện NHS kiểu Anh (không logo), đường phố mưa, ánh sáng xám dịu.",
+                            "bối cảnh nhiệt đới, chợ đường phố kiểu châu Phi / châu Á, xe tay lái trái, biển hiệu không phải tiếng Anh.")),
+            new Market("market-eu", "Thị trường châu Âu (Pháp, Đức, Ý, Tây Ban Nha…) — tạo hình nhân vật & bối cảnh", "White European", "a White French woman with fair skin",
+                    re("\\b(?:White" + PERSON + "|White (?:European|French|German|Italian|Spanish|Dutch|Polish|Portuguese)\\b|(?:French|German|Italian|Spanish|Dutch|Polish|Portuguese|Scandinavian|European) (?:woman|man|girl|boy)\\b|Caucasian\\b)"), true,
+                    rules("người châu Âu da trắng theo nước nơi truyện diễn ra (Pháp, Đức, Ý, Tây Ban Nha…), nước da sáng hoặc ô liu.",
+                            "kiểu châu Âu thanh lịch — tóc nâu, vàng, đen, muối tiêu; đồ công sở may đo, áo măng tô, khăn quàng, đồ dự tiệc châu Âu.",
+                            "tiếng Anh giọng châu Âu nhẹ theo nước của nhân vật",
+                            "châu Âu hiện đại — căn hộ phố cổ, biệt thự ven hồ, văn phòng kính, quán cà phê vỉa hè, nhà hàng, bệnh viện, tòa án kiểu châu Âu; đường đá, kiến trúc cổ, biển hiệu tiếng địa phương không lộ thương hiệu.",
+                            "bối cảnh nhiệt đới, chợ đường phố kiểu châu Phi / châu Á, kiến trúc ngoại ô Mỹ.")),
+            new Market("market-latam", "Thị trường Mỹ Latin — tạo hình nhân vật & bối cảnh", "Latino / Latin American", "a Latina woman from Mexico City with warm olive skin",
+                    re("\\b(?:Latina|Latino|Latinx|Hispanic|Mexican|Colombian|Argentin(?:e|ian)|Brazilian|Chilean|Peruvian|Venezuelan|Latin American)\\b"), false,
+                    rules("người Mỹ Latin (Mexico, Colombia, Argentina, Brazil…) theo nơi truyện diễn ra, nước da ô liu, nâu nhạt, sáng.",
+                            "kiểu Mỹ Latin hiện đại — tóc đen, nâu sẫm, nâu hạt dẻ; đồ công sở, đồ dự tiệc rực rỡ vừa phải.",
+                            "tiếng Anh giọng Latin nhẹ",
+                            "thành phố Mỹ Latin hiện đại — Mexico City, Bogotá, Buenos Aires, São Paulo: biệt thự hacienda hiện đại, căn hộ cao tầng, văn phòng kính, quảng trường thuộc địa, quán ăn gia đình, bệnh viện tư.",
+                            "bối cảnh làng quê châu Phi, kiến trúc Đông Á, biển hiệu không phải tiếng Tây Ban Nha / Bồ Đào Nha (trừ khi kịch bản ghi rõ).")),
+            new Market("market-korea", "Thị trường Hàn Quốc — tạo hình nhân vật & bối cảnh", "Korean", "a Korean woman with light skin",
+                    re("\\b(?:Korean|East Asian)\\b"), false,
+                    rules("người Hàn Quốc, nước da sáng, gương mặt Đông Á.",
+                            "kiểu Hàn hiện đại — tóc đen, nâu, nâu hạt dẻ, tóc mái nhẹ; trang điểm tự nhiên; đồ công sở Seoul, áo khoác dáng dài, đồ dự tiệc tối giản.",
+                            "tiếng Anh giọng Hàn nhẹ",
+                            "Hàn Quốc hiện đại — căn hộ cao cấp Gangnam, nhà truyền thống hanok, văn phòng tập đoàn, quán cà phê, quán ăn đêm, bệnh viện, đồn cảnh sát kiểu Hàn; biển hiệu Hangul không lộ thương hiệu.",
+                            "bối cảnh nhiệt đới, chợ kiểu châu Phi, kiến trúc ngoại ô Mỹ (trừ khi kịch bản ghi rõ).")),
+            new Market("market-japan", "Thị trường Nhật Bản — tạo hình nhân vật & bối cảnh", "Japanese", "a Japanese woman with light skin",
+                    re("\\b(?:Japanese|East Asian)\\b"), false,
+                    rules("người Nhật Bản, nước da sáng, gương mặt Đông Á.",
+                            "kiểu Nhật hiện đại — tóc đen, nâu sẫm; đồ công sở Tokyo, đồ thường ngày tối giản, kimono chỉ khi kịch bản cần.",
+                            "tiếng Anh giọng Nhật nhẹ",
+                            "Nhật Bản hiện đại — căn hộ Tokyo, nhà gỗ truyền thống có sân vườn, văn phòng kính, izakaya, quán cà phê, bệnh viện, ga tàu; biển hiệu tiếng Nhật không lộ thương hiệu.",
+                            "bối cảnh nhiệt đới, chợ kiểu châu Phi, kiến trúc ngoại ô Mỹ (trừ khi kịch bản ghi rõ).")),
+            new Market("market-china", "Thị trường Trung Quốc / Đài Loan — tạo hình nhân vật & bối cảnh", "Chinese", "a Chinese woman with light skin",
+                    re("\\b(?:Chinese|Taiwanese|Han Chinese|East Asian)\\b"), false,
+                    rules("người Trung Quốc / Đài Loan, nước da sáng, gương mặt Đông Á.",
+                            "kiểu Hoa ngữ hiện đại — tóc đen, nâu sẫm; đồ công sở Thượng Hải, đồ dự tiệc sang trọng, sườn xám chỉ khi kịch bản cần.",
+                            "tiếng Anh giọng Hoa nhẹ",
+                            "Trung Quốc / Đài Loan hiện đại — căn hộ cao tầng Thượng Hải, biệt thự, văn phòng tập đoàn, nhà hàng, trà quán, bệnh viện; biển hiệu chữ Hán không lộ thương hiệu.",
+                            "bối cảnh nhiệt đới kiểu châu Phi, kiến trúc ngoại ô Mỹ (trừ khi kịch bản ghi rõ).")),
+            new Market("market-sea", "Thị trường Đông Nam Á (Philippines, Việt Nam, Thái, Indonesia…) — tạo hình nhân vật & bối cảnh", "Southeast Asian",
+                    "a Filipina woman with warm light-brown skin",
+                    re("\\b(?:Filipin[oa]|Vietnamese|Thai|Indonesian|Malaysian|Malay|Singaporean|Southeast Asian)\\b"), false,
+                    rules("người Đông Nam Á theo nước nơi truyện diễn ra (Philippines, Việt Nam, Thái Lan, Indonesia, Malaysia…), nước da sáng đến nâu nhạt.",
+                            "kiểu Đông Nam Á thành thị — tóc đen, nâu sẫm; đồ công sở, đồ thường ngày nhẹ mát, đồ dự tiệc sang trọng.",
+                            "tiếng Anh giọng Đông Nam Á nhẹ theo nước của nhân vật",
+                            "Đông Nam Á hiện đại — căn hộ cao cấp Manila / Sài Gòn / Bangkok / Jakarta, biệt thự có hồ bơi, văn phòng kính, quán cà phê, chợ, bệnh viện tư; cây nhiệt đới hợp lý; biển hiệu tiếng địa phương không lộ thương hiệu.",
+                            "kiến trúc ngoại ô Mỹ, làng quê châu Phi (trừ khi kịch bản ghi rõ).")),
+            new Market("market-india", "Thị trường Ấn Độ / Nam Á — tạo hình nhân vật & bối cảnh", "Indian / South Asian", "an Indian woman with warm medium-brown skin",
+                    re("\\b(?:Indian|South Asian|Pakistani|Bangladeshi|Sri Lankan)\\b"), false,
+                    rules("người Ấn Độ / Nam Á theo nơi truyện diễn ra, nước da sáng đến nâu.",
+                            "kiểu Ấn Độ thành thị — tóc đen dài, nâu sẫm; đồ công sở, kurta, saree / lehenga trong tiệc cưới, lễ hội.",
+                            "tiếng Anh giọng Ấn Độ",
+                            "Ấn Độ hiện đại — biệt thự Mumbai / Delhi, căn hộ cao tầng, văn phòng tập đoàn, nhà hàng, đền chỉ khi kịch bản cần, bệnh viện tư; biển hiệu tiếng Anh / Hindi không lộ thương hiệu.",
+                            "kiến trúc ngoại ô Mỹ, làng quê châu Phi (trừ khi kịch bản ghi rõ).")),
+            new Market("market-mena", "Thị trường Trung Đông / Bắc Phi (Ả Rập) — tạo hình nhân vật & bối cảnh", "Arab / Middle Eastern", "an Arab woman with light olive skin",
+                    re("\\b(?:Arab|Middle Eastern|Emirati|Saudi|Egyptian|Lebanese|Jordanian|Moroccan|Turkish|Persian|Iranian)\\b"), false,
+                    rules("người Ả Rập / Trung Đông theo nơi truyện diễn ra (UAE, Ả Rập Xê Út, Ai Cập, Li Băng…), nước da ô liu, sáng đến nâu nhạt.",
+                            "kiểu Trung Đông thành thị — tóc đen, nâu sẫm; trang phục kín đáo, abaya / khăn trùm đầu khi hợp vai, đồ công sở, đồ dạ tiệc kín đáo.",
+                            "tiếng Anh giọng Ả Rập nhẹ",
+                            "Trung Đông hiện đại — biệt thự Dubai / Riyadh, căn hộ cao tầng, văn phòng kính, quán cà phê, khu chợ souk, bệnh viện tư; biển hiệu tiếng Ả Rập / Anh không lộ thương hiệu.",
+                            "kiến trúc ngoại ô Mỹ, làng quê châu Phi hạ Sahara; nội dung xúc phạm tôn giáo.")),
+            new Market("market-africa", "Thị trường châu Phi (Nigeria, Ghana, Kenya, Nam Phi…) — tạo hình nhân vật & bối cảnh", "Black African", "a Nigerian woman with deep brown skin",
+                    re("\\b(?:Black (?:African|Nigerian|Ghanaian|Kenyan|South African)|Nigerian|Ghanaian|Kenyan|South African|Ugandan|Tanzanian|Ethiopian|African)\\b"), false,
+                    rules("người châu Phi da đen theo nước nơi truyện diễn ra (Nigeria, Ghana, Kenya, Nam Phi…), nước da nâu đến nâu sẫm.",
+                            "kiểu châu Phi thành thị hiện đại — tóc tự nhiên, tết, tóc ngắn; đồ công sở, đồ dự tiệc, vải in hoa văn địa phương khi hợp vai.",
+                            "tiếng Anh giọng Nigeria / Ghana / Kenya theo nước của nhân vật",
+                            "châu Phi đô thị hiện đại — biệt thự Lagos / Accra / Nairobi / Johannesburg, căn hộ cao cấp, văn phòng kính, nhà hàng, bệnh viện tư; biển hiệu tiếng Anh không lộ thương hiệu.",
+                            "kiến trúc ngoại ô Mỹ, khu ổ chuột hay cảnh nghèo khổ rập khuôn khi kịch bản không cần.")));
+
+    public static Market market(String id) {
+        for (Market m : MARKETS) if (m.id().equals(id)) return m;
+        return null;
+    }
+
+    /** Thị trường đầu tiên dự án đã tick (null = chưa chọn → chỉ luật nền). */
+    public static Market market(List<String> ruleIds) {
+        if (ruleIds != null) for (String id : ruleIds) { Market m = market(id); if (m != null) return m; }
+        return null;
+    }
+
+    /** Luật nền — mọi dự án, có chọn thị trường hay không (tiếng Anh: nạp thẳng vào prompt). */
+    public static final String BASE = """
+
+
+            CASTING AND SETTING DESIGN (always applies wherever you describe, translate, propose or design how a person or a place looks)
+            - Every character's appearance names their ethnicity / nationality and skin tone in words (e.g. "a White American woman with fair \
+            skin", "a Korean man with light skin", "a Nigerian woman with deep brown skin"), so the reference image is not left to chance.
+            - Where the source does not state a person's ethnicity, cast the majority population of the country and city where the story is \
+            set, with the natural minority mix of that place in supporting roles. Never default to one ethnicity for a whole cast, and never \
+            give a cast a look from a region the story is not set in.
+            - Places look like the country and city of the story: architecture, interiors, streets, vegetation, light and signage of that place.
+            - Tell people apart at a glance (a text + reference-image video model swaps faces that look alike): two people of the same sex \
+            and close in age differ in hair colour AND hair length / style (men also the beard), build, and each has a signature outfit palette.
+            """;
+
+    private static final Pattern ANY_ETHNIC;
+    static {
+        StringBuilder sb = new StringBuilder("\\b(?:White|Black|Asian|Caucasian|Hispanic|Latin[oa]?)\\b");
+        for (Market m : MARKETS) sb.append('|').append(m.ethnic().pattern());
+        ANY_ETHNIC = re(sb.toString());
+    }
+
+    /** Vấn đề tạo hình, viết bằng tiếng Anh để đưa lại cho Claude sửa. Rỗng = đạt. market null = chỉ luật nền. */
+    public static List<String> issues(List<Person> people, Market m) {
         List<String> bad = new ArrayList<>();
-        if (us && !people.isEmpty()) {
-            int flagged = 0;
+        if (!people.isEmpty()) {
             Set<Person> leads = leads(people);
+            int off = 0;
             for (Person p : people) {
                 boolean lead = leads.contains(p);
-                boolean af = africanCoded(p);
-                if (af) flagged++;
-                if (lead && af)
-                    bad.add(p.name() + " is a lead: the US-market casting makes leads White American (fair / light / olive skin) — rewrite ethnicity, "
-                            + "skin tone and hair; keep name, age, build and the rest.");
-                else if (lead && skin(p.look()).isEmpty())
-                    bad.add(p.name() + " is a lead: state ethnicity and skin tone explicitly (e.g. \"a White American woman with fair skin\").");
+                if (m == null) {
+                    if (lead && !ANY_ETHNIC.matcher(p.look()).find() && skin(p.look()).isEmpty())
+                        bad.add(p.name() + " is a lead: state ethnicity / nationality and skin tone explicitly, fitting the country where the story is set.");
+                    continue;
+                }
+                boolean fits = m.ethnic().matcher(p.look()).find() && !(m.noAfricanLeads() && africanCoded(p));
+                if (!fits) off++;
+                if (lead && !fits)
+                    bad.add(p.name() + " is a lead: the target market casts leads as " + m.people() + " — write it in the appearance "
+                            + "(e.g. \"" + m.example() + "\") with a fitting skin tone and hair; keep name, age, build and the rest.");
             }
-            int limit = (int) Math.ceil(people.size() * 0.3);
-            if (flagged > limit)
-                bad.add(flagged + " of " + people.size() + " characters are written with dark / brown skin or African-coded features; the US-market "
-                        + "casting allows at most " + limit + " (supporting roles only) — recast the others as White American, keeping names, ages and roles.");
+            int limit = (int) Math.floor(people.size() * 0.3);
+            if (m != null && off > limit)
+                bad.add(off + " of " + people.size() + " characters are not written as " + m.people() + "; the " + m.people() + " market casting "
+                        + "allows at most " + limit + " (supporting roles only) — recast the others as " + m.people() + " and state it in the appearance, "
+                        + "keeping names, ages and roles.");
         }
         for (String[] pr : alikePairs(people))
             bad.add(pr[0] + " and " + pr[1] + " are the same sex, close in age, with the same hair colour and skin tone: a text + reference-image "
@@ -213,9 +354,9 @@ public final class CastLook {
         return bad;
     }
 
-    public static List<String> issues(Path charactersMd, boolean us) throws Exception {
+    public static List<String> issues(Path charactersMd, Market m) throws Exception {
         if (!Files.exists(charactersMd)) return List.of();
-        return issues(parse(Files.readString(charactersMd, StandardCharsets.UTF_8)), us);
+        return issues(parse(Files.readString(charactersMd, StandardCharsets.UTF_8)), m);
     }
 
     // ------------------------------------------------------------------ sau Omni: prompt video

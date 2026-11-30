@@ -111,7 +111,7 @@ public class PipelineService {
         boolean kb = KbCodes.codes(store.inputDir(projectId)) != null;
         if (p.film.isBlank() && !kb) castGuard.fill(job, p, script, chars);
         if (p.film.isBlank()) { // kịch bản dán tay không qua cầu nối: báo tạo hình chưa đạt trước khi Omni làm ảnh tham chiếu
-            List<String> look = CastLook.issues(chars, RulesStore.marketUs(p.ruleIds));
+            List<String> look = CastLook.issues(chars, CastLook.market(p.ruleIds));
             if (!look.isEmpty())
                 job.log("error", "⚠ Tạo hình nhân vật (characters.md) có " + look.size() + " điểm chưa đạt — nên sửa trước khi duyệt ảnh tham chiếu: "
                         + String.join(" · ", look));
@@ -1040,7 +1040,7 @@ public class PipelineService {
         try { // nhân vật trong prompt video: cặp dễ tráo mặt chung segment, tên có trong hình mà không gắn ảnh tham chiếu
             Path chars = store.inputDir(p.id).resolve(ProjectStore.CHARACTERS);
             List<CastLook.PromptIssue> ci = CastLook.scanDelivery(dest, chars);
-            List<String> design = CastLook.issues(chars, RulesStore.marketUs(p.ruleIds));
+            List<String> design = CastLook.issues(chars, CastLook.market(p.ruleIds));
             CastLook.write(ci, design, dest);
             job.log(ci.isEmpty() && design.isEmpty() ? "info" : "error", "🧑 Kiểm nhân vật trong prompt video: " + ci.size() + " điểm ở segment · "
                     + design.size() + " điểm tạo hình → " + CastLook.MD);

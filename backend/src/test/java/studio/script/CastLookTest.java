@@ -113,21 +113,21 @@ class CastLookTest {
 
     @Test
     void usMarketFlagsAfricanCodedLeadsAndLookalikes() {
-        List<String> bad = CastLook.issues(CastLook.parse(KB), true);
+        List<String> bad = CastLook.issues(CastLook.parse(KB), CastLook.market(CastLook.MARKET_US));
         assertTrue(bad.stream().anyMatch(s -> s.startsWith("Audrey Hayes is a lead")), bad.toString());
         assertTrue(bad.stream().anyMatch(s -> s.startsWith("Marcus Hayes is a lead")), bad.toString());
-        assertTrue(bad.stream().anyMatch(s -> s.contains("5 of 5 characters")), bad.toString());
+        assertTrue(bad.stream().anyMatch(s -> s.startsWith("5 of 5 characters are not written as White American")), bad.toString());
         assertTrue(bad.stream().anyMatch(s -> s.startsWith("James Carter and Michael Bennett")), bad.toString());
         assertTrue(bad.stream().anyMatch(s -> s.startsWith("Audrey Hayes and Grace Morgan")), "cùng 38, cùng tóc đen, da nâu sẫm: " + bad);
         // không chọn thị trường Mỹ: chỉ còn cặp dễ tráo mặt
-        List<String> any = CastLook.issues(CastLook.parse(KB), false);
-        assertTrue(any.stream().noneMatch(s -> s.contains("is a lead") || s.contains("characters are written")), any.toString());
+        List<String> any = CastLook.issues(CastLook.parse(KB), (CastLook.Market) null);
+        assertTrue(any.stream().noneMatch(s -> s.contains("is a lead") || s.contains("characters are not written")), "da được ghi rõ: " + any);
         assertEquals(2, any.size(), any.toString());
     }
 
     @Test
     void usMarketCastPasses() {
-        assertEquals(List.of(), CastLook.issues(CastLook.parse(LEGACY), true));
+        assertEquals(List.of(), CastLook.issues(CastLook.parse(LEGACY), CastLook.market(CastLook.MARKET_US)));
     }
 
     @Test
@@ -152,13 +152,35 @@ class CastLookTest {
         assertTrue(RulesStore.marketUs(new Project().ruleIds));
     }
 
+    @Test
+    void otherMarkets() {
+        String kr = LEGACY.replace("White American woman with fair skin", "Korean woman with light skin")
+                .replace("White American man with light skin", "Korean man with light skin")
+                .replace("White American woman with olive skin", "Korean woman with light skin");
+        assertEquals(List.of(), CastLook.issues(CastLook.parse(kr), CastLook.market("market-korea")));
+        List<String> us = CastLook.issues(CastLook.parse(kr), CastLook.market(CastLook.MARKET_US));
+        assertTrue(us.stream().anyMatch(s -> s.startsWith("CLAIRE WHITMORE is a lead")), us.toString());
+        // thị trường châu Phi: dàn IDEA 30 có ghi "Black American" chứ không phải người châu Phi → vai chính phải sửa
+        List<String> af = CastLook.issues(CastLook.parse(LEGACY), CastLook.market("market-africa"));
+        assertTrue(af.stream().anyMatch(s -> s.startsWith("CLAIRE WHITMORE is a lead: the target market casts leads as Black African")), af.toString());
+        // không chọn thị trường: vai chính không ghi sắc tộc / màu da → phải ghi
+        String bare = LEGACY.replace("A White American woman with fair skin, ", "A woman with ");
+        List<String> none = CastLook.issues(CastLook.parse(bare), (CastLook.Market) null);
+        assertTrue(none.stream().anyMatch(s -> s.startsWith("CLAIRE WHITMORE is a lead: state ethnicity")), none.toString());
+        assertEquals(11, CastLook.MARKETS.size());
+        for (CastLook.Market m : CastLook.MARKETS) {
+            assertTrue(m.ethnic().matcher(m.example()).find(), m.id() + " — ví dụ phải qua chính luật của nó");
+            assertTrue(RulesStore.defaults().stream().anyMatch(r -> r.id.equals(m.id()) && r.group.equals("market")), m.id());
+        }
+    }
+
     /** Soát thật: CAST_DIR=thư mục giao (có FINAL_VIDEO_PROMPTS.txt), CAST_CHARS=input/characters.md (bỏ qua khi không đặt). */
     @Test
     void realDelivery() throws Exception {
         String d = System.getenv("CAST_DIR"), c = System.getenv("CAST_CHARS");
         if (d == null || c == null || d.isBlank()) return;
         var issues = CastLook.scanDelivery(java.nio.file.Path.of(d), java.nio.file.Path.of(c));
-        var design = CastLook.issues(java.nio.file.Path.of(c), true);
+        var design = CastLook.issues(java.nio.file.Path.of(c), CastLook.market(System.getenv().getOrDefault("CAST_MARKET", CastLook.MARKET_US)));
         System.out.println("DESIGN " + design.size());
         design.forEach(x -> System.out.println("  " + x));
         System.out.println("PROMPT " + issues.size());

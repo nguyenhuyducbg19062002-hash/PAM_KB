@@ -113,7 +113,7 @@ public class KbImportService {
 
         job.stage = "Nhập 2/4: dịch danh mục nhân vật / trang phục / địa điểm";
         job.log("stage", "▶ " + job.stage);
-        boolean us = RulesStore.marketUs(p.ruleIds);
+        CastLook.Market us = CastLook.market(p.ruleIds);
         KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
         List<String> look = CastLook.issues(castOf(en), us);
         Files.writeString(imp.resolve("danh-muc-en.json"), M.writeValueAsString(en), StandardCharsets.UTF_8);
@@ -177,7 +177,7 @@ public class KbImportService {
         return out;
     }
 
-    private KbSource.CatalogEn catalogEn(Job job, KbSource.Catalog cat, KbSource.Script s, String ruleBlock, Path cache, boolean us) throws Exception {
+    private KbSource.CatalogEn catalogEn(Job job, KbSource.Catalog cat, KbSource.Script s, String ruleBlock, Path cache, CastLook.Market us) throws Exception {
         // người = nhóm mã theo id engine (CHAR-MAYA); mã gốc trước
         Map<String, List<KbSource.Wear>> byId = new LinkedHashMap<>();
         for (KbSource.Wear w : cat.wears()) byId.computeIfAbsent(cat.engineId(w.code()), k -> new ArrayList<>()).add(w);
