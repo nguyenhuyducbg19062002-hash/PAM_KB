@@ -113,7 +113,7 @@ public class KbImportService {
 
         job.stage = "Nhập 2/4: dịch danh mục nhân vật / trang phục / địa điểm";
         job.log("stage", "▶ " + job.stage);
-        CastLook.Market us = CastLook.market(p.ruleIds);
+        CastLook.Market us = CastLook.checkMarket(p.ruleIds);
         KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
         List<String> look = CastLook.issues(castOf(en), us);
         Files.writeString(imp.resolve("danh-muc-en.json"), M.writeValueAsString(en), StandardCharsets.UTF_8);

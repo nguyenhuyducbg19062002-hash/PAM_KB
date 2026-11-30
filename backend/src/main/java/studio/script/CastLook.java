@@ -300,6 +300,21 @@ public final class CastLook {
         return null;
     }
 
+    /** Bộ "giữ sắc tộc theo IDEA / kịch bản": vai chính da đen, châu Á… vẫn phát hành ở thị trường đã tick. */
+    public static final String KEEP_SOURCE = "cast-keep-source";
+
+    public static final String KEEP_RULES = """
+            - Bộ này ĐÈ các dòng casting (sắc tộc, màu da, kiểu tóc) của bộ thị trường đã tick: nhân vật nào được IDEA, kịch bản hoặc danh mục nhân vật ghi rõ sắc tộc / màu da (ví dụ "Claire là người Mỹ da đen") thì giữ đúng như vậy, kể cả vai chính.
+            - Nhân vật không được ghi sắc tộc: theo luật casting của thị trường đã tick.
+            - Bối cảnh, giọng nói, trang phục, kiểu tóc theo thời trang thị trường: vẫn theo bộ thị trường đã tick (ví dụ vai chính người Mỹ da đen sống ở Maine, giọng General American, đồ công sở kiểu Mỹ).
+            - Mô tả ngoại hình vẫn ghi rõ sắc tộc và màu da của từng người; hai người cùng giới, tuổi gần nhau vẫn phải khác tóc / râu / dáng.
+            """;
+
+    /** Thị trường dùng để KIỂM vai chính / tỷ lệ dàn: null khi dự án tick "giữ sắc tộc theo kịch bản" (chỉ còn luật nền). */
+    public static Market checkMarket(List<String> ruleIds) {
+        return ruleIds != null && ruleIds.contains(KEEP_SOURCE) ? null : market(ruleIds);
+    }
+
     /** Luật nền — mọi dự án, có chọn thị trường hay không (tiếng Anh: nạp thẳng vào prompt). */
     public static final String BASE = """
 

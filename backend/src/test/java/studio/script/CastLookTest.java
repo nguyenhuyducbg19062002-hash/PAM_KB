@@ -174,6 +174,18 @@ class CastLookTest {
         }
     }
 
+    @Test
+    void keepSourceEthnicityAllowsBlackLeadInUsMarket() {
+        String black = LEGACY.replace("A White American woman with fair skin, long honey-blonde hair", "A Black American woman with deep brown skin, long black box braids");
+        List<String> ids = List.of("platform-google-flow", CastLook.MARKET_US);
+        assertTrue(CastLook.issues(CastLook.parse(black), CastLook.checkMarket(ids)).stream().anyMatch(s -> s.startsWith("CLAIRE WHITMORE is a lead")));
+        List<String> keep = List.of("platform-google-flow", CastLook.MARKET_US, CastLook.KEEP_SOURCE);
+        assertNull(CastLook.checkMarket(keep));
+        assertEquals(CastLook.MARKET_US, CastLook.market(keep).id(), "bối cảnh / giọng vẫn theo thị trường Mỹ");
+        assertEquals(List.of(), CastLook.issues(CastLook.parse(black), CastLook.checkMarket(keep)));
+        assertTrue(RulesStore.defaults().stream().anyMatch(r -> r.id.equals(CastLook.KEEP_SOURCE) && r.group.equals("market")));
+    }
+
     /** Soát thật: CAST_DIR=thư mục giao (có FINAL_VIDEO_PROMPTS.txt), CAST_CHARS=input/characters.md (bỏ qua khi không đặt). */
     @Test
     void realDelivery() throws Exception {

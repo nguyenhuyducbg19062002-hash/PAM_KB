@@ -330,6 +330,9 @@ public class RulesStore {
         for (CastLook.Market m : CastLook.MARKETS) // thị trường phát hành: tạo hình nhân vật + bối cảnh (CastLook kiểm bằng code)
             l.add(rs(m.id(), m.name(), "market", "Phim phát hành cho khán giả " + m.people() + ": dàn diễn viên và bối cảnh mang chất của thị trường này. "
                     + "Tick MỘT thị trường mỗi dự án. Áp dụng ở mọi bước thiết kế nhân vật / bối cảnh; code kiểm vai chính và tỷ lệ dàn.", m.rules()));
+        l.add(rs(CastLook.KEEP_SOURCE, "Giữ sắc tộc nhân vật theo IDEA / kịch bản (vd. vai chính da đen ở thị trường Mỹ)", "market",
+                "Tick CÙNG một bộ thị trường: bối cảnh, giọng, trang phục theo thị trường; nhân vật nào IDEA / kịch bản ghi rõ sắc tộc thì giữ nguyên. "
+                        + "Code bỏ kiểm sắc tộc vai chính / tỷ lệ dàn, vẫn kiểm ghi rõ màu da và cặp dễ tráo mặt.", CastLook.KEEP_RULES));
         return l;
     }
 }
