@@ -101,13 +101,16 @@ public class RulesStore {
 
     private String build(List<String> ids, boolean omni) {
         if (ids == null || ids.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(), market = new StringBuilder();
         for (RuleSet r : list()) {
             if (!ids.contains(r.id)) continue;
             if (!omni && OMNI_ONLY.contains(r.id)) continue;
-            sb.append("\n### ").append(r.name).append(" (").append(r.group).append(")\n").append(r.rules == null ? "" : r.rules.strip()).append('\n');
+            (("market".equals(r.group)) ? market : sb).append("\n### ").append(r.name).append(" (").append(r.group).append(")\n")
+                    .append(r.rules == null ? "" : r.rules.strip()).append('\n');
         }
-        if (sb.length() == 0) return "";
+        if (sb.length() == 0 && market.length() == 0) return "";
+        if (market.length() > 0)
+            sb.append(MARKET_HEAD).append(market);
         return """
 
                 CONTENT COMPLIANCE RULES (the producer selected these for the target video platforms and genre). \
@@ -118,6 +121,22 @@ public class RulesStore {
                 reaction shot, aftermath, off-screen sound).
                 """ + (omni ? CRAFT + CRAFT_OMNI : CRAFT) + sb;
     }
+
+    /** Dự án có chọn bộ thị trường Mỹ không. */
+    public static boolean marketUs(List<String> ids) {
+        return ids != null && ids.contains(CastLook.MARKET_US);
+    }
+
+    static final String MARKET_HEAD = """
+
+
+            TARGET MARKET — CASTING AND SETTING DESIGN (applies wherever you describe, translate, propose or design how a person or \
+            a place looks: character lists, appearance / Visual lines, reference-sheet designs, location designs, action lines). \
+            The rules are written in Vietnamese; follow their meaning. They OVERRIDE "keep what the source / catalogue / script \
+            states" for ethnicity, skin tone, hair colour / texture / style and the region or look of places only — names, ages, \
+            heights, builds, roles, relationships, wardrobe, story and dialogue stay exactly as the source gives them. Where you \
+            change a stated look to follow these rules, keep the change silent in the story (no line mentions it).
+            """;
 
     /** Bộ kỹ thuật luôn áp dụng ở bước Omni, dù dự án có tick hay không (giữ bối cảnh / vị trí đồ vật / hướng nhìn). */
     public static final String OMNI_ALWAYS = "technique-i2v-space-lock";
@@ -300,6 +319,19 @@ public class RulesStore {
                 - [Kinh nghiệm] Không cam kết sức khỏe, chữa bệnh, giảm cân thần tốc; không hình trước/sau mang tính chẩn đoán.
                 - [Kinh nghiệm] Không dùng hình ảnh / giọng người nổi tiếng hay KOL có thật.
                 - [Kinh nghiệm] Không quảng cáo thuốc lá, vape, cờ bạc, vũ khí.
+                """));
+        l.add(rs(CastLook.MARKET_US, "Thị trường Mỹ — tạo hình nhân vật & bối cảnh", "market",
+                "Phim phát hành cho khán giả Mỹ: dàn diễn viên và bối cảnh mang chất Mỹ chính thống. Áp dụng ở mọi bước thiết kế nhân vật / bối cảnh "
+                        + "(lên ý tưởng, Writer, cầu nối, nhập bộ biên kịch, Omni). Kiểm thêm bằng code (CastLook).",
+                """
+                - Vai chính (nữ chính, nam chính, phản diện chính) và các vai phụ có tên quan trọng: người Mỹ da trắng (White American), tầng lớp trung lưu / thượng lưu, nước da sáng (fair / light / olive). Mỗi nhân vật ghi rõ sắc tộc và màu da trong mô tả ngoại hình (ví dụ "a White American woman with fair skin").
+                - Vai phụ khác và quần chúng: chủ yếu người Mỹ da trắng, pha tự nhiên vài người gốc Latin, châu Á, da đen như một thành phố Mỹ — tối đa khoảng 30% dàn nhân vật có tên, không bao giờ là vai chính.
+                - Tóc, trang điểm, trang phục theo kiểu Mỹ hiện đại: tóc vàng, nâu hạt dẻ, nâu, đỏ, đen, muối tiêu; kiểu tóc tự nhiên của người Mỹ trung lưu; quần áo công sở, đồ thường ngày, đồ dự tiệc kiểu Mỹ.
+                - Giọng nói: General American accent (trừ khi kịch bản ghi rõ giọng khác).
+                - Nhận diện rõ từng người (để video ảnh tham chiếu không tráo mặt): hai người cùng giới, tuổi gần nhau phải khác nhau ngay từ cái nhìn đầu tiên — khác màu tóc VÀ khác độ dài / kiểu tóc (đàn ông khác cả râu), dáng người khác, mỗi người một bảng màu trang phục riêng.
+                - Bối cảnh: nước Mỹ hiện đại — nhà ngoại ô kiểu Colonial / Craftsman / hiện đại có sân cỏ, biệt thự ở Connecticut, Westchester, Orange County; văn phòng kính ở downtown Chicago, Boston, Seattle, New York; diner, quán cà phê, bệnh viện, tòa án, đồn cảnh sát kiểu Mỹ; biển hiệu tiếng Anh, xe hơi Mỹ không lộ logo, cây lá ôn đới, ánh sáng Bắc Mỹ.
+                - Không dùng bối cảnh nhiệt đới, chợ đường phố, nhà mái tôn, đường đất đỏ, cây cọ dày đặc (trừ khi kịch bản đặt ở Florida / California), không đồ vật, hoa văn, trang phục mang chất châu Phi.
+                - Nếu kịch bản / danh mục gốc ghi sắc tộc, màu da, kiểu tóc hoặc vùng miền khác với luật này: thay bằng tạo hình theo luật này. Giữ nguyên tên, tuổi, chiều cao, dáng người, vai trò, trang phục, quan hệ và thoại.
                 """));
         return l;
     }

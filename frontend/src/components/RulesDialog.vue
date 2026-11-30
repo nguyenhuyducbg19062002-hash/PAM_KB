@@ -57,6 +57,7 @@ const groups = [
   { key: 'platform', label: 'Nền tảng tạo video' },
   { key: 'genre', label: 'Loại video' },
   { key: 'technique', label: 'Kỹ thuật cảnh' },
+  { key: 'market', label: 'Thị trường (tạo hình nhân vật / bối cảnh)' },
   { key: 'custom', label: 'Tự thêm' },
 ]
 const sets = ref([])

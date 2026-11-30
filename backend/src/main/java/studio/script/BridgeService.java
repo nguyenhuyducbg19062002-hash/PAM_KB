@@ -264,10 +264,25 @@ public class BridgeService {
         // nhân vật có tên lặp lại nhiều tập mà bản trên bỏ sót → bổ sung (không thì Omni xếp họ vào vai phụ, không có ảnh tham chiếu)
         if (cast.fill(job, p, in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS)) > 0)
             omniChars = Files.readString(in.resolve(ProjectStore.CHARACTERS), StandardCharsets.UTF_8);
+        // tạo hình: thị trường Mỹ + hai người dễ bị video tráo mặt → Claude sửa đúng các dòng Visual đó (1 lượt), còn thì báo
+        List<String> look = CastLook.issues(CastLook.parse(omniChars), RulesStore.marketUs(p.ruleIds));
+        if (!look.isEmpty()) {
+            job.log("info", "Tạo hình nhân vật có " + look.size() + " điểm chưa đạt — Claude sửa các dòng Visual đó: " + String.join(" · ", look.subList(0, Math.min(3, look.size()))));
+            String fixed = complete(job, system, user + "\n\n===== YOUR PREVIOUS OUTPUT =====\n" + omniChars
+                    + "\n\n===== CASTING PROBLEMS (fix exactly these in the Visual lines, mark changed traits \" (proposed)\", keep everything else "
+                    + "byte for byte; characters fixed by the Visual Bible above stay as they are) =====\n- " + String.join("\n- ", look));
+            if (CastLook.parse(fixed).size() >= CastLook.parse(omniChars).size()) {
+                omniChars = fixed;
+                Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
+                look = CastLook.issues(CastLook.parse(omniChars), RulesStore.marketUs(p.ruleIds));
+            }
+            if (!look.isEmpty()) job.log("error", "Tạo hình nhân vật còn " + look.size() + " điểm cần xem (bridge-report.md).");
+        }
 
         job.stage = "Cầu nối 3/3: kiểm bằng bộ đọc của Omni (parse-source --dry)";
         job.log("stage", "▶ " + job.stage);
         StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- " + sourceLine + "\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
+        if (!look.isEmpty()) report.append("\n## Tạo hình nhân vật cần xem lại (kiểm bằng code)\n\n- ").append(String.join("\n- ", look)).append("\n\n");
         String dry = dryRun(job, in);
         // lỗi ở kịch bản (cảnh chèn không có INT./EXT.) sửa bằng code — Claude chỉ viết lại characters.md, không sửa được lỗi này
         if (dry.contains("has no slugline")) {

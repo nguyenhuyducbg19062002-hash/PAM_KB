@@ -113,7 +113,9 @@ public class KbImportService {
 
         job.stage = "Nhập 2/4: dịch danh mục nhân vật / trang phục / địa điểm";
         job.log("stage", "▶ " + job.stage);
-        KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache);
+        boolean us = RulesStore.marketUs(p.ruleIds);
+        KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
+        List<String> look = CastLook.issues(castOf(en), us);
         Files.writeString(imp.resolve("danh-muc-en.json"), M.writeValueAsString(en), StandardCharsets.UTF_8);
 
         Map<Integer, KbSource.EpEn> eps = new LinkedHashMap<>();
@@ -145,12 +147,15 @@ public class KbImportService {
                 + "- Câu `OFF-SCREEN — CÙNG LÚC …` giữ là thoại trong cảnh; phần “máy quay chuyển sang …” thành ghi chú diễn xuất.\n"
                 + "- Tin nhắn (`ZOLA: \"…\"`) và chữ trên màn hình (`FROM:` / `AMOUNT:` / email) thành hành động có chữ trong ngoặc kép, không phải thoại.\n"
                 + "- Omni đọc được: " + (read < 0 ? "(không đọc được kết quả)" : read + " câu thoại" + (voice > 0 ? " (gồm " + voice + " câu độc thoại V.O.)" : "")) + " / " + b.spoken() + " câu trong Word\n"
+                + (look.isEmpty() ? "" : "\n## Tạo hình nhân vật cần xem lại (kiểm bằng code)\n\n- " + String.join("\n- ", look) + "\n")
                 + b.report() + "\n## Bộ đọc của Omni (parse-source --dry)\n\n```\n" + AgentTools.tail(dry, 3000) + "\n```\n";
         Files.writeString(in.resolve("bridge-report.md"), report, StandardCharsets.UTF_8);
         if (dry.contains("input errors"))
             throw new IllegalStateException("Bộ đọc của Omni báo lỗi ở bản đã ráp — xem input/bridge-report.md (file:dòng).");
         if (read != b.spoken())
             throw new IllegalStateException("Omni đọc được " + read + " câu thoại, Word có " + b.spoken() + " — xem input/bridge-report.md.");
+        if (!look.isEmpty())
+            job.log("error", "Tạo hình nhân vật còn " + look.size() + " điểm cần xem (bridge-report.md): " + String.join(" · ", look.subList(0, Math.min(3, look.size()))));
         job.stage = "Nhập xong";
         job.message = "Đã chuyển “" + s.title + "”: " + s.episodes.size() + " tập · " + b.scenes() + " cảnh Omni · " + read + "/" + b.spoken()
                 + " câu thoại đọc đúng. Xem input/bridge-report.md (mục “Cần xem lại”) và các dòng “(proposed)” trong characters.md trước khi chạy Omni.";
@@ -159,7 +164,20 @@ public class KbImportService {
 
     // ------------------------------------------------------------------ lượt 1: danh mục
 
-    private KbSource.CatalogEn catalogEn(Job job, KbSource.Catalog cat, KbSource.Script s, String ruleBlock, Path cache) throws Exception {
+    /** Dàn nhân vật tiếng Anh theo thứ tự danh mục (vai chính trước) — cho CastLook. */
+    static List<CastLook.Person> castOf(KbSource.CatalogEn en) {
+        List<CastLook.Person> out = new ArrayList<>();
+        for (KbSource.PersonEn p : en.people()) {
+            int age;
+            try { age = Integer.parseInt(p.age().replaceAll("\\D.*", "")); } catch (Exception e) { age = -1; }
+            String g = p.gender().toLowerCase(Locale.ROOT);
+            out.add(new CastLook.Person(p.id(), p.name(), g.startsWith("w") || g.startsWith("f") ? "woman" : g.isBlank() ? "" : "man",
+                    age, p.appearance(), p.role(), p.aliases()));
+        }
+        return out;
+    }
+
+    private KbSource.CatalogEn catalogEn(Job job, KbSource.Catalog cat, KbSource.Script s, String ruleBlock, Path cache, boolean us) throws Exception {
         // người = nhóm mã theo id engine (CHAR-MAYA); mã gốc trước
         Map<String, List<KbSource.Wear>> byId = new LinkedHashMap<>();
         for (KbSource.Wear w : cat.wears()) byId.computeIfAbsent(cat.engineId(w.code()), k -> new ArrayList<>()).add(w);
@@ -207,7 +225,10 @@ public class KbImportService {
                 shared by more than one person.
                 - place: describe the place, not the episode (BENNETT MASTER BEDROOM, MOTEL ROOM, COURTHOUSE HOLDING CORRIDOR); a flashback place \
                 is named as the place itself (BENNETT KITCHEN).
-                - appearance: keep everything the catalogue states. Google Flow refuses faces that read as a known person \
+                - appearance: keep everything the catalogue states (except what the TARGET MARKET rules below override: ethnicity, \
+                skin tone, hair colour / style). Every appearance states ethnicity and skin tone in words. Two people of the same sex \
+                and close in age must differ at a glance (hair colour AND hair length / style; men also the beard) so a video model \
+                cannot swap their faces. Google Flow refuses faces that read as a known person \
                 (PUBLIC_ERROR_PROMINENT_PEOPLE_FILTER_FAILED): every face names at least 3 ordinary, slightly imperfect traits of its own, \
                 with the side where it matters (a small mole on the left jaw, one brow a little higher, a slight gap in the front teeth, \
                 under-eye shadows); add them only where the catalogue is silent and end the paragraph with " (proposed traits: …)" listing \
@@ -225,8 +246,11 @@ public class KbImportService {
             String text = ask(job, system, u + err, cache, "danh mục");
             try {
                 KbSource.CatalogEn en = parseCatalog(text);
-                List<String> bad = checkCatalog(en, cat, byId, labels);
-                if (bad.isEmpty()) return en;
+                List<String> bad = new ArrayList<>(checkCatalog(en, cat, byId, labels));
+                // tạo hình (thị trường / dễ tráo mặt): xin sửa 1 lượt; lượt cuối còn thì nhận và báo trong bridge-report
+                List<String> look = CastLook.issues(castOf(en), us);
+                if (bad.isEmpty() && (look.isEmpty() || attempt == 1)) return en;
+                if (attempt == 0) bad.addAll(look);
                 err = "\n\n===== YOUR PREVIOUS ANSWER HAD THESE PROBLEMS — answer again, complete, fixing exactly these =====\n- " + String.join("\n- ", bad);
                 job.log("error", "Danh mục tiếng Anh chưa đúng (" + bad.size() + " lỗi) — xin lại: " + String.join(" · ", bad.subList(0, Math.min(5, bad.size()))));
             } catch (Exception e) {

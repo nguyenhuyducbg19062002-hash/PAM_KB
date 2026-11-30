@@ -110,6 +110,12 @@ public class PipelineService {
         // bộ biên kịch (Word + Excel): dàn nhân vật lấy đủ từ Excel, characters.md dạng layout C — không bổ sung kiểu cũ
         boolean kb = KbCodes.codes(store.inputDir(projectId)) != null;
         if (p.film.isBlank() && !kb) castGuard.fill(job, p, script, chars);
+        if (p.film.isBlank()) { // kịch bản dán tay không qua cầu nối: báo tạo hình chưa đạt trước khi Omni làm ảnh tham chiếu
+            List<String> look = CastLook.issues(chars, RulesStore.marketUs(p.ruleIds));
+            if (!look.isEmpty())
+                job.log("error", "⚠ Tạo hình nhân vật (characters.md) có " + look.size() + " điểm chưa đạt — nên sửa trước khi duyệt ảnh tham chiếu: "
+                        + String.join(" · ", look));
+        }
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
         String ruleBlock = rules.omniBlock(p.ruleIds);
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
@@ -1030,6 +1036,16 @@ public class PipelineService {
             }
         } catch (Exception e) {
             job.log("error", "Không kiểm được thời lượng thoại: " + e.getMessage());
+        }
+        try { // nhân vật trong prompt video: cặp dễ tráo mặt chung segment, tên có trong hình mà không gắn ảnh tham chiếu
+            Path chars = store.inputDir(p.id).resolve(ProjectStore.CHARACTERS);
+            List<CastLook.PromptIssue> ci = CastLook.scanDelivery(dest, chars);
+            List<String> design = CastLook.issues(chars, RulesStore.marketUs(p.ruleIds));
+            CastLook.write(ci, design, dest);
+            job.log(ci.isEmpty() && design.isEmpty() ? "info" : "error", "🧑 Kiểm nhân vật trong prompt video: " + ci.size() + " điểm ở segment · "
+                    + design.size() + " điểm tạo hình → " + CastLook.MD);
+        } catch (Exception e) {
+            job.log("error", "Không kiểm được nhân vật trong prompt video: " + e.getMessage());
         }
         p.deliveredTo = dest.toString();
         p.omniStage = "DONE";
