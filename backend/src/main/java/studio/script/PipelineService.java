@@ -127,7 +127,7 @@ public class PipelineService {
         for (int round = 1; round <= MAX_ROUNDS; round++) {
             checkCancel(job);
             checkBudget(job, s);
-            if (!p.film.isBlank()) applyPromptStyle(job, root, p);
+            if (!p.film.isBlank()) { applyPromptStyle(job, root, p); applySegmentLength(job, root, p); }
             // giữ mã ảnh của biên kịch: ghim số ảnh outfit ngay khi SPECS đã viết outfit, trước bản build/giao đầu tiên
             if (kb && !p.film.isBlank()) KbCodes.pin(job, root.resolve("production-" + p.film), store.inputDir(projectId), !p.deliveredTo.isBlank());
             List<String> cmd = new ArrayList<>(List.of(node, "run-pipeline.mjs"));
@@ -147,6 +147,7 @@ public class PipelineService {
                     job.log("info", "Tên phim trong pipeline: " + p.film);
                     // kiểu prompt phải đặt trước khi viết plan (ghim của template có sẵn ngay khi tạo phim)
                     applyPromptStyle(job, root, p);
+                    applySegmentLength(job, root, p);
                 }
             }
             String stage = match(r.out(), "^STAGE: (\\w+)");
@@ -976,6 +977,43 @@ public class PipelineService {
      * "narrative" = giữ ghim của bản gốc (văn xuôi Nhánh B, sếp chọn 10/11) · "timeline" = cất ghim sang prompt-style.json.off
      * (engine ghi: bỏ file này thì prompt theo shot như trước, từng byte). Chỉ đổi được trước khi viết plan.
      */
+    /**
+     * Độ dài một prompt video (Project.segmentSeconds) → ghim production-<phim>/source/segment-length.json của engine
+     * (skill protocol.segmentLengthParams): 15 = bản ghim của template (nội dung 14s + 1s giữ cuối); 11–14 = N giây, nội dung N−1;
+     * 10 = cất ghim sang .off (engine: không có file = 9s + giữ cuối ≤ 10s, như trước). Chỉ đổi được trước khi viết plan (ApiController chặn).
+     */
+    static String applySegmentLength(Path src, Path template, int seconds) throws Exception {
+        if (!Files.isDirectory(src)) return null;
+        Path fp = src.getParent().resolve("planning").resolve("full-plan"); // đã có plan: ranh giới segment đã chốt, không đụng
+        if (Files.isDirectory(fp)) try (var l = Files.list(fp)) { if (l.anyMatch(f -> f.getFileName().toString().endsWith(".mjs"))) return null; }
+        Path pin = src.resolve("segment-length.json"), off = src.resolve("segment-length.json.off");
+        int sec = Math.max(10, Math.min(15, seconds));
+        if (sec == 10) {
+            if (!Files.exists(pin)) return null;
+            Files.move(pin, off, StandardCopyOption.REPLACE_EXISTING);
+            return "Độ dài prompt: 10s (nội dung 9s + giữ cuối) — đã cất ghim segment-length.json sang .off.";
+        }
+        String want;
+        if (sec == 15 && Files.exists(template)) want = Files.readString(template, StandardCharsets.UTF_8);
+        else want = "{\n  \"segmentLength\": 1,\n  \"maxSegmentSeconds\": " + sec + ",\n  \"maxContentSeconds\": " + (sec - 1)
+                + ",\n  \"wholeSeconds\": true,\n  \"reason\": \"Script Studio: người dùng chọn " + sec + "s mỗi prompt video (nội dung " + (sec - 1)
+                + "s + 1s giữ cuối). Chốt trước khi viết plan.\"\n}\n";
+        if (Files.exists(pin) && Files.readString(pin, StandardCharsets.UTF_8).strip().equals(want.strip())) return null;
+        Files.deleteIfExists(off);
+        Files.writeString(pin, want, StandardCharsets.UTF_8);
+        return "Độ dài prompt: tối đa " + sec + "s mỗi prompt video (ghim segment-length.json).";
+    }
+
+    private void applySegmentLength(Job job, Path root, Project p) {
+        try {
+            String msg = applySegmentLength(root.resolve("production-" + p.film).resolve("source"),
+                    root.resolve("production-template").resolve("source").resolve("segment-length.json"), p.segmentSeconds);
+            if (msg != null) job.log("info", msg);
+        } catch (Exception e) {
+            job.log("error", "Không đặt được độ dài prompt: " + e.getMessage());
+        }
+    }
+
     private void applyPromptStyle(Job job, Path root, Project p) {
         try {
             Path src = root.resolve("production-" + p.film).resolve("source");

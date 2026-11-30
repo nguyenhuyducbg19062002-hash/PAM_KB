@@ -39,6 +39,8 @@ public class Project {
     public String omniStage = "";
     /** "narrative" = giữ ghim của bản gốc (văn xuôi Nhánh B, mặc định của sếp 10/11) · "timeline" = bỏ ghim (prompt có mốc theo shot) */
     public String promptStyle = "narrative";
+    /** Độ dài tối đa của MỘT prompt video (giây, 10–15; mặc định 15 = ghim của bản gốc). Ghi vào production-<phim>/source/segment-length.json, chỉ đổi được trước khi viết plan. */
+    public int segmentSeconds = 15;
     /** đã giao 6 file vào đâu */
     public String deliveredTo = "";
     /** thư mục lưu kết quả người dùng chọn; trống = mặc định (xem deliverDest) */

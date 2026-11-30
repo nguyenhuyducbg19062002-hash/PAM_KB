@@ -253,6 +253,12 @@ public class ApiController {
                 throw new IllegalStateException("Phim đã có plan — không đổi kiểu prompt giữa chừng (engine: phải chọn trước khi viết plan). Chạy lại từ đầu nếu muốn đổi.");
             p.promptStyle = v;
         }
+        if (b.get("segmentSeconds") instanceof Number v) {
+            int sec = Math.max(10, Math.min(15, v.intValue()));
+            if (sec != p.segmentSeconds && hasPlans(p))
+                throw new IllegalStateException("Phim đã có plan — không đổi độ dài prompt giữa chừng (engine: ranh giới segment phải chốt trước khi viết plan). Chạy lại từ đầu nếu muốn đổi.");
+            p.segmentSeconds = sec;
+        }
         boolean writesDocs = b.containsKey("script") || b.containsKey("characters");
         if (writesDocs && jobs.busy(id))
             throw new IllegalStateException("Dự án đang có tác vụ chạy — không lưu kịch bản/nhân vật lúc này. Chờ xong hoặc bấm Dừng.");

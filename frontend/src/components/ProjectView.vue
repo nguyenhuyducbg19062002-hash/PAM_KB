@@ -19,6 +19,12 @@
         <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
       </el-select>
       <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
+                  content="Độ dài tối đa của MỖI prompt video (một lần tạo video). Mặc định 15s. Chọn trước khi Omni viết plan — sau đó bị khoá. Prompt ngắn hơn → nhiều segment hơn, tốn hơn.">
+        <el-select v-model="p.segmentSeconds" style="width: 150px" :disabled="!!d.running" @change="saveAll">
+          <el-option v-for="s in [15, 14, 13, 12, 11, 10]" :key="s" :label="`⏱ ${s}s / prompt${s === 15 ? ' (mặc định)' : ''}`" :value="s" />
+        </el-select>
+      </el-tooltip>
+      <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
                   content="Duyệt kịch bản xong (hoặc nhập kịch bản có sẵn xong) thì tự chạy cầu nối rồi chạy luôn Omni, tự xác nhận dự báo — không chờ bấm. Vẫn dừng khi Claude cần bạn quyết, chạm giới hạn chi phí hoặc hạn mức Claude.">
         <el-checkbox v-model="p.autoRun" border @change="saveAll">⏭ Tự chạy hết</el-checkbox>
       </el-tooltip>
@@ -105,7 +111,7 @@ async function saveAll() {
   const r = await api.put(`/projects/${props.id}`, {
     name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
-    promptStyle: p.value.promptStyle, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
+    promptStyle: p.value.promptStyle, segmentSeconds: p.value.segmentSeconds || 15, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
   })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })

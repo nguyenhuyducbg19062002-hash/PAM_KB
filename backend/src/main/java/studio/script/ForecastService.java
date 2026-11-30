@@ -61,16 +61,20 @@ public class ForecastService {
 
         Cal cal = calibration(p.id);
         Integer actual = actualSegments(p);
-        double segLow = actual != null ? actual : words / cal.wordsPerSegHigh;
-        double segHigh = actual != null ? actual : words / cal.wordsPerSegLow;
+        // số liệu hiệu chỉnh đo ở prompt 15s (nội dung 14s): prompt ngắn hơn → nhiều segment hơn, mỗi segment ngắn hơn
+        double lenK = 14.0 / Math.max(9, Math.min(15, p.segmentSeconds) - 1);
+        double segLow = actual != null ? actual : words / cal.wordsPerSegHigh * lenK;
+        double segHigh = actual != null ? actual : words / cal.wordsPerSegLow * lenK;
+        m.put("segmentSeconds", p.segmentSeconds);
         m.put("wordsPerSegLow", Math.round(cal.wordsPerSegLow));
         m.put("wordsPerSegHigh", Math.round(cal.wordsPerSegHigh));
         m.put("segmentsActual", actual);
         m.put("segmentsLow", Math.round(segLow));
         m.put("segmentsHigh", Math.round(segHigh));
         // segment tối đa 15s nhưng trung bình ngắn hơn: Page Six 186 segment = 34,0 phút (cột "Thời lượng (giây)") ≈ 11s/segment
-        m.put("videoMinutesLow", Math.round(segLow * SEC_PER_SEG_LOW / 60.0 * 10) / 10.0);
-        m.put("videoMinutesHigh", Math.round(segHigh * SEC_PER_SEG_HIGH / 60.0 * 10) / 10.0);
+        double secK = actual != null ? 1 : 1 / lenK;
+        m.put("videoMinutesLow", Math.round(segLow * SEC_PER_SEG_LOW * secK / 60.0 * 10) / 10.0);
+        m.put("videoMinutesHigh", Math.round(segHigh * SEC_PER_SEG_HIGH * secK / 60.0 * 10) / 10.0);
 
         m.put("usdPerSegLow", cal.usdPerSegLow);
         m.put("usdPerSegHigh", cal.usdPerSegHigh);
