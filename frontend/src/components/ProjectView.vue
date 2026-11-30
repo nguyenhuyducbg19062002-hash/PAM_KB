@@ -19,9 +19,9 @@
         <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
       </el-select>
       <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
-                  content="Độ dài tối đa của MỖI prompt video (một lần tạo video). Mặc định 15s. Chọn trước khi Omni viết plan — sau đó bị khoá. Prompt ngắn hơn → nhiều segment hơn, tốn hơn.">
-        <el-select v-model="p.segmentSeconds" style="width: 150px" :disabled="!!d.running" @change="saveAll">
-          <el-option v-for="s in [15, 14, 13, 12, 11, 10]" :key="s" :label="`⏱ ${s}s / prompt${s === 15 ? ' (mặc định)' : ''}`" :value="s" />
+                  content="Tự động: Claude / engine chọn độ dài từng prompt theo nội dung cảnh (3–15s, IDE 31: phần lớn 13–15s). Chọn “Tối đa Ns” để giới hạn trần thấp hơn. Chọn trước khi Omni viết plan — sau đó bị khoá. Trần thấp hơn → nhiều segment hơn, tốn hơn.">
+        <el-select v-model="p.segmentSeconds" style="width: 250px" :disabled="!!d.running" @change="saveAll">
+          <el-option v-for="s in [15, 14, 13, 12, 11, 10]" :key="s" :label="s === 15 ? '⏱ Tự động theo cảnh (tối đa 15s)' : `⏱ Tối đa ${s}s / prompt`" :value="s" />
         </el-select>
       </el-tooltip>
       <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
