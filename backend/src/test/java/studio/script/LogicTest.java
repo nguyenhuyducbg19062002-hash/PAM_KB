@@ -197,6 +197,22 @@ class LogicTest {
         assertFalse(CastGuard.isNamed("Sheriff"));
         assertFalse(CastGuard.isNamed("the miner"));
     }
+
+    /** IDEA 30 (01/12): "**BACK TO SCENE**" đứng một mình bị coi là nhân vật lặp 3 tập → Claude không viết hồ sơ → cầu nối FAILED. */
+    @Test
+    void castGuardIgnoresBoldOnlyTransitionLines() {
+        String script = """
+                # EPISODE 1
+                **FLASHBACK**
+                **BACK TO SCENE**
+                **NOAH:** Security pulled the camera.
+                # EPISODE 2
+                **BACK TO SCENE**
+                **NOAH** "Again."
+                """;
+        var names = CastGuard.missing(script, "# Characters\n").stream().map(CastGuard.Missing::name).toList();
+        assertEquals(List.of("Noah"), names);
+    }
     @Test
     void deleteTreeOnlyUnlinksJunctionsAndNeverEntersTheEngine() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("win"));

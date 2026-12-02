@@ -109,7 +109,9 @@ public class CastGuard {
                 continue;
             }
             Matcher q = CUE.matcher(raw);
-            if (q.find()) {
+            // dòng chỉ có chữ đậm (**BACK TO SCENE**, **FLASHBACK**, **CUT TO:**) là chuyển cảnh / tiêu đề, không phải người nói:
+            // cue thật luôn có thoại theo sau trên cùng dòng (**NOAH:** … hoặc **NOAH** "…")
+            if (q.find() && !raw.substring(q.end()).isBlank()) {
                 String cue = clean(q.group(1).replaceAll(":$", ""));
                 if (cue.isEmpty() || !cue.equals(cue.toUpperCase(Locale.ROOT)) || cue.matches("^(INT|EXT|I/E)\\b.*")) continue;
                 if (!cue.matches(".*\\p{L}.*")) continue;
@@ -237,7 +239,15 @@ public class CastGuard {
         String t = r.text().strip();
         if (t.startsWith("```")) t = t.replaceAll("^```[a-z]*\\n", "").replaceAll("\\n```\\s*$", "").strip();
         t = t.replaceFirst("^#\\s+Characters\\s*\\n", "").strip();
-        if (!t.startsWith("## ")) throw new IllegalStateException("Kết quả bổ sung nhân vật không đúng định dạng (phải bắt đầu bằng “## TÊN — TUỔI”).");
+        int first = t.startsWith("## ") ? 0 : t.indexOf("\n## ") + 1;
+        if (first <= 0 && !t.startsWith("## ")) {
+            // Claude không viết hồ sơ nào (thường vì tên code bắt được không phải người) → không chặn cả job, chỉ báo để thêm tay nếu cần
+            job.log("error", "Kiểm dàn nhân vật: Claude không trả hồ sơ “## TÊN — TUỔI” nào cho " + String.join(", ", miss.stream().map(Missing::name).toList())
+                    + " — bỏ qua bước bổ sung, chạy tiếp. Nếu đó là nhân vật thật, thêm tay vào characters.md. Claude trả lời: "
+                    + t.substring(0, Math.min(300, t.length())).replace("\n", " "));
+            return 0;
+        }
+        t = t.substring(first).strip();
         String merged = chars.stripTrailing() + "\n\n" + t + "\n";
         Files.writeString(charsFile, merged, StandardCharsets.UTF_8);
 
