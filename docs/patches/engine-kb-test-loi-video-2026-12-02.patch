@@ -1,0 +1,169 @@
+--- a/engines/omni-flash-b/run-pipeline.mjs
++++ b/engines/omni-flash-b/run-pipeline.mjs
+@@ -292,6 +292,11 @@
+   }
+   lines.push(`VIỆC CỦA CLAUDE: đọc production-${slug}/planning/AUTHOR-BRIEF.md (luật tác giả, ĐỌC KỸ) rồi viết plan cho các segment còn thiếu: mỗi cảnh một file production-${slug}/planning/full-plan/sc-<SCENE>.mjs.`,
+     '  - diễn xuất theo tính cách: trước khi viết performance / dialogueDelivery của một người, đọc mẫu diễn của người đó trong source/brief-film.md và các dòng Voice / Pressure / Countered / Falls / Returns / Breaks when / Mask của họ trong characters.md của input; phản ứng, giọng và cử chỉ phải là của RIÊNG người đó (references/director-craft.md mục 6), không chép một bảng biểu cảm chung (cold / hard / contempt / jaw) cho cả dàn.',
++    '  - chữ trên đồ vật (KB Test 02/12: biển ra OAK STREET DINER, RUTH’S KITCHEDINER): cut nào thấy tấm biển / đồ có chữ thì viết ĐÚNG chữ đang có lúc đó bằng chữ IN HOA (vd RUTH’S KITCHEN, V&M BISTRO), không bao giờ viết "the old name" / "the new name" / "freshly lettered" mà không có chữ; đưa prop đó vào props của cut; người đứng trên thang thì nói rõ đứng ở bậc nào, đầu ngang tấm biển',
++    '  - partial: true CHỈ cho người bị khung cắt thật (vai/gáy tiền cảnh của cú qua vai, bàn tay trong cận cảnh); người đứng xa, quay lưng, ngoài cửa kính vẫn là người đầy đủ, không partial. Người ở tiền cảnh qua vai không có diễn mặt trong cut đó',
++    '  - một cut 2–3 s chỉ chứa MỘT việc thân thể lớn (đi, trao đồ, leo, ngồi); đi + mở cửa xe + lái đi, hoặc 3 lần trao đồ, không nhét vào một cut ngắn: tách cut hoặc để việc sau sang segment sau',
++    '  - cảm xúc viết bằng cái nhìn thấy, không viết phủ định: "eyes wet and shining, cheeks dry" chứ không "nothing falls" (viết phủ định ra nước mắt); đồ ăn trên đĩa nói rõ món (a plate of dark crisp fried chicken), số lượng đĩa/lon nói rõ khi thoại nhắc tới',
++    '  - nền sau lưng người phải đúng phía tường đối diện máy trong sơ đồ không gian (người đứng sau quầy phía bếp thì sau lưng là bếp, không phải dãy ghế phòng ăn); chỉ dùng đồ cố định có trong bối cảnh, mô tả y nguyên một kiểu (cửa kho, tủ mát) ở mọi cut',
+     '  - xem segment: node tools/_show-full.mjs <từ> <đến> ; kiểm từng file: node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs (chạy trong production-' + slug + '/)',
+     '  - phim dài (hơn ~60 segment): làm CẢNH ĐẦU một mình (pilot) để rút bài học gate, rồi chia các cảnh còn lại cho nhiều agent song song (5–8 agent/đợt). MỖI agent một bản sao riêng: node run-pipeline.mjs ' + slug + ' --author-copy <tên-agent> (agent viết + kiểm file trong work/' + slug + '-<tên-agent>/production-' + slug + '/), xong gộp về: node run-pipeline.mjs ' + slug + ' --merge-author <tên-agent>. Lý do: --check nạp MỌI file plan nên một file lỗi cú pháp làm hỏng lệnh kiểm của mọi người.',
+     'Xong thì chạy lại: node run-pipeline.mjs ' + slug);
+--- a/engines/omni-flash-b/production-template/tools/space.mjs
++++ b/engines/omni-flash-b/production-template/tools/space.mjs
+@@ -711,14 +711,16 @@
+       const way = b.depth > a.depth + 0.5 ? ', walking away from the camera' : b.depth < a.depth - 0.5 ? ', walking toward the camera' : '';
+       const shut = to && (sp?.openings ?? []).some((o) => o.id === to.id && CLOSABLE_KINDS.includes(o.kind)) && doors1[to.id] === 'closed' ? `, and does not open ${what(sp, to.id)}: it stays shut` : '';
+       if (!inPic(a) && !inPic(b)) where = `crosses the frame${fromWords}${toWords}, coming in ${edgeOf(a).replace(/^from /, 'at ')} and going out ${edgeOf(b).replace(/^from /, 'at ')}${way}${shut}`;
+-      else if (inPic(a) && inPic(b)) where = `walks${fromWords}${toWords}, moving from the ${a.side} to the ${b.side} of the frame${way}${shut}`;
++      else if (inPic(a) && inPic(b)) where = a.side === b.side ? `walks${fromWords}${toWords}, staying ${sideWords(a.side)}${way}${shut}` : `walks${fromWords}${toWords}, moving from the ${a.side} to the ${b.side} of the frame${way}${shut}`;
+       else if (!inPic(a)) where = `comes into the frame ${edgeOf(a)}${fromWords}, walks${toWords} and ends ${sideWords(b.side)}${way}${shut}`;
+       else where = `starts ${sideWords(a.side)}${fromWords} and walks${toWords}, leaving the frame ${edgeOf(b).replace(/^from /, 'at ')}${way}${shut}`;
+       by = '';
+     } else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
+     else if (!inPic(b)) where = `${sideWords(a.side)} when the shot starts`;
+     const own = claims.get(w)?.relation;
+-    const rel = !own && s.relation && !(moved && s.relation === 'back to the camera' && / away from the camera/.test(where)) ? REL[(moved ? b : s).relation ?? s.relation] : null;
++    // a person who walks gets no facing words: the walk says it ("walking toward the camera, with their back to the camera for the whole shot" was drawn as
++    // two Marcuses, KB Test 2026-12-02 segments 012, 014, 017, 031)
++    const rel = !own && !moved && s.relation ? REL[s.relation] : null;
+     if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
+     return { bearing: s.bearing, text: `@${w} ${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
+   });
+@@ -776,7 +778,6 @@
+   return `hands: ${[...passes, ...per].join('; ')}`;
+ }
+ 
+-const HAND_RE = /\b(?:hands?|arms?|fingers?|fist|wrist|sleeve|palm)\b/i;
+ // covering, wiping or painting something out: the end must be opaque and complete, or the model draws a see-through, half-done layer
+ const COVER_RE = /\b(?:paint(?:s|ed|ing)?\s+(?:over|out)|cover(?:s|ed|ing)?|wipe(?:s|d)?\s+(?:out|off|away)|eras(?:e|es|ed|ing)|blot(?:s|ted)?\s+out|scrub(?:s|bed)?\s+out|drag(?:s|ged)?\b[^.;]{0,60}\b(?:across|over))\b/i;
+ const GONE_RE = /\b(?:disappear(?:s|ed)?|vanish(?:es|ed)?|gone|hidden|under (?:the )?(?:wet |thick |fresh )?(?:white|paint|black|coat)|no longer (?:shows?|visible))\b/i;
+@@ -805,7 +806,9 @@
+   for (const p of (cut?.performance ?? []).filter((x) => x?.partial)) {
+     const id = String(p.who ?? '').replace(/^@/, '');
+     const ch = characters.find((c) => c.id === id) ?? characters.find((c) => id.startsWith(`${c.id}-`));
+-    if (!ch || !(close || HAND_RE.test(text))) continue;
++    // close shots only: in a wide or medium cut the same line pulled far or back-turned people into the foreground and merged their outfits
++    // (KB Test 2026-12-02, segments 009, 012, 025, 037: Dolores in Vanessa's blazer, Vanessa in Ruth's apron, Marcus brought indoors)
++    if (!ch || !close) continue;
+     notes.push(`only part of @${id} is in the shot: @${id}'s own hand and sleeve, exactly as @${id}'s reference shows them, never anyone else's sleeve or hand`); // no garment word: the wardrobe audit refuses clothing the plan names
+   }
+   const letters = new Set();
+@@ -817,6 +820,8 @@
+       letters.add(run);
+     }
+   }
++  // a sign whose words the cut does not spell is drawn with any words (KB Test 2026-12-02: "the new black name", "the diner's old name")
++  if (!letters.size && /\b(?:sign|board|banner|plaque|placard)\b/i.test(text) && /\b(?:old|new|fresh|own)\s+(?:\w+\s+)?name\b|\b(?:freshly\s+)?(?:lettered|lettering)\b/i.test(text)) warns.push(`${cid}: the cut shows a sign's lettering without its words: spell the words it carries at this moment in capitals (the model otherwise invents a name)`);
+   for (const l of letters) notes.push(`the lettering ${l} is written exactly so, in one single line, with the same letters, size and colour in every shot`); // no quotes: quoted text in a plan reads as speech (gate protocol-clean)
+   let action = cut?.action;
+   if (COVER_RE.test(text) && GONE_RE.test(text)) {
+--- a/engines/omni-flash-b/production-template/tools/space-test.mjs
++++ b/engines/omni-flash-b/production-template/tools/space-test.mjs
+@@ -548,5 +548,13 @@
+ const OUT = Object.assign(clone(KITCHEN), { [S.OUTDOOR]: true });
+ ok(S.itemsAt(OUT, [{ scene: 'O1', beat: 1, positions: [], items: [{ what: 'a can of red paint', at: [0.6, 0.6] }] }], 'O1', 1, {})[0].on === 'on the ground', 'J6 an object lying outdoors is on the ground, not on the floor');
+ 
++// K  KB Test 2026-12-02 (the-name-on-the-sign, 36 renders): partial people only in close shots, a sign named without its words is warned
++const wideP = S.cutCraftNotes({ size: 'wide', seconds: 3, characters: ['CHAR-PAIGE', 'CHAR-EMMA'], composition: '@CHAR-PAIGE far off at the counter, a plate in her hand', action: '@CHAR-EMMA sets the plate down.', performance: [{ who: 'CHAR-PAIGE', partial: true }, { who: 'CHAR-EMMA', partial: true }] }, { characters: chars, absent: [] });
++ok(!/only part of/.test(wideP.cut.composition ?? ''), `K1 a wide cut never says only part of a person is in the shot, even with a hand in the text (${wideP.cut.composition})`);
++const signNoWords = S.cutCraftNotes({ size: 'wide', seconds: 4, characters: ['CHAR-PAIGE'], composition: 'the long sign above the door, freshly lettered in crooked red', action: '@CHAR-PAIGE looks up at the new name.' }, { characters: chars, cid: 'K#2' });
++ok(signNoWords.warns.some((w) => /sign's lettering without its words/.test(w)), 'K2 a sign shown with its lettering but without the words is warned');
++const signWords = S.cutCraftNotes({ size: 'wide', seconds: 4, characters: ['CHAR-PAIGE'], composition: 'the long sign above the door reads RUTH’S KITCHEN in crooked red', action: '@CHAR-PAIGE looks up.' }, { characters: chars, cid: 'K#3' });
++ok(!signWords.warns.length, 'K2 a sign whose words are spelled is not warned');
++
+ console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
+ process.exitCode = failures.length ? 1 : 0;
+--- a/engines/omni-flash-b/production-template/tools/asset-sheets.mjs
++++ b/engines/omni-flash-b/production-template/tools/asset-sheets.mjs
+@@ -389,6 +389,10 @@
+ export const RULES_LOCATION_V2 = 'ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep the one place given in the plan in all four panels; only the camera position and direction change. Never mirror or flip a panel to make another view. Never move, add or remove an object to improve a composition. A panel shows only what its camera can see from where it stands: no panel has to show everything. No characters and no story action; not a storyboard frame.';
+ export const AVOID_LOCATION_V2 = 'people, human figures, silhouettes, faces, a showroom or catalogue look, real-estate or hotel advertising photography, HDR, over-saturated or glowing light with no source, plastic or CGI surfaces, perfectly clean untouched surfaces, a mechanically symmetric arrangement, objects lined up in even rows, a mirrored or flipped panel, panels that show different rooms or a different arrangement, objects that move between panels, warped perspective, a floor plan, callouts, color swatches, a color palette strip, a material or color legend, any footer or sidebar';
+ 
++// KB Test 2026-12-02: the street-front sheet painted OAK STREET DINER on the sign board; every video shot of the sign then drew that name (or a blend of it) instead of
++// the script's words. A location sheet carries no readable words: a sign's words come from its own prop reference and the shot's text.
++export const NO_WORDS_LOCATION = 'NO READABLE WORDS: every sign board, shop sign, menu board, poster, label and window in the place is blank or its lettering is too far and soft to read; no name, word or number can be read anywhere (a story sign gets its words from its own prop reference).';
++
+ /** v2 location sheet: realism lines; with the spatial model the space plan and the four cameras come from `space` (tools/space.mjs) */
+ function locationPromptV2(l, { use, spatial }) {
+   const lay = LOCATION_LAYOUT[l.id] ?? null;
+@@ -407,6 +411,7 @@
+     ...(use ? useLines(l) : []),
+     FINISH_V2[l.finish],
+     use ? NO_PEOPLE_USE : 'Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds).',
++    NO_WORDS_LOCATION,
+     '',
+     'SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions; one image with four panels, not four separate images.',
+     ...(spaced ? locationSpacePanels(l) : [blocks.establishing, blocks.reverse, blocks.side_90, blocks.interaction_zone]),
+@@ -433,6 +438,7 @@
+     `Lighting state: ${l.light ?? 'natural light'}; the same light fixtures and light direction logic in all four panels.`,
+     FINISH[l.finish],
+     use ? NO_PEOPLE_USE : 'Absolutely no people anywhere; an empty space. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds).',
++    NO_WORDS_LOCATION,
+     '',
+     'SHEET LAYOUT — ONE single image, landscape 16:9, containing ONE multi-view sheet arranged as a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines. All four panels show the exact same environment from four different viewpoints. This is one image with four panels, not four separate images. Give each panel one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE.',
+     blocks.establishing,
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
+@@ -245,7 +245,7 @@
+ export const fmtSeconds = (n) => String(Math.round(Number(n) * 10) / 10);
+ 
+ export const BINDING = {
+-  character: ['Authoritative identity reference.', 'Preserve face, facial proportions, apparent age, hair, body proportions and the complete current outfit: garment type, color, fabric, layers, fit, neckline, sleeve length, jewelry, accessories and visible shoes.'],
++  character: ['Authoritative identity reference.', 'Preserve face, facial proportions, apparent age, hair, body proportions and the complete current outfit: garment type, color, fabric, layers, fit, neckline, sleeve length, jewelry, accessories and visible shoes. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.'],
+   location: ['Authoritative environment reference.', 'Preserve architecture, materials, spatial layout and recognizable location identity.'],
+   prop: ['Authoritative object reference.', 'Preserve shape, scale, material, color and markings.'],
+   keyframe: ['Composition reference only.', 'Use for framing and layout; identity comes from the character references.'],
+@@ -253,6 +253,7 @@
+ 
+ export const FINAL_HOLD_LINES = [
+   'Hold final composition naturally.',
++  'This is not a new shot: the last shot simply continues with the same camera, framing, set and people; nobody enters or leaves.',
+   'Characters remain physically alive with subtle breathing.',
+   'No new action.',
+   'No new dialogue.',
+@@ -358,7 +359,7 @@
+ 
+ /** lean: the two REFERENCE BINDING sentences that are the same in every prompt, each as one short line. Prop, keyframe and source-supported-wardrobe blocks keep their full wording. */
+ export const BINDING_LEAN = {
+-  character: 'Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly.',
++  character: 'Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.',
+   location: 'Authoritative environment reference; preserve architecture, materials, layout.',
+ };
+ 
+@@ -514,7 +515,7 @@
+ export const wardrobeStateRule = (tag, state) =>
+   `Source-supported wardrobe for ${tag} in this video: ${state}. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.`;
+ /** The second REFERENCE BINDING line of a character who has a source-supported wardrobe state (face and body from the reference, outfit from the stated state). */
+-export const BINDING_CHARACTER_WARDROBE_STATE = 'Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS.';
++export const BINDING_CHARACTER_WARDROBE_STATE = 'Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.';
+ 
+ /** Garment words (types and worn accessories) the wardrobe audit looks for in plan text. */
+ export const GARMENT_RE =
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
+@@ -152,11 +152,19 @@
+   return OTS_WORDS_RE.test(text) || SHOULDER_OF_TAG_RE.test(['cameraPosition', 'composition'].map((f) => String(cut?.[f] ?? '')).join(' . '));
+ };
+ /** characters listed in the cut as only partly seen (the foreground shoulder / back of head belongs to one of them) */
+-export const otsOwners = (cut) => (isOtsFraming(cut) ? (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who) : []);
++export const otsOwners = (cut) => {
++  if (!isOtsFraming(cut)) return [];
++  const owners = (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who);
++  // only the person whose shoulder the camera is over: plans mark far or back-turned people partial too, and naming all of them as foreground figures put
++  // six people in the foreground and merged their outfits (KB Test 2026-12-02, segments 009, 011, 037)
++  const text = ['cameraPosition', 'composition'].map((f) => String(cut?.[f] ?? '')).join(' . ');
++  const named = owners.filter((w) => new RegExp(`@${String(w).replace(/^@/, '').replace(/[-]/g, '\-')}(?:-\d+)?['’]s\s+(?:[a-z]+\s+){0,2}(?:shoulder|head|back)\b`, 'i').test(text));
++  return named.length ? named : owners.slice(0, 1);
++};
+ export const otsForegroundLine = (tags) => {
+   const who = tags.length === 1 ? tags[0] : `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}`;
+   return tags.length === 1
+-    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground.`
++    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
+     : `Foreground figures: the shoulders and backs of the heads in the foreground are ${who}'s, each the same person as their own reference in that reference's outfit; they are not new people and nobody else stands in the foreground.`;
+ };
+ 

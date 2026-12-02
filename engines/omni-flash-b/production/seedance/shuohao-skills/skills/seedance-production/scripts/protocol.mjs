@@ -245,7 +245,7 @@ export const GOAL_LINES = (seconds) => [
 export const fmtSeconds = (n) => String(Math.round(Number(n) * 10) / 10);
 
 export const BINDING = {
-  character: ['Authoritative identity reference.', 'Preserve face, facial proportions, apparent age, hair, body proportions and the complete current outfit: garment type, color, fabric, layers, fit, neckline, sleeve length, jewelry, accessories and visible shoes.'],
+  character: ['Authoritative identity reference.', 'Preserve face, facial proportions, apparent age, hair, body proportions and the complete current outfit: garment type, color, fabric, layers, fit, neckline, sleeve length, jewelry, accessories and visible shoes. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.'],
   location: ['Authoritative environment reference.', 'Preserve architecture, materials, spatial layout and recognizable location identity.'],
   prop: ['Authoritative object reference.', 'Preserve shape, scale, material, color and markings.'],
   keyframe: ['Composition reference only.', 'Use for framing and layout; identity comes from the character references.'],
@@ -253,6 +253,7 @@ export const BINDING = {
 
 export const FINAL_HOLD_LINES = [
   'Hold final composition naturally.',
+  'This is not a new shot: the last shot simply continues with the same camera, framing, set and people; nobody enters or leaves.',
   'Characters remain physically alive with subtle breathing.',
   'No new action.',
   'No new dialogue.',
@@ -358,7 +359,7 @@ export const cameraLines = (input) => (isLean(input) ? (Number(input?.direction)
 
 /** lean: the two REFERENCE BINDING sentences that are the same in every prompt, each as one short line. Prop, keyframe and source-supported-wardrobe blocks keep their full wording. */
 export const BINDING_LEAN = {
-  character: 'Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly.',
+  character: 'Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.',
   location: 'Authoritative environment reference; preserve architecture, materials, layout.',
 };
 
@@ -514,7 +515,7 @@ export const WARDROBE_LOCK_RULE =
 export const wardrobeStateRule = (tag, state) =>
   `Source-supported wardrobe for ${tag} in this video: ${state}. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.`;
 /** The second REFERENCE BINDING line of a character who has a source-supported wardrobe state (face and body from the reference, outfit from the stated state). */
-export const BINDING_CHARACTER_WARDROBE_STATE = 'Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS.';
+export const BINDING_CHARACTER_WARDROBE_STATE = 'Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.';
 
 /** Garment words (types and worn accessories) the wardrobe audit looks for in plan text. */
 export const GARMENT_RE =

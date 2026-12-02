@@ -152,11 +152,19 @@ export const isOtsFraming = (cut) => {
   return OTS_WORDS_RE.test(text) || SHOULDER_OF_TAG_RE.test(['cameraPosition', 'composition'].map((f) => String(cut?.[f] ?? '')).join(' . '));
 };
 /** characters listed in the cut as only partly seen (the foreground shoulder / back of head belongs to one of them) */
-export const otsOwners = (cut) => (isOtsFraming(cut) ? (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who) : []);
+export const otsOwners = (cut) => {
+  if (!isOtsFraming(cut)) return [];
+  const owners = (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who);
+  // only the person whose shoulder the camera is over: plans mark far or back-turned people partial too, and naming all of them as foreground figures put
+  // six people in the foreground and merged their outfits (KB Test 2026-12-02, segments 009, 011, 037)
+  const text = ['cameraPosition', 'composition'].map((f) => String(cut?.[f] ?? '')).join(' . ');
+  const named = owners.filter((w) => new RegExp(`@${String(w).replace(/^@/, '').replace(/[-]/g, '\-')}(?:-\d+)?['’]s\s+(?:[a-z]+\s+){0,2}(?:shoulder|head|back)\b`, 'i').test(text));
+  return named.length ? named : owners.slice(0, 1);
+};
 export const otsForegroundLine = (tags) => {
   const who = tags.length === 1 ? tags[0] : `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}`;
   return tags.length === 1
-    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground.`
+    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
     : `Foreground figures: the shoulders and backs of the heads in the foreground are ${who}'s, each the same person as their own reference in that reference's outfit; they are not new people and nobody else stands in the foreground.`;
 };
 
