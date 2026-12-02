@@ -237,6 +237,12 @@ public class BridgeService {
                 Aliases: <every cue / short name the script uses for this person, comma-separated>
                 Visual: <one paragraph in English: face, hair, build, signature outfit and palette>
                 Voice: <one line in English: pitch, pace, texture, accent>
+                Pressure: <see ACTING PROFILE below>
+                Countered: <…>
+                Falls: <…>
+                Returns: <… only when the story gives a comeback>
+                Breaks when: <… only when the story gives it>
+                Mask: <…>
 
                 Rules:
                 - AGE is a number. Every character in a romantic or intimate scene must be 18 or older.
@@ -254,7 +260,7 @@ public class BridgeService {
                 face as a list of ideal features and never use beauty words (flawless, porcelain, perfect, stunning, beautiful, \
                 handsome, chiseled, high cheekbones, glossy waves). Keep what the script states; add these traits where it is silent \
                 and mark them " (proposed)".
-                """ + bible.block(p) + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
+                """ + "\n" + Acting.PROFILE_RULES + bible.block(p) + "\n\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
         String user = "SPEAKER CUES IN THE SCRIPT: " + String.join(", ", c.cues())
                 + "\n\n===== IDEA =====\n" + (idea.isBlank() ? "(none)" : idea)
                 + "\n\n===== WRITER characters.md =====\n" + chars
@@ -283,6 +289,12 @@ public class BridgeService {
         job.log("stage", "▶ " + job.stage);
         StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- " + sourceLine + "\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");
         if (!look.isEmpty()) report.append("\n## Tạo hình nhân vật cần xem lại (kiểm bằng code)\n\n- ").append(String.join("\n- ", look)).append("\n\n");
+        // hồ sơ diễn (Pressure / Countered / Falls / Mask …): planner Omni dựa vào đây để mỗi người diễn theo tính cách riêng
+        List<Acting.Profile> prof = Acting.parse(omniChars);
+        List<String> noActing = prof.stream().filter(x -> x.behavior().isEmpty()).map(Acting.Profile::name).toList();
+        job.log(noActing.isEmpty() ? "info" : "error", "Hồ sơ diễn: " + (prof.size() - noActing.size()) + "/" + prof.size() + " nhân vật có Pressure/Countered/Falls/Mask"
+                + (noActing.isEmpty() ? "" : " — thiếu: " + String.join(", ", noActing)));
+        if (!noActing.isEmpty()) report.append("\n## Nhân vật chưa có hồ sơ diễn (Pressure / Countered / Falls / Mask)\n\n- ").append(String.join("\n- ", noActing)).append("\n\n");
         String dry = dryRun(job, in);
         // lỗi ở kịch bản (cảnh chèn không có INT./EXT.) sửa bằng code — Claude chỉ viết lại characters.md, không sửa được lỗi này
         if (dry.contains("has no slugline")) {

@@ -1,0 +1,266 @@
+--- a/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
++++ b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
+@@ -83,6 +83,32 @@
+   visible act (`response`). A listener who only "listens" is a dead cut.
+ - **Give the hands something true to do.** An action with a prop of the scene (folding the napkin, holding the phone tighter) carries the inner state
+   better than a facial detail. Do not invent props: use what the scene has.
+-- **Status shows in stillness.** The one with power moves less, speaks without hurry and does not look away first; the one losing power adjusts,
+-  hesitates, looks for support. A reversal of power swaps these.
++- **Status is played in the person's own way.** Who holds the power in a beat is a fact of the scene; HOW they hold it belongs to the character (section 6).
++  One rules by stillness and a slow voice, another by charm and a hand on the shoulder, another by noise and speed, another by procedure and paper. The one
++  losing ground loses it their own way too: one goes quiet and gets to work, one talks faster, one turns sweet, one walks out. A reversal swaps who holds
++  power, not the people's natures.
+ - **Intensity follows the scene's arc.** Start below the peak so there is somewhere to go; the peak is where the design's `emotion` / `closest` says.
++
++## 6. Each person acts like themselves (added 2026-12-02, owner feedback: "every character acts the same")
++
++Measured on the-table-one: the hero (Daniel: "gets quieter and more physical, answers insult with a fact, softer with his mother") and the chief villain
++(Richard: "slow, Southern-formal, threats as statements of fact") were both written with the same face — *cold, hard, contempt, narrowed eyes, jaw* — in
++hundreds of entries. The rules of `performance.md` (a readable face, an act, no default register) were kept; what was lost was the person.
++
++- **Read the person before the beat.** Before you write a `performance` entry or a `dialogueDelivery`, read that character's `Voice`, `Pressure`,
++  `Countered`, `Falls`, `Returns`, `Breaks when` and `Mask` (characters.md, and the acting note of the film brief). Ask: how does THIS person press, how
++  do they answer when they are blocked, what do they do with their hands, what do they never do? Then play the beat through that.
++- **A signature, not a template.** Give each main character a small set of their own tells (a habit of the hands, the way they look or refuse to look, a
++  rhythm of speech) and come back to them across the film, so the audience recognises the person, not the genre. Two characters never share one default
++  reaction. A word that fits everyone (cold, hard, steely, contempt) is a sign that you wrote the genre, not the person; use it only when it is this
++  person's way, and then say how it shows on THEM.
++- **The same feeling, different people.** Anger in a man who never shouts is a quieter voice and a task done harder; anger in a performer is a bigger
++  smile for the audience; anger in a schemer is a polite question that closes a door. Hurt in a proud woman is a correction of a small fact; hurt in a
++  boy who wants approval is a joke that comes out wrong. Write the one that belongs to the person.
++- **Hero and villain are not mirror images.** The protagonist's firmness comes from what they protect; the antagonist's from what they want to take. Let
++  that show: a hero's hardness keeps some warmth for the people on their side and stops when the danger stops; a villain's pleasure in control shows even
++  when they win quietly.
++- **The person changes only where the story changes them.** An arc (`Arc`, `Returns`) moves a character from one way of acting to another at the beats
++  the script gives; until then, keep their way, even under pressure.
++- **Never against the profile.** A character whose profile says they never raise their voice is not written as shouting unless the script's own beat
++  breaks them (`Breaks when`), and that break is then the event of the cut.
+--- a/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
++++ b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
+@@ -0,0 +1,51 @@
++# Set dressing: a place that looks lived in, not an empty set
++
++Added 2026-12-02 (app owner request: "bối cảnh nhìn hơi sơ sài"). Read it before you write `spec-locations.mjs` at SPECS. It adds no gate and no count;
++it is about the words of `core`, `decor`, `use` and `light`, which become the location reference image, and every video cut in that place is drawn on top of
++that image. A thin description gives a bare room (blank walls, an empty floor, three pieces of furniture), and the video then shows that bare room in every
++scene. The render of IDEA 22 (LOC-1, a frontier office: a stove, a desk, a safe and four bare walls) is the example of what this page prevents.
++
++## 1. "Kept in order" is not "empty"
++
++`finish: 'B'` means the people who use the place keep it clean. It does not mean few things. A banker's office is spotless and full: framed certificates,
++a leather blotter, a decanter on a side table, rows of bound reports, a rug, curtains, a lamp already on. Realism is not dirt; it is the amount of life a
++real place carries. A clean, expensive place stays clean and expensive, and it is still full.
++
++## 2. Dress the place in layers
++
++For each location, go through the layers below and write what this place has in each one. Choose things that follow from who uses the place, what for,
++the period, the region and the money (rich, getting by, poor). Not every layer exists everywhere (a field has no ceiling); skip what does not.
++
++| Layer | What to think of | Example (a working-class kitchen, Savannah, now) |
++| --- | --- | --- |
++| Walls | what hangs or leans there: pictures, a calendar, shelves, hooks, a clock, a mirror, a noticeboard, panelling, tiles, wallpaper and its wear | a wall calendar from the church, a row of hooks with aprons and a dish towel, a framed school photo |
++| Surfaces | what lives on tables, counters, desks, sills, shelves | a fruit bowl, a radio, a jar of wooden spoons, mail weighed down by a coffee mug, a potted herb on the sill |
++| Floor | what covers or stands on it | a worn runner by the sink, a step stool, a bag of potatoes by the pantry door |
++| Ceiling and light fittings | the fittings, which are also the practical light sources | a fluorescent tube over the sink, a pendant lamp over the table |
++| Textiles | curtains, blinds, rugs, cushions, tablecloths, bedding | a checked tablecloth, short curtains on a tension rod |
++| Through the openings | what is seen through each window and door: this gives depth to every shot that looks that way | the back porch and a chain-link fence through the window over the sink |
++| The owner | two or three things that say who uses this place (trade, age, taste, faith, family) | a church fan on the counter, a magnet-covered fridge with a grandchild's drawing |
++| Period and region | things that fix the time and the place | a box fan in the window, a sweet-tea pitcher |
++
++Write them into `decor` (what stays the same in every scene) and `use.traces` (what is out, open, half-done because of the work that was going on).
++Give each thing a place in the room in plain words ("on the sill", "on the hooks by the back door"), never left / right or compass words in `decor`.
++
++## 3. Depth: something near, something far
++
++A real place has things at every distance from the camera. When you design the space plan (`objects`, `views`), make sure the establishing view has a
++foreground (the corner of a table, a chair back, a plant), a middle ground (where people will be) and a background (a wall with life on it, a window with a
++view, a doorway into another room). A room seen from the doorway with nothing between the lens and the far wall reads as a stage set.
++
++## 4. The state most scenes play in
++
++`decor` is what stays the same; a one-off change (a spill, rain) belongs to the scene. But when most of the scenes that use a place play in one dressed
++state (a ballroom dressed for the wedding: white roses on every table, a cake, a dance floor; a funeral parlour with the casket and the flowers; a
++restaurant during service), that state IS the place for this film: write it into `decor` and `use`, so the reference image shows the dressed room and not
++the bare hall the morning before. Scenes in another state (the room before the guests arrive, after the party) say what differs in their staging.
++
++## 5. Unchanged rules
++
++- No people in the image. No object that carries readable writing unless the script names it. Script objects stay as the script gives them.
++- Every thing has one place, the same in every panel. Movable objects of a scene stay in the scene's staging `items`, never in `decor` (else they are drawn twice).
++- Keep each item a short noun phrase. Many short things beat a few long sentences: the image model draws nouns, not adjectives.
++- Exterior places get the same care: the street furniture, signs of the season, vehicles, what grows, the buildings across the road, the sky.
+--- a/run-pipeline.mjs
++++ b/run-pipeline.mjs
+@@ -205,6 +205,7 @@
+       `Danh sách việc kèm các câu nguyên văn để trích dẫn: production-${slug}/planning/SPEC-WORKLIST.md${w.code === 2 ? ` (chưa tạo được: ${tail(w.out, 2)})` : ''}`,
+       `VIỆC CỦA CLAUDE: viết production-${slug}/tools/spec-characters.mjs, spec-locations.mjs, spec-props.mjs và source/props.curated.json theo chú thích định dạng ở đầu mỗi file và examples/selftest/ (mọi quote phải là chuỗi con NGUYÊN VĂN của input; điều kịch bản không nói thì là quyết định thiết kế, ghi vào mục "inferred"). Kiểm bằng: node tools/check-specs.mjs (chạy trong production-${slug}/).`,
+       'Nhân vật ít tuổi: minor: true + ageYears. Ngoại hình/trang phục không có trong kịch bản là đề xuất thiết kế: ghi rõ để báo lại người dùng.',
++      'Địa điểm: ĐỌC production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md trước khi viết spec-locations.mjs. decor/use bày theo lớp (tường · bề mặt · sàn · trần và đèn · vải · cảnh nhìn qua cửa · đồ nói lên chủ nhân · thời đại và vùng), nhiều cụm danh từ ngắn, mỗi thứ có chỗ của nó; gọn gàng không có nghĩa là trống; khung establishing có tiền cảnh – trung cảnh – hậu cảnh. Nơi mà phần lớn các cảnh diễn ra ở một trạng thái đã trang trí (sảnh cưới đã bày tiệc) thì trạng thái đó là decor của phim.',
+       ...(existsSync(join(ws, 'source', 'reference-sheets.json')) ? ['Phim ghim source/reference-sheets.json (ảnh CHAR 16:9: toàn thân + cận mặt + 2–4 ô chi tiết): mỗi nhân vật thêm design.wear (tình trạng quần áo, giày, phụ kiện theo địa vị và thói quen, không mặc định nghèo = luộm thuộm, giàu = người mẫu) và details: 2–4 ô chi tiết, mỗi ô nêu một thứ CÓ TRONG wardrobe/hairGrooming/face (vải, phụ kiện đặc trưng, giày, túi, trang sức). Trạng thái nhất thời (ướt, chảy máu, rách…) không ghi vào design. Luật: tools/reference-sheets.mjs.'] : []),
+       ...(existsSync(join(ws, 'source', 'spatial-model.json')) ? ['Phim ghim source/spatial-model.json: MỖI địa điểm có khối `space` (nguồn duy nhất của không gian, theo hệ Đông-Tây-Nam-Bắc; xem chú thích đầu tools/spec-locations.mjs và examples/selftest/tools/spec-locations.mjs): orientation, size { width, depth } (mét: rộng Tây→Đông, sâu Nam→Bắc; kích thước chỉ ghi ở đây, không ghi trong shape), shape, sides { north, east, south, west }, openings, objects (at = ô lưới NW..SE hoặc điểm [x, y] mét, against, faces, size? [Đông-Tây, Bắc-Nam] mét, height? mét, fixed, blocks), zones, lights, views.establishing { at, looks }. KHÔNG viết LOCATION_LAYOUT và anchors cho địa điểm đó (code tính ra); core chỉ tả nơi này làm bằng gì, để làm gì, không đặt vị trí trái/phải/hướng. Chữ trong sides/what in thẳng vào prompt nên không có từ chỉ hướng hay trái/phải. Luật: tools/space.mjs.'] : []),
+       'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
+@@ -222,7 +223,7 @@
+   if (!existsSync(brief)) {
+     throw new Stop(10, 'BRIEF', [
+       'Chưa có source/brief-film.md (phần riêng của phim trong brief tác giả).',
+-      `VIỆC CỦA CLAUDE: đọc kịch bản + characters.md rồi viết production-${slug}/source/brief-film.md gồm: cốt truyện ngắn; từng nhân vật với tag @CHAR-… và mẫu diễn xuất riêng; quy tắc dàn cảnh/ghi chú theo cảnh (chỗ kịch bản mâu thuẫn hoặc im lặng thì ghi cách xử lý, đừng bịa). Không ghi luật máy/khung chung cho mọi cảnh (VD "wide cuts for the room, tight cuts for the speaker"): lựa chọn máy, cỡ cảnh, ánh sáng thuộc khối design của từng cảnh (bước STAGING).`,
++      `VIỆC CỦA CLAUDE: đọc kịch bản + characters.md rồi viết production-${slug}/source/brief-film.md gồm: cốt truyện ngắn; từng nhân vật với tag @CHAR-… và mẫu diễn xuất riêng (lấy từ Voice / Pressure / Countered / Falls / Returns / Breaks when / Mask của người đó trong characters.md: cách người này gây sức ép, cách đáp khi bị chặn, cách gục, thói quen cơ thể, điều KHÔNG BAO GIỜ làm; hai nhân vật không dùng chung một kiểu phản ứng mặc định, chính diện và phản diện thể hiện quyền lực theo cách riêng — xem references/director-craft.md mục 6); quy tắc dàn cảnh/ghi chú theo cảnh (chỗ kịch bản mâu thuẫn hoặc im lặng thì ghi cách xử lý, đừng bịa). Không ghi luật máy/khung chung cho mọi cảnh (VD "wide cuts for the room, tight cuts for the speaker"): lựa chọn máy, cỡ cảnh, ánh sáng thuộc khối design của từng cảnh (bước STAGING).`,
+       'Tham khảo mẫu: examples/selftest/planning/full-plan/ (định dạng một plan hoàn chỉnh).',
+       'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
+     ]);
+@@ -289,6 +290,7 @@
+     if (st.runs.length > 40) lines.push(`    … và ${st.runs.length - 40} đoạn nữa`);
+   }
+   lines.push(`VIỆC CỦA CLAUDE: đọc production-${slug}/planning/AUTHOR-BRIEF.md (luật tác giả, ĐỌC KỸ) rồi viết plan cho các segment còn thiếu: mỗi cảnh một file production-${slug}/planning/full-plan/sc-<SCENE>.mjs.`,
++    '  - diễn xuất theo tính cách: trước khi viết performance / dialogueDelivery của một người, đọc mẫu diễn của người đó trong source/brief-film.md và các dòng Voice / Pressure / Countered / Falls / Returns / Breaks when / Mask của họ trong characters.md của input; phản ứng, giọng và cử chỉ phải là của RIÊNG người đó (references/director-craft.md mục 6), không chép một bảng biểu cảm chung (cold / hard / contempt / jaw) cho cả dàn.',
+     '  - xem segment: node tools/_show-full.mjs <từ> <đến> ; kiểm từng file: node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs (chạy trong production-' + slug + '/)',
+     '  - phim dài (hơn ~60 segment): làm CẢNH ĐẦU một mình (pilot) để rút bài học gate, rồi chia các cảnh còn lại cho nhiều agent song song (5–8 agent/đợt). MỖI agent một bản sao riêng: node run-pipeline.mjs ' + slug + ' --author-copy <tên-agent> (agent viết + kiểm file trong work/' + slug + '-<tên-agent>/production-' + slug + '/), xong gộp về: node run-pipeline.mjs ' + slug + ' --merge-author <tên-agent>. Lý do: --check nạp MỌI file plan nên một file lỗi cú pháp làm hỏng lệnh kiểm của mọi người.',
+     'Xong thì chạy lại: node run-pipeline.mjs ' + slug);
+--- a/production-template/tools/spec-locations.mjs
++++ b/production-template/tools/spec-locations.mjs
+@@ -7,8 +7,12 @@
+ //     facts:    [{ scene: 'EP01-S1', quote: '<exact substring of ONE beat of that scene>' }],     // at least one; the scene must be a scene of this location
+ //     core:     'English description of what the place IS: its kind, period, materials, character (built from facts + the design the place needs; never names a character, never contains a person; never "shown empty" or "unset")',
+ //     decor:    'the STABLE DRESSING: furniture, fixtures and things that live here and look the same in every scene and every angle',   // source/location-use.json pinned: required
++//               Dress it in LAYERS (walls · surfaces · floor · ceiling and light fittings · textiles · what is seen through each opening · two or three things that
++//               say who uses the place · period and region), many short noun phrases, each with its place in the room in plain words. Kept in order is not empty.
++//               When most scenes here play in one dressed state (a ballroom dressed for the wedding), that state is the decor of this film.
++//               Read production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md first.
+ //     use:      { by: 'who uses the place', for: 'what for', before: 'what was going on just before the scenes that use this image (an unfinished task, a half-full thing)', traces: 'the visible traces of that use: what is out, open, moved, half-done; placed by need and by the people who use it, not in even rows' },
+-//               Realism is not dirt, age or clutter: a clean, expensive place stays so. No object that carries writing (chart, label, sign) unless the script names it. Script objects stay objects ("Dishes stacked." is stacked dishes, not "stacked clean plates").
++//               Realism is not dirt, age or clutter: a clean, expensive place stays so, and still full of the things its users keep there. No object that carries writing (chart, label, sign) unless the script names it. Script objects stay objects ("Dishes stacked." is stacked dishes, not "stacked clean plates").
+ //               What changes from scene to scene (a spill, a party set-up, a moved table, rain) is NOT here: it belongs to that scene (scene-staging design.setting / items, scene-notes).
+ //     inferred: ['things in core / space the script does NOT state'],
+ //     light:    'the overall light of the space (time of day, mood); with a space plan the sources are space.lights',
+--- a/production-template/tools/space.mjs
++++ b/production-template/tools/space.mjs
+@@ -628,6 +628,62 @@
+   return parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ');
+ }
+ 
++/**
++ * Frame people (pin source/frame-people.json { "framePeople": 1 }; app patch 2026-12-02, "nhân vật chạy loạn chỗ"). The model draws every cut from its own text,
++ * and frameOf already knows, for every person of the staging, the side of the frame, the relation to the lens and the fixed thing they stand by; until now that was
++ * used only to CHECK the author's words, and in the-table-one 158 of 298 cuts with two or more people left at least one person without a side. This sentence
++ * prints it for every person the cut lists and the camera sees: "@A on the left of the frame by the long bar, facing the camera; @B on the right, with their back
++ * to the camera". A person whose side changes during the cut is printed with both ends. Nothing for a cut without a camera of the space, a close shot of one
++ * person, the anchor of an over-the-shoulder camera (its own words place them) or a person seen only in part. A relation the author's own words state is not
++ * repeated (nor contradicted: segmentSpaceIssues warns about that). Returns { text, warns }.
++ */
++export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '' }) {
++  const none = { text: '', warns: [] };
++  if (!spec) return none;
++  const shot = cutShot(sp, spec, P0, P1, { lens: cut?.lens });
++  if (shot.error) return none;
++  const partial = new Set((cut?.performance ?? []).filter((p) => p?.partial).map((p) => personOfTag(p.who, ids)));
++  // only the people the cut lists: a person the composition names without listing is off frame (gate performance), never placed in the picture here
++  const listed = [...new Set((cut?.characters ?? []).map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !partial.has(w));
++  const inPic = (s) => Boolean(s) && s.side !== 'behind' && s.side !== 'outside';
++  const anchor = shot.start.kind === 'ots' ? shot.start.anchor : null;
++  const shown = listed.filter((w) => w !== anchor && (inPic(shot.start.frame.subjects[w]) || inPic(shot.end.frame.subjects[w])));
++  if (!shown.length || (CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2)) return none;
++  const claims = new Map([...claimsOf({ composition: cut?.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
++  const sideWords = (side) => (side === 'centre' ? 'in the centre of the frame' : `on the ${side} of the frame`);
++  const REL = { 'faces the camera': 'facing the camera', 'back to the camera': 'with their back to the camera', 'profile, facing frame right': 'in profile, facing frame right', 'profile, facing frame left': 'in profile, facing frame left' };
++  const performers = new Set((cut?.performance ?? []).filter((p) => !p?.partial).map((p) => personOfTag(p.who, ids)));
++  const warns = [];
++  const parts = shown.map((w) => {
++    const a = shot.start.frame.subjects[w];
++    const b = shot.end.frame.subjects[w];
++    const s = inPic(a) ? a : b;
++    let where = sideWords(s.side);
++    if (inPic(a) && inPic(b) && a.side !== b.side) where = `moving from the ${a.side} to the ${b.side} of the frame`;
++    else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
++    else if (!inPic(b)) where = `${sideWords(a.side)} when the shot starts`;
++    const by = nearWords(sp, s.p);
++    const own = claims.get(w)?.relation;
++    const rel = !own && s.relation ? REL[s.relation] : null;
++    if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
++    return { bearing: s.bearing, text: `@${w} ${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
++  });
++  return { text: `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}`, warns };
++}
++
++/** "by <the fixed object or way through a person stands at>" when one is within a metre of them, else '' */
++function nearWords(sp, p) {
++  let best = null;
++  for (const x of [...(sp?.objects ?? []), ...(sp?.openings ?? [])]) {
++    const q = pointOf(sp, x.id);
++    if (!q) continue;
++    const o = (sp.objects ?? []).includes(x) ? x : null;
++    const d = o ? Math.max(0, len(sub(p, q)) - Math.min(...footprintOf(o)) / 2) : len(sub(p, q));
++    if (!best || d < best.d) best = { id: x.id, d };
++  }
++  return best && best.d <= 1.0 && filled(what(sp, best.id)) ? `by ${what(sp, best.id)}` : '';
++}
++
+ /** a scene object that the image of the place also shows: the clause of its dressing that names it (two of its words, or its only word), else null */
+ function dressingClause(sp, what) {
+   const own = words(what);
+--- a/production-template/tools/build-full-video-prompts.mjs
++++ b/production-template/tools/build-full-video-prompts.mjs
+@@ -42,7 +42,7 @@
+ const nn = (n, w = 2) => String(n).padStart(w, '0');
+ 
+ const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
+-const { cutItemsText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
++const { cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
+ const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
+ const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
+ const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
+@@ -163,6 +163,7 @@
+ // cameraPosition from the space, the same way a set-up does; then every cut is checked against the space (who is behind the lens, which side of the frame each
+ // person really falls on). The failures belong to the segment (like the locked skeleton); a camera that crosses the line between two people is only a warning.
+ const spaces = spatialSpaces();
++const framePeopleOn = (() => { const f = join(TRIAL, 'source', 'frame-people.json'); try { return existsSync(f) && Number(readJson(f).framePeople) >= 1; } catch { return false; } })();
+ const spatialFails = new Map();
+ const spatialWarns = [];
+ if (spaces) {
+@@ -196,7 +197,11 @@
+         const P0 = peopleAt(sp, st.entries, seg.scene, b0).people;
+         const P1 = peopleAt(sp, st.entries, seg.scene, b1).people;
+         const t = cutItemsText(sp, spec, c, { P0, P1, I0: itemsAt(sp, st.entries, seg.scene, b0, P0), I1: itemsAt(sp, st.entries, seg.scene, b1, P1), ids });
+-        return t ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${t}` } : c;
++        // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
++        const fp = framePeopleOn ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}` }) : { text: '', warns: [] };
++        spatialWarns.push(...fp.warns);
++        const add = [fp.text, t].filter(Boolean).join('; ');
++        return add ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${add}` } : c;
+       });
+     }
+     if (fails.length) spatialFails.set(seg.id, [...new Set(fails)]);
+--- a/production-template/tools/space-test.mjs
++++ b/production-template/tools/space-test.mjs
+@@ -484,5 +484,25 @@
+ ok(bt.some((m) => /items\[1\]\.moves\[1\]: beat must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[1\]: to must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[2\]: unknown field "how"/.test(m)) && bt.some((m) => /items\[2\]\.moves\[1\]: an object of the space is moved by its at/.test(m)) && bt.some((m) => /items\[3\]: unknown field "colour"/.test(m)) && bt.some((m) => /items\[3\]\.what says "left"/.test(m)), `G4 a bad beat or target, unknown fields, moves on an object of the space and left / right in what are refused (${bt.join(' | ')})`);
+ ok(ST.describeStaging({ ...thingsSheet, positions: thingsSheet.positions.map((p) => ({ ...p, place: '' })) }).includes('| scene objects: a mug of tea at CHAR-ANNA, beat 3: to COFFEE-TABLE; a ring of house keys at COFFEE-TABLE, beat 5: to CHAR-BEN'), 'G5 the author sheet shows where each scene object goes');
+ 
++// H  frame people (pin source/frame-people.json, app patch 2026-12-02): every listed person gets a side of the frame from the same geometry
++const H_CAM = { at: [2.75, 0.4], looks: 'north', height: 'h' };
++const peopleText = (c, b0, spec = H_CAM) => {
++  const P0 = S.peopleAt(TABLED, [thingsSheet], 'S9', b0).people;
++  const P1 = S.peopleAt(TABLED, [thingsSheet], 'S9', b0 + 1).people;
++  return S.cutPeopleText(TABLED, spec, c, { P0, P1, ids: ['CHAR-ANNA', 'CHAR-BEN'], cid: 'X#1' });
++};
++const h1 = peopleText(gCut({}), 6);
++const P6 = S.peopleAt(TABLED, [thingsSheet], 'S9', 6).people;
++const fr = S.frameOf(TABLED, S.cameraOf(TABLED, H_CAM, P6), P6, { lens: '24mm' });
++const sideA = fr.subjects['CHAR-ANNA']?.side;
++ok(h1.text.startsWith('positions in this shot: ') && h1.text.includes(`@CHAR-ANNA ${sideA === 'centre' ? 'in the centre of the frame' : `on the ${sideA} of the frame`}`) && /@CHAR-BEN /.test(h1.text), `H1 a wide cut prints every listed person with the side frameOf gives (${h1.text})`);
++ok(fr.order.length < 2 || h1.text.indexOf(`@${fr.order[0]}`) < h1.text.indexOf(`@${fr.order[fr.order.length - 1]}`), 'H1 the people are named left to right across the picture');
++ok(peopleText(gCut({ size: 'close', characters: ['CHAR-ANNA'] }), 6).text === '', 'H2 a close shot of one person gets no sentence');
++ok(!/CHAR-BEN/.test(peopleText(gCut({ characters: ['CHAR-ANNA'] }), 6).text), 'H2 a person the cut does not list is never placed in the picture');
++ok(!/CHAR-ANNA/.test(peopleText(gCut({ performance: [{ who: '@CHAR-ANNA', partial: true }] }), 6).text), 'H2 a person seen only in part is not placed');
++ok(!/@CHAR-ANNA[^;]*(?:facing the camera|back to the camera)/.test(peopleText(gCut({ composition: '@CHAR-ANNA facing the lens' }), 6).text), 'H3 a facing the author\'s words state is not repeated or contradicted');
++const hRev = peopleText(gCut({}), 6, { at: [2.75, 5.6], looks: 'south', height: 'h' });
++ok(typeof hRev.text === 'string' && Array.isArray(hRev.warns), `H4 the reverse camera works and returns its warnings (${hRev.text})`);
++
+ console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
+ process.exitCode = failures.length ? 1 : 0;
+--- a/production-template/source/frame-people.json
++++ b/production-template/source/frame-people.json
+@@ -0,0 +1,4 @@
++{
++  "framePeople": 1,
++  "reason": "App patch 2026-12-02: every cut with a camera of the space prints where each listed person stands in that picture (side of the frame, the fixed thing they stand by, facing), computed by tools/space.mjs cutPeopleText from the staging sheets. Remove this file (or set 0) to compile a film exactly as before."
++}

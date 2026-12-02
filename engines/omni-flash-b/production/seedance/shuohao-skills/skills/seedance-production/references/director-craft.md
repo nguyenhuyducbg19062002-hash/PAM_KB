@@ -83,6 +83,32 @@ Write the performance the way a director talks to an actor, not the way a critic
   visible act (`response`). A listener who only "listens" is a dead cut.
 - **Give the hands something true to do.** An action with a prop of the scene (folding the napkin, holding the phone tighter) carries the inner state
   better than a facial detail. Do not invent props: use what the scene has.
-- **Status shows in stillness.** The one with power moves less, speaks without hurry and does not look away first; the one losing power adjusts,
-  hesitates, looks for support. A reversal of power swaps these.
+- **Status is played in the person's own way.** Who holds the power in a beat is a fact of the scene; HOW they hold it belongs to the character (section 6).
+  One rules by stillness and a slow voice, another by charm and a hand on the shoulder, another by noise and speed, another by procedure and paper. The one
+  losing ground loses it their own way too: one goes quiet and gets to work, one talks faster, one turns sweet, one walks out. A reversal swaps who holds
+  power, not the people's natures.
 - **Intensity follows the scene's arc.** Start below the peak so there is somewhere to go; the peak is where the design's `emotion` / `closest` says.
+
+## 6. Each person acts like themselves (added 2026-12-02, owner feedback: "every character acts the same")
+
+Measured on the-table-one: the hero (Daniel: "gets quieter and more physical, answers insult with a fact, softer with his mother") and the chief villain
+(Richard: "slow, Southern-formal, threats as statements of fact") were both written with the same face — *cold, hard, contempt, narrowed eyes, jaw* — in
+hundreds of entries. The rules of `performance.md` (a readable face, an act, no default register) were kept; what was lost was the person.
+
+- **Read the person before the beat.** Before you write a `performance` entry or a `dialogueDelivery`, read that character's `Voice`, `Pressure`,
+  `Countered`, `Falls`, `Returns`, `Breaks when` and `Mask` (characters.md, and the acting note of the film brief). Ask: how does THIS person press, how
+  do they answer when they are blocked, what do they do with their hands, what do they never do? Then play the beat through that.
+- **A signature, not a template.** Give each main character a small set of their own tells (a habit of the hands, the way they look or refuse to look, a
+  rhythm of speech) and come back to them across the film, so the audience recognises the person, not the genre. Two characters never share one default
+  reaction. A word that fits everyone (cold, hard, steely, contempt) is a sign that you wrote the genre, not the person; use it only when it is this
+  person's way, and then say how it shows on THEM.
+- **The same feeling, different people.** Anger in a man who never shouts is a quieter voice and a task done harder; anger in a performer is a bigger
+  smile for the audience; anger in a schemer is a polite question that closes a door. Hurt in a proud woman is a correction of a small fact; hurt in a
+  boy who wants approval is a joke that comes out wrong. Write the one that belongs to the person.
+- **Hero and villain are not mirror images.** The protagonist's firmness comes from what they protect; the antagonist's from what they want to take. Let
+  that show: a hero's hardness keeps some warmth for the people on their side and stops when the danger stops; a villain's pleasure in control shows even
+  when they win quietly.
+- **The person changes only where the story changes them.** An arc (`Arc`, `Returns`) moves a character from one way of acting to another at the beats
+  the script gives; until then, keep their way, even under pressure.
+- **Never against the profile.** A character whose profile says they never raise their voice is not written as shouting unless the script's own beat
+  breaks them (`Breaks when`), and that break is then the event of the cut.

@@ -212,7 +212,8 @@ public class KbImportService {
                 {"people":[{"id":"<engine id as given>","name":"<English name; a named person keeps the name>","cue":"<UPPERCASE speaker cue>",\
                 "aliases":["..."],"age":"<number or empty>","gender":"woman|man","role":"<one English sentence: role in the story>",\
                 "appearance":"<one English paragraph: face, skin, hair, build; no clothes>","voice":"<one line: pitch, pace, texture, accent> (proposed)",\
-                "wardrobe":{"<every code of this person>":"<English: the outfit and its state for that code>"}}],
+                "wardrobe":{"<every code of this person>":"<English: the outfit and its state for that code>"},\
+                "behavior":{"pressure":"...","countered":"...","falls":"...","returns":"... or empty","breaksWhen":"... or empty","mask":"..."}}],
                 "extras":[{"label":"<as in the catalogue>","cue":"<UPPERCASE English role cue>","channel":"TV|phone|"}],
                 "cues":{"<every speaker label of the script, exactly as given>":"<the cue of the person or extra it names>"},
                 "locations":[{"code":"<as given>","place":"<UPPERCASE English place name, 2-5 words, letters/digits/spaces/apostrophes only, unique>","intExt":"INT|EXT"}]}
@@ -237,7 +238,9 @@ public class KbImportService {
                 - A variant code keeps the person's face and body; its wardrobe line may state a lasting look of that variant \
                 (hospital: pale, eyes swollen; prison: no make-up, hair tied low).
                 - Every character in a romantic or intimate scene is an adult.
-                """ + "\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
+                - behavior: the ACTING PROFILE below, one English line per key (label Pressure = key pressure, Breaks when = breaksWhen …), \
+                taken from the catalogue's role and note; an empty string for a key the story does not support.
+                """ + "\n" + Acting.PROFILE_RULES + "\n===== CONTENT COMPLIANCE =====\n" + ruleBlock;
 
         Set<String> ids = byId.keySet();
         String err = "";
@@ -274,7 +277,7 @@ public class KbImportService {
             p.path("wardrobe").fields().forEachRemaining(e -> wd.put(e.getKey().replace("@", "").strip(), e.getValue().asText().strip()));
             people.add(new KbSource.PersonEn(p.path("id").asText().strip(), p.path("name").asText().strip(), p.path("cue").asText().strip().toUpperCase(Locale.ROOT),
                     al, p.path("age").asText().strip(), p.path("gender").asText().strip(), p.path("role").asText().strip(),
-                    p.path("appearance").asText().strip(), p.path("voice").asText().strip(), wd));
+                    p.path("appearance").asText().strip(), p.path("voice").asText().strip(), wd, behaviorOf(p.path("behavior"))));
         }
         List<KbSource.ExtraEn> extras = new ArrayList<>();
         for (JsonNode x : j.path("extras"))
@@ -288,6 +291,16 @@ public class KbImportService {
                     ie.startsWith("EXT") ? "EXT" : "INT"));
         }
         return new KbSource.CatalogEn(people, extras, cues, locs);
+    }
+
+    /** "behavior": {"pressure": "…", …} → chỉ các khóa engine nhận (Acting.LABELS), bỏ ô trống */
+    static Map<String, String> behaviorOf(JsonNode b) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String k : Acting.LABELS.values()) {
+            String v = b.path(k).asText("").strip();
+            if (!v.isEmpty()) out.put(k, v);
+        }
+        return out;
     }
 
     static List<String> checkCatalog(KbSource.CatalogEn en, KbSource.Catalog cat, Map<String, List<KbSource.Wear>> byId, Set<String> labels) {

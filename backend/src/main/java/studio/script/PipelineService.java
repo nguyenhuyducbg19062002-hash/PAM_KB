@@ -1085,6 +1085,12 @@ public class PipelineService {
         } catch (Exception e) {
             job.log("error", "Không kiểm được nhân vật trong prompt video: " + e.getMessage());
         }
+        try { // diễn xuất theo tính cách · vị trí nhân vật trong khung · độ đầy đặn bối cảnh (02/12/2026; chỉ báo)
+            String q = QualityReports.writeAll(root.resolve("production-" + p.film), store.inputDir(p.id).resolve(ProjectStore.CHARACTERS), dest);
+            job.log("info", q);
+        } catch (Exception e) {
+            job.log("error", "Không lập được báo cáo diễn xuất / vị trí / bối cảnh: " + e.getMessage());
+        }
         p.deliveredTo = dest.toString();
         p.omniStage = "DONE";
         store.save(p);

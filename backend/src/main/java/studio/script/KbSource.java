@@ -560,7 +560,12 @@ public final class KbSource {
 
     /** Tiếng Anh của một người (từ lượt dịch danh mục). */
     public record PersonEn(String id, String name, String cue, List<String> aliases, String age, String gender, String role,
-                           String appearance, String voice, Map<String, String> wardrobe) {}
+                           String appearance, String voice, Map<String, String> wardrobe, Map<String, String> behavior) {
+        public PersonEn(String id, String name, String cue, List<String> aliases, String age, String gender, String role,
+                        String appearance, String voice, Map<String, String> wardrobe) {
+            this(id, name, cue, aliases, age, gender, role, appearance, voice, wardrobe, Map.of());
+        }
+    }
     public record ExtraEn(String label, String cue, String channel) {}
     public record LocEn(String code, String place, String intExt) {}
     public record CatalogEn(List<PersonEn> people, List<ExtraEn> extras, Map<String, String> cues, List<LocEn> locs) {
@@ -723,6 +728,11 @@ public final class KbSource {
             ch.append("**Script facts:** ").append(p.age().isBlank() ? "" : p.age() + " years old, ").append(p.gender()).append(". ").append(p.role()).append("\n\n");
             ch.append("**Appearance:** ").append(p.appearance()).append("\n\n");
             if (!p.voice().isBlank()) ch.append("**Voice:** ").append(p.voice()).append("\n\n");
+            // hồ sơ diễn (02/12/2026): nhãn hành vi engine đọc vào `behavior` để mỗi người diễn theo tính cách riêng
+            for (var lb : Acting.LABELS.entrySet()) {
+                String v = p.behavior() == null ? "" : p.behavior().getOrDefault(lb.getValue(), "").strip();
+                if (!v.isEmpty()) ch.append("**").append(lb.getKey()).append(":** ").append(v.replace("\n", " ")).append("\n\n");
+            }
             ch.append("**Wardrobe by reference code (from the writer's catalogue; one reference image per code):**\n");
             for (var w : p.wardrobe().entrySet()) {
                 Set<String> sc = codeScenes.getOrDefault(w.getKey(), Set.of());

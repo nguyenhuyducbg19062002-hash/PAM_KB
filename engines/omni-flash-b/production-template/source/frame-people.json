@@ -1,0 +1,4 @@
+{
+  "framePeople": 1,
+  "reason": "App patch 2026-12-02: every cut with a camera of the space prints where each listed person stands in that picture (side of the frame, the fixed thing they stand by, facing), computed by tools/space.mjs cutPeopleText from the staging sheets. Remove this file (or set 0) to compile a film exactly as before."
+}

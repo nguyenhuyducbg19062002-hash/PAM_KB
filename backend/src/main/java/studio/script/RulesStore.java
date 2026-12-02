@@ -191,6 +191,12 @@ public class RulesStore {
             hand, cut on the sound, red cheek, a held stare; fight → the first swing, cut, aftermath; intimacy → a kiss, \
             the door closes, morning light on two coffee cups; death → the monitor tone, a hand going still, a family \
             breaking down; self-harm → never shown or described; show the character's pain and someone reaching out to help.
+            11. Every character acts like themselves (producer feedback 2026-12: "every character acts the same"). An acting \
+            direction — a parenthetical in the script, a reaction or a delivery in a plan — comes from THAT person's profile \
+            (how they press, answer, fall, their habits, what they never do), not from the genre. Two characters never share one \
+            default reaction; a hero and a villain hold power in different ways; a person who never shouts does not shout unless \
+            the beat breaks them. Words that fit anyone (cold, hard, steely, contempt, narrowed eyes, clenched jaw) are used only \
+            when they are this person's way.
             """;
 
     /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo thiết kế cảnh của engine, khung cut do engine khóa. */
@@ -203,7 +209,12 @@ public class RulesStore {
             - The cut skeleton (beats, seconds, end hold) is locked by the engine: "end each segment on an emotional hold" means choosing \
             what the locked last cut holds, and a long beat is divided only with a split, never by re-timing.
             - Delivery fits the engine's budget (words / 2.6 + 0.3 s per line): pauses only where the cut has room.
-            - How to decide a cut, the acting and where the picture changes: references/director-craft.md (READ IT before writing plans).
+            - How to decide a cut, the acting and where the picture changes: references/director-craft.md (READ IT before writing plans; \
+            section 6: each person acts like themselves, from their Pressure / Countered / Falls / Mask lines in characters.md).
+            - Locations (SPECS): dress every place in layers, never an empty set — references/set-dressing.md (READ IT before \
+            spec-locations.mjs). Kept in order is not empty; a place most scenes use in one dressed state (a wedding hall) is drawn dressed.
+            - Where people stand: under the frame-people pin the engine prints each listed person's side of the frame from the staging \
+            sheet; keep the staging facings true (a person who must show their face faces the camera that films them).
             """;
 
     // ------------------------------------------------------------------ bộ mặc định
