@@ -134,7 +134,60 @@
  //     light:    'the overall light of the space (time of day, mood); with a space plan the sources are space.lights',
 --- a/production-template/tools/space.mjs
 +++ b/production-template/tools/space.mjs
-@@ -628,6 +628,62 @@
+@@ -451,7 +451,23 @@
+   return { side: h.side, point, t: h.t, corner };
+ }
+ 
+-const sideText = (sp, s) => clean(sp?.sides?.[s]);
++// A wall named after the door in it (sides.south 'the front door with a small window beside it' while the opening is 'the front door to the porch'): printed
++// together they read as two doors, and the-name-on-the-boat EP01-S2 (video 003, 2026-12-02) was drawn with a second, glazed door and a room that changed
++// between cuts. The wall is then printed as "the wall with <that opening>", so every prompt and the location image name ONE door (app patch 2026-12-02).
++const DOOR_NOUN = /\b(doors?|doorway|gate|archway)\b/i;
++const sideText = (sp, s) => {
++  const t = clean(sp?.sides?.[s]);
++  const n = t.match(DOOR_NOUN)?.[1]?.toLowerCase().replace(/s$/, '');
++  if (!n) return t;
++  // the same door: same door noun AND a word that names it in both ("front", "hall", "mudroom"); "wood classroom doors" beside "the door of the restroom" are other doors
++  const own = (x) => new Set(words(x).filter((w) => !DOOR_NOUN.test(w)).map((w) => w.replace(/s$/, '')));
++  const mine = own(t);
++  const o = (sp?.openings ?? []).find((x) => x.side === s && x.what && x.what.match(DOOR_NOUN)?.[1]?.toLowerCase().replace(/s$/, '') === n && [...own(x.what)].some((w) => mine.has(w)));
++  if (!o || clean(o.what) === t) return t; // no door of that kind on this side, or a wall named exactly as its door: already one door
++  // keep what the wall has besides the door ("the hall door and a coat stand" → "the wall with the door to the hall and a coat stand")
++  const rest = t.split(/,\s*|\s+and\s+/).filter((x) => !DOOR_NOUN.test(x)).map(clean).filter(Boolean);
++  return `the wall with ${clean(o.what)}${rest.length ? ` and ${rest.join(' and ')}` : ''}`;
++};
+ const what = (sp, id) => clean(findId(sp, id)?.what);
+ const wallWords = (sp, hit) => (hit.corner ? `the corner where ${sideText(sp, hit.corner[0])} meets ${sideText(sp, hit.corner[1])}` : sideText(sp, hit.side));
+ 
+@@ -554,13 +570,17 @@
+ const sceneItemsOf = (e) => (e?.items ?? []).filter((it) => it?.id == null && filled(it?.what));
+ 
+ /** where a place of a scene object puts it: in someone's hands, on / by / in a thing of the space, or on the floor */
++// an object whose own words already place it ("gloves folded on the barrel lid", "the cruiser parked with its nose to the lane") gets no "on the floor" after them
++const OWN_PLACE_RE = /\b(?:on|onto|over|under|in|inside|against|across|beside|parked|hanging|hung|leaning|propped|laid|lying|standing)\s+(?:the|a|an|its|his|her|their|top)\b|\bparked\b/i;
+ function locateItem(sp, name, at, people) {
+   const ref = isPoint(at?.at) ? null : noTag(at?.at);
+   if (ref && people[ref]) return { what: name, holder: ref, p: people[ref].p };
+   const p = placeOf(sp, at?.at, at?.side, people, { dist: at?.dist });
+   if (!p) return null;
+   const k = ref ? kindOf(sp, ref) : null;
+-  const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : 'on the floor';
++  // a point inside an object's footprint is ON that object (the-name-on-the-boat: plates placed by [x, y] on the table were printed "on the floor")
++  const under = !ref ? (sp?.objects ?? []).find((o) => inFootprint(sp, o, p, 0.05)) : null;
++  const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : under ? `on ${what(sp, under.id)}` : OWN_PLACE_RE.test(name) ? '' : 'on the floor';
+   return { what: name, on, p };
+ }
+ 
+@@ -592,7 +612,7 @@
+     if (s.depth <= 0.3 || Math.abs(s.bearing) > fov / 2) continue;
+     const lr = s.bearing > 0 ? 'right' : 'left';
+     const where = Math.abs(s.bearing) < CENTRE_DEG ? 'in the middle of the frame' : Math.abs(s.bearing) > fov / 2 - 3 ? `at the ${lr} edge of the frame` : `on the ${lr} of the frame`;
+-    const state = `${it.on}, ${where}${s.dist < ITEM_CLOSE ? ' close to the camera' : ''}`;
++    const state = `${it.on ? `${it.on}, ` : ''}${where}${s.dist < ITEM_CLOSE ? ' close to the camera' : ''}`;
+     out.set(it.what, { bearing: s.bearing, state, text: `${it.what} ${state}` });
+   }
+   return out;
+@@ -628,6 +648,102 @@
    return parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ');
  }
  
@@ -147,42 +200,76 @@
 + * person, the anchor of an over-the-shoulder camera (its own words place them) or a person seen only in part. A relation the author's own words state is not
 + * repeated (nor contradicted: segmentSpaceIssues warns about that). Returns { text, warns }.
 + */
-+export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '' }) {
++export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [] }) {
 +  const none = { text: '', warns: [] };
 +  if (!spec) return none;
 +  const shot = cutShot(sp, spec, P0, P1, { lens: cut?.lens });
 +  if (shot.error) return none;
 +  const partial = new Set((cut?.performance ?? []).filter((p) => p?.partial).map((p) => personOfTag(p.who, ids)));
 +  // only the people the cut lists: a person the composition names without listing is off frame (gate performance), never placed in the picture here
-+  const listed = [...new Set((cut?.characters ?? []).map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !partial.has(w));
++  // a person seen in part (a back, a shoulder) is placed too: video 003 had the daughter at the door, back to the room, with no side of the frame
++  const listed = [...new Set((cut?.characters ?? []).map((x) => personOfTag(x, ids)).filter(Boolean))];
 +  const inPic = (s) => Boolean(s) && s.side !== 'behind' && s.side !== 'outside';
 +  const anchor = shot.start.kind === 'ots' ? shot.start.anchor : null;
-+  const shown = listed.filter((w) => w !== anchor && (inPic(shot.start.frame.subjects[w]) || inPic(shot.end.frame.subjects[w])));
-+  if (!shown.length || (CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2)) return none;
-+  const claims = new Map([...claimsOf({ composition: cut?.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
-+  const sideWords = (side) => (side === 'centre' ? 'in the centre of the frame' : `on the ${side} of the frame`);
-+  const REL = { 'faces the camera': 'facing the camera', 'back to the camera': 'with their back to the camera', 'profile, facing frame right': 'in profile, facing frame right', 'profile, facing frame left': 'in profile, facing frame left' };
-+  const performers = new Set((cut?.performance ?? []).filter((p) => !p?.partial).map((p) => personOfTag(p.who, ids)));
-+  const warns = [];
-+  const parts = shown.map((w) => {
++  // a walk whose two ends are both beyond the edges can still cross the picture (from the mudroom doorway to the front door, behind the seated mother)
++  const crossing = (w) => {
 +    const a = shot.start.frame.subjects[w];
 +    const b = shot.end.frame.subjects[w];
-+    const s = inPic(a) ? a : b;
++    if (!a || !b || len(sub(a.p, b.p)) <= 0.3) return null;
++    const cam = shot.start.cam ?? { p: shot.start.p, look: shot.start.look };
++    const sides = [];
++    for (let k = 1; k < 20; k += 1) { const q = addv(a.p, sub(b.p, a.p), k / 20); sides.push(frameSideOf(cam.p, cam.look, q, shot.start.frame.fov)); }
++    return sides.some((x) => x === 'left' || x === 'right' || x === 'centre') ? sides : null;
++  };
++  const shown = listed.filter((w) => w !== anchor && (inPic(shot.start.frame.subjects[w]) || inPic(shot.end.frame.subjects[w]) || crossing(w)));
++  // a person of the segment that this cut does not show is said to be out of it, plainly (video 003: "Emma out of the frame by the mudroom doorway" was drawn
++  // as Emma coming in through the only door in the picture). The words match the gate's off-frame test, one sentence per person.
++  const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor);
++  const awayText = away.map((w) => `@${w} is not in the shot, off frame`);
++  const placeAll = shown.length && !(CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2);
++  if (!placeAll && !awayText.length) return none;
++  const claims = new Map([...claimsOf({ composition: cut?.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
++  const sideWords = (side) => (side === 'centre' ? 'in the centre of the frame' : `on the ${side} of the frame`);
++  const edgeOf = (s) => (s.side === 'behind' ? 'from behind the camera' : `from the ${s.bearing > 0 ? 'right' : 'left'} edge of the frame`);
++  // "back to the camera" holds for the whole shot: a speaker is otherwise turned to the lens by the model (video 003, second 8)
++  const REL = { 'faces the camera': 'facing the camera', 'back to the camera': 'with their back to the camera for the whole shot', 'profile, facing frame right': 'in profile, facing frame right', 'profile, facing frame left': 'in profile, facing frame left' };
++  const performers = new Set((cut?.performance ?? []).filter((p) => !p?.partial).map((p) => personOfTag(p.who, ids)));
++  const doors1 = doorsOf(sp, P1);
++  const warns = [];
++  const parts = (placeAll ? shown : []).map((w) => {
++    const a = shot.start.frame.subjects[w];
++    const b = shot.end.frame.subjects[w];
++    const s = inPic(a) ? a : inPic(b) ? b : a;
++    const moved = a && b && len(sub(a.p, b.p)) > 0.3;
 +    let where = sideWords(s.side);
-+    if (inPic(a) && inPic(b) && a.side !== b.side) where = `moving from the ${a.side} to the ${b.side} of the frame`;
-+    else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
++    let by = nearWords(sp, s.p);
++    if (moved) {
++      // a person who walks in this cut: where from, where to, and which way against the lens (video 003: a walk TO the front door with no start was drawn
++      // as an entrance THROUGH it). A closed door they reach stays shut.
++      const from = nearOf(sp, a.p);
++      const to = nearOf(sp, b.p);
++      const fromWords = from ? ` from ${what(sp, from.id)}` : '';
++      const toWords = to ? ` to ${what(sp, to.id)}` : '';
++      const way = b.depth > a.depth + 0.5 ? ', walking away from the camera' : b.depth < a.depth - 0.5 ? ', walking toward the camera' : '';
++      const shut = to && (sp?.openings ?? []).some((o) => o.id === to.id && CLOSABLE_KINDS.includes(o.kind)) && doors1[to.id] === 'closed' ? `, and does not open ${what(sp, to.id)}: it stays shut` : '';
++      if (!inPic(a) && !inPic(b)) where = `crosses the frame${fromWords}${toWords}, coming in ${edgeOf(a).replace(/^from /, 'at ')} and going out ${edgeOf(b).replace(/^from /, 'at ')}${way}${shut}`;
++      else if (inPic(a) && inPic(b)) where = `walks${fromWords}${toWords}, moving from the ${a.side} to the ${b.side} of the frame${way}${shut}`;
++      else if (!inPic(a)) where = `comes into the frame ${edgeOf(a)}${fromWords}, walks${toWords} and ends ${sideWords(b.side)}${way}${shut}`;
++      else where = `starts ${sideWords(a.side)}${fromWords} and walks${toWords}, leaving the frame ${edgeOf(b).replace(/^from /, 'at ')}${way}${shut}`;
++      by = '';
++    } else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
 +    else if (!inPic(b)) where = `${sideWords(a.side)} when the shot starts`;
-+    const by = nearWords(sp, s.p);
 +    const own = claims.get(w)?.relation;
-+    const rel = !own && s.relation ? REL[s.relation] : null;
++    const rel = !own && s.relation && !(moved && s.relation === 'back to the camera' && / away from the camera/.test(where)) ? REL[(moved ? b : s).relation ?? s.relation] : null;
 +    if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
 +    return { bearing: s.bearing, text: `@${w} ${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
 +  });
-+  return { text: `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}`, warns };
++  const placed = parts.length ? `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}` : '';
++  return { text: [placed, ...awayText].filter(Boolean).join('; '), warns };
 +}
 +
-+/** "by <the fixed object or way through a person stands at>" when one is within a metre of them, else '' */
-+function nearWords(sp, p) {
++/** the fixed object or way through nearest to a point, within a metre: { id, d } or null */
++function nearOf(sp, p) {
 +  let best = null;
 +  for (const x of [...(sp?.objects ?? []), ...(sp?.openings ?? [])]) {
 +    const q = pointOf(sp, x.id);
@@ -191,12 +278,27 @@
 +    const d = o ? Math.max(0, len(sub(p, q)) - Math.min(...footprintOf(o)) / 2) : len(sub(p, q));
 +    if (!best || d < best.d) best = { id: x.id, d };
 +  }
-+  return best && best.d <= 1.0 && filled(what(sp, best.id)) ? `by ${what(sp, best.id)}` : '';
++  return best && best.d <= 1.0 && filled(what(sp, best.id)) ? best : null;
++}
++
++/** "by <the fixed object or way through a person stands at>" when one is within a metre of them, else '' */
++function nearWords(sp, p) {
++  const n = nearOf(sp, p);
++  return n ? `by ${what(sp, n.id)}` : '';
 +}
 +
  /** a scene object that the image of the place also shows: the clause of its dressing that names it (two of its words, or its only word), else null */
  function dressingClause(sp, what) {
    const own = words(what);
+@@ -723,7 +839,7 @@
+   } else {
+     place = placeWords(sp, spec, cam);
+     const t = isPoint(spec.looks) ? null : noTag(spec.looks);
+-    const toward = people[t] ? `looking at @${t}, ${bg} in the background` : findId(sp, t) ? `looking toward ${what(sp, t)}${aimed(t)}${what(sp, t) === bg ? '' : `, ${bg} beyond`}` : `looking toward ${bg}`; // a direction, a cell or a point: the wall it meets
++    const toward = people[t] ? `looking at @${t}, ${bg} in the background` : findId(sp, t) ? `looking toward ${what(sp, t)}${aimed(t)}${what(sp, t) === bg || bg.includes(what(sp, t)) ? '' : `, ${bg} beyond`}` : `looking toward ${bg}`; // a direction, a cell or a point: the wall it meets
+     const e = edgesOf(sp, cam, frame.fov);
+     const lr = [e.left ? `${wallWords(sp, e.left)} on the left of the frame` : null, e.right ? `${wallWords(sp, e.right)} on the right` : null].filter(Boolean);
+     rest = `, ${toward}`;
 --- a/production-template/tools/build-full-video-prompts.mjs
 +++ b/production-template/tools/build-full-video-prompts.mjs
 @@ -42,7 +42,7 @@
@@ -222,7 +324,7 @@
          const t = cutItemsText(sp, spec, c, { P0, P1, I0: itemsAt(sp, st.entries, seg.scene, b0, P0), I1: itemsAt(sp, st.entries, seg.scene, b1, P1), ids });
 -        return t ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${t}` } : c;
 +        // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
-+        const fp = framePeopleOn ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}` }) : { text: '', warns: [] };
++        const fp = framePeopleOn ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] }) : { text: '', warns: [] };
 +        spatialWarns.push(...fp.warns);
 +        const add = [fp.text, t].filter(Boolean).join('; ');
 +        return add ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${add}` } : c;
@@ -231,7 +333,43 @@
      if (fails.length) spatialFails.set(seg.id, [...new Set(fails)]);
 --- a/production-template/tools/space-test.mjs
 +++ b/production-template/tools/space-test.mjs
-@@ -484,5 +484,25 @@
+@@ -116,7 +116,7 @@
+ ok(/north means toward the nurses' station/.test(wardPrompt) && /stands at the north-west corner, at eye level, looking south/.test(wEst) && /the first bed \(right/.test(wEst) && /looking north/.test(panel(wardPrompt, 'REVERSE')) && /the second bed \(left/.test(panel(wardPrompt, 'REVERSE')), `A-4 a public space with local axes: north is defined and the panels follow it (${wEst})`);
+ ok(/not an architectural or real-estate photograph/.test(livingPrompt) && /no showroom gloss/.test(livingPrompt) && /HDR/.test(livingPrompt) && !/refined editorial/.test(livingPrompt), 'A-5 realism: no editorial / showroom / advertising look, no HDR, the marks of daily use');
+ const lay = S.layoutFromSpace(LIVING.space);
+-ok(lay.near === 'the hall door and a coat stand' && lay.far === 'bookshelves around the television' && lay.left === 'a plain wall of framed family photos' && lay.right === 'tall windows over the garden', `A-6 LOCATION_LAYOUT is derived from the space (${JSON.stringify(lay)})`);
++ok(lay.near === 'the wall with the door to the hall and a coat stand' && lay.far === 'bookshelves around the television' && lay.left === 'a plain wall of framed family photos' && lay.right === 'tall windows over the garden', `A-6 LOCATION_LAYOUT is derived from the space (${JSON.stringify(lay)})`);
+ ok(S.landmarksOf(LIVING.space).some(([id, , b]) => id === 'SOFA' && b === 'script'), 'A-6 the landmarks are the openings and objects of the space, with their basis');
+ 
+ /* ------------------------------------------------------------------ B: characters ------------------------------------------------------------------ */
+@@ -206,7 +206,7 @@
+ const camA = S.cameraShot(sp, sheet.design.setups[0], p1, { lens: '24mm' });
+ ok(camA.frame.subjects['CHAR-ANNA'].side === 'left' && camA.frame.subjects['CHAR-BEN'].side === 'right' && camA.frame.order.join() === 'CHAR-ANNA,CHAR-BEN', 'C-8 from the doorway she is on the left of the frame, he is on the right (computed, not written)');
+ const camNew = S.cameraShot(sp, { at: 'TABLE-FLOOR', looks: 'south-west', height: 'h' }, p7.people);
+-ok(['centre', 'left', 'right'].includes(camNew.frame.subjects['CHAR-ANNA'].side) && /the hall door and a coat stand/.test(camNew.text), `C-8 after the walk, the new angle knows where she is and what is behind her (${camNew.text})`);
++ok(['centre', 'left', 'right'].includes(camNew.frame.subjects['CHAR-ANNA'].side) && /the wall with the door to the hall and a coat stand/.test(camNew.text), `C-8 after the walk, the new angle knows where she is and what is behind her (${camNew.text})`);
+ 
+ /* ------------------------------------------------------------------ D: no step redesigns the space ------------------------------------------------------------------ */
+ 
+@@ -273,7 +273,7 @@
+ // E2 the camera from in front of the pair and from behind it
+ const behind = S.cameraShot(ROOM, { at: 'N', looks: 'south', height: 'h' }, P(ROOM), { lens: '35mm' });
+ ok(front.frame.subjects['CHAR-ANNA'].relation === 'faces the camera' && behind.frame.subjects['CHAR-ANNA'].relation === 'back to the camera' && behind.frame.order.join() === 'CHAR-BEN,CHAR-ANNA', 'E2 from behind, the pair have their backs to the lens and their order flips (he is left of her)');
+-ok(/looking toward bookshelves around the television/.test(front.text) && /looking toward the hall door and a coat stand/.test(behind.text), `E2 the background follows the camera: the bookshelves from the front, the hall door from behind (${front.text} / ${behind.text})`);
++ok(/looking toward bookshelves around the television/.test(front.text) && /looking toward the wall with the door to the hall and a coat stand/.test(behind.text), `E2 the background follows the camera: the bookshelves from the front, the hall door from behind (${front.text} / ${behind.text})`);
+ const e2 = issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'north', height: 'h' }, lens: '35mm', composition: '@CHAR-ANNA at the left facing the lens, @CHAR-BEN at the right' }), cut({ beats: [2, 2], view: { at: 'N', looks: 'south', height: 'h' }, lens: '35mm', composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right with her back to the lens' })]);
+ ok(!e2.fails.length && e2.warns.some((m) => /swap sides of the frame/.test(m)), `E2 cutting from the front to behind is valid, with a warning that the line was crossed (${e2.fails.join(' | ')})`);
+ ok(!issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'north', height: 'h' }, lens: '35mm' }), cut({ beats: [2, 2], view: { at: 'N', looks: 'south', height: 'h' }, lens: '35mm', note: 'we cross the line on purpose: the camera goes behind them' })]).warns.length, 'E2 a crossing said in the note is valid, without a warning');
+@@ -326,7 +326,7 @@
+ // E6 a camera that moves round the two of them (an arc from the south end to the north end)
+ const arc = { view: { at: 'S', looks: 'C', height: 'at eye level', to: { at: 'N', looks: 'C' } }, lens: '35mm', camera: 'arc' };
+ const arcShot = S.cutShot(ROOM, arc.view, P(ROOM), P(ROOM), { lens: '35mm' });
+-ok(arcShot.start.frame.order.join() === 'CHAR-ANNA,CHAR-BEN' && arcShot.end.frame.order.join() === 'CHAR-BEN,CHAR-ANNA' && /; the camera moves to a spot by the television on the bookshelves, ending looking toward the hall door and a coat stand$/.test(arcShot.text) && !/looking toward ,/.test(arcShot.text), `E6 the moving camera knows both ends: the order flips as it goes round them, and the printed position says where it ends (${arcShot.text})`);
++ok(arcShot.start.frame.order.join() === 'CHAR-ANNA,CHAR-BEN' && arcShot.end.frame.order.join() === 'CHAR-BEN,CHAR-ANNA' && /; the camera moves to a spot by the television on the bookshelves, ending looking toward the wall with the door to the hall and a coat stand$/.test(arcShot.text) && !/looking toward ,/.test(arcShot.text), `E6 the moving camera knows both ends: the order flips as it goes round them, and the printed position says where it ends (${arcShot.text})`);
+ ok(!issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-ANNA at the left, @CHAR-BEN at the right' })]).fails.length && !issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length, 'E6 words true at either end of the move are valid');
+ ok(issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'C', height: 'h', to: { at: 'SE', looks: 'C' } }, lens: '35mm', composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length > 0, 'E6 words true at neither end of a short move are refused');
+ ok(S.stagingSpaceProblems({ ...talkSheet, design: { ...talkSheet.design, setups: [{ id: 'M', shows: 's', at: 'S', looks: 'C', height: 'h', to: { at: 'N', looks: 'C' } }] } }, sc2, ROOM).some((m) => /to \(a moving camera\) belongs to the view of one cut/.test(m)), 'E6 a set-up cannot move (it is one place the scene returns to); a cut\'s view can');
+@@ -484,5 +484,49 @@
  ok(bt.some((m) => /items\[1\]\.moves\[1\]: beat must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[1\]: to must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[2\]: unknown field "how"/.test(m)) && bt.some((m) => /items\[2\]\.moves\[1\]: an object of the space is moved by its at/.test(m)) && bt.some((m) => /items\[3\]: unknown field "colour"/.test(m)) && bt.some((m) => /items\[3\]\.what says "left"/.test(m)), `G4 a bad beat or target, unknown fields, moves on an object of the space and left / right in what are refused (${bt.join(' | ')})`);
  ok(ST.describeStaging({ ...thingsSheet, positions: thingsSheet.positions.map((p) => ({ ...p, place: '' })) }).includes('| scene objects: a mug of tea at CHAR-ANNA, beat 3: to COFFEE-TABLE; a ring of house keys at COFFEE-TABLE, beat 5: to CHAR-BEN'), 'G5 the author sheet shows where each scene object goes');
  
@@ -250,10 +388,34 @@
 +ok(fr.order.length < 2 || h1.text.indexOf(`@${fr.order[0]}`) < h1.text.indexOf(`@${fr.order[fr.order.length - 1]}`), 'H1 the people are named left to right across the picture');
 +ok(peopleText(gCut({ size: 'close', characters: ['CHAR-ANNA'] }), 6).text === '', 'H2 a close shot of one person gets no sentence');
 +ok(!/CHAR-BEN/.test(peopleText(gCut({ characters: ['CHAR-ANNA'] }), 6).text), 'H2 a person the cut does not list is never placed in the picture');
-+ok(!/CHAR-ANNA/.test(peopleText(gCut({ performance: [{ who: '@CHAR-ANNA', partial: true }] }), 6).text), 'H2 a person seen only in part is not placed');
++ok(/@CHAR-ANNA (?:on the|in the centre)/.test(peopleText(gCut({ performance: [{ who: '@CHAR-ANNA', partial: true }] }), 6).text), 'H2 a person seen only in part (a back, a shoulder) is placed too: they are in the picture');
 +ok(!/@CHAR-ANNA[^;]*(?:facing the camera|back to the camera)/.test(peopleText(gCut({ composition: '@CHAR-ANNA facing the lens' }), 6).text), 'H3 a facing the author\'s words state is not repeated or contradicted');
 +const hRev = peopleText(gCut({}), 6, { at: [2.75, 5.6], looks: 'south', height: 'h' });
 +ok(typeof hRev.text === 'string' && Array.isArray(hRev.warns), `H4 the reverse camera works and returns its warnings (${hRev.text})`);
++
++// I  one door, one name (app patch 2026-12-02, video 003 of the-name-on-the-boat): a wall named after the door in it prints as "the wall with <the door>"
++const KITCHEN = { size: { width: 5, depth: 4.5 }, sides: { north: 'the sink under a window', east: 'the refrigerator wall', south: 'the front door with a small window beside it', west: 'the doorway to the mudroom and its row of wooden pegs' },
++  openings: [{ id: 'FRONT-DOOR', kind: 'door', what: 'the front door to the porch', side: 'south', along: 'east', state: 'closed' }, { id: 'MUDROOM', kind: 'opening', what: 'the doorway to the mudroom', side: 'west' }],
++  objects: [{ id: 'TABLE', what: 'the old wooden kitchen table', at: 'C', size: [1.6, 0.9], height: 0.75, fixed: false, blocks: true }], zones: [{ id: 'Z', what: 'the floor', at: 'C', use: 'eat' }], views: { establishing: { at: 'N', looks: 'south' } } };
++const toDoor = S.cameraShot(KITCHEN, { at: 'N', looks: 'FRONT-DOOR', height: 'h' }, {});
++ok(!/small window beside it/.test(toDoor.text) && (toDoor.text.match(/front door/g) ?? []).length === 1, `I1 looking at the front door names one front door, never a second one from the wall's name (${toDoor.text})`);
++ok(S.backgroundOf(KITCHEN, [2.5, 2], [-1, 0]).text === 'the wall with the doorway to the mudroom and its row of wooden pegs', `I1 the rest of the wall is kept (${S.backgroundOf(KITCHEN, [2.5, 2], [-1, 0]).text})`);
++const plates = { scene: 'K1', beat: 1, positions: [], items: [{ what: 'a plate of eggs', at: [3.05, 2.35] }, { what: 'a dropped spoon', at: [0.6, 0.6] }] };
++const onTable = S.itemsAt(KITCHEN, [plates], 'K1', 1, {});
++ok(onTable[0].on === 'on the old wooden kitchen table' && onTable[1].on === 'on the floor', `I2 an object placed by a point inside the table's footprint is on the table, one outside it on the floor (${onTable.map((x) => x.on).join(' | ')})`);
++
++// I3  video 003: a daughter walks from the mudroom doorway to the shut front door behind her seated mother; the cut must say where from, where to and that the
++//     door stays shut, and the cut that does not show her must say she is not in it
++const kitchenSheet = { scene: 'K2', beat: 1, positions: [{ who: 'CHAR-CLAIRE', at: 'TABLE', side: 'south', facing: 'north' }, { who: 'CHAR-EMMA', at: 'MUDROOM', side: 'east', dist: 0.5, facing: 'FRONT-DOOR' }],
++  moves: [{ beat: 2, who: 'CHAR-EMMA', to: 'FRONT-DOOR', side: 'north', dist: 0.45, facing: 'FRONT-DOOR' }] };
++const kP = (b) => S.peopleAt(KITCHEN, [kitchenSheet], 'K2', b).people;
++const atClaire = { at: 'CHAR-CLAIRE', side: 'north', dist: 1.8, looks: 'CHAR-CLAIRE', height: 'h' };
++const walk = S.cutPeopleText(KITCHEN, atClaire, { size: 'medium', lens: '18mm', characters: ['CHAR-CLAIRE', 'CHAR-EMMA'] }, { P0: kP(2), P1: kP(3), ids: ['CHAR-CLAIRE', 'CHAR-EMMA'], cid: 'K#2' });
++ok(/@CHAR-EMMA (?:comes into the frame from the (?:left|right) edge of the frame from the doorway to the mudroom|walks from the doorway to the mudroom)[^;]* to the front door to the porch[^;]*does not open the front door to the porch: it stays shut/.test(walk.text), `I3 the walk says where from, where to, and that the shut door stays shut (${walk.text})`);
++const alone = S.cutPeopleText(KITCHEN, { at: 'N', looks: 'FRONT-DOOR', height: 'h' }, { size: 'wide', lens: '28mm', characters: ['CHAR-CLAIRE'] }, { P0: kP(1), P1: kP(1), ids: ['CHAR-CLAIRE', 'CHAR-EMMA'], absent: ['CHAR-CLAIRE', 'CHAR-EMMA'] });
++ok(/@CHAR-EMMA is not in the shot, off frame/.test(alone.text) && !/@CHAR-CLAIRE is not in the shot/.test(alone.text), `I3 a person of the segment the cut does not show is plainly out of it (${alone.text})`);
++const close1 = S.cutPeopleText(KITCHEN, atClaire, { size: 'close', characters: ['CHAR-CLAIRE'] }, { P0: kP(4), P1: kP(4), ids: ['CHAR-CLAIRE', 'CHAR-EMMA'], absent: ['CHAR-EMMA'] });
++ok(close1.text === '@CHAR-EMMA is not in the shot, off frame', `I3 a close shot of one person still says who is not in it (${close1.text})`);
 +
  console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
  process.exitCode = failures.length ? 1 : 0;
