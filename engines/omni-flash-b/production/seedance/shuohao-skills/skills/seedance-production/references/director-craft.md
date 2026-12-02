@@ -112,3 +112,13 @@ hundreds of entries. The rules of `performance.md` (a readable face, an act, no 
   the script gives; until then, keep their way, even under pressure.
 - **Never against the profile.** A character whose profile says they never raise their voice is not written as shouting unless the script's own beat
   breaks them (`Breaks when`), and that break is then the event of the cut.
+
+## 7. What a hand can do in the seconds of a cut (added 2026-12-02, IDE 31 video 012)
+
+- **Count the movements, not the result.** A brush covers a hand's width per stroke; a 3-second cut holds one or two strokes. "The whole name disappears under
+  one stroke" cannot be drawn, and the model then draws a see-through, half-done layer. Write the strokes the seconds allow and end the cut where they end
+  (part of the name covered), or give the covering a longer cut; the next cut can show the finished result.
+- **Say what each hand holds.** A hand-over is only clear when the start and the end are clear: who holds what in which hand when the shot opens, and who
+  holds it when it ends. The engine prints this from the staging items (`items` with `moves` by beat): keep them true, one move per object per beat.
+- **An insert of a hand belongs to someone.** List that person (partial: true) in the cut; the engine then says whose sleeve the hand is in.
+

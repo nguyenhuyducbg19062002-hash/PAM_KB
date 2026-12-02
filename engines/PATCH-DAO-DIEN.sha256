@@ -1,10 +1,12 @@
 30e846aa210073dc549b3dd2ec6d2c09707f5fe57c4b331731ee3a1adec6f977  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
-89d2a0c02a9a3b57a933acf396b2b2fceec7a124709ed038112cff350c26e0ff  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
+513e29768fe59853b73769712a8b1792744d6470dccd8b932b5a6dd77d7e1d6c  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
 85a1b6991fbfb079718342facaec1d221cf21cceeab6f6dff5ec156d2d8ba099  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/performance.md
-c4882e461bb87e129ac0c145071d6ac48d1b87447709c1a318f5b37d8916b498  omni-flash-b/run-pipeline.mjs
+b64d659e374209ebd3ac2b55921b252f5f14c2b29c9d75ade3c511d3ce9e61ef  omni-flash-b/run-pipeline.mjs
 9990790c711efb2dc154b0454c6e0122a55d28165ba32ff8cd06cbb1fe69af01  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 0bc75f001f51b8e50ee51601bb7f266ee6d56911f1f37e11e5213731d5a57459  omni-flash-b/production-template/tools/spec-locations.mjs
-09cd993434992d2afcd956e1c47989d32e5cdf28e677212efebffe397b3fd75a  omni-flash-b/production-template/tools/space.mjs
-1feff854abebafcb5829287046799043a0f27d4d69a375751702778f68eefac2  omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-1ecd95bd0e41896929ec289d076598b93353f315d37d57c6c01e58674c74a98b  omni-flash-b/production-template/tools/space-test.mjs
+edd206d693534f517e53dd12e538a289b21d0b1444c900807d3b55f6e8ed0108  omni-flash-b/production-template/tools/space.mjs
+674beed50ff1950f6b724d16ba1f64d08ed37ddb7849bacea4a9931c46df4bd4  omni-flash-b/production-template/tools/build-full-video-prompts.mjs
+34927e00ae6939bc1f538816de5c1e216c364f8262d34e49af105c70e14e7597  omni-flash-b/production-template/tools/space-test.mjs
 388d27b11fbc25c7e1e08d1c0c207c2b301232d546e78433d53d540687c36ca3  omni-flash-b/production-template/source/frame-people.json
+4693aa261ebe8defa89c939122e90dd672d159dc108eee7b5fd45f301f4ec518  omni-flash-b/production-template/tools/spec-props.mjs
+4c46484bb70ad3ffd5267a23fffc2904af28ff2e3ac1328cfd3f0e20a183736f  omni-flash-b/production-template/tools/build-input.mjs

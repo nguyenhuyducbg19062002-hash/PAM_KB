@@ -1,6 +1,6 @@
 --- a/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
 +++ b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
-@@ -83,6 +83,32 @@
+@@ -83,6 +83,42 @@
    visible act (`response`). A listener who only "listens" is a dead cut.
  - **Give the hands something true to do.** An action with a prop of the scene (folding the napkin, holding the phone tighter) carries the inner state
    better than a facial detail. Do not invent props: use what the scene has.
@@ -35,6 +35,16 @@
 +  the script gives; until then, keep their way, even under pressure.
 +- **Never against the profile.** A character whose profile says they never raise their voice is not written as shouting unless the script's own beat
 +  breaks them (`Breaks when`), and that break is then the event of the cut.
++
++## 7. What a hand can do in the seconds of a cut (added 2026-12-02, IDE 31 video 012)
++
++- **Count the movements, not the result.** A brush covers a hand's width per stroke; a 3-second cut holds one or two strokes. "The whole name disappears under
++  one stroke" cannot be drawn, and the model then draws a see-through, half-done layer. Write the strokes the seconds allow and end the cut where they end
++  (part of the name covered), or give the covering a longer cut; the next cut can show the finished result.
++- **Say what each hand holds.** A hand-over is only clear when the start and the end are clear: who holds what in which hand when the shot opens, and who
++  holds it when it ends. The engine prints this from the staging items (`items` with `moves` by beat): keep them true, one move per object per beat.
++- **An insert of a hand belongs to someone.** List that person (partial: true) in the cut; the engine then says whose sleeve the hand is in.
++
 --- a/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 +++ b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 @@ -0,0 +1,51 @@
@@ -91,15 +101,16 @@
 +- Exterior places get the same care: the street furniture, signs of the season, vehicles, what grows, the buildings across the road, the sky.
 --- a/run-pipeline.mjs
 +++ b/run-pipeline.mjs
-@@ -205,6 +205,7 @@
+@@ -205,6 +205,8 @@
        `Danh sách việc kèm các câu nguyên văn để trích dẫn: production-${slug}/planning/SPEC-WORKLIST.md${w.code === 2 ? ` (chưa tạo được: ${tail(w.out, 2)})` : ''}`,
        `VIỆC CỦA CLAUDE: viết production-${slug}/tools/spec-characters.mjs, spec-locations.mjs, spec-props.mjs và source/props.curated.json theo chú thích định dạng ở đầu mỗi file và examples/selftest/ (mọi quote phải là chuỗi con NGUYÊN VĂN của input; điều kịch bản không nói thì là quyết định thiết kế, ghi vào mục "inferred"). Kiểm bằng: node tools/check-specs.mjs (chạy trong production-${slug}/).`,
        'Nhân vật ít tuổi: minor: true + ageYears. Ngoại hình/trang phục không có trong kịch bản là đề xuất thiết kế: ghi rõ để báo lại người dùng.',
 +      'Địa điểm: ĐỌC production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md trước khi viết spec-locations.mjs. decor/use bày theo lớp (tường · bề mặt · sàn · trần và đèn · vải · cảnh nhìn qua cửa · đồ nói lên chủ nhân · thời đại và vùng), nhiều cụm danh từ ngắn, mỗi thứ có chỗ của nó; gọn gàng không có nghĩa là trống; khung establishing có tiền cảnh – trung cảnh – hậu cảnh. Nơi mà phần lớn các cảnh diễn ra ở một trạng thái đã trang trí (sảnh cưới đã bày tiệc) thì trạng thái đó là decor của phim.',
++      'Chữ kịch bản ghi trên một đồ vật / bối cảnh (tên thuyền trên mũi, biển hiệu, tên trên cửa): spec của đồ đó PHẢI ghi đúng từng chữ, một dòng hay hai dòng, màu, kiểu chữ, vị trí (chú thích đầu tools/spec-props.mjs) — thiếu thì mỗi cảnh video tự bịa một kiểu chữ.',
        ...(existsSync(join(ws, 'source', 'reference-sheets.json')) ? ['Phim ghim source/reference-sheets.json (ảnh CHAR 16:9: toàn thân + cận mặt + 2–4 ô chi tiết): mỗi nhân vật thêm design.wear (tình trạng quần áo, giày, phụ kiện theo địa vị và thói quen, không mặc định nghèo = luộm thuộm, giàu = người mẫu) và details: 2–4 ô chi tiết, mỗi ô nêu một thứ CÓ TRONG wardrobe/hairGrooming/face (vải, phụ kiện đặc trưng, giày, túi, trang sức). Trạng thái nhất thời (ướt, chảy máu, rách…) không ghi vào design. Luật: tools/reference-sheets.mjs.'] : []),
        ...(existsSync(join(ws, 'source', 'spatial-model.json')) ? ['Phim ghim source/spatial-model.json: MỖI địa điểm có khối `space` (nguồn duy nhất của không gian, theo hệ Đông-Tây-Nam-Bắc; xem chú thích đầu tools/spec-locations.mjs và examples/selftest/tools/spec-locations.mjs): orientation, size { width, depth } (mét: rộng Tây→Đông, sâu Nam→Bắc; kích thước chỉ ghi ở đây, không ghi trong shape), shape, sides { north, east, south, west }, openings, objects (at = ô lưới NW..SE hoặc điểm [x, y] mét, against, faces, size? [Đông-Tây, Bắc-Nam] mét, height? mét, fixed, blocks), zones, lights, views.establishing { at, looks }. KHÔNG viết LOCATION_LAYOUT và anchors cho địa điểm đó (code tính ra); core chỉ tả nơi này làm bằng gì, để làm gì, không đặt vị trí trái/phải/hướng. Chữ trong sides/what in thẳng vào prompt nên không có từ chỉ hướng hay trái/phải. Luật: tools/space.mjs.'] : []),
        'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
-@@ -222,7 +223,7 @@
+@@ -222,7 +224,7 @@
    if (!existsSync(brief)) {
      throw new Stop(10, 'BRIEF', [
        'Chưa có source/brief-film.md (phần riêng của phim trong brief tác giả).',
@@ -108,7 +119,7 @@
        'Tham khảo mẫu: examples/selftest/planning/full-plan/ (định dạng một plan hoàn chỉnh).',
        'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
      ]);
-@@ -289,6 +290,7 @@
+@@ -289,6 +291,7 @@
      if (st.runs.length > 40) lines.push(`    … và ${st.runs.length - 40} đoạn nữa`);
    }
    lines.push(`VIỆC CỦA CLAUDE: đọc production-${slug}/planning/AUTHOR-BRIEF.md (luật tác giả, ĐỌC KỸ) rồi viết plan cho các segment còn thiếu: mỗi cảnh một file production-${slug}/planning/full-plan/sc-<SCENE>.mjs.`,
@@ -132,6 +143,18 @@
  //               What changes from scene to scene (a spill, a party set-up, a moved table, rain) is NOT here: it belongs to that scene (scene-staging design.setting / items, scene-notes).
  //     inferred: ['things in core / space the script does NOT state'],
  //     light:    'the overall light of the space (time of day, mood); with a space plan the sources are space.lights',
+--- a/production-template/tools/spec-props.mjs
++++ b/production-template/tools/spec-props.mjs
+@@ -4,6 +4,9 @@
+ //
+ //   'PROP-ID': { core: 'what the object is', views: ['first = main view', '3/4 view', ...], tones: ['true colours of the object itself'] }
+ // Text visible on a prop is kept out of the sheet unless the script states it.
++// When the script DOES state it (a boat's name on the bow, a shop sign, a name on a door), the prop's core says it exactly: the words letter for letter, one line
++// or two, the colour, the letter style and where they sit ('MARGARET ANN in navy capitals on ONE line along both sides of the bow'). Without it every video shot
++// invents its own lettering (IDE 31 video 012: the name was drawn on two lines and could not be painted out in one stroke).
+ 
+ export const PROP_SHEET = {
+ };
 --- a/production-template/tools/space.mjs
 +++ b/production-template/tools/space.mjs
 @@ -451,7 +451,23 @@
@@ -159,7 +182,14 @@
  const what = (sp, id) => clean(findId(sp, id)?.what);
  const wallWords = (sp, hit) => (hit.corner ? `the corner where ${sideText(sp, hit.corner[0])} meets ${sideText(sp, hit.corner[1])}` : sideText(sp, hit.side));
  
-@@ -554,13 +570,17 @@
+@@ -548,19 +564,24 @@
+ // room had them as a trace of use; the mug the woman set down vanished, because no cut after the opening named it). A scene object is data of the staging sheet
+ // (items: where it is when the scene opens; moves: who takes it or where it is put, by beat), never part of the image of the place (DRESSING is checked), and
+ // every medium or wide camera names the scene objects it sees, with where they are, under the cut's composition.
++export const OUTDOOR = Symbol('outdoor'); // an exterior location (build-input sets it from intExt): an object lies on the ground, not on the floor
+ export const DRESSING = Symbol('dressing'); // the words of the location image that show objects (decor, traces of use), attached to a space by build-input
+ 
+ /** the scene's movable things that are not objects of the space: staging items without an id */
  const sceneItemsOf = (e) => (e?.items ?? []).filter((it) => it?.id == null && filled(it?.what));
  
  /** where a place of a scene object puts it: in someone's hands, on / by / in a thing of the space, or on the floor */
@@ -174,11 +204,11 @@
 -  const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : 'on the floor';
 +  // a point inside an object's footprint is ON that object (the-name-on-the-boat: plates placed by [x, y] on the table were printed "on the floor")
 +  const under = !ref ? (sp?.objects ?? []).find((o) => inFootprint(sp, o, p, 0.05)) : null;
-+  const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : under ? `on ${what(sp, under.id)}` : OWN_PLACE_RE.test(name) ? '' : 'on the floor';
++  const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : under ? `on ${what(sp, under.id)}` : OWN_PLACE_RE.test(name) ? '' : sp?.[OUTDOOR] ? 'on the ground' : 'on the floor';
    return { what: name, on, p };
  }
  
-@@ -592,7 +612,7 @@
+@@ -592,7 +613,7 @@
      if (s.depth <= 0.3 || Math.abs(s.bearing) > fov / 2) continue;
      const lr = s.bearing > 0 ? 'right' : 'left';
      const where = Math.abs(s.bearing) < CENTRE_DEG ? 'in the middle of the frame' : Math.abs(s.bearing) > fov / 2 - 3 ? `at the ${lr} edge of the frame` : `on the ${lr} of the frame`;
@@ -187,7 +217,7 @@
      out.set(it.what, { bearing: s.bearing, state, text: `${it.what} ${state}` });
    }
    return out;
-@@ -628,6 +648,102 @@
+@@ -628,6 +649,185 @@
    return parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ');
  }
  
@@ -287,10 +317,93 @@
 +  return n ? `by ${what(sp, n.id)}` : '';
 +}
 +
++/**
++ * Hands (pin source/frame-people.json; app patch 2026-12-02, video 012 of the-name-on-the-boat: "Paige holds out her free hand, Emma puts the small brush
++ * into it" was drawn with the brush staying in Emma's hand, because a close shot printed no object at all and nothing said what the other hand held).
++ * For the people the cut lists: what each holds when the shot starts and when it ends, and every object that passes from one person's hand to another's.
++ * Printed for a cut where something changes hands, and for a close shot whenever a listed person holds something. '' otherwise.
++ */
++export function cutHandsText(cut, { I0, I1, ids = [] }) {
++  const listed = [...new Set((cut?.characters ?? []).map((x) => personOfTag(x, ids)).filter(Boolean))];
++  const held = (I, w) => (I ?? []).filter((x) => x.holder === w).map((x) => x.what);
++  const changed = listed.some((w) => held(I0, w).join('|') !== held(I1, w).join('|'));
++  const close = CLOSE_SIZES.test(String(cut?.size ?? ''));
++  if (!changed && !(close && listed.some((w) => held(I0, w).length))) return '';
++  const passes = [];
++  for (const x of I0 ?? []) {
++    if (!x.holder) continue;
++    const y = (I1 ?? []).find((z) => z.what === x.what);
++    if (!y?.holder || y.holder === x.holder) continue;
++    // a person the cut does not list is never named in its composition (gate performance): the hand-over then comes from / goes off frame
++    const giver = listed.includes(x.holder) ? `@${x.holder}'s hand` : 'a hand off frame';
++    const taker = listed.includes(y.holder) ? `@${y.holder}'s hand` : 'a hand off frame';
++    if (giver !== taker) passes.push(`${x.what} passes from ${giver} into ${taker} during the shot`);
++  }
++  const list = (a) => (a.length === 0 ? 'both hands empty' : a.length === 1 ? `${a[0]} in one hand, the other hand free` : a.length === 2 ? `${a[0]} in one hand and ${a[1]} in the other` : a.join(', '));
++  const per = listed.filter((w) => held(I0, w).length || held(I1, w).length).map((w) => {
++    const a = held(I0, w);
++    const b = held(I1, w);
++    return a.join('|') === b.join('|') ? `@${w} holds ${list(a)}` : `@${w} starts with ${list(a)} and ends with ${list(b)}`;
++  });
++  return `hands: ${[...passes, ...per].join('; ')}`;
++}
++
++const HAND_RE = /\b(?:hands?|arms?|fingers?|fist|wrist|sleeve|palm)\b/i;
++// covering, wiping or painting something out: the end must be opaque and complete, or the model draws a see-through, half-done layer
++const COVER_RE = /\b(?:paint(?:s|ed|ing)?\s+(?:over|out)|cover(?:s|ed|ing)?|wipe(?:s|d)?\s+(?:out|off|away)|eras(?:e|es|ed|ing)|blot(?:s|ted)?\s+out|scrub(?:s|bed)?\s+out|drag(?:s|ged)?\b[^.;]{0,60}\b(?:across|over))\b/i;
++const GONE_RE = /\b(?:disappear(?:s|ed)?|vanish(?:es|ed)?|gone|hidden|under (?:the )?(?:wet |thick |fresh )?(?:white|paint|black|coat)|no longer (?:shows?|visible))\b/i;
++// lettering on an object: an ALL-CAPS run of words next to a word that says it is written (the boat's name was invented in two lines in video 012)
++const LETTER_CUE_RE = /\b(?:letters?|lettering|name|reads?|sign|painted|written|words?|plate|banner|stencil(?:led)?)\b/i;
++const CAPS_RUN_RE = /(?<![@\w-])([A-Z][A-Z'’.&]+(?:\s+[A-Z][A-Z'’.&]+)*)(?![\w-])/g;
++const NOT_LETTERING = new Set(['OK', 'TV', 'ID', 'USA', 'FBI', 'CCTV', 'LED', 'ATM', 'CEO', 'DNA', 'ER', 'ICU', 'GPS', 'SUV', 'VIP', 'CUT', 'INT', 'EXT', 'POV', 'OTS']);
++
++/**
++ * Craft notes of a cut (same pin): returns { cut, warns } with
++ *   - a person seen in part (performance partial) in a close shot or a shot of a hand: "only part of @X is in the shot, in @X's own clothes (the sleeve of
++ *     the cream wool coat), never anyone else's sleeve or hand"
++ *   - lettering on an object: 'the lettering "MARGARET ANN" is written exactly so, in one single line, … in every shot'
++ *   - a covering action: the end is solid and opaque, nothing underneath shows through; a warning when a whole thing is covered in 3 s or less
++ */
++export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', absent = [] } = {}) {
++  const warns = [];
++  const notes = [];
++  // the people of the segment this cut does not list, for a cut whose camera is not placed in the space (no positions sentence said it yet)
++  if (!/is not in the shot, off frame/.test(String(cut?.composition ?? ''))) {
++    const listed = new Set((cut?.characters ?? []).map((x) => String(x).replace(/^@/, '')));
++    for (const w of new Set(absent.map((x) => String(x).replace(/^@/, '')))) if (!listed.has(w)) notes.push(`@${w} is not in the shot, off frame`);
++  }
++  const text = `${cut?.composition ?? ''} ${cut?.action ?? ''}`;
++  const close = CLOSE_SIZES.test(String(cut?.size ?? ''));
++  for (const p of (cut?.performance ?? []).filter((x) => x?.partial)) {
++    const id = String(p.who ?? '').replace(/^@/, '');
++    const ch = characters.find((c) => c.id === id) ?? characters.find((c) => id.startsWith(`${c.id}-`));
++    if (!ch || !(close || HAND_RE.test(text))) continue;
++    notes.push(`only part of @${id} is in the shot: @${id}'s own hand and sleeve, exactly as @${id}'s reference shows them, never anyone else's sleeve or hand`); // no garment word: the wardrobe audit refuses clothing the plan names
++  }
++  const letters = new Set();
++  for (const clause of text.split(/[.;]/)) {
++    if (!LETTER_CUE_RE.test(clause)) continue;
++    for (const m of clause.matchAll(CAPS_RUN_RE)) {
++      const run = m[1].trim();
++      if (run.replace(/[^A-Z]/g, '').length < 3 || NOT_LETTERING.has(run) || /^(?:CHAR|LOC|PROP)\b/.test(run)) continue;
++      letters.add(run);
++    }
++  }
++  for (const l of letters) notes.push(`the lettering ${l} is written exactly so, in one single line, with the same letters, size and colour in every shot`); // no quotes: quoted text in a plan reads as speech (gate protocol-clean)
++  let action = cut?.action;
++  if (COVER_RE.test(text) && GONE_RE.test(text)) {
++    action = `${String(action ?? '').trim()} The covering is solid and opaque, laid in overlapping strokes; when it ends nothing of what was underneath shows through.`.trim();
++    if (Number(cut?.seconds) > 0 && Number(cut.seconds) <= 3 && /\b(?:whole|entire|all|every)\b/i.test(text)) warns.push(`${cid}: the cut covers a whole thing in ${cut.seconds} s: a real hand needs more strokes than that; give it a longer cut, or end the cut when part of it is covered (warning, not a gate)`);
++  }
++  if (!notes.length && action === cut?.action) return { cut, warns };
++  const composition = notes.length ? `${String(cut?.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${notes.join('; ')}` : cut?.composition;
++  return { cut: { ...cut, composition, action }, warns };
++}
++
  /** a scene object that the image of the place also shows: the clause of its dressing that names it (two of its words, or its only word), else null */
  function dressingClause(sp, what) {
    const own = words(what);
-@@ -723,7 +839,7 @@
+@@ -723,7 +923,7 @@
    } else {
      place = placeWords(sp, spec, cam);
      const t = isPoint(spec.looks) ? null : noTag(spec.looks);
@@ -299,6 +412,24 @@
      const e = edgesOf(sp, cam, frame.fov);
      const lr = [e.left ? `${wallWords(sp, e.left)} on the left of the frame` : null, e.right ? `${wallWords(sp, e.right)} on the right` : null].filter(Boolean);
      rest = `, ${toward}`;
+--- a/production-template/tools/build-input.mjs
++++ b/production-template/tools/build-input.mjs
+@@ -21,13 +21,13 @@
+ import { outfitsOfSpec } from './outfits.mjs';
+ import { sceneNotesSummary, writeSceneNotesReport } from './scene-notes.mjs';
+ import { loadSceneStaging, sceneDirectionInput, stagingSummary, writePositionLockReport } from './scene-staging.mjs';
+-import { DRESSING, spatialModelOn } from './space.mjs';
++import { DRESSING, OUTDOOR, spatialModelOn } from './space.mjs';
+ 
+ /** spatial model (tools/space.mjs, pin source/spatial-model.json): the space of every location that has one, or null when the pin is off */
+ export function spatialSpaces(trial = TRIAL) {
+   if (!spatialModelOn(trial)) return null;
+   // each space carries (under a symbol: never serialised) the words of its location image that show objects, so a scene object drawn there too is caught
+-  return Object.fromEntries(LOCATION_SPEC.filter((l) => l.space).map((l) => [l.id, Object.assign({ ...l.space }, { [DRESSING]: [l.decor, l.use?.traces].filter(Boolean) })]));
++  return Object.fromEntries(LOCATION_SPEC.filter((l) => l.space).map((l) => [l.id, Object.assign({ ...l.space }, { [DRESSING]: [l.decor, l.use?.traces].filter(Boolean), [OUTDOOR]: String(l.intExt ?? '').toUpperCase().startsWith('EXT') })]));
+ }
+ 
+ const TOOLS = dirname(fileURLToPath(import.meta.url));
 --- a/production-template/tools/build-full-video-prompts.mjs
 +++ b/production-template/tools/build-full-video-prompts.mjs
 @@ -42,7 +42,7 @@
@@ -306,7 +437,7 @@
  
  const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
 -const { cutItemsText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
-+const { cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
++const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
  const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
  const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
  const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
@@ -318,19 +449,48 @@
  const spatialFails = new Map();
  const spatialWarns = [];
  if (spaces) {
-@@ -196,7 +197,11 @@
+@@ -190,18 +191,38 @@
+       // scene objects (staging items): every medium or wide camera names the ones it sees, after the author's composition (the check above read the author's words alone)
+       seg.cuts = seg.cuts.map((c) => {
+         const spec = c.view ?? (c.setup && c.setup !== 'new' ? (setupsByScene[seg.scene] ?? []).find((x) => x.id === c.setup) ?? null : null);
+-        if (!spec) return c;
++        if (!spec && !framePeopleOn) return c;
+         const b0 = c.beats?.[0] ?? 1;
+         const b1 = (c.beats?.[1] ?? b0) + 1;
          const P0 = peopleAt(sp, st.entries, seg.scene, b0).people;
          const P1 = peopleAt(sp, st.entries, seg.scene, b1).people;
-         const t = cutItemsText(sp, spec, c, { P0, P1, I0: itemsAt(sp, st.entries, seg.scene, b0, P0), I1: itemsAt(sp, st.entries, seg.scene, b1, P1), ids });
+-        const t = cutItemsText(sp, spec, c, { P0, P1, I0: itemsAt(sp, st.entries, seg.scene, b0, P0), I1: itemsAt(sp, st.entries, seg.scene, b1, P1), ids });
 -        return t ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${t}` } : c;
++        const I0 = itemsAt(sp, st.entries, seg.scene, b0, P0);
++        const I1 = itemsAt(sp, st.entries, seg.scene, b1, P1);
++        const t = spec ? cutItemsText(sp, spec, c, { P0, P1, I0, I1, ids }) : '';
 +        // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
-+        const fp = framePeopleOn ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] }) : { text: '', warns: [] };
++        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] }) : { text: '', warns: [] };
 +        spatialWarns.push(...fp.warns);
-+        const add = [fp.text, t].filter(Boolean).join('; ');
++        // hands (same pin): who holds what when the shot starts and ends, a hand-over named, close shots too (video 012: the small brush stayed in the wrong hand)
++        const hands = framePeopleOn ? cutHandsText(c, { I0, I1, ids }) : '';
++        const add = [fp.text, hands, t].filter(Boolean).join('; ');
 +        return add ? { ...c, composition: `${String(c.composition ?? '').trim().replace(/[;.,]\s*$/, '')}; ${add}` } : c;
        });
      }
      if (fails.length) spatialFails.set(seg.id, [...new Set(fails)]);
+   }
+ }
++// craft notes (pin source/frame-people.json; app patch 2026-12-02, video 012 of the-name-on-the-boat): a person seen only in part keeps their own clothes (the
++// painting hand was drawn in the daughter's gray sleeve), lettering on an object is printed exactly and on one line every time, and a covering action ends opaque
++if (framePeopleOn) {
++  const sceneOfSeg = new Map(planAuthored.segments.map((s) => [s.id, s.scene]));
++  for (const seg of planAuthored.segments) {
++    seg.cuts = seg.cuts.map((c, i) => {
++      const r = cutCraftNotes(c, { characters: input.characters, scene: sceneOfSeg.get(seg.id), cid: `${seg.id}#${i + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] });
++      spatialWarns.push(...r.warns);
++      return r.cut;
++    });
++  }
++}
+ 
+ // position lock (skill continuity.mjs): a segment that continues the one before it opens on that segment's closing image; the staging sheets
+ // (source/scene-staging.json) anchor the segment that opens a scene. A run without the pin (source/position-lock.json) gets its plan back unchanged.
 --- a/production-template/tools/space-test.mjs
 +++ b/production-template/tools/space-test.mjs
 @@ -116,7 +116,7 @@
@@ -369,7 +529,7 @@
  ok(!issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-ANNA at the left, @CHAR-BEN at the right' })]).fails.length && !issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length, 'E6 words true at either end of the move are valid');
  ok(issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'C', height: 'h', to: { at: 'SE', looks: 'C' } }, lens: '35mm', composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length > 0, 'E6 words true at neither end of a short move are refused');
  ok(S.stagingSpaceProblems({ ...talkSheet, design: { ...talkSheet.design, setups: [{ id: 'M', shows: 's', at: 'S', looks: 'C', height: 'h', to: { at: 'N', looks: 'C' } }] } }, sc2, ROOM).some((m) => /to \(a moving camera\) belongs to the view of one cut/.test(m)), 'E6 a set-up cannot move (it is one place the scene returns to); a cut\'s view can');
-@@ -484,5 +484,49 @@
+@@ -484,5 +484,69 @@
  ok(bt.some((m) => /items\[1\]\.moves\[1\]: beat must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[1\]: to must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[2\]: unknown field "how"/.test(m)) && bt.some((m) => /items\[2\]\.moves\[1\]: an object of the space is moved by its at/.test(m)) && bt.some((m) => /items\[3\]: unknown field "colour"/.test(m)) && bt.some((m) => /items\[3\]\.what says "left"/.test(m)), `G4 a bad beat or target, unknown fields, moves on an object of the space and left / right in what are refused (${bt.join(' | ')})`);
  ok(ST.describeStaging({ ...thingsSheet, positions: thingsSheet.positions.map((p) => ({ ...p, place: '' })) }).includes('| scene objects: a mug of tea at CHAR-ANNA, beat 3: to COFFEE-TABLE; a ring of house keys at COFFEE-TABLE, beat 5: to CHAR-BEN'), 'G5 the author sheet shows where each scene object goes');
  
@@ -416,6 +576,26 @@
 +ok(/@CHAR-EMMA is not in the shot, off frame/.test(alone.text) && !/@CHAR-CLAIRE is not in the shot/.test(alone.text), `I3 a person of the segment the cut does not show is plainly out of it (${alone.text})`);
 +const close1 = S.cutPeopleText(KITCHEN, atClaire, { size: 'close', characters: ['CHAR-CLAIRE'] }, { P0: kP(4), P1: kP(4), ids: ['CHAR-CLAIRE', 'CHAR-EMMA'], absent: ['CHAR-EMMA'] });
 +ok(close1.text === '@CHAR-EMMA is not in the shot, off frame', `I3 a close shot of one person still says who is not in it (${close1.text})`);
++
++// J  video 012 of the-name-on-the-boat (app patch 2026-12-02): hands, the sleeve of a hand, lettering on one line, a covering that ends opaque, the ground outdoors
++const brushSheet = { scene: 'F1', beat: 1, positions: [], items: [{ what: 'the wide brush', at: 'CHAR-PAIGE' }, { what: 'the open can of white paint', at: 'CHAR-EMMA' }, { what: 'the small brush', at: 'CHAR-EMMA', moves: [{ beat: 2, to: 'CHAR-PAIGE' }] }] };
++const bP = { 'CHAR-PAIGE': { p: [1, 1] }, 'CHAR-EMMA': { p: [2, 1] } };
++const bI = (b) => S.itemsAt(KITCHEN, [brushSheet], 'F1', b, bP);
++const pass = S.cutHandsText({ size: 'close', characters: ['CHAR-PAIGE', 'CHAR-EMMA'] }, { I0: bI(2), I1: bI(3), ids: ['CHAR-PAIGE', 'CHAR-EMMA'] });
++ok(/the small brush passes from @CHAR-EMMA's hand into @CHAR-PAIGE's hand/.test(pass) && /@CHAR-PAIGE starts with the wide brush in one hand, the other hand free and ends with the wide brush in one hand and the small brush in the other/.test(pass) && /@CHAR-EMMA starts with [^;]* and ends with the open can of white paint in one hand, the other hand free/.test(pass), `J1 a hand-over says who holds what at the start and at the end, close shots too (${pass})`);
++ok(S.cutHandsText({ size: 'wide', characters: ['CHAR-PAIGE'] }, { I0: bI(3), I1: bI(3), ids: ['CHAR-PAIGE', 'CHAR-EMMA'] }) === '', 'J1 a wide cut where nothing changes hands gets no hands sentence');
++const offGiver = S.cutHandsText({ size: 'close', characters: ['CHAR-PAIGE'] }, { I0: bI(2), I1: bI(3), ids: ['CHAR-PAIGE', 'CHAR-EMMA'] });
++ok(/passes from a hand off frame into @CHAR-PAIGE's hand/.test(offGiver) && !/@CHAR-EMMA/.test(offGiver), `J1 a giver the cut does not list is never named (gate performance) (${offGiver})`);
++const chars = [{ id: 'CHAR-PAIGE', profile: { visual: 'Her signature outfit is a cream wool coat over tailored neutrals.' } }, { id: 'CHAR-EMMA', profile: { visual: 'a gray tailored blazer' } }];
++const insert = S.cutCraftNotes({ size: 'close', seconds: 3, characters: ['CHAR-PAIGE'], composition: 'the bow filling the frame, the navy letters MARGARET ANN along it, the wide brush in the hand of @CHAR-PAIGE', action: '@CHAR-PAIGE drags one long white stroke across MARGARET ANN. The whole name disappears under the wet white.', performance: [{ who: 'CHAR-PAIGE', partial: true }] }, { characters: chars, scene: 'EP02-S1', cid: 'X#5', absent: ['CHAR-PAIGE', 'CHAR-EMMA'] });
++ok(/only part of @CHAR-PAIGE is in the shot: @CHAR-PAIGE's own hand and sleeve, exactly as @CHAR-PAIGE's reference shows them/.test(insert.cut.composition) && !/cream|wool|coat/.test(insert.cut.composition), `J2 a hand insert names whose sleeve it is, the garment noun only (colour and cloth are the reference's) (${insert.cut.composition})`);
++ok(/@CHAR-EMMA is not in the shot, off frame/.test(insert.cut.composition) && !/@CHAR-PAIGE is not in the shot/.test(insert.cut.composition), 'J2 the people of the segment the insert does not show are out of it');
++ok(/the lettering MARGARET ANN is written exactly so, in one single line/.test(insert.cut.composition) && !/"/.test(insert.cut.composition), 'J3 lettering on an object is printed exactly, on one line, without quotes (quoted text reads as speech)');
++ok(/solid and opaque[^.]*; when it ends nothing of what was underneath shows through\.$/.test(insert.cut.action) && insert.warns.some((w) => /covers a whole thing in 3 s/.test(w)), `J4 a covering ends opaque, and a whole name covered in 3 s is warned (${insert.warns.join(' | ')})`);
++const plain = { size: 'medium', characters: ['CHAR-EMMA'], composition: '@CHAR-EMMA looks down at the can', action: 'She does not look up.' };
++ok(S.cutCraftNotes(plain, { characters: chars, absent: ['CHAR-EMMA'] }).cut === plain, 'J5 a cut with nothing to add is returned unchanged');
++const OUT = Object.assign(clone(KITCHEN), { [S.OUTDOOR]: true });
++ok(S.itemsAt(OUT, [{ scene: 'O1', beat: 1, positions: [], items: [{ what: 'a can of red paint', at: [0.6, 0.6] }] }], 'O1', 1, {})[0].on === 'on the ground', 'J6 an object lying outdoors is on the ground, not on the floor');
 +
  console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
  process.exitCode = failures.length ? 1 : 0;
