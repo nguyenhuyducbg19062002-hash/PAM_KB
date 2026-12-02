@@ -178,8 +178,9 @@ public class RulesStore {
             alone in a wide frame, a couple separated by a doorway or window.
             6. Camera and light as feeling: slow push-in on a face for realisation, a held silent beat before the line, \
             handheld for chaos, a wide shot for loneliness, cold blue light vs warm lamplight, rain on the window, shadows.
-            7. Subtext dialogue: short, specific lines with pauses beat explicit speeches ("Who is she?" > a paragraph of \
-            accusation). Give each line a delivery note (voice breaking, cold whisper, forced laugh).
+            7. Subtext dialogue: specific lines with pauses beat explicit speeches ("Who is she?" > a paragraph of \
+            accusation). Specific does not mean clipped: people react, hesitate and repeat (item 12). Give each line a delivery \
+            note (voice breaking, cold whisper, forced laugh).
             8. Aftermath carries consequence: mascara streaks, a trembling hand holding a phone, a bandaged wrist from a fall, \
             a hospital corridor, family waiting — consequences prove the event happened without showing it.
             10. Screens and recorded footage: when a character re-watches an old clip, a CCTV recording, a news report or a \
@@ -197,6 +198,23 @@ public class RulesStore {
             default reaction; a hero and a villain hold power in different ways; a person who never shouts does not shout unless \
             the beat breaks them. Words that fit anyone (cold, hard, steely, contempt, narrowed eyes, clenched jaw) are used only \
             when they are this person's way.
+            12. Spoken, not written (producer feedback 2026-12: "the lines sound like a machine reading out information"). When you \
+            write the script, write every line the way THIS person would say it out loud under THIS pressure; later steps keep the \
+            lines word for word and only read this item to know how they are said. People in a fight or a shock do not talk in \
+            clean telegrams. The reaction comes before the content: a sound or word that belongs to the person ("Oh.", "Wait—", \
+            "Mm-hm.", "Ha.", "No. No, no.", "Come on."), a name or endearment ("Mama…", "Honey"), the word that hurt thrown back \
+            ("Grandma's? YOUR grandma's?"). Feeling breaks the sentence: a start that stops ("I just— I thought…"), a question \
+            thrown back, a correction mid-line, a trailing off, an answer that dodges. Contractions and everyday words; no line is \
+            a list of facts ("Buttermilk. Every Friday. Thirty years." is a telegram; "Every Friday I soak it. Thirty years, \
+            Marcus." is a person). A quarrel has questions, interruptions and exclamations; a scene where nobody asks, cuts in or \
+            cries out is flat. Proportion, not padding: about one line in three carries such a spoken touch, more at the peaks; \
+            never stack fillers (um, uh, like, you know) and never add lines to fill runtime; subtext stays (what is said is still \
+            not the whole truth). Each person has their own sounds (item 11): the quiet one says "Mm." and goes still, the \
+            performer gushes for the audience, the schemer gives one soft "Ha."; two characters never share one stock reaction. \
+            Only speakable words go inside the quotation marks: a laugh, sigh, sob or gasp with no words goes in the \
+            parenthetical before the line ("(a short, disbelieving laugh)"), never inside the quotes, because the video model \
+            speaks everything inside them; no quotation marks inside a line. Interjections follow the content compliance rules: \
+            no swearing and no disguised swearing.
             """;
 
     /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo thiết kế cảnh của engine, khung cut do engine khóa. */

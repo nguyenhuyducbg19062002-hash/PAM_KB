@@ -381,6 +381,11 @@ public class WriterPipelineService {
 
                 > 🎣 End Hook: …
                 Lời thoại đặt trong dấu nháy kép thẳng (") — không dùng “ ”. Kết mỗi tập bằng dòng End Hook (hoặc END ở tập cuối).
+                Thoại là lời người thật nói ra miệng (CRAFT mục 12), không phải câu điện tín liệt kê dữ kiện: có phản ứng và thán từ \
+                đúng giọng từng người, câu bỏ dở, hỏi vặn, lặp lại chữ vừa bị đâm, từ rút gọn; khoảng 1/3 số câu, nhiều hơn ở cao trào, \
+                không độn (um, uh, like) và không thêm câu để kéo thời lượng. Luật "mỗi câu thoại làm ít nhất một việc" vẫn giữ: thán từ \
+                và phản ứng là một phần của câu đang làm việc, không phải câu thừa. Tiếng cười / thở dài / nấc không lời để trong \
+                (ghi chú) trước lời, không bao giờ trong nháy kép; không có nháy kép lồng trong câu.
                 Các tập đã viết bên dưới là nguồn sự thật: đọc lại để nối mạch, không dựa vào trí nhớ; không sửa các tập đó.
                 Trong MODE TEST BASELINE không tự đọc lại rồi sửa. Không cắt/thêm để đuổi thời lượng.
 
@@ -402,6 +407,7 @@ public class WriterPipelineService {
             write(w.resolve("episodes").resolve(epFile(e.id)), t.strip() + "\n");
             st.written.add(e.id);
             got++;
+            voiceLog(job, e.id, t);
             List<String> issues = formatIssues(t);
             if (!issues.isEmpty())
                 job.log("error", e.id + " — cảnh báo định dạng mục 7 (không tự sửa; bộ ước tính có thể đếm sai lời nói): "
@@ -449,6 +455,7 @@ public class WriterPipelineService {
 
     private void assemble(Job job, Path w, State st) throws Exception {
         write(w.resolve("final script.md"), scriptText(w.resolve("episodes"), st));
+        voiceSummary(job, read(w.resolve("final script.md")));
         st.assembled = true;
         save(w, st);
         job.log("info", "Đã ghép final script.md.");
@@ -597,6 +604,7 @@ public class WriterPipelineService {
         // chạy lại ước tính, ghép lại, chép sang draft-2
         runtime(job, w, st, "episodes");
         write(w.resolve("final script.md"), scriptText(w.resolve("episodes"), st));
+        voiceSummary(job, read(w.resolve("final script.md")));
         freeze(job, w, st, "draft-2");
         job.log("stage", "🧊 Đã chép bản sau sửa vào draft-2/");
         String recheck = recheck(job, w, st);
@@ -692,6 +700,8 @@ public class WriterPipelineService {
 
                 Viết lại TOÀN BỘ từng tập này theo FIXLOG: chỉ đổi đúng các chỗ cần sửa, phần còn lại giữ nguyên văn; không làm yếu điểm Keep.
                 Giữ đúng định dạng tập của mục 7 (dấu nháy kép thẳng cho lời thoại, kết bằng End Hook hoặc END).
+                Không gọt thoại tự nhiên thành câu thông tin: thán từ, câu bỏ dở, câu hỏi vặn, lời gọi tên giữ nguyên, trừ khi FIXLOG \
+                yêu cầu sửa chính câu đó (CRAFT mục 12).
                 Trả về: mỗi tập mở bằng dòng đánh dấu riêng, ví dụ =====EP05=====, rồi toàn bộ nội dung tập. Không gì khác.
 
                 ===== FIXLOG =====
@@ -711,6 +721,7 @@ public class WriterPipelineService {
             }
             write(w.resolve("episodes").resolve(epFile(id)), t.strip() + "\n");
             st.fixWritten.add(id);
+            voiceLog(job, id, t);
         }
         save(w, st);
     }
@@ -996,6 +1007,27 @@ public class WriterPipelineService {
      * Kiểm định dạng mục 7 (chỉ CẢNH BÁO, không sửa, không chặn — RUN_PROMPT cấm thêm validator vào khâu viết):
      * dòng thoại phải là **TÊN** (ghi chú) "lời" với nháy kép thẳng; bộ ước tính chỉ đếm lời nói trong "…" của dòng **TÊN**.
      */
+    /** CRAFT mục 12: thoại đọc như máy hay như người nói — chỉ ghi log (DialogueVoice), không chặn, không sửa. */
+    private static void voiceLog(Job job, String id, String ep) {
+        try {
+            List<String> v = DialogueVoice.warnings(DialogueVoice.scan(ep));
+            if (!v.isEmpty()) job.log("error", id + " — thoại chưa tự nhiên (chỉ báo): " + String.join(" · ", v));
+        } catch (Exception ex) {
+            job.log("error", id + ": không kiểm được độ tự nhiên của thoại: " + ex.getMessage());
+        }
+    }
+
+    private static void voiceSummary(Job job, String script) {
+        try {
+            DialogueVoice.Report r = DialogueVoice.scan(script);
+            List<String> v = DialogueVoice.warnings(r);
+            job.log(v.isEmpty() ? "info" : "error", String.format(Locale.ROOT, "🗣 Thoại tự nhiên: %d/%d câu (%.0f%%) có nét nói thật · %d câu điện tín · %d câu có tiếng không lời trong nháy kép%s",
+                    r.spoken(), r.lines(), r.rate() * 100, r.telegrams().size(), r.sounds().size(), r.shared().isEmpty() ? "" : " · câu kêu dùng chung: " + String.join(", ", r.shared().keySet())));
+        } catch (Exception ex) {
+            job.log("error", "Không kiểm được độ tự nhiên của thoại: " + ex.getMessage());
+        }
+    }
+
     public static List<String> formatIssues(String ep) {
         List<String> out = new ArrayList<>();
         String[] lines = ep.replace("\r\n", "\n").split("\n", -1);
