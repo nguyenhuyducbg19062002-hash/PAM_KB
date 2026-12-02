@@ -43,6 +43,9 @@ import java.util.regex.Pattern;
  */
 @Service
 public class PipelineService {
+    /** thư mục con của thư mục giao chứa các báo cáo KIEM-TRA-* */
+    public static final String CHECKS_DIR = "Kiểm tra";
+
     public static final List<String> SIX = List.of("FINAL_VIDEO_PROMPTS.txt", "all-video-prompts.xlsx",
             "reference-id-list.txt", "reference-prompts.txt", "reference-prompts.xlsx", "voice-overlay.xlsx");
 
@@ -1064,13 +1067,21 @@ public class PipelineService {
             } catch (Exception e) {
                 job.log("error", "Không chép được bản gốc Word/Excel: " + e.getMessage());
             }
+        // báo cáo kiểm tra (KIEM-TRA-*) gom vào một thư mục con, để thư mục giao chỉ còn các file chính (02/12/2026: người dùng thấy thư mục giao bị độn file)
+        Path checks = dest.resolve(CHECKS_DIR);
+        try {
+            Files.createDirectories(checks);
+            try (var ls = Files.list(dest)) { for (Path f : ls.filter(x -> x.getFileName().toString().startsWith("KIEM-TRA-")).toList()) Files.deleteIfExists(f); }
+        } catch (Exception e) {
+            job.log("error", "Không tạo được thư mục " + CHECKS_DIR + ": " + e.getMessage());
+        }
         try { // thời lượng thoại: câu không đủ giờ trong shot / bị cắt cuối clip / giọng điện thoại lẫn người trên hình
             SpeechFit.Report sf = SpeechFit.scan(root.resolve("production-" + p.film));
             if (sf.lines() > 0) {
-                SpeechFit.write(sf, dest);
+                SpeechFit.write(sf, checks);
                 job.log(sf.issues().isEmpty() ? "info" : "error", String.format(
                         "🗣 Kiểm thoại: %d câu · %d câu có thể bị cắt cuối clip · %d câu tràn shot · %d segment giọng điện thoại lẫn người trên hình → %s",
-                        sf.lines(), sf.count("END"), sf.count("TIME"), sf.count("PHONE"), SpeechFit.MD));
+                        sf.lines(), sf.count("END"), sf.count("TIME"), sf.count("PHONE"), CHECKS_DIR + "/" + SpeechFit.MD));
             }
         } catch (Exception e) {
             job.log("error", "Không kiểm được thời lượng thoại: " + e.getMessage());
@@ -1079,14 +1090,14 @@ public class PipelineService {
             Path chars = store.inputDir(p.id).resolve(ProjectStore.CHARACTERS);
             List<CastLook.PromptIssue> ci = CastLook.scanDelivery(dest, chars);
             List<String> design = CastLook.issues(chars, CastLook.checkMarket(p.ruleIds));
-            CastLook.write(ci, design, dest);
+            CastLook.write(ci, design, checks);
             job.log(ci.isEmpty() && design.isEmpty() ? "info" : "error", "🧑 Kiểm nhân vật trong prompt video: " + ci.size() + " điểm ở segment · "
-                    + design.size() + " điểm tạo hình → " + CastLook.MD);
+                    + design.size() + " điểm tạo hình → " + CHECKS_DIR + "/" + CastLook.MD);
         } catch (Exception e) {
             job.log("error", "Không kiểm được nhân vật trong prompt video: " + e.getMessage());
         }
         try { // diễn xuất theo tính cách · vị trí nhân vật trong khung · độ đầy đặn bối cảnh (02/12/2026; chỉ báo)
-            String q = QualityReports.writeAll(root.resolve("production-" + p.film), store.inputDir(p.id).resolve(ProjectStore.CHARACTERS), dest);
+            String q = QualityReports.writeAll(root.resolve("production-" + p.film), store.inputDir(p.id).resolve(ProjectStore.CHARACTERS), checks);
             job.log("info", q);
         } catch (Exception e) {
             job.log("error", "Không lập được báo cáo diễn xuất / vị trí / bối cảnh: " + e.getMessage());

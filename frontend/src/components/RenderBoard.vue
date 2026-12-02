@@ -30,7 +30,7 @@
       <template v-else>
         <div class="muted" style="margin-bottom: 6px">Khi render các segment dưới đây: nghe kỹ chữ cuối; nếu bị cụt thì tăng thời lượng segment hoặc bỏ bớt chỉ dẫn
           ngắt nghỉ / kéo dài của câu đó rồi render lại. Giọng điện thoại: kiểm giọng người trên hình có bị nghẹt theo không.
-          Báo cáo đầy đủ: <code>KIEM-TRA-THOAI.md</code> / <code>.csv</code> trong thư mục giao.</div>
+          Báo cáo đầy đủ: <code>Kiểm tra/KIEM-TRA-THOAI.md</code> / <code>.csv</code> trong thư mục giao.</div>
         <el-radio-group v-model="sfKind" size="small" style="margin-bottom: 6px">
           <el-radio-button value="END">Cắt cuối clip</el-radio-button>
           <el-radio-button value="TIME">Tràn shot</el-radio-button>
