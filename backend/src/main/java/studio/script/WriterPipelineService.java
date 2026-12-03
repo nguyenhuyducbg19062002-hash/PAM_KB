@@ -201,7 +201,7 @@ public class WriterPipelineService {
 
     /** Quy chế làm video của chủ dự án: người viết luôn phải nhận ít nhất một bộ quy chuẩn nội dung. */
     private void requireRules(Project p) {
-        if (rules.block(p.ruleIds).isBlank())
+        if (rules.block(p.rules()).isBlank())
             throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào (nền tảng / thể loại). Tick ở mục “🛡 Quy chuẩn nội dung” rồi chạy lại.");
     }
 
@@ -224,7 +224,7 @@ public class WriterPipelineService {
             st.model = s.model;
             st.effort = s.effort;
             st.engine = claude.useCli() ? "Claude Code CLI (gói Claude)" : "Claude API";
-            st.rulesApplied = rules.names(p.ruleIds);
+            st.rulesApplied = rules.names(p.rules());
             st.startedAt = now();
             st.missing = missingSources();
             Files.createDirectories(w.resolve("episodes"));
@@ -760,7 +760,7 @@ public class WriterPipelineService {
         int ib = method.indexOf("## Khối IDEA");
         if (ib >= 0) method = method.substring(0, ib).strip();
         Path research = root().resolve(RESEARCH);
-        String ruleBlock = rules.block(p.ruleIds);
+        String ruleBlock = rules.block(p.rules());
         return """
                 You are running WRITER PIPELINE V0.1 (the method below, written in Vietnamese) from inside "Script Studio", a desktop app \
                 that replaces Claude Code. The app manages the run folder and files, runs the runtime estimator (a Java port of \

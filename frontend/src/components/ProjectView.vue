@@ -18,6 +18,13 @@
       <el-select v-model="p.mode" style="width: 190px" :disabled="!!d.running" @change="saveAll">
         <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
       </el-select>
+      <el-tooltip placement="bottom" :show-after="300"
+                  content="Tạo hình nhân vật. “Theo luật thị trường”: vai chính theo nhóm người của quy chuẩn thị trường đã chọn (vd. Thị trường Mỹ → người Mỹ da trắng), như trước. “Theo kịch bản”: giữ đúng sắc tộc, màu da, kiểu tóc mà kịch bản / danh mục biên kịch ghi; quy chuẩn thị trường không nạp vào bước nào. Chọn trước khi viết / nhập kịch bản.">
+        <el-select v-model="p.casting" style="width: 230px" :disabled="!!d.running" @change="saveAll">
+          <el-option label="🎭 Tạo hình: theo luật thị trường" value="market" />
+          <el-option label="🎭 Tạo hình: theo kịch bản" value="script" />
+        </el-select>
+      </el-tooltip>
       <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
                   content="Tự động: Claude / engine chọn độ dài từng prompt theo nội dung cảnh (3–15s, IDE 31: phần lớn 13–15s). Chọn “Tối đa Ns” để giới hạn trần thấp hơn. Chọn trước khi Omni viết plan — sau đó bị khoá. Trần thấp hơn → nhiều segment hơn, tốn hơn.">
         <el-select v-model="p.segmentSeconds" style="width: 250px" :disabled="!!d.running" @change="saveAll">
@@ -112,6 +119,7 @@ async function saveAll() {
     name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
     promptStyle: p.value.promptStyle, segmentSeconds: p.value.segmentSeconds || 15, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
+    casting: p.value.casting || 'market',
   })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })

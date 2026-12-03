@@ -212,6 +212,38 @@ class KbSourceTest {
         assertFalse(ch.contains("Mrs. Stone") && ch.contains("Mrs. Bennett"), "alias họ chung không lọt");
         @SuppressWarnings("unchecked") Map<String, Object> locs = (Map<String, Object>) b.codes().get("locs");
         assertTrue(locs.containsKey("LOC-KITCHEN-1"));
+        assertNull(b.codes().get("screenText"), "không bật N2: như cũ");
+    }
+
+    /** nâng cấp N2 (03/12/2026): chữ màn hình ghép khi dựng — video chỉ có màn hình sáng, mờ; chữ vào codes "screenText" với cảnh + beat */
+    @Test
+    void screenTextGoesToTheEditorNotIntoThePicture() throws Exception {
+        KbSource.Files2 f = KbSource.find(docx().getParent().resolve(xlsx().getFileName()));
+        KbSource.Catalog cat = KbSource.readCatalog(f.xlsx());
+        KbSource.Script s = KbSource.parse(KbSource.readDocx(f.docx()), label -> KbImportService.known(cat, label));
+        KbSource.Episode e = s.episodes.get(0);
+        Map<String, KbSource.Where> where = new LinkedHashMap<>();
+        List<KbSource.Block> bl = e.blocks();
+        where.put(bl.get(0).id, new KbSource.Where("LOC-BEDROOM-1", "LATE AFTERNOON", List.of("CHAR-ANNA-1", "CHAR-BEN-1")));
+        where.put(bl.get(1).id, new KbSource.Where("LOC-KITCHEN-1", "NIGHT", List.of("CHAR-BEN-1")));
+        where.put(bl.get(2).id, new KbSource.Where("LOC-BEDROOM-1", "CONTINUOUS", List.of("CHAR-ANNA-1", "CHAR-BEN-1")));
+        where.put(bl.get(4).id, new KbSource.Where("LOC-CELL-1", "ONE YEAR LATER", List.of("CHAR-BEN-PRISON-1", "CHAR-GUARD-1")));
+        KbSource.Built off = KbSource.build(s, cat, fakeEn(cat), Map.of(1, fake(e, where, Map.of())));
+        KbSource.Built on = KbSource.build(s, cat, fakeEn(cat), Map.of(1, fake(e, where, Map.of())), true);
+        String sc = on.script();
+        assertFalse(sc.contains("Please answer.") || sc.contains("ONE YEAR LATER\"") || sc.contains("FROM: BEN STONE"), "không chữ nào trong ngoặc cho model vẽ: " + sc);
+        assertTrue(sc.contains("A new text message from Ben lights up the phone screen; " + KbSource.SOFT_SCREEN + "."), sc);
+        assertEquals(off.spoken(), on.spoken(), "thoại giữ nguyên");
+        assertEquals(off.scenes(), on.scenes(), "cảnh giữ nguyên");
+        for (String l : off.script().split("\n")) // mọi dòng thoại của bản thường có y nguyên trong bản N2
+            if (l.startsWith("**")) assertTrue(sc.contains(l), "thoại đổi: " + l);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> st = (List<Map<String, Object>>) on.codes().get("screenText");
+        assertNotNull(st);
+        assertTrue(st.stream().anyMatch(x -> "Tin nhắn".equals(x.get("kind")) && "Please answer.".equals(x.get("text")) && "Ben".equals(x.get("from"))), st.toString());
+        assertTrue(st.stream().anyMatch(x -> "Chữ tiêu đề".equals(x.get("kind")) && "ONE YEAR LATER".equals(x.get("text")) && "EP01-S4".equals(x.get("scene"))), st.toString());
+        assertTrue(st.stream().anyMatch(x -> "Màn hình".equals(x.get("kind")) && String.valueOf(x.get("text")).contains("BEN STONE")), st.toString());
+        assertEquals("T-01", st.get(0).get("id"));
+        assertTrue(st.stream().allMatch(x -> ((Integer) x.get("beat")) >= 1));
     }
 
     @Test

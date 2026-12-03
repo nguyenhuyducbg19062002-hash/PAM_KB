@@ -198,7 +198,7 @@ public class EpisodeMetaService {
 
     /** Một lượt Claude: tiêu đề A/B + loại hook + khoảnh khắc thumbnail (trích nguyên văn). */
     public void suggest(Job job, Project p) throws Exception {
-        String ruleBlock = rules.block(p.ruleIds);
+        String ruleBlock = rules.block(p.rules());
         if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         Meta m = refresh(p);
         if (m.episodes.isEmpty()) throw new IllegalStateException("Không tìm thấy tập nào (cần dòng “# EPISODE N — \"TITLE\"”).");

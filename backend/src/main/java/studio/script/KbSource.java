@@ -774,6 +774,19 @@ public final class KbSource {
      * (khớp khóa cảnh EPnn-Sk của engine). Thoại: `**CUE (ghi chú):** lời` với lời nguyên văn từ Word.
      */
     public static Built build(Script s, Catalog cat, CatalogEn en, Map<Integer, EpEn> eps) {
+        return build(s, cat, en, eps, false);
+    }
+
+    /** chữ màn hình không đọc được: model chỉ quay màn hình sáng, mờ (nâng cấp N2) */
+    static final String SOFT_SCREEN = "the screen stays soft and out of focus, no words or numbers readable";
+
+    /**
+     * @param screenOverlay nâng cấp N2 (03/12/2026): tin nhắn / màn hình app / chữ thời gian không để model vẽ chữ (nó vẽ méo: "UMLAROE", "MOPEREDY");
+     *                      video chỉ có màn hình sáng, mờ; chữ ghi vào codes "screenText" (cảnh + beat) để khâu dựng ghép (EditorSheets → CHU-MAN-HINH.csv)
+     */
+    public static Built build(Script s, Catalog cat, CatalogEn en, Map<Integer, EpEn> eps, boolean screenOverlay) {
+        List<Map<String, Object>> screenText = new ArrayList<>();
+        int[] beat = {0};
         StringBuilder out = new StringBuilder();
         StringBuilder rep = new StringBuilder();
         Map<String, Set<String>> codeScenes = new LinkedHashMap<>();
@@ -811,6 +824,9 @@ public final class KbSource {
                             continue;
                         }
                         if (!open) {
+                            // một cảnh chỉ có chữ tiêu đề (đã chuyển cho khâu dựng) không được rỗng: engine cần ít nhất một beat
+                            if (screenOverlay && !order.isEmpty() && beat[0] == 0) out.append("The moment holds.\n\n");
+                            beat[0] = 0;
                             String key = epId + "-S" + (++k);
                             keys.add(key);
                             order.add(key);
@@ -839,24 +855,47 @@ public final class KbSource {
                                 String said = l.text.startsWith("(") ? "— " + l.text : l.text;
                                 out.append("**").append(cue).append(paren.isEmpty() ? "" : " (" + paren + ")").append(":** ").append(said).append("\n\n");
                                 spoken++;
+                                beat[0]++;
                             }
                             case MSG -> {
                                 String who = cueOf(en, cat, l.speaker);
                                 PersonEn pe = who == null ? null : en.people().stream().filter(x -> x.cue().equals(who)).findFirst().orElse(null);
                                 String name = pe != null ? pe.name().split(" ")[0] : titleCase(l.speaker);
+                                if (screenOverlay) {
+                                    beat[0]++;
+                                    out.append("A new text message from ").append(name).append(" lights up the phone screen; ").append(SOFT_SCREEN).append(".\n\n");
+                                    screenText.add(overlay(screenText, e.no, epId + "-S" + k, beat[0], "Tin nhắn", name, l.text));
+                                    continue;
+                                }
                                 out.append("A text message from ").append(name).append(" appears on the phone screen — \"").append(l.text).append("\"\n\n");
                             }
                             case SCREEN -> {
                                 String txt = l.text;
-                                if (txt.toUpperCase(Locale.ROOT).startsWith("TEXT ON SCREEN:"))
+                                boolean title = txt.toUpperCase(Locale.ROOT).startsWith("TEXT ON SCREEN:");
+                                if (screenOverlay) {
+                                    String body = title ? txt.substring(15).strip() : txt;
+                                    Matcher app = Pattern.compile("^([A-Z][A-Z' ]{2,30}):\\s*(.+)$").matcher(body);
+                                    boolean isApp = !title || app.matches();
+                                    if (title && !app.matches()) { // chữ thời gian / tiêu đề ("LATER", "Several months later"): không có hình, chỉ ghép khi dựng
+                                        screenText.add(overlay(screenText, e.no, epId + "-S" + k, Math.max(1, beat[0]), "Chữ tiêu đề", "", unquoteAll(body)));
+                                        continue;
+                                    }
+                                    beat[0]++;
+                                    String what = isApp && app.matches() ? app.group(1).strip().toLowerCase(Locale.ROOT) : "the phone";
+                                    out.append("The phone screen shows ").append(what.startsWith("the ") ? what : "the " + what).append("; ").append(SOFT_SCREEN).append(".\n\n");
+                                    screenText.add(overlay(screenText, e.no, epId + "-S" + k, beat[0], "Màn hình", "", unquoteAll(body)));
+                                    continue;
+                                }
+                                if (title)
                                     out.append("On-screen text — \"").append(txt.substring(15).strip()).append("\"\n\n");
                                 else out.append("On the screen — \"").append(txt).append("\"\n\n");
                             }
-                            case END -> out.append("END OF EPISODE.\n\n");
+                            case END -> { out.append("END OF EPISODE.\n\n"); beat[0]++; }
                             default -> {
                                 String a = t.text().get(l.id);
                                 if (a == null || a.isBlank()) throw new IllegalStateException("Tập " + e.no + " " + l.id + ": thiếu bản dịch.");
                                 out.append(safeAction(a)).append("\n\n");
+                                beat[0]++;
                             }
                         }
                     }
@@ -913,6 +952,7 @@ public final class KbSource {
         codes.put("chars", chars);
         codes.put("locs", locs);
         codes.put("sceneOrder", order);
+        if (!screenText.isEmpty()) codes.put("screenText", screenText); // N2: chữ màn hình ghép khi dựng (EditorSheets)
 
         // kiểm phân bổ theo tập (sheet 05): mã có trong phân bổ mà không cảnh nào của tập dùng, và ngược lại
         for (EpAlloc a : cat.eps()) {
@@ -934,6 +974,23 @@ public final class KbSource {
             head.append("\n");
         }
         return new Built(out.toString().strip() + "\n", ch.toString().strip() + "\n", codes, head + rep.toString(), spoken, order.size());
+    }
+
+    /** một dòng chữ màn hình cho khâu dựng: mã T-01…, tập, cảnh engine, beat trong cảnh (đếm đoạn văn kịch bản đã ráp), loại, người gửi, chữ */
+    private static Map<String, Object> overlay(List<Map<String, Object>> list, int ep, String scene, int beat, String kind, String from, String text) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.format("T-%02d", list.size() + 1));
+        m.put("ep", ep);
+        m.put("scene", scene);
+        m.put("beat", beat);
+        m.put("kind", kind);
+        m.put("from", from);
+        m.put("text", text);
+        return m;
+    }
+
+    private static String unquoteAll(String s) {
+        return s.strip().replaceAll("^[\"“”]+|[\"“”]+$", "").strip();
     }
 
     private static String titleCase(String s) {

@@ -106,7 +106,7 @@ public class KbImportService {
     // ------------------------------------------------------------------ chạy
 
     public void run(Job job, Project p, Path path) throws Exception {
-        String ruleBlock = rules.block(p.ruleIds);
+        String ruleBlock = rules.block(p.rules());
         if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         Path in = store.inputDir(p.id);
         Path imp = in.resolve("imported");
@@ -142,7 +142,7 @@ public class KbImportService {
 
         job.stage = "Nhập 2/4: dịch danh mục nhân vật / trang phục / địa điểm";
         job.log("stage", "▶ " + job.stage);
-        CastLook.Market us = CastLook.checkMarket(p.ruleIds);
+        CastLook.Market us = CastLook.checkMarket(p.rules());
         KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
         // bản khác tuổi (Grace 17 tuổi, Dylan lúc bé…) có tên riêng trước khi dịch tập: người dịch gọi đúng tên đó trong cảnh hồi tưởng
         List<String> renamed = new ArrayList<>();
@@ -162,7 +162,8 @@ public class KbImportService {
 
         job.stage = "Nhập 4/4: ráp kịch bản + nhân vật dạng Omni, kiểm bằng bộ đọc của Omni";
         job.log("stage", "▶ " + job.stage);
-        KbSource.Built b = KbSource.build(s, cat, en, eps);
+        // N2: chữ màn hình (tin nhắn, app, tiêu đề thời gian) ghép khi dựng, video chỉ có màn hình sáng, mờ
+        KbSource.Built b = KbSource.build(s, cat, en, eps, true);
         Files.writeString(in.resolve(ProjectStore.SCRIPT), b.script(), StandardCharsets.UTF_8);
         Files.writeString(in.resolve(ProjectStore.CHARACTERS), b.characters(), StandardCharsets.UTF_8);
         Files.writeString(in.resolve(CODES), M.writeValueAsString(b.codes()), StandardCharsets.UTF_8);

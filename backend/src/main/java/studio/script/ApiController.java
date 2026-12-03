@@ -248,6 +248,7 @@ public class ApiController {
         if (b.get("deliverDir") instanceof String v) p.deliverDir = v.trim();
         if (b.get("writerScenes") instanceof Number v) p.writerScenes = Math.max(0, Math.min(400, v.intValue()));
         if (b.get("ruleIds") instanceof List<?> v) p.ruleIds = new ArrayList<>(v.stream().map(String::valueOf).toList());
+        if (b.get("casting") instanceof String v && Project.CASTINGS.contains(v)) p.casting = v; // N3: tạo hình theo kịch bản / theo luật thị trường
         if (b.get("promptStyle") instanceof String v && (v.equals("timeline") || v.equals("narrative"))) {
             if (!v.equals(p.promptStyle) && hasPlans(p))
                 throw new IllegalStateException("Phim đã có plan — không đổi kiểu prompt giữa chừng (engine: phải chọn trước khi viết plan). Chạy lại từ đầu nếu muốn đổi.");
@@ -293,7 +294,7 @@ public class ApiController {
         Project p = store.get(id);
         Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
         tmp.stage = "Gợi ý IDEA";
-        return ideas.brainstorm(str(b, "genre"), str(b, "topic"), str(b, "tone"), str(b, "hookType"), p.ruleIds, tmp);
+        return ideas.brainstorm(str(b, "genre"), str(b, "topic"), str(b, "tone"), str(b, "hookType"), p.rules(), tmp);
     }
 
     @PostMapping("/projects/{id}/idea/remix")
@@ -301,7 +302,7 @@ public class ApiController {
         Project p = store.get(id);
         Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
         tmp.stage = "Cải biên đối thủ";
-        return ideas.remixCompetitor(str(b, "competitorText"), str(b, "genre"), str(b, "strategy"), p.ruleIds, tmp);
+        return ideas.remixCompetitor(str(b, "competitorText"), str(b, "genre"), str(b, "strategy"), p.rules(), tmp);
     }
 
     private static String str(Map<String, Object> b, String k) {

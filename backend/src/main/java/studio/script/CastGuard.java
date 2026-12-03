@@ -201,7 +201,7 @@ public class CastGuard {
         job.log("info", "Kiểm dàn nhân vật: kịch bản có " + miss.size() + " nhân vật có tên, lặp lại nhiều tập mà characters.md chưa có → thêm hồ sơ để có ảnh tham chiếu: "
                 + String.join(", ", miss.stream().map(m -> m.name() + " (tập " + m.units() + ")").toList()));
 
-        String ruleBlock = rules.block(p.ruleIds);
+        String ruleBlock = rules.block(p.rules());
         if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         String system = """
                 You add missing recurring characters to a micro-drama character file that the Omni-Flash-Pipeline parses by code.

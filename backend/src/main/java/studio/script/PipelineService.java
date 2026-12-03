@@ -107,20 +107,20 @@ public class PipelineService {
         if (p.film.isBlank() && (!Files.exists(script) || !Files.exists(chars) || Files.size(script) < 50 || Files.size(chars) < 20))
             throw new IllegalStateException("Chưa có kịch bản hoặc danh sách nhân vật trong input/ của dự án. Duyệt kịch bản Writer (cầu nối) hoặc dán kịch bản có sẵn trước.");
 
-        if (rules.block(p.ruleIds).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
+        if (rules.block(p.rules()).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
         // phim mới: nhân vật có tên lặp lại nhiều tập mà characters.md thiếu thì bổ sung trước, để Omni làm ảnh tham chiếu cho họ
         // (kịch bản dán tay ở tab Kịch bản có sẵn không qua cầu nối — IDEA 22 thiếu Toll / Holt / Kimball / Fenn vì vậy)
         // bộ biên kịch (Word + Excel): dàn nhân vật lấy đủ từ Excel, characters.md dạng layout C — không bổ sung kiểu cũ
         boolean kb = KbCodes.codes(store.inputDir(projectId)) != null;
         if (p.film.isBlank() && !kb) castGuard.fill(job, p, script, chars);
         if (p.film.isBlank()) { // kịch bản dán tay không qua cầu nối: báo tạo hình chưa đạt trước khi Omni làm ảnh tham chiếu
-            List<String> look = CastLook.issues(chars, CastLook.checkMarket(p.ruleIds));
+            List<String> look = CastLook.issues(chars, CastLook.checkMarket(p.rules()));
             if (!look.isEmpty())
                 job.log("error", "⚠ Tạo hình nhân vật (characters.md) có " + look.size() + " điểm chưa đạt — nên sửa trước khi duyệt ảnh tham chiếu: "
                         + String.join(" · ", look));
         }
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
-        String ruleBlock = rules.omniBlock(p.ruleIds);
+        String ruleBlock = rules.omniBlock(p.rules());
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
         String system = systemPrompt(claudeMd, claude.useCli())
                 + "\n\n===== CONTENT COMPLIANCE (applies to every prompt, plan, description and reference you write) =====\n" + ruleBlock;
@@ -1051,10 +1051,12 @@ public class PipelineService {
 
     private void applySegmentLength(Job job, Path root, Project p) {
         try {
-            boolean fromIdea = "FULL".equals(p.mode);
+            // nâng cấp N1 (03/12/2026): cả kịch bản nhập (SCRIPT) — KB Tes 3: phần đuôi 1–4s do Vidora làm tròn lên 15s là nguồn chính của phân thân / ảnh đè ảnh;
+            // khung giữ cuối dài ra được khâu dựng cắt theo bảng KHUNG-GIU-CUOI.csv (EditorSheets) — cảnh bịa thì không cắt được
+            boolean fromIdea = !"WRITER".equals(p.mode);
             String msg = applySegmentLength(root.resolve("production-" + p.film).resolve("source"),
                     root.resolve("production-template").resolve("source").resolve("segment-length.json"), p.segmentSeconds, fromIdea);
-            if (msg != null && fromIdea) msg += " Chạy từ ý tưởng: mỗi segment dài đúng 4/6/8/10/15s như Vidora tạo (renderSeconds).";
+            if (msg != null && fromIdea) msg += " Mỗi segment dài đúng 4/6/8/10/15s như Vidora tạo (renderSeconds); giây giữ cuối thêm vào được ghi cho khâu dựng cắt.";
             if (msg != null) job.log("info", msg);
         } catch (Exception e) {
             job.log("error", "Không đặt được độ dài prompt: " + e.getMessage());
@@ -1104,6 +1106,7 @@ public class PipelineService {
         } catch (Exception e) {
             job.log("error", "Không tạo được Kịch bản.docx: " + e.getMessage());
         }
+        EditorSheets.write(job, root.resolve("production-" + p.film), store.inputDir(p.id), dest); // N1 + N2: bảng khung giữ cuối, chữ màn hình cho khâu dựng
         if (KbCodes.table(job, root.resolve("production-" + p.film), store.inputDir(p.id), dest) != null)
             try (var ls = Files.list(store.inputDir(p.id).resolve("imported"))) { // bộ biên kịch: kèm nguyên bản Word + Excel của biên kịch
                 for (Path f : ls.filter(x -> x.getFileName().toString().toLowerCase().matches(".*\\.(docx|xlsx)$")).toList())
@@ -1133,7 +1136,7 @@ public class PipelineService {
         try { // nhân vật trong prompt video: cặp dễ tráo mặt chung segment, tên có trong hình mà không gắn ảnh tham chiếu
             Path chars = store.inputDir(p.id).resolve(ProjectStore.CHARACTERS);
             List<CastLook.PromptIssue> ci = CastLook.scanDelivery(dest, chars);
-            List<String> design = CastLook.issues(chars, CastLook.checkMarket(p.ruleIds));
+            List<String> design = CastLook.issues(chars, CastLook.checkMarket(p.rules()));
             CastLook.write(ci, design, checks);
             job.log(ci.isEmpty() && design.isEmpty() ? "info" : "error", "🧑 Kiểm nhân vật trong prompt video: " + ci.size() + " điểm ở segment · "
                     + design.size() + " điểm tạo hình → " + CHECKS_DIR + "/" + CastLook.MD);

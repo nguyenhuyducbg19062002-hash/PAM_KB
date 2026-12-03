@@ -208,7 +208,7 @@ public class BridgeService {
     }
 
     private void bridge(Job job, Project p, String idea, String script, String chars, String sourceLine, String sourceShort) throws Exception {
-        String ruleBlock = rules.block(p.ruleIds);
+        String ruleBlock = rules.block(p.rules());
         if (ruleBlock.isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào.");
         Path in = store.inputDir(p.id);
         Files.createDirectories(in);
@@ -284,7 +284,7 @@ public class BridgeService {
                     + String.join(", ", groups.dropped().stream().map(d -> d.name() + " (" + d.id() + ")").toList()));
         }
         // tạo hình: thị trường Mỹ + hai người dễ bị video tráo mặt → Claude sửa đúng các dòng Visual đó (1 lượt), còn thì báo
-        List<String> look = CastLook.issues(CastLook.parse(omniChars), CastLook.checkMarket(p.ruleIds));
+        List<String> look = CastLook.issues(CastLook.parse(omniChars), CastLook.checkMarket(p.rules()));
         if (!look.isEmpty()) {
             job.log("info", "Tạo hình nhân vật có " + look.size() + " điểm chưa đạt — Claude sửa các dòng Visual đó: " + String.join(" · ", look.subList(0, Math.min(3, look.size()))));
             String fixed = complete(job, system, user + "\n\n===== YOUR PREVIOUS OUTPUT =====\n" + omniChars
@@ -294,7 +294,7 @@ public class BridgeService {
             if (CastLook.parse(fixed).size() >= CastLook.parse(omniChars).size()) {
                 omniChars = fixed;
                 Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
-                look = CastLook.issues(CastLook.parse(omniChars), CastLook.checkMarket(p.ruleIds));
+                look = CastLook.issues(CastLook.parse(omniChars), CastLook.checkMarket(p.rules()));
             }
             if (!look.isEmpty()) job.log("error", "Tạo hình nhân vật còn " + look.size() + " điểm cần xem (bridge-report.md).");
         }

@@ -41,6 +41,21 @@ public class Project {
     public String promptStyle = "narrative";
     /** Độ dài tối đa của MỘT prompt video (giây, 10–15; mặc định 15 = ghim của bản gốc). Ghi vào production-<phim>/source/segment-length.json, chỉ đổi được trước khi viết plan. */
     public int segmentSeconds = 15;
+    /**
+     * Tạo hình nhân vật (nâng cấp N3, 03/12/2026): "market" = áp quy chuẩn thị trường đã chọn (Thị trường Mỹ…: vai chính theo nhóm người của thị trường,
+     * như trước); "script" = giữ đúng tạo hình kịch bản / biên kịch ghi (sắc tộc, màu da, kiểu tóc), quy chuẩn thị trường không nạp vào bước nào.
+     * Trước đây luật thị trường chỉ áp "mềm" nên kết quả khác nhau giữa các bộ (KB Tes 3 đổi Hattie sang da trắng, IDEA01 giữ Grace gốc Phi).
+     */
+    public String casting = "market";
+    public static final List<String> CASTINGS = List.of("market", "script");
+
+    /** Quy chuẩn thật sự nạp vào các bước: casting = "script" thì bỏ quy chuẩn thị trường (CastLook.MARKETS). Ghi vào ruleIds, đọc qua đây. */
+    public List<String> rules() {
+        if (!"script".equals(casting)) return ruleIds;
+        java.util.Set<String> markets = new java.util.HashSet<>();
+        for (CastLook.Market m : CastLook.MARKETS) markets.add(m.id());
+        return ruleIds.stream().filter(id -> !markets.contains(id)).toList();
+    }
     /** đã giao 6 file vào đâu */
     public String deliveredTo = "";
     /** thư mục lưu kết quả người dùng chọn; trống = mặc định (xem deliverDest) */
