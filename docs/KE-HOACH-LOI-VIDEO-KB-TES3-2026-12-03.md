@@ -69,3 +69,28 @@ Test không gian 173/173, trong đó 3 kiểm mới (K3).
 - App 77/77, gồm R-DEV-1 (đã cập nhật mã băm 6 file engine: run-pipeline, gates, build-input, segment-length-test, space, space-test).
 - Đã cài vào app và khởi động lại; file cài khớp bản sửa.
 - Chỉ áp dụng cho **phim mới**. Phim KB Tes 3 đã có plan nên không đổi.
+
+## G. Chặn phân thân bằng code (bổ sung 03/12, yêu cầu "xử lý từ code đến logic")
+
+| Ca phân thân | Nguyên nhân | Sửa |
+|---|---|---|
+| 012 hai bác sĩ, 018 Grant, 038 Marcus, 051 Grant | Người chỉ thấy **một phần** (tay hoặc tay áo trong shot cận, hay người tiền cảnh khi quay qua vai) lại được giao hành động **đi, đứng dậy, ngồi xuống, bước ra, quay mặt về máy**. Model vẽ thêm một người nguyên vẹn để làm hành động đó | Gate mới `splitBodyIssues` (gates.mjs) chặn và yêu cầu tách hành động sang shot riêng có người đó đầy đủ |
+| 024, 025 Hattie | Tác giả viết "turning … to face the camera", nhưng engine in thêm "with their back to the camera for the whole shot" | `space.mjs` `turnsOf`: người được tác giả cho xoay trong shot thì engine không in hướng mặt cố định |
+
+Gate `splitBodyIssues` **không** chặn những trường hợp sau:
+- bàn tay hoặc vai của người đó cử động ("the hand of X comes to rest");
+- người khác đi về phía họ;
+- xoay người tại chỗ mà mặt vẫn quay khỏi máy (plan mẫu của sếp, E01-20);
+- người ở xa quay lưng được đánh dấu partial;
+- động từ nằm trong mệnh đề về người khác ("to see the blazer go out").
+
+Thử trên plan KB Tes 3: gate bắt đúng 4 chỗ (012, 018, 038, 051), đều là cảnh có lỗi trên video, không bắt nhầm.
+
+Test:
+- ots-prop-test 40/40 (thêm 15 kiểm S-1);
+- space-test 176/176 (thêm 3 kiểm H3b);
+- selftest PASSED; app 77/77.
+
+Vẫn chỉ dặn bằng luật PLANS, chưa chặn bằng code:
+- quay qua vai hai người ngồi cùng hàng (013);
+- vật phản chiếu trên kính (006, 035), đây là lỗi của model.

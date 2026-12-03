@@ -108,6 +108,42 @@ export function otsIdentityIssues(cut, people) {
 }
 
 /**
+ * SPLIT BODY gate (Script Studio 2026-12-03, KB Tes 3: two doctors in 012, two Grants in 013 and 033, Dana with Kayla's face in 046). A person the cut shows
+ * only in part (the over-the-shoulder foreground figure, or a hand and sleeve in a close shot) whom the action also moves (walks, rises, sits, turns round,
+ * leaves) is drawn twice: the part in the foreground AND a whole second person doing the move. The move needs its own cut, where they are whole.
+ * Only the sentences whose first named person is that person count ("@CHAR-A walks to @CHAR-B" moves A, not B); their own hand or shoulder moving does not.
+ * @returns [message] without the cut id
+ */
+const MOVE_RE = /\b(?:walk(?:s|ing)?|step(?:s|ping)? (?:away|back|out|in|forward|aside|off|down|up|into|toward|towards|to)|rise(?:s)?|rising|stand(?:s|ing)? up|get(?:s|ting)? up|sit(?:s|ting)? (?:down|up)|sits|cross(?:es|ing)?|leave(?:s)?|leaving|enter(?:s|ing)?|come(?:s)? (?:in|back|over|round|around|toward|towards|to)|go(?:es)? (?:out|back|off|up|down|to|toward|towards)|run(?:s|ning)?|climb(?:s|ing)?|kneel(?:s|ing)?|crouch(?:es|ing)?|turn(?:s|ing)? (?:round |around )?(?:to face |toward |towards |into )?(?:the )?(?:camera|lens)|heads (?:to|for|toward|towards|out|off|up|down|back))\b/i; // a turn on the spot is fine ("spins on her, his face turned away from the lens", selftest sample); a turn TO the lens shows the face of a back
+export function splitBodyIssues(cut, people) {
+  const listed = new Set(cut?.characters ?? []);
+  const partial = (cut?.performance ?? []).filter((e) => e?.partial === true && listed.has(e?.who)).map((e) => e.who);
+  if (!partial.length) return [];
+  const ots = new Set(otsOwners(cut));
+  const close = /^(?:close|extreme-close|insert|detail|macro)/.test(String(cut?.size ?? ''));
+  const watch = new Set(partial.filter((w) => ots.has(w) || close));
+  if (!watch.size) return [];
+  const tags = people.flatMap((pe) => pe.tags.map((t) => ({ id: pe.id, t })));
+  const out = [];
+  for (const sent of String(cut?.action ?? '').split(/[.;!?]/)) {
+    if (!clean(sent) || OFF_FRAME_RE.test(sent)) continue;
+    let first = null;
+    let at = Infinity;
+    for (const { id, t } of tags) {
+      const m = new RegExp(`${esc(t)}(?![A-Za-z0-9-])(?!['’]s\\b)`).exec(sent);
+      if (m && m.index < at) { at = m.index; first = id; }
+    }
+    // "the hand of @CHAR-X comes to rest", "the coffee of @CHAR-X sits": the thing moves, not the person
+    if (!first || !watch.has(first) || /\bof\s+$/i.test(sent.slice(0, at))) continue;
+    // only the person's own clause: "@CHAR-X opens her eyes in time to see the blazer go out" moves the blazer
+    const own = sent.slice(at).split(/\b(?:to see|to watch|watching|as|while|who|which|that|until|when|before|after)\b/i)[0];
+    if (!MOVE_RE.test(own)) continue;
+    out.push(`${first} is only partly in this picture (${ots.has(first) ? 'the over-the-shoulder foreground figure' : 'a hand / a sleeve in a close shot'}), but the action moves them ("…${clean(sent).slice(0, 90)}…"): the model then draws a second, whole ${first} doing it (KB Tes 3: two doctors, two Grants). Keep them still in this cut and give the move its own cut where they are whole in the frame`);
+  }
+  return out;
+}
+
+/**
  * PROP PERSISTENCE gate (input.propPersistence; text in planner.mjs). @returns [message] with the segment / cut id inside it
  */
 export function propPersistenceIssues(seg, rules) {
@@ -507,6 +543,7 @@ export function gateReport(plan, input, ctx = {}) {
       if (otsIdentityOn(input)) {
         const people = man.filter((m) => m.kind === 'character').map((m) => ({ id: m.characterId ?? m.id, tags: [...new Set(['@' + (m.characterId ?? m.id), m.tag])] }));
         for (const msg of otsIdentityIssues(cut, people)) bad.perf.push(cid + ': ' + msg);
+        for (const msg of splitBodyIssues(cut, people)) bad.perf.push(cid + ': ' + msg); // KB Tes 3: a part of a person that also moves is drawn twice
       }
 
       /* doors (input.doorRule, doors.mjs): a hand at the handle moves every door; open before passing, closed after */

@@ -4,9 +4,9 @@
 34b0a048c5f0037c8ac034b0bb70f3e5bee4bdfdbc7e56e638cd0b423f8c1923  omni-flash-b/run-pipeline.mjs
 9990790c711efb2dc154b0454c6e0122a55d28165ba32ff8cd06cbb1fe69af01  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 0bc75f001f51b8e50ee51601bb7f266ee6d56911f1f37e11e5213731d5a57459  omni-flash-b/production-template/tools/spec-locations.mjs
-d47072814b3ff06f564f7b7a98a5adb847e004d9bfa85876d657eda773a694b4  omni-flash-b/production-template/tools/space.mjs
+002623fc2782d393c9aa42437cd5ed05bc0cf527764e80605eafc70cdf436588  omni-flash-b/production-template/tools/space.mjs
 674beed50ff1950f6b724d16ba1f64d08ed37ddb7849bacea4a9931c46df4bd4  omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-f33273f41f95fa129418f7319c1a257d6bee33dbea11efe0db61c3ea4374f6a9  omni-flash-b/production-template/tools/space-test.mjs
+c4636a66a4bca66744a17757d719dbf1b2ecbacc0282f73f234c129a971ebed5  omni-flash-b/production-template/tools/space-test.mjs
 388d27b11fbc25c7e1e08d1c0c207c2b301232d546e78433d53d540687c36ca3  omni-flash-b/production-template/source/frame-people.json
 4693aa261ebe8defa89c939122e90dd672d159dc108eee7b5fd45f301f4ec518  omni-flash-b/production-template/tools/spec-props.mjs
 5a75c78b6ebd2fd1befd858dbbcdd785edfc15ac700fdcb8f51600fc99ffbeca  omni-flash-b/production-template/tools/build-input.mjs
@@ -14,4 +14,5 @@ f33273f41f95fa129418f7319c1a257d6bee33dbea11efe0db61c3ea4374f6a9  omni-flash-b/p
 0fa133a74b1ee2d35f5ead2e8e6d16816110557afe818b0bf0c77a1694510fc3  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
 e9c3b1bdd46bc3fc4f16f156afd83651ba8d483b85f57e11a266579f1b1dd50f  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
 88b5351f31c67374d430dfc74afee7fcb856fe4bc0f5f6656461081f3979010f  omni-flash-b/production-template/tools/segment-length-test.mjs
-d914a6a43b016c61a104b8929d5647bd01af76e83faf11b0ac37a892c1e15ce9  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
+313e1f1dced607336cabd13b525d86238703aa96eb0b61d702bad275895c95fe  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
+447dfd642f20a1dfeb02630d8730dee676d0365cd53a6b8c8aef56c2d711485b  omni-flash-b/production-template/tools/ots-prop-test.mjs
