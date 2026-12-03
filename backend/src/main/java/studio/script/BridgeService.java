@@ -246,8 +246,13 @@ public class BridgeService {
 
                 Rules:
                 - AGE is a number. Every character in a romantic or intimate scene must be 18 or older.
-                - Include EVERY person who speaks or is named on screen in the script (the speaker cues are listed). A system voice, \
-                a crowd or a TV announcer is not a character: leave it out.
+                - Include EVERY person who speaks or is named on screen in the script (the speaker cues are listed). Also include \
+                every single person with no lines who appears in two or more scenes or takes or hands things to the characters (an \
+                assistant, a driver, an umpire): Id from the role (CHAR-ASSISTANT), their own Visual, never the signature colour or \
+                garment of a main character. Without a reference image the video model draws such a person as a copy of someone else. \
+                A group is never a character, even when the script lists it among the non-speaking characters: a crowd, a board, a \
+                team, the parents, the players, the families, a system voice or a TV announcer: leave it out (the video describes a \
+                group in words; one face for a group fills the stands with copies and steals the face of a main character).
                 - Use only facts from the IDEA, the Writer's character file and the script. Do not change names, ages, relationships \
                 or anything the script states. Where appearance or voice is not stated anywhere, write a concise, ordinary, fictional \
                 proposal that fits the age, role and setting and end that line with " (proposed)". Never model a person on a real or \
@@ -270,6 +275,14 @@ public class BridgeService {
         // nhân vật có tên lặp lại nhiều tập mà bản trên bỏ sót → bổ sung (không thì Omni xếp họ vào vai phụ, không có ảnh tham chiếu)
         if (cast.fill(job, p, in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS)) > 0)
             omniChars = Files.readString(in.resolve(ProjectStore.CHARACTERS), StandardCharsets.UTF_8);
+        // nhóm không lời (đám đông, ban phụ huynh, đội…) không làm nhân vật có ảnh: một khuôn mặt cho cả nhóm → bản sao + tráo mặt người chính
+        CastGroups.Result groups = CastGroups.dropSilentGroups(omniChars, c.cues());
+        if (!groups.dropped().isEmpty()) {
+            omniChars = groups.text();
+            Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);
+            job.log("info", "Bỏ " + groups.dropped().size() + " nhóm người không lời khỏi danh sách nhân vật (video tả bằng lời, không dùng ảnh một người cho cả nhóm): "
+                    + String.join(", ", groups.dropped().stream().map(d -> d.name() + " (" + d.id() + ")").toList()));
+        }
         // tạo hình: thị trường Mỹ + hai người dễ bị video tráo mặt → Claude sửa đúng các dòng Visual đó (1 lượt), còn thì báo
         List<String> look = CastLook.issues(CastLook.parse(omniChars), CastLook.checkMarket(p.ruleIds));
         if (!look.isEmpty()) {
@@ -277,6 +290,7 @@ public class BridgeService {
             String fixed = complete(job, system, user + "\n\n===== YOUR PREVIOUS OUTPUT =====\n" + omniChars
                     + "\n\n===== CASTING PROBLEMS (fix exactly these in the Visual lines, mark changed traits \" (proposed)\", keep everything else "
                     + "byte for byte; characters fixed by the Visual Bible above stay as they are) =====\n- " + String.join("\n- ", look));
+            fixed = CastGroups.dropSilentGroups(fixed, c.cues()).text(); // lượt sửa không được đưa nhóm trở lại
             if (CastLook.parse(fixed).size() >= CastLook.parse(omniChars).size()) {
                 omniChars = fixed;
                 Files.writeString(in.resolve(ProjectStore.CHARACTERS), omniChars, StandardCharsets.UTF_8);

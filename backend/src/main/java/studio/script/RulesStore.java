@@ -215,6 +215,18 @@ public class RulesStore {
             parenthetical before the line ("(a short, disbelieving laugh)"), never inside the quotes, because the video model \
             speaks everything inside them; no quotation marks inside a line. Interjections follow the content compliance rules: \
             no swearing and no disguised swearing.
+            13. What the video model must keep the same (video review 2026-12, The Trophy with No Name: a tin lid "screwed" shut, a \
+            round tin with a square lid, a nameless assistant drawn as a second copy of the coach, a crowd drawn as one man in twenty \
+            copies). (a) Objects behave like the real object: a cookie tin's lid presses on and lifts off, it is never screwed or \
+            twisted; a jar lid screws; a box flap folds; a pen clicks. Anger put into an object uses a move the object allows ("presses \
+            the lid down hard, knuckles pale"). (b) An object that is opened, passed or carried in two or more scenes gets ONE fixed \
+            description where it first appears: shape, colour, size and how it opens ("a round blue-gray cookie tin with a press-on \
+            lid"), and later mentions keep those words. (c) A person with no lines who appears in more than one scene, or takes or \
+            hands things to the main characters, is an individual: list them in the character file with their own look (hair, build, \
+            clothes) so they get a reference image; never dress them in a main character's signature colour or garment. A crowd, a \
+            board, a team or "the parents" is a group: describe it as a group with its mix of people, never as one representative \
+            person. (d) One task per hand: nobody holds a notebook, a mic and checks a watch at once. (e) When the writing on an \
+            object changes (taped over, repainted), every later mention names the new words.
             """;
 
     /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo thiết kế cảnh của engine, khung cut do engine khóa. */

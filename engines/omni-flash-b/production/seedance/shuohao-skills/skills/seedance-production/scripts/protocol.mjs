@@ -254,6 +254,9 @@ export const BINDING = {
 export const FINAL_HOLD_LINES = [
   'Hold final composition naturally.',
   'This is not a new shot: the last shot simply continues with the same camera, framing, set and people; nobody enters or leaves.',
+  // KB test2 03/12: the generator only makes 4/6/8/10/15 s clips, so an 11 s segment comes back 15 s long and the model invented
+  // new shots after the timeline (a second Rosa, Brad's new handshake); the hold now owns every second left in the clip
+  'The held composition lasts to the very end of the video, however long the video runs past the timeline above: no extra shot is added after it.',
   'Characters remain physically alive with subtle breathing.',
   'No new action.',
   'No new dialogue.',
