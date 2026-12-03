@@ -1,7 +1,7 @@
 30e846aa210073dc549b3dd2ec6d2c09707f5fe57c4b331731ee3a1adec6f977  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
 513e29768fe59853b73769712a8b1792744d6470dccd8b932b5a6dd77d7e1d6c  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/director-craft.md
 85a1b6991fbfb079718342facaec1d221cf21cceeab6f6dff5ec156d2d8ba099  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/performance.md
-c426f8683ac96c605d71af5dafd940e22b020f99ef10e68163c2ece8e864ef76  omni-flash-b/run-pipeline.mjs
+6c51aa4d6090edaac9be365891c977c16fa44468ff2643c350c5930f13b58c00  omni-flash-b/run-pipeline.mjs
 9990790c711efb2dc154b0454c6e0122a55d28165ba32ff8cd06cbb1fe69af01  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 0bc75f001f51b8e50ee51601bb7f266ee6d56911f1f37e11e5213731d5a57459  omni-flash-b/production-template/tools/spec-locations.mjs
 1357b332709384b0fe268555a26186dffe5e9743c105c0daac8dcb2599c4dc8e  omni-flash-b/production-template/tools/space.mjs
@@ -10,7 +10,7 @@ bbc433ddf227d04b8eafda2546fe97a5b84a144c0c21ef41a77a1e25a7dfefa1  omni-flash-b/p
 388d27b11fbc25c7e1e08d1c0c207c2b301232d546e78433d53d540687c36ca3  omni-flash-b/production-template/source/frame-people.json
 4693aa261ebe8defa89c939122e90dd672d159dc108eee7b5fd45f301f4ec518  omni-flash-b/production-template/tools/spec-props.mjs
 7441576e65e25cefdcb68e0173048e4d53f2917ec782f3d0cdefbc31c60ce596  omni-flash-b/production-template/tools/build-input.mjs
-3dbd12e53f76d78ccbf2ee7ad640ae2aea09ace7cfcc4e5b7fbfbcdbf0b92ea9  omni-flash-b/production-template/tools/asset-sheets.mjs
+98929d5c7196186d5d8002d30f8d00c10af02870994c6bd8c4c96912479b12ec  omni-flash-b/production-template/tools/asset-sheets.mjs
 0fa133a74b1ee2d35f5ead2e8e6d16816110557afe818b0bf0c77a1694510fc3  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
 e9c3b1bdd46bc3fc4f16f156afd83651ba8d483b85f57e11a266579f1b1dd50f  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
 8f298e44ad2c4bbdeb034f33d1e5da232fbfe897bcd4d40d381837cdcf9a311c  omni-flash-b/production-template/tools/segment-length-test.mjs

@@ -64,3 +64,20 @@
 - **Giới hạn số ảnh người mỗi cảnh (lỗi 4)**: hiện tối đa 7 ảnh (sếp đã thử). Bỏ ảnh nhóm đã giảm 1–2 ảnh mỗi cảnh.
 - Ánh sáng nhảy, chữ nhòe ở xa, cây dị hình: giới hạn của model.
 - Hiệu lực: chỉ áp dụng cho **lần chạy mới** (Writer, Cầu nối, Omni). Video và prompt của KB test2 đã làm thì không đổi.
+
+## 5. Ảnh bối cảnh tone ấm, nhiều đồ; nơi đông người (góp ý 03/12)
+
+| Việc | Làm hay không | Ở đâu |
+|---|---|---|
+| Tone ấm mặc định (nắng chiều, đèn vàng, gỗ, vải). Không phủ lọc cam; chỉ giữ lạnh khi kịch bản nói rõ (bệnh viện, nhà xác, đồn cảnh sát, đêm mưa) | **Làm** | `asset-sheets.mjs` `WARM_LOCATION` (prompt ảnh LOC); `run-pipeline.mjs` SPECS: spec `light` chọn ấm khi kịch bản im lặng |
+| Bày kín đồ: tường, kệ, bề mặt, góc, mép sàn đều có đồ; chỉ chừa lối đi và chỗ người đứng | **Làm** | `asset-sheets.mjs` `DRESSED_LOCATION` |
+| Nơi đông người, xe cộ: ảnh LOC có đồ cố định (xe đỗ dọc lề, mặt tiền, quầy, đèn đường), **không** có người và xe đang chạy | **Làm** | `DRESSED_LOCATION` + SPECS |
+| Người nền và xe qua lại vào video bằng `source/background-cast.json` (cơ chế có sẵn của engine: dòng Background trong prompt + gate buộc mọi cut rộng / trung thấy họ) | **Làm**. Cần đi cùng lần bỏ ảnh nhóm (CastGroups), không thì khán đài và phố trống người | `run-pipeline.mjs` STAGING bước 2e |
+| Code đếm số đồ tối thiểu trong spec | **Không làm**: dễ chặn pipeline vô cớ, lệnh tạo ảnh đã đủ rõ | — |
+
+Đã kiểm trên bản sao phim KB test2:
+- Prompt của 2 ảnh LOC có đủ 2 dòng mới.
+- Thêm một nhóm "người nền" thì prompt in dòng Background, và gate chặn các shot rộng chưa đưa nhóm vào. Phim mới ghi nhóm trước khi viết plan nên plan sẽ có nhóm.
+- Engine đạt 25/26 bộ test. `author-brief-test` lỗi sẵn từ trước, bản chưa sửa cũng lỗi y hệt. Selftest PASSED; app 75/75.
+
+Chỉ áp dụng cho ảnh bối cảnh và phim **mới**.
