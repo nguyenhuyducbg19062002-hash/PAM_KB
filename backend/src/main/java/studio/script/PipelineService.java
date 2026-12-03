@@ -508,7 +508,34 @@ public class PipelineService {
 
     private static List<SceneFile> sceneFiles(String stage) {
         // engine 23/11/2026 bỏ bước TIMING (beat-timing.json) — chỉ còn STAGING chạy song song
-        return List.of(new SceneFile("scene-staging.json", "scenes", null), new SceneFile("scene-notes.json", "notes", null));
+        // KB Tes 3 (03/12/2026): bước STAGING còn ghi 2c prop-persistence.json, 2d scene-presence.json, 2e background-cast.json;
+        // trước đây app chỉ gộp 2 file đầu nên 3 file này của các worker bị bỏ (đồ đứng yên trôi, người đứng cạnh tách, phố và quán trống người)
+        return List.of(new SceneFile("scene-staging.json", "scenes", null), new SceneFile("scene-notes.json", "notes", null),
+                new SceneFile("prop-persistence.json", "props", null), new SceneFile("scene-presence.json", "groups", null),
+                new SceneFile("background-cast.json", "groups", null));
+    }
+
+    /** các cảnh của một mục: "scene": "EP01-S2" hoặc "scenes": ["EP01-S2", …] (prop-persistence, scene-presence) */
+    static Set<String> entryScenes(JsonNode e) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        if (e.path("scene").isTextual()) out.add(e.path("scene").asText());
+        for (JsonNode x : e.path("scenes")) if (x.isTextual()) out.add(x.asText());
+        return out;
+    }
+
+    /** mục của phim chính giữ lại (không thuộc nhóm cảnh) + mục của nhóm từ bản sao, bỏ mục trùng y hệt */
+    static com.fasterxml.jackson.databind.node.ArrayNode mergeList(JsonNode existing, JsonNode fromCopy, List<String> group, Set<String> got) {
+        com.fasterxml.jackson.databind.node.ArrayNode out = JSON.createArrayNode();
+        Set<String> seen = new java.util.HashSet<>();
+        if (existing != null) for (JsonNode e : existing)
+            if (java.util.Collections.disjoint(entryScenes(e), group) && seen.add(e.toString())) out.add(e);
+        for (JsonNode e : fromCopy) {
+            Set<String> sc = entryScenes(e);
+            if (java.util.Collections.disjoint(sc, group)) continue;
+            if (seen.add(e.toString())) out.add(e);
+            for (String x : sc) if (group.contains(x)) got.add(x);
+        }
+        return out;
     }
 
     private static String checkCommand(String stage) {
@@ -643,11 +670,7 @@ public class PipelineService {
                             ? (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(dst.toFile()) : from.deepCopy();
                     if (!existed && sf.mapKey() != null) to.set(sf.mapKey(), JSON.createObjectNode());
                     if (sf.listKey() != null) {
-                        com.fasterxml.jackson.databind.node.ArrayNode out = JSON.createArrayNode();
-                        if (existed) for (JsonNode e : to.path(sf.listKey())) if (!group.contains(e.path("scene").asText())) out.add(e);
-                        for (JsonNode e : from.path(sf.listKey()))
-                            if (group.contains(e.path("scene").asText())) { out.add(e); gotAny.add(e.path("scene").asText()); }
-                        to.set(sf.listKey(), out);
+                        to.set(sf.listKey(), mergeList(existed ? to.path(sf.listKey()) : null, from.path(sf.listKey()), group, gotAny));
                     } else {
                         com.fasterxml.jackson.databind.node.ObjectNode map = to.with(sf.mapKey());
                         for (String sc : group) {

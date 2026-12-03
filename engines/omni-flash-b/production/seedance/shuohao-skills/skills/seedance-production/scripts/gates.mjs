@@ -385,6 +385,19 @@ export function gateReport(plan, input, ctx = {}) {
         if (!ix.props.has(id)) bad.refs.push(`${cid}: unknown prop ${id}`);
         else if (!scene.props.includes(id)) bad.refs.push(`${cid}: ${id} is not a prop of this scene`);
       }
+      // Script Studio 2026-12-03 (KB Tes 3: a brown kraft cup for the white takeaway cup in 019-044, a leather portfolio for the blue folder in 035; KB test2:
+      // a second trophy in 024): a prop of the scene that the cut's own words name, but that the cut does not list, is drawn by the model from its own idea.
+      // Only a name or alias of two words or more counts ("takeaway cup", not "cup"), so a passing word is not caught.
+      {
+        const words = ['composition', 'action'].map((k) => String(cut?.[k] ?? '')).join(' ').toLowerCase();
+        for (const id of scene.props ?? []) {
+          if ((cut.props ?? []).includes(id) || !ix.props.has(id)) continue;
+          const pr = ix.props.get(id);
+          const hit = [pr.name, ...(pr.aliases ?? [])].map((x) => String(x ?? '').toLowerCase().replace(/^(?:the|a|an)\s+/, '').trim())
+            .filter((x) => x.split(/\s+/).length >= 2).find((x) => new RegExp(`(?<![\\w-])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(words));
+          if (hit) bad.refs.push(`${cid}: its words name ${id} ("${hit}") but the cut does not list it in props — list it (its reference keeps its look) or leave it out of the words`);
+        }
+      }
       // a visible incidental role is valid with NO characters.md entry and NO CHAR reference — it only has to be a role the scene's source puts in the picture
       for (const id of cut.incidentals ?? []) if (!(scene.incidentals ?? []).some((r) => r.id === id)) bad.refs.push(`${cid}: ${id} is not a visible incidental role of this scene`);
       if (!clean(ix.locs.get(scene.location)?.reference)) bad.refs.push(`${sid}: location ${scene.location} has no reference`);
