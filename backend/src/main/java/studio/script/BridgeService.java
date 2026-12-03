@@ -299,6 +299,35 @@ public class BridgeService {
             if (!look.isEmpty()) job.log("error", "Tạo hình nhân vật còn " + look.size() + " điểm cần xem (bridge-report.md).");
         }
 
+        // danh mục sản xuất (03/12/2026): bộ biên kịch có sẵn mã đạo cụ và mã trang phục theo cảnh; kịch bản Writer thì không, nên bước SPECS của engine
+        // tự chọn và chọn thiếu (hộp bánh, xô bóng, cốc cà phê không ảnh; một bộ đồ cho cả phim). Lập danh mục cùng định dạng → SPECS nhận làm danh sách phải có.
+        job.stage = "Cầu nối 2b/3: danh mục sản xuất (đạo cụ, đổi trang phục)";
+        job.log("stage", "▶ " + job.stage);
+        try {
+            String catSystem = """
+                    You are the props master and costume supervisor of a micro-drama. From the SCRIPT and the CHARACTERS, list what the video \
+                    model must keep looking the same. Output ONLY JSON:
+                    {"props":[{"code":"PROP-01","desc":"<the object in English: what it is, shape, colour, size, material, how it opens or works, \
+                    any writing on it exactly>","episodes":[1]}],
+                     "outfits":[{"who":"<character name>","look":"<the outfit in English: garments, colours, shoes>","scenes":"<scene headings or \
+                    numbers where it is worn>"}]}
+                    Rules:
+                    - props: every object that is held, passed, opened, carried, worn as an accessory or written on in two or more scenes, and every \
+                    single-scene object the story turns on (the letter, the ring, the sign). Not furniture or set dressing; not screens or text only \
+                    (a bank balance on a phone is the phone). One entry per object; describe it the same way the script implies.
+                    - outfits: only CHANGES — an outfit different from the person's look in the character file (pyjamas at night, a uniform, a \
+                    hospital gown, a party dress), with where it is worn. Not passing states (wet, torn).
+                    - Use only what the script and the character file say or clearly imply; never invent new events.""";
+            String catText = complete(job, catSystem, "===== CHARACTERS =====\n" + omniChars + "\n\n===== SCRIPT =====\n" + c.text());
+            Object[] cat = WriterProps.parseCatalogue(catText);
+            @SuppressWarnings("unchecked") List<WriterProps.Prop> props = (List<WriterProps.Prop>) cat[0];
+            @SuppressWarnings("unchecked") List<WriterProps.Outfit> outfits = (List<WriterProps.Outfit>) cat[1];
+            WriterProps.write(in, props, outfits, "Cầu nối Writer → Omni (" + sourceShort + ")");
+            job.log("info", "Danh mục sản xuất: " + props.size() + " đạo cụ, " + outfits.size() + " lần đổi trang phục — bước SPECS phải làm ảnh cho từng món / bộ đồ hiện trên hình.");
+        } catch (Exception ex) {
+            job.log("error", "Không lập được danh mục sản xuất (" + ex.getMessage() + ") — engine tự chọn đạo cụ / trang phục như trước.");
+        }
+
         job.stage = "Cầu nối 3/3: kiểm bằng bộ đọc của Omni (parse-source --dry)";
         job.log("stage", "▶ " + job.stage);
         StringBuilder report = new StringBuilder("# Cầu nối Writer → Omni\n\n- " + sourceLine + "\n- Dòng thoại đã chuyển: " + c.dialogue() + "\n");

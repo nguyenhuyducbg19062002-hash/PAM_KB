@@ -186,6 +186,7 @@ public class PipelineService {
                     ? "The pipeline stopped with EXIT 2: it needs a decision from the USER. Read the message, inspect what you need, then ask the user a clear question in Vietnamese and apply the answer (e.g. edit the input copy in input-" + p.film + "/, never the originals).\n\n"
                     : "The pipeline stopped with EXIT 10. Do exactly the work described under VIỆC CỦA CLAUDE below.\n\n")
                     + ("SPEAKERS".equals(stage) ? SPEAKERS_NOTE.replace("<film>", p.film) : "")
+                    + ("SPECS".equals(stage) ? WriterProps.specsNote(store.inputDir(projectId)) : "") // đạo cụ của biên kịch / danh mục cầu nối (03/12/2026)
                     + "Film: " + p.film + "\nWorkspace: production-" + p.film + "/\n\n--- pipeline output ---\n"
                     + AgentTools.tail(r.out(), 60_000);
             if ("PLANS".equals(stage) && r.code() == 10 && s.parallelWorkers > 1

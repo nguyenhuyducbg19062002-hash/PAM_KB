@@ -692,6 +692,44 @@ public final class KbSource {
         }
     }
 
+    /** biến thể tuổi trong id engine: CHAR-GRACE-YOUNG, CHAR-DYLAN-CHILD, CHAR-JUNE-PAST … (nhóm 1 = id người chính, nhóm 2 = loại) */
+    static final Pattern AGE_VARIANT = Pattern.compile("^(CHAR-[A-Z0-9]+(?:-[A-Z0-9]+)*?)-(YOUNG|YOUNGER|TEEN|CHILD|KID|BABY|LITTLE|PAST|OLD|OLDER|ELDER)(?:-[A-Z0-9]+)*$");
+
+    /**
+     * Bản khác tuổi của một người có tên và bí danh riêng (03/12/2026, IDEA01: Grace 17 tuổi, Grace 32 tuổi, Dylan lúc bé… mang cùng tên "Grace Miller",
+     * nên mọi câu có chữ "Grace" kéo cả ba người vào cảnh: 28 segment cần hơn 7 ảnh, Claude ở bước PREPARE phải đổi tên và sửa cả chữ kịch bản).
+     * Tên mới bắt đầu bằng một chữ không phải tên người chính (Young Grace, Little Dylan, Younger June) vì engine còn coi chữ đầu của tên là bí danh;
+     * bí danh trùng tên / tên riêng của người chính bị bỏ. Người không phải biến thể giữ nguyên.
+     */
+    public static CatalogEn distinctAgeVariants(CatalogEn en, List<String> log) {
+        List<PersonEn> out = new ArrayList<>();
+        for (PersonEn p : en.people()) {
+            Matcher m = AGE_VARIANT.matcher(p.id());
+            PersonEn base = m.matches() ? en.byId(m.group(1)) : null;
+            if (base == null) { out.add(p); continue; }
+            String first = base.name().strip().split("\\s+")[0];
+            String kind = m.group(2);
+            String name = switch (kind) {
+                case "CHILD", "KID", "BABY", "LITTLE" -> "Little " + first;
+                case "TEEN" -> "Teen " + first;
+                case "PAST", "YOUNGER" -> "Younger " + first;
+                case "OLD", "OLDER", "ELDER" -> "Older " + first;
+                default -> "Young " + first;
+            };
+            Set<String> baseNames = new LinkedHashSet<>();
+            for (String a : base.aliases()) baseNames.add(norm(a));
+            baseNames.add(norm(base.name()));
+            baseNames.add(norm(first));
+            for (String w : base.name().split("\\s+")) baseNames.add(norm(w));
+            List<String> al = new ArrayList<>(List.of(name));
+            if (p.cue() != null && !p.cue().isBlank() && !baseNames.contains(norm(p.cue())) && !norm(p.cue()).equals(norm(name))) al.add(p.cue());
+            for (String a : p.aliases()) if (!a.isBlank() && !baseNames.contains(norm(a)) && al.stream().noneMatch(x -> norm(x).equals(norm(a)))) al.add(a);
+            if (!norm(p.name()).equals(norm(name)) && log != null) log.add(p.id() + ": “" + p.name() + "” → “" + name + "”");
+            out.add(new PersonEn(p.id(), name, p.cue(), al, p.age(), p.gender(), p.role(), p.appearance(), p.voice(), p.wardrobe(), p.behavior()));
+        }
+        return new CatalogEn(out, en.extras(), en.cues(), en.locs());
+    }
+
     /** Vị trí của một khối (hoặc phần tách từ dòng Lk): mã địa điểm, giờ, mã trang phục đang mặc. */
     public record Where(String loc, String time, List<String> wears) {}
 

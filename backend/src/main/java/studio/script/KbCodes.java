@@ -153,6 +153,14 @@ public final class KbCodes {
                 b.append("Địa điểm,").append(e.getKey()).append(',').append(csv(e.getValue().path("name").asText() + " — " + e.getValue().path("place").asText())).append(',')
                         .append(used ? to : "").append(',').append(used ? "ảnh địa điểm đặt tên theo mã giao (vd. " + to + ".jpg)" : "không cảnh nào dùng").append('\n');
             }
+            // đạo cụ của biên kịch (WriterProps, 03/12/2026): mã biên kịch → đạo cụ engine đã làm (writerCodes trong props.curated.json) → mã giao
+            Map<String, String> made = WriterProps.mapped(ws);
+            for (WriterProps.Prop pr : WriterProps.read(inputDir)) {
+                String id = made.get(pr.code());
+                String to = id == null ? "" : al.path(id).asText(id);
+                b.append("Đạo cụ,").append(pr.code()).append(',').append(csv(pr.desc())).append(',').append(to).append(',')
+                        .append(id == null ? "engine không làm ảnh riêng (lý do ở log bước SPECS)" : "ảnh đạo cụ đặt tên theo mã giao (vd. " + to + ".jpg)").append('\n');
+            }
             Path f = dest.resolve("BANG-DOI-MA.csv");
             Files.writeString(f, b.toString(), StandardCharsets.UTF_8);
             if (job != null) job.log("info", "Đã kèm bảng đổi mã biên kịch → mã giao: " + f.getFileName());

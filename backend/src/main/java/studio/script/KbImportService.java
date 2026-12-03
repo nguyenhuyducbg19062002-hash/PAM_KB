@@ -119,9 +119,20 @@ public class KbImportService {
         Loaded L = load(path);
         KbSource.Catalog cat = L.catalog();
         KbSource.Script s = L.script();
+        // Word không có dòng Title: tên phim lấy tên dự án (không thì engine đặt phim là "untitled")
+        if (s.title == null || s.title.isBlank()) {
+            s.title = p.name == null || p.name.isBlank() ? "Untitled" : p.name.strip();
+            job.log("info", "Word không có dòng Title — tên phim lấy theo tên dự án: “" + s.title + "”.");
+        }
         job.log("info", KbSource.describe(L.files(), s, cat));
         for (Path f : List.of(L.files().docx(), L.files().xlsx()))
             Files.copy(f, imp.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
+        // đạo cụ của biên kịch (Word: đoạn văn và bảng; Excel): bước SPECS nhận làm danh sách phải có (WriterProps)
+        List<WriterProps.Prop> props = WriterProps.fromKb(L.files().docx(), L.files().xlsx());
+        WriterProps.write(in, props, "Word + Excel của biên kịch");
+        job.log("info", props.isEmpty() ? "Bộ biên kịch không ghi mã đạo cụ (PROP-…): engine tự chọn đạo cụ như kịch bản thường."
+                : "Đạo cụ của biên kịch: " + props.size() + " mục (" + String.join(", ", new LinkedHashSet<>(props.stream().map(WriterProps.Prop::code).toList()))
+                        + ") — bước SPECS phải làm ảnh cho mọi món hiện trên hình.");
         String idea = KbSource.idea(s);
         Files.writeString(imp.resolve("IDEA-tu-kich-ban.md"), idea, StandardCharsets.UTF_8);
         if (p.writerIdea == null || p.writerIdea.isBlank()) {
@@ -133,6 +144,10 @@ public class KbImportService {
         job.log("stage", "▶ " + job.stage);
         CastLook.Market us = CastLook.checkMarket(p.ruleIds);
         KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
+        // bản khác tuổi (Grace 17 tuổi, Dylan lúc bé…) có tên riêng trước khi dịch tập: người dịch gọi đúng tên đó trong cảnh hồi tưởng
+        List<String> renamed = new ArrayList<>();
+        en = KbSource.distinctAgeVariants(en, renamed);
+        if (!renamed.isEmpty()) job.log("info", "Bản khác tuổi có tên riêng (không kéo người chính vào cảnh): " + String.join(" · ", renamed));
         List<String> look = CastLook.issues(castOf(en), us);
         Files.writeString(imp.resolve("danh-muc-en.json"), M.writeValueAsString(en), StandardCharsets.UTF_8);
 
@@ -432,6 +447,9 @@ public class KbImportService {
                 Not for camera moves within the same place.
                 - Every [L] and [N] line exactly once, one line each, same id. Keep every fact, action, object, sound and camera direction; add \
                 nothing; present tense; keep names; no @codes, no Vietnamese words; English words and quotes already in the line stay exactly.
+                - A younger / child / past version of a person is a separate catalogued person with its own name (Young Grace, Little Dylan, \
+                Younger June): in a block whose WEARS lists that version's code, call that person by that name only, never by the grown-up's \
+                name. A person seen only in a photo or heard only as a voice is not in WEARS.
                 - [N] is the performance note of the spoken line under it: a short English note (at most 30 words) — "to <Name>" first when the \
                 Vietnamese says who the speaker looks at / talks to (drop "nhìn và nói với … cùng lúc"), then face, voice, gesture. When the \
                 Vietnamese says OFF-SCREEN / CÙNG LÚC and moves the camera to someone else, write "camera on <Name> as <he/she> speaks — <what \
