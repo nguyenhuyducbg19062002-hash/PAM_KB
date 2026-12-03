@@ -45,11 +45,21 @@
 | "Requested duration" | **Không đổi**: 6 chỗ đối chiếu con số này (gate, smoke test, Excel, SpeechFit…). Chỉ thêm 1 câu cố định vào final hold; gate dùng chung hằng số nên vẫn khớp |
 | Test | App 74/74 (4 test mới); engine space-test 170, omni-smoke 538, ots-prop 26, selftest PASSED |
 
-## 4. Chưa sửa (ghi lại để quyết)
+## 3b. Thời lượng 4/6/8/10/15 s (lỗi 10): đã chặn hẳn khi chạy full từ ý tưởng (theo yêu cầu 03/12)
 
-- **Thời lượng 4/6/8/10/15 s (lỗi 10)**: câu final hold chỉ giảm lỗi. Có hai cách chặn hẳn:
-  - Vidora cắt video về đúng `scriptDuration` sau khi tải về (11 s thì cắt 4 s cuối). Việc này nằm ở app Vidora.
-  - Engine chia segment theo đúng các mức 6/8/10/15 s. Việc này đổi bộ chia cảnh của sếp.
+- **Chạy full từ ý tưởng (mode FULL)**:
+  - App ghim thêm `"renderSeconds": [4, 6, 8, 10, 15]` vào `source/segment-length.json`. Các mức lớn hơn độ dài đã chọn thì bỏ.
+  - Engine kéo dài **khung giữ cuối** để mỗi segment dài đúng một mức Vidora tạo được: nội dung 11 s + giữ 4 s = 15 s; 7 s + 1 = 8 s. Hàm `protocol.endHoldFor` làm việc này, planner gieo và `build-input` kiểm.
+  - Nội dung, cut, beat và cách gom segment không đổi. Video không còn phần thừa để model bịa cảnh.
+  - Chỉ khi có ghim này thì trần khung giữ mới tăng (1,5 s → 6 s; tỷ lệ 0,4 → 0,9).
+- **Kịch bản có sẵn (mode SCRIPT)**: giữ ghim mặc định 15 s của template như cũ. Đổi mode về SCRIPT thì app trả lại đúng ghim template.
+- Chỉ ghim được trước khi viết plan, như luật cũ. Phim đã có plan thì không bị đụng.
+- Test:
+  - engine `segment-length-test` 58/58, trong đó 11 kiểm mới (R): mọi segment dài đúng một mức; nội dung, cut, beat y hệt bản ghim thường; không gate nào hỏng thêm;
+  - app `SegmentLengthTest` thêm 1 test cho FULL và SCRIPT.
+- Lưu ý: chọn 11–14 s mỗi prompt thì segment nội dung ≥ 10 s không có mức nào ≤ trần để làm tròn, nên vẫn bị render 15 s. Nên giữ mặc định 15 s. Chế độ 10 s không có ghim nên chạy như cũ.
+
+## 4. Chưa sửa (ghi lại để quyết)
 - **"on the ground" cho đồ đặt trên bàn không có trong sơ đồ (lỗi 8)**: nằm ở `space.mjs` `locateItem`. Mới chặn bằng luật PLANS (đồ chỉ ở một chỗ); sửa code thì đụng tới 170 kiểm của space-test.
 - **Giới hạn số ảnh người mỗi cảnh (lỗi 4)**: hiện tối đa 7 ảnh (sếp đã thử). Bỏ ảnh nhóm đã giảm 1–2 ảnh mỗi cảnh.
 - Ánh sáng nhảy, chữ nhòe ở xa, cây dị hình: giới hạn của model.

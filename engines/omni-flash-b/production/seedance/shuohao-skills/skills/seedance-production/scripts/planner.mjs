@@ -7,7 +7,7 @@
 import { segSeconds } from './upstream.mjs';
 import { cutMaxOf } from './cameramotion.mjs';
 import { mentionsPerson, nameMatchingOn } from './namematch.mjs';
-import { channelOf, cueKindOf, isAudibleChannel, isHardBoundary, isIncidentalBeat, isSpokenBeat, isVisibleIncidentalBeat, isVoiceBeat, paramsOf } from './protocol.mjs';
+import { channelOf, cueKindOf, endHoldFor, isAudibleChannel, isHardBoundary, isIncidentalBeat, isSpokenBeat, isVisibleIncidentalBeat, isVoiceBeat, paramsOf } from './protocol.mjs';
 
 export const r1 = (n) => Math.round(n * 10) / 10;
 const wordCount = (s) => (String(s).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
@@ -341,8 +341,9 @@ export function seedPlan(input, params = {}) {
       const odd = [...seg.cuts].reverse().find((c) => !Number.isInteger(c.seconds));
       if (odd) odd.seconds = r1(odd.seconds + 0.5);
     }
-    last.seconds = r1(last.seconds + p.endHoldSeconds);
-    last.endHold = { seconds: p.endHoldSeconds };
+    const hold = endHoldFor(r1(seg.cuts.reduce((n, c) => n + c.seconds, 0)), p); // source/segment-length.json renderSeconds: lengthen the hold to a length the generator makes (protocol.endHoldFor)
+    last.seconds = r1(last.seconds + hold);
+    last.endHold = { seconds: hold };
   }
   segments.forEach((s, k) => (s.id = `${epTag}-${String(k + 1).padStart(2, '0')}`));
   return { schema: 'omni-plan/1', title: input.title, params: {}, segments };

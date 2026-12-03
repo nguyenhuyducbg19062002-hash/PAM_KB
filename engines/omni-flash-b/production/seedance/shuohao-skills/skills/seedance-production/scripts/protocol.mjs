@@ -109,12 +109,34 @@ export function segmentLengthIssues(pin) {
   if (!Number.isInteger(total) || total <= OMNI_PARAMS.maxSegmentSeconds || total > SEGMENT_LENGTH_CEILING) bad.push(`maxSegmentSeconds must be a whole number above ${OMNI_PARAMS.maxSegmentSeconds} and at most ${SEGMENT_LENGTH_CEILING} (got ${total})`);
   if (!Number.isInteger(content) || content < OMNI_PARAMS.maxContentSeconds || content + OMNI_PARAMS.endHoldSeconds > total) bad.push(`maxContentSeconds must be a whole number from ${OMNI_PARAMS.maxContentSeconds} that leaves room for the ${OMNI_PARAMS.endHoldSeconds}s end hold (got ${content} of ${total})`);
   if (wholeSeconds != null && typeof wholeSeconds !== 'boolean') bad.push(`wholeSeconds must be true or false (got ${wholeSeconds})`);
+  const rs = pin?.renderSeconds;
+  if (rs != null && (!Array.isArray(rs) || !rs.length || rs.some((x, k) => !Number.isInteger(x) || x < 1 || x > SEGMENT_LENGTH_CEILING || (k > 0 && x <= rs[k - 1]))))
+    bad.push(`renderSeconds must be whole seconds from 1 to ${SEGMENT_LENGTH_CEILING} in rising order (got ${JSON.stringify(rs)})`);
   return bad;
+}
+/*
+ * renderSeconds (optional in the pin, Script Studio 2026-12-03, KB test2): the clip lengths the video generator really makes (Vidora omi-1.2: 4, 6, 8, 10, 15).
+ * An 11s segment came back 15s long and the model invented 4s of new shots after the timeline (a second reporter, a handshake nobody wrote).
+ * With the list the planner lengthens the natural end hold so the segment lasts exactly one of those lengths (never above maxSegmentSeconds);
+ * content, cuts and packing do not move. The hold ceilings follow (a longer hold is the held composition, not new content). Without the list: as before.
+ */
+const RENDER_HOLD_SECONDS = 6;
+const RENDER_HOLD_RATIO = 0.9;
+/** the end hold a segment with this much content gets: the reserved hold, or more so that content + hold is one of the render lengths */
+export function endHoldFor(content, p) {
+  const base = p?.endHoldSeconds ?? OMNI_PARAMS.endHoldSeconds;
+  const list = Array.isArray(p?.renderSeconds) ? p.renderSeconds : null;
+  if (!list) return base;
+  const need = Math.round((content + base) * 10) / 10;
+  const to = list.find((s) => s >= need - 1e-9 && s <= (p.maxSegmentSeconds ?? SEGMENT_LENGTH_CEILING) + 1e-9);
+  return to == null ? base : Math.round((to - content) * 10) / 10;
 }
 /** the segment ceilings a pinned film uses, on top of OMNI_PARAMS; {} without the pin */
 export const segmentLengthParams = (input) => {
   const pin = input?.segmentLength;
-  return pin ? { maxSegmentSeconds: pin.maxSegmentSeconds, maxContentSeconds: pin.maxContentSeconds, wholeSeconds: pin.wholeSeconds === true } : {};
+  if (!pin) return {};
+  const base = { maxSegmentSeconds: pin.maxSegmentSeconds, maxContentSeconds: pin.maxContentSeconds, wholeSeconds: pin.wholeSeconds === true };
+  return Array.isArray(pin.renderSeconds) ? { ...base, renderSeconds: [...pin.renderSeconds], maxHoldSeconds: RENDER_HOLD_SECONDS, maxHoldRatio: RENDER_HOLD_RATIO } : base;
 };
 
 /** defaults < the film's pin (input) < the plan's own params */

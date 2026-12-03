@@ -50,6 +50,31 @@ class SegmentLengthTest {
         assertEquals(TPL, Files.readString(src.resolve("segment-length.json"), StandardCharsets.UTF_8));
     }
 
+    /** KB test2 03/12: chạy từ ý tưởng → segment dài đúng 4/6/8/10/15s như Vidora tạo; kịch bản có sẵn giữ mặc định 15s của template */
+    @Test
+    void fromIdeaPinsTheRenderLengths(@TempDir Path d) throws Exception {
+        Path tpl = d.resolve("template.json");
+        Files.writeString(tpl, TPL);
+        Path src = Files.createDirectories(d.resolve("production-x").resolve("source"));
+        Path pin = src.resolve("segment-length.json");
+        Files.writeString(pin, TPL);
+
+        assertNull(PipelineService.applySegmentLength(src, tpl, 15, false), "kịch bản có sẵn: ghim template như cũ");
+        assertEquals(TPL, Files.readString(pin, StandardCharsets.UTF_8));
+
+        assertNotNull(PipelineService.applySegmentLength(src, tpl, 15, true));
+        String j = Files.readString(pin, StandardCharsets.UTF_8);
+        assertTrue(j.contains("\"maxSegmentSeconds\": 15") && j.contains("\"maxContentSeconds\": 14") && j.contains("\"renderSeconds\": [4, 6, 8, 10, 15]"), j);
+        assertNotNull(new com.fasterxml.jackson.databind.ObjectMapper().readTree(j).get("renderSeconds"), "JSON hợp lệ");
+        assertNull(PipelineService.applySegmentLength(src, tpl, 15, true), "ghi lại cùng giá trị: không đổi");
+
+        assertNotNull(PipelineService.applySegmentLength(src, tpl, 12, true));
+        assertTrue(Files.readString(pin, StandardCharsets.UTF_8).contains("\"renderSeconds\": [4, 6, 8, 10]"), "chỉ các mức không vượt trần đã chọn");
+
+        assertNotNull(PipelineService.applySegmentLength(src, tpl, 15, false));
+        assertEquals(TPL, Files.readString(pin, StandardCharsets.UTF_8), "đổi về kịch bản có sẵn: trả lại ghim template");
+    }
+
     @Test
     void defaultIs15() {
         assertEquals(15, new Project().segmentSeconds);

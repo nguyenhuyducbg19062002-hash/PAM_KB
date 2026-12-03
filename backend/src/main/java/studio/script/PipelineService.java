@@ -986,6 +986,17 @@ public class PipelineService {
      * 10 = cất ghim sang .off (engine: không có file = 9s + giữ cuối ≤ 10s, như trước). Chỉ đổi được trước khi viết plan (ApiController chặn).
      */
     static String applySegmentLength(Path src, Path template, int seconds) throws Exception {
+        return applySegmentLength(src, template, seconds, false);
+    }
+
+    /** độ dài video mà Vidora (omi-1.2) thật sự tạo được: video 11–14s bị làm tròn lên 15s → model bịa thêm cảnh ở phần thừa (KB test2 03/12) */
+    static final int[] RENDER_SECONDS = {4, 6, 8, 10, 15};
+
+    /**
+     * @param fromIdea dự án chạy full từ ý tưởng (mode FULL): ghim thêm "renderSeconds" để engine kéo khung giữ cuối cho mỗi segment
+     *                 dài đúng 4/6/8/10/15s (protocol.endHoldFor), không còn phần thừa. Kịch bản có sẵn (SCRIPT) giữ mặc định như cũ.
+     */
+    static String applySegmentLength(Path src, Path template, int seconds, boolean fromIdea) throws Exception {
         if (!Files.isDirectory(src)) return null;
         Path fp = src.getParent().resolve("planning").resolve("full-plan"); // đã có plan: ranh giới segment đã chốt, không đụng
         if (Files.isDirectory(fp)) try (var l = Files.list(fp)) { if (l.anyMatch(f -> f.getFileName().toString().endsWith(".mjs"))) return null; }
@@ -997,7 +1008,14 @@ public class PipelineService {
             return "Độ dài prompt: 10s (nội dung 9s + giữ cuối) — đã cất ghim segment-length.json sang .off.";
         }
         String want;
-        if (sec == 15 && Files.exists(template)) want = Files.readString(template, StandardCharsets.UTF_8);
+        if (fromIdea) {
+            List<String> rs = new ArrayList<>();
+            for (int r : RENDER_SECONDS) if (r <= sec) rs.add(String.valueOf(r));
+            want = "{\n  \"segmentLength\": 1,\n  \"maxSegmentSeconds\": " + sec + ",\n  \"maxContentSeconds\": " + (sec - 1)
+                    + ",\n  \"wholeSeconds\": true,\n  \"renderSeconds\": [" + String.join(", ", rs) + "],\n  \"reason\": \"Script Studio: chạy full từ ý tưởng, tối đa " + sec
+                    + "s mỗi prompt video (nội dung " + (sec - 1) + "s + giữ cuối). renderSeconds: Vidora chỉ tạo video " + String.join("/", rs)
+                    + "s, nên khung giữ cuối được kéo dài cho segment dài đúng một mức đó (không còn phần thừa để model bịa cảnh). Chốt trước khi viết plan.\"\n}\n";
+        } else if (sec == 15 && Files.exists(template)) want = Files.readString(template, StandardCharsets.UTF_8);
         else want = "{\n  \"segmentLength\": 1,\n  \"maxSegmentSeconds\": " + sec + ",\n  \"maxContentSeconds\": " + (sec - 1)
                 + ",\n  \"wholeSeconds\": true,\n  \"reason\": \"Script Studio: người dùng chọn " + sec + "s mỗi prompt video (nội dung " + (sec - 1)
                 + "s + 1s giữ cuối). Chốt trước khi viết plan.\"\n}\n";
@@ -1009,8 +1027,10 @@ public class PipelineService {
 
     private void applySegmentLength(Job job, Path root, Project p) {
         try {
+            boolean fromIdea = "FULL".equals(p.mode);
             String msg = applySegmentLength(root.resolve("production-" + p.film).resolve("source"),
-                    root.resolve("production-template").resolve("source").resolve("segment-length.json"), p.segmentSeconds);
+                    root.resolve("production-template").resolve("source").resolve("segment-length.json"), p.segmentSeconds, fromIdea);
+            if (msg != null && fromIdea) msg += " Chạy từ ý tưởng: mỗi segment dài đúng 4/6/8/10/15s như Vidora tạo (renderSeconds).";
             if (msg != null) job.log("info", msg);
         } catch (Exception e) {
             job.log("error", "Không đặt được độ dài prompt: " + e.getMessage());
