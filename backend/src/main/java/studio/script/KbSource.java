@@ -185,10 +185,28 @@ public final class KbSource {
                         people.add(new Person(v.apply("TEN / NHOM"), code, v.apply("TUOI"), "", v.apply("NGOAI HINH"), v.apply("TRANG PHUC"),
                                 v.apply("VAI TRO"), v.apply("TAP/CANH"), join(v.apply("CHIEU CAO"), v.apply("NGUON"))));
                         inherit.put(code, code1(v.apply("MA KE THUA")));
-                    } else if (C.containsKey("MA LOC")) { // mẫu 2: 03 Địa điểm & biến thể
+                    } else if (C.containsKey("MA NHAN VAT") && C.keySet().stream().anyMatch(k -> k.startsWith("TRANG PHUC"))) {
+                        // mẫu 3 (IDEA01 03/12/2026): sheet NHÂN VẬT, mỗi dòng một mã (CHAR-GRACE-1 … -7, CHAR-GRACE-YOUNG-1), không có cột mã kế thừa:
+                        // mã gốc của CHAR-X-n là CHAR-X-1 khi có dòng đó; biến thể tuổi (YOUNG / PAST / CHILD) là một người riêng (khác tuổi, ảnh gốc riêng)
+                        String code = code1(v.apply("MA NHAN VAT"));
+                        if (code.isEmpty() || people.stream().anyMatch(x -> x.code().equals(code))) continue;
+                        people.add(new Person(v.apply("NHAN VAT"), code, v.apply("TUOI"), v.apply("GIOI TINH"),
+                                join(v.apply("MAU DA"), v.apply("TOC"), v.apply("KHUON MAT"), v.apply("VOC DANG"), v.apply("CHIEU CAO")),
+                                v.apply("TRANG PHUC"), v.apply("GHI CHU / PHAN BIET"), v.apply("TAP XUAT HIEN"), join(v.apply("GHI CHU KHOA"), v.apply("MUC DO XAC NHAN"))));
+                        String root = code.replaceAll("-\\d+$", "-1");
+                        inherit.put(code, root.equals(code) ? "" : root);
+                    } else if (C.containsKey("MA LOC")) { // mẫu 2: 03 Địa điểm & biến thể (mẫu 3: cột ĐỊA ĐIỂM, MÔ TẢ / KHÓA BỐI CẢNH, TẬP XUẤT HIỆN)
                         String code = code1(v.apply("MA LOC"));
                         if (code.isEmpty() || locs.stream().anyMatch(x -> x.code().equals(code))) continue;
-                        locs.add(new Loc(code, v.apply("TEN DIA DIEM"), "", join(v.apply("THIET KE GOC"), v.apply("BIEN THE")), "", v.apply("TAP/CANH"), ""));
+                        String name = v.apply("TEN DIA DIEM").isEmpty() ? v.apply("DIA DIEM") : v.apply("TEN DIA DIEM");
+                        String at = v.apply("TAP/CANH").isEmpty() ? v.apply("TAP XUAT HIEN") : v.apply("TAP/CANH");
+                        String detail = join(v.apply("THIET KE GOC"), v.apply("BIEN THE"), v.apply("MO TA"), v.apply("LUU Y"));
+                        locs.add(new Loc(code, name, "", detail, "", at, ""));
+                        // mẫu 3: kịch bản còn dùng mã tạm mà dòng này ghi là cùng bối cảnh ("ĐỀ XUẤT đổi LOC-NEW-01 thành LOC-16",
+                        // "bản sửa EP07–08 ghi LOC-NEW-02"): mã tạm là một tên khác của bối cảnh này, không thì bước ghép dừng ở "mã địa điểm lạ"
+                        for (String alias : codes(v.apply("LUU Y")))
+                            if (alias.contains("-NEW") && !alias.equals(code) && locs.stream().noneMatch(x -> x.code().equals(alias)))
+                                locs.add(new Loc(alias, name, "", join(detail, "mã tạm trong kịch bản, cùng bối cảnh với " + code), "", at, ""));
                     } else if (C.containsKey("ID CANH") && C.containsKey("TAP")) { // mẫu 2: 04 Breakdown cảnh → phân bổ theo tập
                         String t = v.apply("TAP");
                         if (!t.matches("\\d+")) continue;
@@ -212,15 +230,22 @@ public final class KbSource {
                         if (code.isEmpty()) continue;
                         locs.add(new Loc(code, v.apply("TEN BOI CANH"), v.apply("CUM DIA DIEM"), v.apply("CHI TIET"), v.apply("THOI DIEM"),
                                 v.apply("TAP / CANH"), v.apply("TRANG THAI")));
+                    } else if (C.containsKey("VAI PHU") && C.containsKey("MA")) { // mẫu 3: VAI PHỤ & QUẦN CHÚNG
+                        String name = v.apply("VAI PHU");
+                        if (name.isEmpty()) continue;
+                        extras.add(new Extra(name, String.join(" / ", codes(v.apply("MA"))), v.apply("TAP"),
+                                join(v.apply("TRANG PHUC"), v.apply("VI TRI"), v.apply("NGOAI HINH"), v.apply("UU TIEN")), v.apply("CACH XUAT HIEN")));
                     } else if (C.keySet().stream().anyMatch(k -> k.startsWith("TEN / NHOM"))) { // 04 Vai phụ
                         String name = v.apply("TEN / NHOM");
                         if (name.isEmpty()) continue;
                         extras.add(new Extra(name, String.join(" / ", codes(v.apply("MA DE XUAT"))), v.apply("TAP / CANH"), v.apply("THONG TIN"), v.apply("HINH / THOAI")));
-                    } else if (C.containsKey("TAP")) { // 05 Phân bổ theo tập
-                        String t = v.apply("TAP");
+                    } else if (C.containsKey("TAP")) { // 05 Phân bổ theo tập (mẫu 3: "TẬP 01", TIÊU ĐỀ TẬP, LOC TỪ KỊCH BẢN)
+                        String t = v.apply("TAP").replaceAll("(?i)^\\s*(?:TẬP|TAP|EPISODE|EP)\\s*", "").strip();
                         if (!t.matches("\\d+")) continue;
-                        eps.add(new EpAlloc(Integer.parseInt(t), v.apply("TEN TAP"), v.apply("THOI LUONG"), codes(v.apply("MA NHAN VAT")),
-                                codes(v.apply("MA DIA DIEM")), v.apply("GHI CHU")));
+                        List<String> lc = new ArrayList<>(codes(v.apply("MA DIA DIEM")));
+                        for (String c : codes(v.apply("LOC"))) if (!lc.contains(c)) lc.add(c);
+                        eps.add(new EpAlloc(Integer.parseInt(t), v.apply("TEN TAP").isEmpty() ? v.apply("TIEU DE TAP") : v.apply("TEN TAP"), v.apply("THOI LUONG"),
+                                codes(v.apply("MA NHAN VAT")), lc, v.apply("GHI CHU")));
                     }
                 }
             }
@@ -411,7 +436,8 @@ public final class KbSource {
             int lv = levels.get(i);
             if (lv == 0) { sc.title = t; continue; }
             Matcher m;
-            if (lv == 1 && (m = EP.matcher(t)).matches()) {
+            // mẫu 3: tiêu đề tập không đồng nhất kiểu (Heading 1 / Heading 2 / chữ thường) — dòng EPISODE NN – TÊN viết hoa là tiêu đề tập dù kiểu gì
+            if ((lv == 1 || upper(t)) && (m = EP.matcher(t)).matches()) {
                 ep = new Episode(Integer.parseInt(m.group(1)), m.group(2).strip());
                 sc.episodes.add(ep);
                 scene = null; block = null; beforeFlash = null; metaMode = false;
@@ -419,7 +445,8 @@ public final class KbSource {
                 continue;
             }
             if (ep == null) { sc.preface.add((lv <= 3 ? "### " : "") + t); continue; }
-            if ((lv == 2 || lv == 3 && t.startsWith("SCENE")) && (m = SC.matcher(t)).matches()) {
+            // mẫu 3: cảnh kiểu Heading 4 hoặc chữ thường ("SCENE 1 – HOOK: …" viết hoa)
+            if ((lv == 2 || lv == 3 && t.startsWith("SCENE") || lv >= 4 && t.startsWith("SCENE ") && upper(t)) && (m = SC.matcher(t)).matches()) {
                 scene = new Scene(Integer.parseInt(m.group(1)), m.group(2) == null ? "" : m.group(2).strip());
                 ep.scenes.add(scene);
                 boolean flash = FLASH.matcher(scene.title).matches();
@@ -474,6 +501,39 @@ public final class KbSource {
                 beforeFlash = null;
                 continue;
             }
+            // mẫu 3: khối "ON SCREEN – TEXT MESSAGES / BANKING APP …" là các dòng trơn (C / Chloe / Text Message / tin nhắn / $200.00 …)
+            if (ON_SCREEN.matcher(t).matches()) {
+                String kind = t.replaceFirst("^ON SCREEN\\s*[–—:-]?\\s*", "").strip();
+                List<String> content = new ArrayList<>();
+                int j = i + 1;
+                while (j < lines.size() && screenText(lines.get(j))) content.add(lines.get(j++));
+                // một ô chữ màn hình bị Word đặt sau một câu hành động (khung ảnh trôi): "Recipient" / câu hành động / "Chloe Miller"
+                int stray = j + 1 < lines.size() && vietnamese(lines.get(j)) && screenText(lines.get(j + 1)) && lines.get(j + 1).split("\\s+").length <= 3
+                        && (j + 2 >= lines.size() || !screenText(lines.get(j + 2))) ? j + 1 : -1;
+                if (stray > 0) content.add(lines.get(stray));
+                for (Line x : screenLines(kind, content, speakerKnown, lineNo)) block.lines.add(x);
+                if (stray > 0) { lines.remove(stray); levels.remove(stray); }
+                i = j - 1;
+                continue;
+            }
+            // mẫu 3: khung chat ngoài khối: "June · 8:41 PM" rồi các tin nhắn; "Chloe:" rồi một câu trong ngoặc kép
+            Matcher chat = CHAT_HEAD.matcher(t);
+            if (chat.matches() && speakerKnown.test(norm(chat.group(1))) && (chat.group(2) != null || i + 1 < lines.size() && quoted(lines.get(i + 1)))) {
+                List<String> content = new ArrayList<>(List.of(t));
+                int j = i + 1;
+                // "Chloe:" lấy đúng các câu trong ngoặc kép liền sau (mẫu 2 "ZOLA:" giữ như trước); "June · 8:41 PM" lấy các dòng chữ màn hình
+                while (j < lines.size() && (chat.group(2) == null ? quoted(lines.get(j)) : screenText(lines.get(j)))) content.add(lines.get(j++));
+                for (Line x : screenLines("TEXT MESSAGE", content, speakerKnown, lineNo)) block.lines.add(x);
+                i = j - 1;
+                continue;
+            }
+            // "TEXT ON SCREEN:" một mình, chữ ở dòng sau
+            if (t.matches("^TEXT ON SCREEN:\\s*$") && i + 1 < lines.size() && screenText(lines.get(i + 1))) {
+                block.lines.add(new Line("L" + (++lineNo[0]), Kind.SCREEN, "TEXT ON SCREEN: " + unquote(lines.get(++i)), "TEXT ON SCREEN", "", false));
+                continue;
+            }
+            // chỉ dẫn máy viết hoa ("CLOSE-UP – FAMILY PHOTO.", "WIDE SHOT.", "THE END."): hành động, không phải chữ hiện trên hình
+            if (SHOT.matcher(t).find()) { block.lines.add(new Line("L" + (++lineNo[0]), Kind.ACTION, t, "", "", false)); continue; }
             String id = "L" + (++lineNo[0]);
             if (t.matches("^(HẾT TẬP|END OF EPISODE).*")) { block.lines.add(new Line(id, Kind.END, t, "", "", false)); continue; }
             if (TRANS_LINE.matcher(t).matches()) { block.lines.add(new Line(id, Kind.TRANS, t, "", "", false)); continue; }
@@ -543,6 +603,59 @@ public final class KbSource {
     }
 
     static String clip(String s) { return s.length() > 90 ? s.substring(0, 90) + "…" : s; }
+
+    // ------------------------------------------------------------------ mẫu 3: màn hình điện thoại / app (IDEA01 03/12/2026)
+    private static final Pattern ON_SCREEN = Pattern.compile("^ON SCREEN\\b.*");
+    /** tiêu đề khung chat: "June · 8:41 PM", "Chloe:" (tên rồi dấu · hoặc :) */
+    private static final Pattern CHAT_HEAD = Pattern.compile("^([\\p{Lu}][\\p{L}.'’]*(?: [\\p{Lu}][\\p{L}.'’]*)?)\\s*(?:(·.*)|:)\\s*$");
+    private static final Pattern SHOT = Pattern.compile("^(?:EXTREME CLOSE-UP|MEDIUM CLOSE-UP|CLOSE-UP|CLOSE UP|MEDIUM SHOT|WIDE SHOT|ESTABLISHING SHOT|INSERT SHOT|ANGLE ON|POV)\\b(?![^a-zà-ỹ]*[a-zà-ỹ])"); // "THE END" vẫn là chữ trên màn hình như trước (TEARS)
+    private static final java.util.Set<String> UI_NOISE = java.util.Set.of("TEXT MESSAGE", "IMESSAGE", "NOW", "DELIVERED", "READ", "NEW MESSAGE");
+
+    /** một dòng chữ của màn hình: không tiếng Việt, không phải dòng cấu trúc (tập, cảnh, slugline, người nói, hồi tưởng, chuyển cảnh, chỉ dẫn máy…) */
+    static boolean screenText(String l) {
+        String t = l.strip();
+        return !t.isEmpty() && !vietnamese(t) && !EP.matcher(t).matches() && !SC.matcher(t).matches() && !SLUG.matcher(t).matches()
+                && !CUE.matcher(t).matches() && !FLASH.matcher(t).matches() && !BACK.matcher(t).matches() && !TRANS_LINE.matcher(t).matches()
+                && !ON_SCREEN.matcher(t).matches() && !META.matcher(t).matches() && !SHOT.matcher(t).find() && !MARK.matcher(t).matches()
+                && !t.matches("^(HẾT TẬP|END OF EPISODE|TEXT ON SCREEN).*");
+    }
+
+    /**
+     * Một khối màn hình thành dòng kịch bản. Tin nhắn (khối có chữ MESSAGE, hoặc tiêu đề khung chat): người gửi là dòng tên ngắn ở đầu ("Chloe",
+     * "June · 8:41 PM", "Chloe:"); chữ khung (C, Text Message, Now) bỏ đi; người gửi có trong danh mục → tin nhắn (MSG), không có → chữ trên màn hình.
+     * "Friend A: where are u??" → tin nhắn của người đó. Màn hình app → một dòng chữ trên màn hình "TEXT ON SCREEN: BANKING APP: a — b — c".
+     */
+    static List<Line> screenLines(String kind, List<String> content, java.util.function.Predicate<String> speakerKnown, int[] lineNo) {
+        List<Line> out = new ArrayList<>();
+        boolean chat = kind.toUpperCase(Locale.ROOT).contains("MESSAGE");
+        List<String> said = new ArrayList<>();
+        for (String c : content) said.add(c.strip());
+        if (!chat && !said.isEmpty() && said.stream().allMatch(c -> c.matches("^[\\p{Lu}][\\p{L} .'’]{0,24}:\\s*\\S.*") && speakerKnown.test(norm(c.substring(0, c.indexOf(':'))))))
+            chat = true;
+        if (chat) {
+            String who = "";
+            for (String c : said) {
+                Matcher h = CHAT_HEAD.matcher(c);
+                String u = norm(c);
+                if (u.length() <= 1 || UI_NOISE.contains(u)) continue;
+                if (h.matches()) { who = norm(h.group(1)); continue; }
+                if (!c.contains(":") || !speakerKnown.test(norm(c.substring(0, c.indexOf(':'))))) {
+                    if (who.isEmpty() && c.split("\\s+").length <= 2 && !c.matches(".*[.?!,$\\d].*")) { who = u; continue; } // "Chloe" / "Ray": tên trên đầu khung chat
+                    String text = unquote(c);
+                    out.add(speakerKnown.test(who) ? new Line("L" + (++lineNo[0]), Kind.MSG, text, who, "", false)
+                            : new Line("L" + (++lineNo[0]), Kind.SCREEN, (who.isEmpty() ? "TEXT MESSAGE" : who) + ": “" + text + "”", who, "", false));
+                } else {
+                    String w = norm(c.substring(0, c.indexOf(':')));
+                    out.add(new Line("L" + (++lineNo[0]), Kind.MSG, unquote(c.substring(c.indexOf(':') + 1).strip()), w, "", false));
+                }
+            }
+            return out;
+        }
+        List<String> parts = new ArrayList<>();
+        for (String c : said) parts.add(c.replaceAll("([a-z])([A-Z][a-z])", "$1 — $2")); // "Joint SavingsAvailable balance": hai ô Word dính nhau
+        out.add(new Line("L" + (++lineNo[0]), Kind.SCREEN, "TEXT ON SCREEN: " + (kind.isEmpty() ? "" : kind + ": ") + String.join(" — ", parts), "", "", false));
+        return out;
+    }
 
     /** Chữ hoa không dấu, để so tên tiếng Việt ("Nhân viên lễ tân" = "NHÂN VIÊN LỄ TÂN"). */
     public static String norm(String s) {

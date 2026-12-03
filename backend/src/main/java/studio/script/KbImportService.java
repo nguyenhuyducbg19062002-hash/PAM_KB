@@ -71,6 +71,18 @@ public class KbImportService {
         if (f == null) throw new IllegalArgumentException("Không thấy cặp file Word (.docx) + Excel (.xlsx) ở " + path);
         KbSource.Catalog cat = KbSource.readCatalog(f.xlsx());
         KbSource.Script s = KbSource.parse(KbSource.readDocx(f.docx()), label -> known(cat, label));
+        // mã trong kịch bản (dòng Characters: / Location: …) mà danh mục không có: báo ngay khi đọc, trước khi dịch (không thì bước ghép dừng ở "mã lạ")
+        Set<String> have = new LinkedHashSet<>(cat.allCharCodes());
+        for (KbSource.Loc l : cat.locs()) have.add(l.code());
+        Set<String> missing = new java.util.TreeSet<>();
+        for (KbSource.Episode e : s.episodes) {
+            for (String n : e.notes) missing.addAll(KbSource.codes(n));
+            for (KbSource.Block b : e.blocks()) for (String n : b.meta) missing.addAll(KbSource.codes(n));
+        }
+        missing.removeAll(have);
+        if (!missing.isEmpty())
+            s.warnings.add("Kịch bản dùng " + missing.size() + " mã không có trong danh mục Excel: " + String.join(", ", missing)
+                    + " — thêm vào sheet nhân vật / địa điểm (hoặc ghi mã tạm vào cột Lưu ý của bối cảnh tương ứng) trước khi nhập.");
         return new Loaded(f, cat, s);
     }
 
@@ -82,6 +94,12 @@ public class KbImportService {
             if (name.equals(n) || name.split(" ")[0].equals(n)) return true;
         }
         for (KbSource.Extra x : cat.extras()) if (KbSource.norm(x.name()).equals(n)) return true;
+        // mẫu 3 (IDEA01 03/12/2026): tên trong danh mục là tiếng Việt ("Bạn A của Chloe", "Cảnh sát A"), nhãn người nói là tiếng Anh: so với chữ của mã
+        java.util.Set<String> words = new java.util.HashSet<>(java.util.List.of(n.split("[\\s-]+")));
+        for (String code : cat.allCharCodes()) {
+            java.util.Set<String> cw = new java.util.HashSet<>(java.util.List.of(code.replaceFirst("^@?CHAR-", "").replaceFirst("-\\d+$", "").split("-")));
+            if (!words.isEmpty() && cw.equals(words)) return true;
+        }
         return false;
     }
 
