@@ -143,11 +143,8 @@ public class KbImportService {
         job.stage = "Nhập 2/4: dịch danh mục nhân vật / trang phục / địa điểm";
         job.log("stage", "▶ " + job.stage);
         CastLook.Market us = CastLook.checkMarket(p.rules());
+        // bản khác tuổi (Grace 17 tuổi, Dylan lúc bé…) có tên riêng trước khi dịch tập (đặt trong catalogEn, trước bộ kiểm): người dịch gọi đúng tên đó trong cảnh hồi tưởng
         KbSource.CatalogEn en = catalogEn(job, cat, s, ruleBlock, cache, us);
-        // bản khác tuổi (Grace 17 tuổi, Dylan lúc bé…) có tên riêng trước khi dịch tập: người dịch gọi đúng tên đó trong cảnh hồi tưởng
-        List<String> renamed = new ArrayList<>();
-        en = KbSource.distinctAgeVariants(en, renamed);
-        if (!renamed.isEmpty()) job.log("info", "Bản khác tuổi có tên riêng (không kéo người chính vào cảnh): " + String.join(" · ", renamed));
         List<String> look = CastLook.issues(castOf(en), us);
         Files.writeString(imp.resolve("danh-muc-en.json"), M.writeValueAsString(en), StandardCharsets.UTF_8);
 
@@ -278,15 +275,23 @@ public class KbImportService {
 
         Set<String> ids = byId.keySet();
         String err = "";
-        for (int attempt = 0; attempt < 2; attempt++) {
+        // 3 lượt (03/12/2026, IDEA_03_12_01: lượt 2 hỏng chỉ vì nhãn người nói của Grace 32 tuổi sai khuôn → cả bước nhập dừng)
+        final int tries = 3;
+        for (int attempt = 0; attempt < tries; attempt++) {
             checkBudget(job);
             String text = ask(job, system, u + err, cache, "danh mục");
             try {
-                KbSource.CatalogEn en = parseCatalog(text);
+                // bản khác tuổi có tên + nhãn riêng TRƯỚC khi kiểm: bộ kiểm "dễ tráo mặt" thấy Young Grace chứ không phải hai "Grace Miller",
+                // nhãn trống / sai khuôn / trùng người chính của bản khác tuổi được sửa bằng code thay vì xin Claude làm lại
+                List<String> renamed = new ArrayList<>();
+                KbSource.CatalogEn en = KbSource.distinctAgeVariants(parseCatalog(text), renamed);
                 List<String> bad = new ArrayList<>(checkCatalog(en, cat, byId, labels));
-                // tạo hình (thị trường / dễ tráo mặt): xin sửa 1 lượt; lượt cuối còn thì nhận và báo trong bridge-report
+                // tạo hình (thị trường / dễ tráo mặt): xin sửa 1 lượt; từ lượt 2 còn thì nhận và báo trong bridge-report
                 List<String> look = CastLook.issues(castOf(en), us);
-                if (bad.isEmpty() && (look.isEmpty() || attempt == 1)) return en;
+                if (bad.isEmpty() && (look.isEmpty() || attempt >= 1)) {
+                    if (!renamed.isEmpty()) job.log("info", "Bản khác tuổi có tên riêng (không kéo người chính vào cảnh): " + String.join(" · ", renamed));
+                    return en;
+                }
                 if (attempt == 0) bad.addAll(look);
                 err = "\n\n===== YOUR PREVIOUS ANSWER HAD THESE PROBLEMS — answer again, complete, fixing exactly these =====\n- " + String.join("\n- ", bad);
                 job.log("error", "Danh mục tiếng Anh chưa đúng (" + bad.size() + " lỗi) — xin lại: " + String.join(" · ", bad.subList(0, Math.min(5, bad.size()))));
@@ -295,7 +300,13 @@ public class KbImportService {
                 job.log("error", "Danh mục tiếng Anh không đọc được: " + e.getMessage());
             }
         }
-        throw new IllegalStateException("Claude chưa dịch được danh mục đúng khuôn sau 2 lượt — xem log.");
+        throw new IllegalStateException("Claude chưa dịch được danh mục đúng khuôn sau " + tries + " lượt — xem log.");
+    }
+
+    /** nhãn người nói chỉ gồm chữ in hoa, khoảng trắng, . ' - (engine đọc **CUE:**): "Grace (32)" → "GRACE", "grace-32" → "GRACE" */
+    static String cleanCue(String raw) {
+        String c = KbSource.norm(raw == null ? "" : raw).replaceAll("\\([^)]*\\)", " ").replaceAll("[^A-Z .'-]", " ").replaceAll("\\s+", " ").strip();
+        return c.replaceAll("^[ .'-]+|[ .'-]+$", "");
     }
 
     static KbSource.CatalogEn parseCatalog(String text) throws Exception {
@@ -309,7 +320,7 @@ public class KbImportService {
             for (JsonNode x : p.path("aliases")) al.add(x.asText().strip());
             Map<String, String> wd = new LinkedHashMap<>();
             p.path("wardrobe").fields().forEachRemaining(e -> wd.put(e.getKey().replace("@", "").strip(), e.getValue().asText().strip()));
-            people.add(new KbSource.PersonEn(p.path("id").asText().strip(), p.path("name").asText().strip(), p.path("cue").asText().strip().toUpperCase(Locale.ROOT),
+            people.add(new KbSource.PersonEn(p.path("id").asText().strip(), p.path("name").asText().strip(), cleanCue(p.path("cue").asText()),
                     al, p.path("age").asText().strip(), p.path("gender").asText().strip(), p.path("role").asText().strip(),
                     p.path("appearance").asText().strip(), p.path("voice").asText().strip(), wd, behaviorOf(p.path("behavior"))));
         }

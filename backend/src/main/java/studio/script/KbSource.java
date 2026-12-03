@@ -725,7 +725,10 @@ public final class KbSource {
             if (p.cue() != null && !p.cue().isBlank() && !baseNames.contains(norm(p.cue())) && !norm(p.cue()).equals(norm(name))) al.add(p.cue());
             for (String a : p.aliases()) if (!a.isBlank() && !baseNames.contains(norm(a)) && al.stream().noneMatch(x -> norm(x).equals(norm(a)))) al.add(a);
             if (!norm(p.name()).equals(norm(name)) && log != null) log.add(p.id() + ": “" + p.name() + "” → “" + name + "”");
-            out.add(new PersonEn(p.id(), name, p.cue(), al, p.age(), p.gender(), p.role(), p.appearance(), p.voice(), p.wardrobe(), p.behavior()));
+            // nhãn người nói: trống, sai khuôn hoặc trùng nhãn người chính → lấy từ tên riêng (IDEA_03_12_01: Grace 32 tuổi có nhãn sai khuôn, cả bước nhập dừng)
+            String cue = p.cue() == null ? "" : p.cue().strip();
+            if (cue.isEmpty() || !cue.matches("[A-Z][A-Z .'-]*") || cue.equals(base.cue())) cue = norm(name);
+            out.add(new PersonEn(p.id(), name, cue, al, p.age(), p.gender(), p.role(), p.appearance(), p.voice(), p.wardrobe(), p.behavior()));
         }
         return new CatalogEn(out, en.extras(), en.cues(), en.locs());
     }

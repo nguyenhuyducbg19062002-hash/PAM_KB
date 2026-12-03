@@ -106,5 +106,17 @@ class WriterPropsTest {
         assertEquals("Officer A", en.byId("CHAR-OFFICER-A").name(), "không phải biến thể tuổi: giữ nguyên");
         assertEquals("YOUNG GRACE", en.byId("CHAR-GRACE-YOUNG").cue(), "nhãn người nói giữ nguyên (thoại vẫn gán đúng người)");
         assertEquals(3, log.size());
+        // IDEA_03_12_01: nhãn của bản khác tuổi trùng người chính / sai khuôn → lấy từ tên riêng, không bắt Claude dịch lại
+        assertEquals("YOUNGER GRACE", en.byId("CHAR-GRACE-PAST").cue());
+        assertEquals("LITTLE DYLAN", en.byId("CHAR-DYLAN-CHILD").cue());
+        assertEquals("GRACE", en.byId("CHAR-GRACE").cue(), "người chính giữ nhãn");
+    }
+
+    @Test
+    void cuesAreCleanedInsteadOfRefused() {
+        assertEquals("GRACE", KbImportService.cleanCue("Grace (32)"));
+        assertEquals("GRACE", KbImportService.cleanCue("grace-32"));
+        assertEquals("OFFICER A", KbImportService.cleanCue("Officer A"));
+        assertEquals("", KbImportService.cleanCue("32"));
     }
 }
