@@ -28,6 +28,8 @@ public class Settings {
     public String deliverRoot = System.getProperty("user.home") + "/Desktop";
     /** Giới hạn chi phí (USD quy đổi) cho MỘT lần chạy; 0 = không giới hạn */
     public double maxCostPerRun = 50;
+    /** Ngân sách một đêm (USD) cho chế độ Tự động hoàn toàn: còn trong ngân sách thì chạm giới hạn mỗi lần chạy vẫn tự chạy tiếp; 0 = dừng như cũ */
+    public double nightBudget = 0;
     /** Bật fallback phía server khi model từ chối (refusal) — chỉ chế độ API */
     public boolean serverFallback = true;
     /** Số Claude chạy song song ở bước PLANS (CLAUDE.md của Omni: đợt 5–8 agent; 1 = tuần tự) */

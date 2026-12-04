@@ -37,7 +37,21 @@
       </el-tooltip>
       <el-tooltip v-if="p.mode !== 'SCRIPT'" placement="bottom" :show-after="300"
                   content="Tự duyệt kịch bản theo quyết định QC của người đọc độc lập: “Đạt” → duyệt luôn; “Sửa cục bộ / Sửa cấu trúc” → tự chạy một vòng sửa rồi duyệt bản sau sửa; “Chưa đủ dữ liệu” hoặc không đọc ra → dừng chờ bạn. Khác quy trình gốc (chủ dự án tự đọc QC rồi duyệt).">
-        <el-checkbox v-model="p.autoApprove" border @change="saveAll">✅ Tự duyệt</el-checkbox>
+        <el-checkbox v-model="p.autoApprove" border :disabled="p.fullAuto" @change="saveAll">✅ Tự duyệt</el-checkbox>
+      </el-tooltip>
+      <el-tooltip placement="bottom" :show-after="300" :width="420">
+        <template #content>
+          <div style="max-width: 420px">
+            Tối bấm, sáng có bộ giao. Bật = “Tự chạy hết” + “Tự duyệt”, và thêm:<br>
+            • Claude hỏi → tự chọn phương án an toàn cho hình ảnh (giữ đúng kịch bản), ghi lại.<br>
+            • QC chưa đạt → chạy vòng sửa rồi đi tiếp, đánh dấu đỏ trong báo cáo sáng.<br>
+            • Hết hạn mức Claude → tự thử lại mỗi 30 phút (tối đa 8 giờ). Bước lặp / lỗi → tự chạy lại 2 lần.<br>
+            • Chạm giới hạn chi phí → chạy tiếp khi còn “Ngân sách một đêm” (Cài đặt); không đặt thì dừng.<br>
+            Không bỏ bước kiểm tra nào. Vẫn dừng khi: bấm Dừng, thiếu dữ liệu bắt buộc, hết ngân sách. Ảnh chờ duyệt không bao giờ tự gắn.<br>
+            Sáng xem <b>BAO-CAO-SANG.md</b> (thư mục giao và thư mục dự án).
+          </div>
+        </template>
+        <el-checkbox v-model="p.fullAuto" border :disabled="!!d.running && !p.fullAuto" @change="saveAll">🤖 Tự động hoàn toàn</el-checkbox>
       </el-tooltip>
       <el-popconfirm title="Xóa dự án này (cả thư mục data/projects/…)? Phim trong engine và bộ 6 file đã giao không bị xóa." @confirm="del">
         <template #reference><el-button type="danger" plain :disabled="!!d.running">Xóa</el-button></template>
@@ -119,8 +133,9 @@ async function saveAll() {
     name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
     promptStyle: p.value.promptStyle, segmentSeconds: p.value.segmentSeconds || 15, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
-    casting: p.value.casting || 'market',
+    casting: p.value.casting || 'market', fullAuto: !!p.value.fullAuto,
   })
+  if (r.project) Object.assign(p.value, { autoRun: r.project.autoRun, autoApprove: r.project.autoApprove })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })
   const valid = { FULL: ['writer', 'input', 'omni', 'render', 'release', 'cost'], WRITER: ['writer', 'release', 'cost'], SCRIPT: ['input', 'omni', 'render', 'release', 'cost'] }[p.value.mode]

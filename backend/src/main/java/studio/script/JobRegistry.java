@@ -26,6 +26,19 @@ public class JobRegistry {
         this.store = store;
     }
 
+    /** Tự động hoàn toàn: gọi khi một job kết thúc mà không xong trọn (tạm dừng / lỗi / dừng) và khi Claude hỏi (đặt autoAnswer lúc bắt đầu) */
+    private volatile java.util.function.Consumer<Job> onStopped;
+    private volatile java.util.function.Function<String, java.util.function.BiFunction<String, String, String>> autoAnswerFor;
+    public void onStopped(java.util.function.Consumer<Job> c) { onStopped = c; }
+    /** hẹn giờ một việc nhỏ (tự chạy tiếp của chế độ Tự động hoàn toàn); việc thật vẫn đi qua start(...) */
+    private final java.util.concurrent.ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "job-timer");
+        t.setDaemon(true);
+        return t;
+    });
+    public void later(Runnable r, long delayMs) { timer.schedule(r, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS); }
+    public void autoAnswerFor(java.util.function.Function<String, java.util.function.BiFunction<String, String, String>> f) { autoAnswerFor = f; }
+
     public interface Work { void run(Job job) throws Exception; }
 
     private static String label(String kind) {
@@ -56,6 +69,7 @@ public class JobRegistry {
             if (!j.finished() && kind.equals("omni") && j.kind.equals("omni") && j.status != Job.Status.QUEUED) ahead = j;
         }
         Job job = new Job(UUID.randomUUID().toString().substring(0, 8), projectId, kind, ledger, store.dir(projectId).resolve("logs"));
+        if (autoAnswerFor != null) job.autoAnswer = autoAnswerFor.apply(projectId);
         jobs.put(job.id, job);
         lastByProjectKind.put(projectId + "|" + kind, job.id);
         omniQueue.removeIf(q -> q.job().status != Job.Status.QUEUED); // dự án đã bấm Dừng khi đang chờ
@@ -124,6 +138,9 @@ public class JobRegistry {
             } finally {
                 job.closeLog();
                 if (job.kind.equals("omni")) nextOmni();
+                if (job.status != Job.Status.DONE && onStopped != null) {
+                    try { onStopped.accept(job); } catch (Throwable ignored) { }
+                }
             }
         });
     }

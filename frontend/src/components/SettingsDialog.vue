@@ -76,6 +76,9 @@
         <el-form-item label="Giới hạn chi phí mỗi lần chạy (USD quy đổi, 0 = không giới hạn)">
           <el-input-number v-model="s.maxCostPerRun" :min="0" :step="5" />
         </el-form-item>
+        <el-form-item label="Ngân sách một đêm — 🤖 Tự động hoàn toàn (USD, 0 = chạm giới hạn thì dừng)">
+          <el-input-number v-model="s.nightBudget" :min="0" :step="10" />
+        </el-form-item>
         <el-form-item label="Số Claude song song ở PLANS">
           <el-input-number v-model="s.parallelWorkers" :min="1" :max="8" />
         </el-form-item>

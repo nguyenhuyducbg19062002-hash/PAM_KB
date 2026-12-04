@@ -65,6 +65,120 @@ public class ApiController {
         this.ledger = ledger;
         this.renders = renders;
         this.forecast = forecast;
+        jobs.onStopped(this::autoResume);
+        jobs.autoAnswerFor(pid -> {
+            try {
+                if (!store.get(pid).fullAuto) return null;
+                return (from, q) -> {
+                    AutoPilot.note(store.dir(pid), "Claude hỏi" + (from == null || from.isBlank() ? "" : " (" + from + ")") + ": “"
+                            + (q.length() > 300 ? q.substring(0, 300) + "…" : q) + "” → tự trả lời: chọn phương án an toàn cho hình ảnh, giữ đúng kịch bản.");
+                    return AutoPilot.ANSWER;
+                };
+            } catch (Exception e) {
+                return null;
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ tự động hoàn toàn (Project.fullAuto, AutoPilot)
+
+    /** số lần đã tự chạy tiếp, theo dự án + nguyên nhân; xóa khi dự án chạy xong một bước trọn vẹn */
+    private final Map<String, Integer> autoTries = new java.util.concurrent.ConcurrentHashMap<>();
+    /** lệnh chạy lại bước "bridge" gần nhất của dự án (nhập bộ biên kịch / nhập từ nguồn có tham số riêng) */
+    private final Map<String, java.util.concurrent.Callable<Job>> bridgeRestart = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Một job kết thúc mà chưa xong trọn: chế độ Tự động hoàn toàn thì tự chạy tiếp theo AutoPilot.plan; không thì như cũ (chờ người). */
+    private void autoResume(Job job) {
+        try {
+            Project p = store.get(job.projectId);
+            if (!p.fullAuto || !List.of("writer", "bridge", "omni").contains(job.kind)) return;
+            AutoPilot.Why why = AutoPilot.why(job.status, job.message);
+            AutoPilot.Plan plan = AutoPilot.plan(why);
+            String key = p.id + "|" + why;
+            int n = autoTries.merge(key, 1, Integer::sum);
+            if (why == AutoPilot.Why.BUDGET) {
+                double spent = spentSince(p);
+                double night = settings.get().nightBudget;
+                if (night <= 0 || spent >= night) {
+                    stopAuto(p, String.format(java.util.Locale.ROOT, "Dừng: %s và %s ($%.2f). Sáng bấm Tiếp tục để chạy tiếp (tiến độ giữ nguyên).",
+                            AutoPilot.label(why), night <= 0 ? "chưa đặt ngân sách một đêm trong Cài đặt" : "đã hết ngân sách một đêm", spent));
+                    return;
+                }
+            }
+            if (n > plan.maxTries()) {
+                stopAuto(p, "Dừng: " + AutoPilot.label(why) + (plan.maxTries() > 0 ? " — đã tự chạy tiếp " + plan.maxTries() + " lần" : "")
+                        + (job.message == null || job.message.isBlank() ? "" : ". Lý do cuối: " + job.message) + ". Cần người xem.");
+                return;
+            }
+            AutoPilot.note(store.dir(p.id), "🔁 Bước " + job.kind + " dừng vì " + AutoPilot.label(why) + " → tự chạy tiếp sau "
+                    + (plan.delayMs() >= 60_000 ? plan.delayMs() / 60_000 + " phút" : "vài giây") + " (lần " + n + "/" + plan.maxTries() + ").");
+            job.log("info", "🤖 Tự động hoàn toàn: tự chạy tiếp sau " + (plan.delayMs() >= 60_000 ? plan.delayMs() / 60_000 + " phút" : "vài giây")
+                    + " (" + AutoPilot.label(why) + ", lần " + n + "/" + plan.maxTries() + ").");
+            jobs.later(() -> resumeKind(p.id, job.kind), plan.delayMs());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void resumeKind(String id, String kind) {
+        try {
+            Project p = store.get(id);
+            if (!p.fullAuto || jobs.busy(id)) return;
+            WriterPipelineService.State st = writer.state(id);
+            switch (kind) {
+                case "omni" -> startOmni(id, false, true);
+                case "bridge" -> {
+                    // nhập bộ biên kịch / nhập từ nguồn chạy lại đúng lệnh đã chạy (các tập đã dịch dùng lại); cầu nối Writer → Omni thì như cũ
+                    var again = bridgeRestart.get(id);
+                    if (again != null) again.call(); else if (!"SCRIPT".equals(p.mode)) startBridge(id, null);
+                }
+                case "writer" -> {
+                    if (st != null && st.qcDone && st.approvedAt.isBlank() && !st.fixDone && "Sửa".equals(String.valueOf(writer.qcDecision(id)).split(" ")[0]))
+                        jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done));
+                    else jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done));
+                }
+                default -> { }
+            }
+        } catch (Exception e) {
+            try { AutoPilot.note(store.dir(id), "Không tự chạy tiếp được: " + e.getMessage()); } catch (Exception ignored) { }
+        }
+    }
+
+    private double spentSince(Project p) {
+        return ledger.rows(p.id).stream().filter(r -> r.ts() >= p.fullAutoSince).mapToDouble(CostLedger.Row::usd).sum();
+    }
+
+    /** dừng hẳn chuỗi tự động: ghi lý do và lập báo cáo sáng ngay (sáng dậy vẫn có báo cáo) */
+    private void stopAuto(Project p, String why) {
+        AutoPilot.note(store.dir(p.id), "⏹ " + why);
+        writeMorningReport(p, "⏹ Chuỗi tự động DỪNG giữa chừng. " + why, null);
+    }
+
+    /** BAO-CAO-SANG.md ở thư mục dự án và (khi đã giao) thư mục giao */
+    private void writeMorningReport(Project p, String state, java.nio.file.Path delivered) {
+        try {
+            String lengthWarning = null;
+            try { lengthWarning = (String) forecast.forecast(p).get("lengthWarning"); } catch (Exception ignored) { }
+            boolean qcFlag = AutoPilot.readLog(store.dir(p.id)).contains("CHƯA ĐẠT QC") && AutoPilot.logSince(AutoPilot.readLog(store.dir(p.id)), p.fullAutoSince, System.currentTimeMillis()).contains("CHƯA ĐẠT QC");
+            List<String> checks = new ArrayList<>();
+            if (delivered != null && Files.isDirectory(delivered.resolve("Kiểm tra")))
+                try (var s = Files.list(delivered.resolve("Kiểm tra"))) { s.map(f -> "Kiểm tra/" + f.getFileName()).sorted().forEach(checks::add); }
+            String text = AutoPilot.report(p, state, AutoPilot.logSince(AutoPilot.readLog(store.dir(p.id)), p.fullAutoSince, System.currentTimeMillis()),
+                    spentSince(p), settings.get().nightBudget, lengthWarning, qcFlag, delivered, checks);
+            Files.writeString(store.dir(p.id).resolve(AutoPilot.REPORT), text, StandardCharsets.UTF_8);
+            if (delivered != null && Files.isDirectory(delivered)) Files.writeString(delivered.resolve(AutoPilot.REPORT), text, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Omni xong trọn (đã giao 6 file): chế độ Tự động hoàn toàn thì lập báo cáo sáng trong thư mục giao */
+    private void afterOmni(String id, Job done) throws Exception {
+        Project p = store.get(id);
+        autoTries.keySet().removeIf(k -> k.startsWith(id + "|"));
+        if (!p.fullAuto) return;
+        java.nio.file.Path dest = p.deliverDest(settings.get().deliverRoot);
+        AutoPilot.note(store.dir(id), "✅ Omni xong, đã giao bộ 6 file.");
+        writeMorningReport(p, "✅ Xong: kịch bản → prompt → bộ 6 file đã giao.", Files.isDirectory(dest) ? dest : null);
+        done.log("info", "🤖 Đã lập BAO-CAO-SANG.md.");
     }
 
     // ------------------------------------------------------------------ cài đặt
@@ -88,6 +202,7 @@ public class ApiController {
         m.put("writerDir", s.writerDir);
         m.put("deliverRoot", s.deliverRoot);
         m.put("maxCostPerRun", s.maxCostPerRun);
+        m.put("nightBudget", s.nightBudget);
         m.put("serverFallback", s.serverFallback);
         m.put("parallelWorkers", s.parallelWorkers);
         m.put("renderCreditUsd", s.renderCreditUsd);
@@ -120,6 +235,7 @@ public class ApiController {
         if (b.get("writerDir") instanceof String v) s.writerDir = v.trim();
         if (b.get("deliverRoot") instanceof String v) s.deliverRoot = v.trim();
         if (b.get("maxCostPerRun") instanceof Number v) s.maxCostPerRun = Math.max(0, v.doubleValue());
+        if (b.get("nightBudget") instanceof Number v) s.nightBudget = Math.max(0, v.doubleValue());
         if (b.get("serverFallback") instanceof Boolean v) s.serverFallback = v;
         if (b.get("parallelWorkers") instanceof Number v) s.parallelWorkers = Math.max(1, Math.min(8, v.intValue()));
         if (b.get("renderCreditUsd") instanceof Number v) s.renderCreditUsd = Math.max(0, v.doubleValue());
@@ -242,6 +358,11 @@ public class ApiController {
         if (b.get("mode") instanceof String v && Project.MODES.contains(v)) p.mode = v;
         if (b.get("autoRun") instanceof Boolean v) p.autoRun = v;
         if (b.get("autoApprove") instanceof Boolean v) p.autoApprove = v;
+        if (b.get("fullAuto") instanceof Boolean v) { // Tự động hoàn toàn: bật kéo theo Tự chạy hết + Tự duyệt; mốc tính ngân sách một đêm
+            if (v && !p.fullAuto) { p.fullAutoSince = System.currentTimeMillis(); AutoPilot.note(store.dir(id), "🤖 Bật Tự động hoàn toàn."); }
+            p.fullAuto = v;
+            if (v) { p.autoRun = true; p.autoApprove = true; }
+        }
         if (b.get("series") instanceof String v) p.series = v.strip();
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
@@ -354,6 +475,13 @@ public class ApiController {
         WriterPipelineService.State st = writer.state(id);
         if (!p.autoApprove || st == null || !st.qcDone || !st.approvedAt.isBlank()) return;
         String d = writer.qcDecision(id);
+        if ((d == null || d.equals("Chưa đủ dữ liệu")) && p.fullAuto && !st.fixDone) {
+            // Tự động hoàn toàn (chạy qua đêm): không dừng chờ người — chạy vòng sửa duy nhất (RUN_PROMPT), duyệt bản sau sửa và đánh dấu đỏ trong báo cáo sáng
+            AutoPilot.note(store.dir(id), "🔴 KỊCH BẢN CHƯA ĐẠT QC (" + (d == null ? "không đọc ra quyết định QC" : "QC ghi “Chưa đủ dữ liệu”") + ") → tự chạy vòng sửa rồi đi tiếp; xem QC-REPORT trước khi render.");
+            done.log("info", "🤖 Tự động hoàn toàn: QC chưa đạt → tự chạy vòng sửa rồi đi tiếp (đánh dấu đỏ trong báo cáo sáng).");
+            jobs.start(id, "writer", job -> writer.fix(job, p), next -> afterFix(id, next));
+            return;
+        }
         if (d == null || d.equals("Chưa đủ dữ liệu")) {
             done.log("info", "⏸ Tự duyệt: " + (d == null ? "không đọc ra quyết định QC" : "QC ghi “Chưa đủ dữ liệu”")
                     + " — chờ chủ dự án đọc QC-REPORT và duyệt tay.");
@@ -377,6 +505,7 @@ public class ApiController {
 
     private void autoApprove(String id, Job done, String why) throws Exception {
         Project p = store.get(id);
+        if (p.fullAuto) AutoPilot.note(store.dir(id), "✅ Tự duyệt kịch bản — " + why + ".");
         writer.approve(p, "Tự duyệt (bật “Tự duyệt” trong dự án) — " + why);
         done.log("info", "✅ Tự duyệt kịch bản — " + why + ".");
         startBridge(id, done);
@@ -384,6 +513,7 @@ public class ApiController {
 
     /** Sau khi duyệt: chế độ khác “Chỉ viết kịch bản” thì chạy cầu nối; bật “Tự chạy” thì cầu nối xong chạy luôn Omni. */
     private Job startBridge(String id, Job done) throws Exception {
+        bridgeRestart.remove(id);
         Project fresh = store.get(id);
         if ("WRITER".equals(fresh.mode)) return null;
         if (done != null) done.log("info", "⏭ Chạy cầu nối Writer → Omni.");
@@ -399,6 +529,8 @@ public class ApiController {
         }
         Map<String, Object> f = forecast.forecast(p);
         done.log("info", "⏭ Tự chạy Omni (tự xác nhận dự báo: " + f.get("segmentsLow") + "–" + f.get("segmentsHigh") + " segment).");
+        if (p.fullAuto) AutoPilot.note(store.dir(id), "⏭ Tự xác nhận dự báo Omni: " + f.get("segmentsLow") + "–" + f.get("segmentsHigh") + " segment"
+                + (f.get("lengthWarning") != null ? ". 🟠 " + f.get("lengthWarning") : "") + ".");
         startOmni(id, !p.film.isBlank(), true); // phim cũ chưa có plan: dựng lại từ kịch bản vừa duyệt
     }
 
@@ -409,7 +541,7 @@ public class ApiController {
             p.forecastAcceptedSegments = ((Number) f.get("segmentsHigh")).intValue();
             store.save(p);
         }
-        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh));
+        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh), done -> afterOmni(id, done));
     }
 
     @PostMapping("/projects/{id}/writer/reset")
@@ -441,6 +573,7 @@ public class ApiController {
     @PostMapping("/projects/{id}/bridge")
     public Map<String, Object> runBridge(@PathVariable String id) throws Exception {
         Project p = store.get(id);
+        bridgeRestart.remove(id);
         return jobs.start(id, "bridge", job -> bridge.run(job, p), done -> afterBridge(id, done)).summary();
     }
 
@@ -536,6 +669,7 @@ public class ApiController {
                 p.sourceDir = dir.toString();
                 store.save(p);
             }
+            bridgeRestart.put(id, () -> jobs.start(id, "bridge", job -> kb.run(job, store.get(id), kbPath), done -> afterBridge(id, done)));
             return jobs.start(id, "bridge", job -> kb.run(job, p, kbPath), done -> afterBridge(id, done)).summary();
         }
         BridgeService.Sources src = sourcesOf(b);
@@ -549,6 +683,7 @@ public class ApiController {
                 store.save(p);
             }
         }
+        bridgeRestart.put(id, () -> jobs.start(id, "bridge", job -> bridge.runFromSources(job, store.get(id), src, label), done -> afterBridge(id, done)));
         return jobs.start(id, "bridge", job -> bridge.runFromSources(job, p, src, label), done -> afterBridge(id, done)).summary();
     }
 
@@ -580,7 +715,7 @@ public class ApiController {
             p.forecastAcceptedSegments = ((Number) f.get("segmentsHigh")).intValue();
             store.save(p);
         }
-        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh)).summary();
+        return jobs.start(id, "omni", job -> pipeline.run(job, id, fresh), done -> afterOmni(id, done)).summary();
     }
 
     // ------------------------------------------------------------------ thanh tiến độ (mọi tab)

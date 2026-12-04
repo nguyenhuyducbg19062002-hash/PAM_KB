@@ -56,6 +56,9 @@ public class Job {
     private final CostLedger ledger;
     private BufferedWriter logFile;
 
+    /** Tự động hoàn toàn: trả lời câu hỏi của Claude thay người (from, câu hỏi) → câu trả lời; null = hỏi người như cũ */
+    public volatile java.util.function.BiFunction<String, String, String> autoAnswer;
+
     public Job(String id, String projectId, String kind, CostLedger ledger, Path logDir) {
         this.id = id;
         this.projectId = projectId;
@@ -131,6 +134,13 @@ public class Job {
 
     /** Dừng luồng gọi để hỏi người dùng; trả về câu trả lời (hoặc null nếu job bị dừng). Nhiều worker có thể hỏi cùng lúc. */
     public String ask(String from, String text) throws InterruptedException {
+        java.util.function.BiFunction<String, String, String> auto = autoAnswer;
+        if (auto != null) { // Tự động hoàn toàn: không có người trả lời — trả lời theo phương án an toàn, ghi lại để sáng xem
+            log("question", "[tự động]" + (from == null || from.isBlank() ? "" : " " + from + ":") + " " + text);
+            String a = auto.apply(from, text);
+            log("user", "[tự động] " + a);
+            return a;
+        }
         Question q;
         CompletableFuture<String> f = new CompletableFuture<>();
         synchronized (this) {

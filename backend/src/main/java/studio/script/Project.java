@@ -17,6 +17,11 @@ public class Project {
     public boolean autoRun = false;
     /** Tự duyệt kịch bản theo quyết định QC: Đạt → duyệt draft-1; Sửa cục bộ / Sửa cấu trúc → chạy 1 vòng sửa rồi duyệt draft-2; Chưa đủ dữ liệu → dừng chờ người */
     public boolean autoApprove = false;
+    /** Tự động hoàn toàn (04/12/2026, chạy qua đêm): bật cả autoRun + autoApprove; Claude hỏi thì tự trả lời theo phương án an toàn; tạm dừng vì hạn mức / ngân sách /
+     *  lặp / lỗi thì tự chạy tiếp có giới hạn; mọi quyết định ghi vào BAO-CAO-SANG.md. Không bỏ bước kiểm tra nào. */
+    public boolean fullAuto = false;
+    /** lúc bật Tự động hoàn toàn (ms) — ngân sách một đêm tính từ đây */
+    public long fullAutoSince = 0;
     /** tên series (để dùng chung Visual Bible: nhân vật + ảnh đã duyệt giữa các phim / tập) — trống = phim lẻ */
     public String series = "";
 
