@@ -48,7 +48,7 @@
             • Hết hạn mức Claude → tự thử lại mỗi 30 phút (tối đa 8 giờ). Bước lặp / lỗi → tự chạy lại 2 lần.<br>
             • Chạm giới hạn chi phí → chạy tiếp khi còn “Ngân sách một đêm” (Cài đặt); không đặt thì dừng.<br>
             Không bỏ bước kiểm tra nào. Vẫn dừng khi: bấm Dừng, thiếu dữ liệu bắt buộc, hết ngân sách. Ảnh chờ duyệt không bao giờ tự gắn.<br>
-            Sáng xem <b>BAO-CAO-SANG.md</b> (thư mục giao và thư mục dự án).
+            Sáng xem <b>BAO-CAO-SANG.md</b> (thư mục giao › Tài liệu phụ, và thư mục dự án).
           </div>
         </template>
         <el-checkbox v-model="p.fullAuto" border :disabled="!!d.running && !p.fullAuto" @change="saveAll">🤖 Tự động hoàn toàn</el-checkbox>

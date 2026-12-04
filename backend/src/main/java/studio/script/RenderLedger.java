@@ -315,7 +315,8 @@ public class RenderLedger {
                 }
             }
         // bộ biên kịch: ảnh đặt tên theo mã của biên kịch (LOC-BENNETT-MASTER-1) được tính cho mã giao tương ứng (LOC-3) theo BANG-DOI-MA.csv
-        Path map = deliverDir.resolve("BANG-DOI-MA.csv");
+        Path map = deliverDir.resolve(PipelineService.EXTRA_DIR).resolve("BANG-DOI-MA.csv"); // Tài liệu phụ/ (04/12/2026), bộ giao cũ: tầng ngoài
+        if (!Files.isRegularFile(map)) map = deliverDir.resolve("BANG-DOI-MA.csv");
         if (Files.isRegularFile(map))
             for (String line : Files.readAllLines(map, StandardCharsets.UTF_8)) {
                 List<String> c = csvCells(line.replace("﻿", ""));

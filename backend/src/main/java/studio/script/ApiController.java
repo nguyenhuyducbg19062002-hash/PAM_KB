@@ -160,12 +160,13 @@ public class ApiController {
             try { lengthWarning = (String) forecast.forecast(p).get("lengthWarning"); } catch (Exception ignored) { }
             boolean qcFlag = AutoPilot.readLog(store.dir(p.id)).contains("CHƯA ĐẠT QC") && AutoPilot.logSince(AutoPilot.readLog(store.dir(p.id)), p.fullAutoSince, System.currentTimeMillis()).contains("CHƯA ĐẠT QC");
             List<String> checks = new ArrayList<>();
-            if (delivered != null && Files.isDirectory(delivered.resolve("Kiểm tra")))
-                try (var s = Files.list(delivered.resolve("Kiểm tra"))) { s.map(f -> "Kiểm tra/" + f.getFileName()).sorted().forEach(checks::add); }
+            java.nio.file.Path checkDir = delivered == null ? null : delivered.resolve(PipelineService.EXTRA_DIR).resolve(PipelineService.CHECKS_DIR);
+            if (checkDir != null && Files.isDirectory(checkDir))
+                try (var s = Files.list(checkDir)) { s.map(f -> PipelineService.EXTRA_DIR + "/" + PipelineService.CHECKS_DIR + "/" + f.getFileName()).sorted().forEach(checks::add); }
             String text = AutoPilot.report(p, state, AutoPilot.logSince(AutoPilot.readLog(store.dir(p.id)), p.fullAutoSince, System.currentTimeMillis()),
                     spentSince(p), settings.get().nightBudget, lengthWarning, qcFlag, delivered, checks);
             Files.writeString(store.dir(p.id).resolve(AutoPilot.REPORT), text, StandardCharsets.UTF_8);
-            if (delivered != null && Files.isDirectory(delivered)) Files.writeString(delivered.resolve(AutoPilot.REPORT), text, StandardCharsets.UTF_8);
+            if (delivered != null && Files.isDirectory(delivered)) Files.writeString(PipelineService.extraDir(delivered).resolve(AutoPilot.REPORT), text, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
     }

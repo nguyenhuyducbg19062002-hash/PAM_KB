@@ -45,6 +45,36 @@ import java.util.regex.Pattern;
 public class PipelineService {
     /** thư mục con của thư mục giao chứa các báo cáo KIEM-TRA-* */
     public static final String CHECKS_DIR = "Kiểm tra";
+    /**
+     * Thư mục giao chỉ để những gì Studio_tool đọc (04/12/2026, người dùng: "để ngoài cái cần, cái không cần vào folder riêng"): 6 file + Ảnh tham chiếu/,
+     * Ảnh chờ duyệt/, phim/. Kịch bản.docx, bản gốc biên kịch, BANG-DOI-MA.csv, BAO-CAO-SANG.md, Cho dựng/, Kiểm tra/ vào thư mục con này
+     * (Studio_tool chỉ quét tầng ngoài: file Excel bản gốc biên kịch có cột MÃ để ngoài thì bị nhận nhầm là Excel cảnh thứ hai).
+     */
+    public static final String EXTRA_DIR = "Tài liệu phụ";
+    static final List<String> EXTRA_NAMES = List.of("Kịch bản.docx", "BANG-DOI-MA.csv", "BAO-CAO-SANG.md", "Cho dựng", CHECKS_DIR);
+
+    /** thư mục phụ của một thư mục giao (tạo nếu chưa có) */
+    public static Path extraDir(Path dest) throws java.io.IOException {
+        return Files.createDirectories(dest.resolve(EXTRA_DIR));
+    }
+
+    /** dọn bộ giao cũ: mọi thứ không phải của Studio_tool ở tầng ngoài được chuyển vào Tài liệu phụ/ (bản mới hơn thay bản cũ ở đó) */
+    static void tidyDelivery(Path dest) throws java.io.IOException {
+        if (!Files.isDirectory(dest)) return;
+        Path extra = extraDir(dest);
+        List<Path> loose = new ArrayList<>();
+        try (var ls = Files.list(dest)) {
+            for (Path f : ls.toList()) {
+                String n = f.getFileName().toString();
+                if (EXTRA_NAMES.contains(n) || n.startsWith("Bản gốc biên kịch - ")) loose.add(f);
+            }
+        }
+        for (Path f : loose) {
+            Path to = extra.resolve(f.getFileName().toString());
+            if (Files.isDirectory(to)) try (var w = Files.walk(to)) { for (Path x : w.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(x); }
+            Files.move(f, to, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
 
     public static final List<String> SIX = List.of("FINAL_VIDEO_PROMPTS.txt", "all-video-prompts.xlsx",
             "reference-id-list.txt", "reference-prompts.txt", "reference-prompts.xlsx", "voice-overlay.xlsx");
@@ -1092,6 +1122,8 @@ public class PipelineService {
         Path dest = p.deliverDest(s.deliverRoot);
         Files.createDirectories(dest);
         for (String sub : List.of("phim", "Ảnh tham chiếu", "Ảnh chờ duyệt/lỗi")) Files.createDirectories(dest.resolve(sub));
+        tidyDelivery(dest);
+        Path extra = extraDir(dest);
         int n = 0;
         for (String f : SIX) {
             Path src = out.resolve(f);
@@ -1101,21 +1133,21 @@ public class PipelineService {
             }
         }
         try {
-            Path wroteDocx = ScriptDocx.write(scriptForDelivery(p), p.name, dest.resolve("Kịch bản.docx"));
+            Path wroteDocx = ScriptDocx.write(scriptForDelivery(p), p.name, extra.resolve("Kịch bản.docx"));
             job.log("info", "Đã kèm " + wroteDocx.getFileName());
         } catch (Exception e) {
             job.log("error", "Không tạo được Kịch bản.docx: " + e.getMessage());
         }
-        EditorSheets.write(job, root.resolve("production-" + p.film), store.inputDir(p.id), dest); // N1 + N2: bảng khung giữ cuối, chữ màn hình cho khâu dựng
-        if (KbCodes.table(job, root.resolve("production-" + p.film), store.inputDir(p.id), dest) != null)
+        EditorSheets.write(job, root.resolve("production-" + p.film), store.inputDir(p.id), extra); // N1 + N2: bảng khung giữ cuối, chữ màn hình cho khâu dựng
+        if (KbCodes.table(job, root.resolve("production-" + p.film), store.inputDir(p.id), extra) != null)
             try (var ls = Files.list(store.inputDir(p.id).resolve("imported"))) { // bộ biên kịch: kèm nguyên bản Word + Excel của biên kịch
                 for (Path f : ls.filter(x -> x.getFileName().toString().toLowerCase().matches(".*\\.(docx|xlsx)$")).toList())
-                    Files.copy(f, dest.resolve("Bản gốc biên kịch - " + f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(f, extra.resolve("Bản gốc biên kịch - " + f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception e) {
                 job.log("error", "Không chép được bản gốc Word/Excel: " + e.getMessage());
             }
         // báo cáo kiểm tra (KIEM-TRA-*) gom vào một thư mục con, để thư mục giao chỉ còn các file chính (02/12/2026: người dùng thấy thư mục giao bị độn file)
-        Path checks = dest.resolve(CHECKS_DIR);
+        Path checks = extra.resolve(CHECKS_DIR);
         try {
             Files.createDirectories(checks);
             try (var ls = Files.list(dest)) { for (Path f : ls.filter(x -> x.getFileName().toString().startsWith("KIEM-TRA-")).toList()) Files.deleteIfExists(f); }
