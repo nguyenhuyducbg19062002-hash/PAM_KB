@@ -768,7 +768,12 @@ export function cutHandsText(cut, { I0, I1, ids = [] }) {
   const held = (I, w) => (I ?? []).filter((x) => x.holder === w).map((x) => x.what);
   const changed = listed.some((w) => held(I0, w).join('|') !== held(I1, w).join('|'));
   const close = CLOSE_SIZES.test(String(cut?.size ?? ''));
-  if (!changed && !(close && listed.some((w) => held(I0, w).length))) return '';
+  // IDEA_03_12_01 (2026-12-04, segments 001, 004, 014): "Grace holds the cleaning cart in one hand" was printed into a close-up of her phone held in both hands
+  // and into a shot of her arms flung wide, and the model drew a mop handle in her fist. What the staging leaves in a hand and nothing changes is printed only
+  // when the cut's own words name it (a close shot shows what its author framed); a pick-up, a put-down or a hand-over is always printed.
+  const said = [cut?.composition, cut?.action, cut?.eyeline, cut?.focus, ...(cut?.performance ?? []).map((p) => JSON.stringify(p))].join(' ').toLowerCase().replace(/@[a-z0-9-]+/g, ' ');
+  const named = (what) => { const h = (String(heldName(what)).toLowerCase().replace(/@[a-z0-9-]+/g, ' ').match(/[a-z]+/g) ?? []).at(-1); return Boolean(h) && new RegExp(`\\b${h.replace(/(?:es|s)$/, '')}`).test(said) && (!close || /\b(?:hands?|fists?|fingers?|grip|palms?|arms?)\b/.test(said)); }; // a close shot of feet or a pocket shows no hand
+  if (!changed && !(close && listed.some((w) => held(I0, w).some(named)))) return '';
   const passes = [];
   for (const x of I0 ?? []) {
     if (!x.holder) continue;
@@ -786,12 +791,13 @@ export function cutHandsText(cut, { I0, I1, ids = [] }) {
   const per = listed.filter((w) => held(I0, w).length || held(I1, w).length).map((w) => {
     const a = held(I0, w).map(heldName);
     const b = held(I1, w).map(heldName);
-    if (a.join('|') === b.join('|')) return `@${w} holds ${list(a)}`;
+    if (a.join('|') === b.join('|')) { const k = held(I0, w).filter(named).map(heldName); return k.length ? `@${w} holds ${list(k)}` : ''; }
     if (!a.length) return `@${w} picks up ${and(b)} during the shot`;
     if (!b.length) return `@${w} puts down ${and(a)} during the shot`;
     return `@${w} starts with ${list(a)} and ends with ${list(b)}`;
   });
-  return `hands: ${[...passes, ...per].join('; ')}`;
+  const all = [...passes, ...per.filter(Boolean)];
+  return all.length ? `hands: ${all.join('; ')}` : '';
 }
 
 // covering, wiping or painting something out: the end must be opaque and complete, or the model draws a see-through, half-done layer

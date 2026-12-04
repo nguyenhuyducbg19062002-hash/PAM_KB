@@ -52,10 +52,89 @@ export function declarations(input, manifest) {
 }
 
 /** Replace every occurrence of every tag in `text` by its assigned name (capitalised at the start of a sentence or a line). */
-function nameTags(text, decls) {
+export function nameTags(text, decls) {
   let out = text;
   for (const d of [...decls].sort((a, b) => b.tag.length - a.tag.length)) {
-    out = out.replace(new RegExp(`${escapeRe(d.tag)}(?![A-Za-z0-9-])`, 'g'), (_, at, whole) => (/(?:^|\n|- |[.!?:]\s+)$/.test(whole.slice(0, at)) ? d.name[0].toUpperCase() + d.name.slice(1) : d.name));
+    out = out.replace(new RegExp(`( ?)${escapeRe(d.tag)}(?![A-Za-z0-9-])`, 'g'), (_, sp, at, whole) => {
+      const before = whole.slice(0, at);
+      if (d.kind !== 'character' && sp) { const e = echoOf(before, d.name); if (e != null) return e; }
+      return sp + (/(?:^|\n|- |[.!?:]\s+)$/.test(before + sp) ? d.name[0].toUpperCase() + d.name.slice(1) : d.name);
+    });
+  }
+  return applyMarks(out);
+}
+
+/*
+ * IDEA_03_12_01 (2026-12-04): the plan authors write a prop as their own words followed by its tag ("the food container @PROP-FOOD-CONTAINER", "her shoes
+ * @PROP-GRACE-OLD-SHOES"), so naming the tag gave "the food container the food container", "her shoes the old black work shoes" (about a thousand times in
+ * 328 prompts). A prop or place tag that directly follows the author's own noun phrase for it is not named twice:
+ *   - the author's head noun is the name's (bag / brown luggage bag, phone / smartphone, keys / pickup truck keys): the author's words stay, the tag goes;
+ *   - the name lists several things (a group reference, "the bars, rest chair and water cup"): the author's words stay, the tag goes;
+ *   - else, a phrase that starts with an article or a possessive becomes the name ("the cup of coffee" -> "the white porcelain coffee cup",
+ *     "her mug" -> "her white porcelain coffee cup").
+ * A tag after a verb or a preposition ("holding @PROP-X", "on @LOC-Y") is named as before.
+ */
+const ARTICLES = new Set(['the', 'a', 'an', 'this', 'that', 'these', 'those', 'one', 'two', 'three', 'four', 'five', 'six', 'some', 'several']);
+const POSSESSIVES = new Set(['her', 'his', 'their', 'its', 'my', 'your', 'our']);
+const BREAKS = new Set(['and', 'or', 'but', 'nor', 'with', 'without', 'of', 'in', 'on', 'at', 'by', 'to', 'from', 'into', 'onto', 'beside', 'behind', 'toward',
+  'towards', 'over', 'under', 'near', 'past', 'across', 'through', 'around', 'against', 'up', 'down', 'off', 'out', 'is', 'are', 'was', 'were', 'be', 'as', 'like',
+  'for', 'than', 'then', 'while', 'where', 'when', 'who', 'which', 'holds', 'holding', 'held', 'grips', 'gripping', 'carries', 'carrying', 'takes', 'taking',
+  'puts', 'putting', 'sets', 'setting', 'lifts', 'lifting', 'picks', 'picking', 'pushes', 'pushing', 'pulls', 'pulling', 'drops', 'dropping', 'opens',
+  'opening', 'closes', 'closing', 'snatches', 'grabs', 'hands', 'passes', 'shows', 'showing', 'reads', 'reading', 'looks', 'looking', 'stares', 'staring',
+  'touches', 'touching', 'raises', 'lowers', 'sweeping', 'clutches', 'clutching', 'wipes', 'wiping', 'cradles', 'cradling']);
+const singular = (w) => w.replace(/(?:es|s)$/, '');
+const headOf = (phrase) => (String(phrase).toLowerCase().match(/[a-z]+/g) ?? []).at(-1) ?? '';
+const sameHead = (a, b) => Boolean(a && b) && a.length >= 3 && b.length >= 3 && (singular(b).endsWith(singular(a)) || singular(a).endsWith(singular(b)));
+const MARK = '\u0001';
+/** '' (drop the tag), a marked rewrite of the author's phrase, or null (name the tag as before) */
+function echoOf(before, name) {
+  const m = before.match(/(?:[A-Za-z][A-Za-z'’-]*\s+){0,6}[A-Za-z][A-Za-z'’-]*$/);
+  if (!m) return null;
+  const toks = [...m[0].matchAll(/[A-Za-z][A-Za-z'’-]*/g)];
+  const low = (i) => toks[i][0].toLowerCase();
+  const last = low(toks.length - 1);
+  if (BREAKS.has(last) || ARTICLES.has(last) || POSSESSIVES.has(last)) return null;
+  let start = -1; // back from the tag to an article or a possessive ("Chloe's"), never across a verb or a preposition
+  for (let i = toks.length - 1; i >= 0; i -= 1) {
+    if (ARTICLES.has(low(i)) || POSSESSIVES.has(low(i)) || /['’]s$/.test(low(i))) { start = i; break; }
+    if (BREAKS.has(low(i)) && low(i) !== 'of') break; // "the cup of coffee", "the bottle of painkillers" are one phrase
+  }
+  if (sameHead(last, headOf(name))) return '';
+  if (start < 0) return null;
+  if (/,| and /.test(name)) return '';
+  const det = low(start);
+  const named = POSSESSIVES.has(det) || /['’]s$/.test(det) ? `${toks[start][0]} ${name.replace(/^the /i, '')}` : name;
+  return `${MARK}${m[0].length - toks[start].index}${MARK}${named}`;
+}
+/*
+ * IDEA_03_12_01 (2026-12-04, segments 051, 053, 055): the prop-persistence and cast gates make the author say where a pinned prop is in every wide cut, and when
+ * it is not in the picture the author writes "the shoes @PROP-X are out of the frame". The gates read that canonical text and keep it; the delivered prompt
+ * does not: a thing named in a shot is a thing the model draws, and the old shoes were drawn at Grace's feet and on the sofa. A clause of a line that only says
+ * a THING (no person tag) is out of the frame is left out of the delivered text; a person who is off frame is still said so (the model otherwise brings them in).
+ */
+const OFF_FRAME_CLAUSE = /\b(?:is|are|stays?|remains?|lies|lie|sits?|stands?)\s+(?:\w+\s+)?out of (?:the )?(?:frame|shot|picture)\b|\boff[- ]?frame\b|\bout of (?:the )?(?:frame|shot)\b/i;
+export function dropOffFrameThings(text) {
+  return String(text).split('\n').map((line) => {
+    if (!line.includes(';') && !/^[A-Z][a-z ]+: /.test(line)) return line;
+    if (line.startsWith('- ') || line.includes('"')) return line; // dialogue
+    const head = line.match(/^[A-Z][A-Za-z ]+: /)?.[0] ?? '';
+    const parts = line.slice(head.length).split(/;\s+/);
+    const keep = parts.filter((p) => !(OFF_FRAME_CLAUSE.test(p) && !/@CHAR-/.test(p) && /\b(?:is|are)\b[^;]*out of (?:the )?frame/i.test(p) && /@PROP-|^(?:the|her|his|their|a|an)\s/i.test(p.trim())));
+    if (keep.length === parts.length || !keep.length) return line;
+    return head + keep.join('; ');
+  }).join('\n');
+}
+
+/** applies the rewrites of echoOf: MARK n MARK words replaces the n characters before the mark with the words */
+function applyMarks(text) {
+  let out = text;
+  for (let i = out.indexOf(MARK); i >= 0; i = out.indexOf(MARK)) {
+    const j = out.indexOf(MARK, i + 1);
+    const from = Math.max(0, i - Number(out.slice(i + 1, j)));
+    const head = out.slice(0, from);
+    let rest = out.slice(j + 1);
+    if (/(?:^|\n|- |[.!?:]\s+)$/.test(head)) rest = rest[0].toUpperCase() + rest.slice(1);
+    out = head + rest;
   }
   return out;
 }
@@ -83,7 +162,7 @@ export function declareReferences(prompt, manifest, input) {
   const binding = [...decls.map((d) => d.declaration), ...[...new Set(rest)]].join('\n');
   const before = prompt.slice(0, m.index);
   const after = prompt.slice(m.index + m[0].length);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(after, decls)}`;
+  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(after), decls)}`;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

@@ -4,7 +4,6 @@
 34b0a048c5f0037c8ac034b0bb70f3e5bee4bdfdbc7e56e638cd0b423f8c1923  omni-flash-b/run-pipeline.mjs
 9990790c711efb2dc154b0454c6e0122a55d28165ba32ff8cd06cbb1fe69af01  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/set-dressing.md
 0bc75f001f51b8e50ee51601bb7f266ee6d56911f1f37e11e5213731d5a57459  omni-flash-b/production-template/tools/spec-locations.mjs
-002623fc2782d393c9aa42437cd5ed05bc0cf527764e80605eafc70cdf436588  omni-flash-b/production-template/tools/space.mjs
 674beed50ff1950f6b724d16ba1f64d08ed37ddb7849bacea4a9931c46df4bd4  omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 c4636a66a4bca66744a17757d719dbf1b2ecbacc0282f73f234c129a971ebed5  omni-flash-b/production-template/tools/space-test.mjs
 388d27b11fbc25c7e1e08d1c0c207c2b301232d546e78433d53d540687c36ca3  omni-flash-b/production-template/source/frame-people.json
@@ -16,3 +15,7 @@ e9c3b1bdd46bc3fc4f16f156afd83651ba8d483b85f57e11a266579f1b1dd50f  omni-flash-b/p
 88b5351f31c67374d430dfc74afee7fcb856fe4bc0f5f6656461081f3979010f  omni-flash-b/production-template/tools/segment-length-test.mjs
 313e1f1dced607336cabd13b525d86238703aa96eb0b61d702bad275895c95fe  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
 447dfd642f20a1dfeb02630d8730dee676d0365cd53a6b8c8aef56c2d711485b  omni-flash-b/production-template/tools/ots-prop-test.mjs
+88a0bdf9a5f73203ac3a0d95951667d1d737682dce90fbd606aa2028b6e57f07  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
+492ae3de8ac90b3a9eaa4bd6581e711aaddcd600b78bb2ed85516e49ffb7cfd9  omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/direction.mjs
+bc84c9f60a7516dc7a50c566b9a3a1380e03cab7a2cc15d7f96ddaf67d58fd65  omni-flash-b/production-template/tools/space.mjs
+11ef927bdffad580cbcbf06c6bdea83723daba56373d8b5bdae7b58fff430c17  omni-flash-b/production-template/tools/toi-uu-omni-test.mjs

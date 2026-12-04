@@ -93,8 +93,23 @@ export function heldComposition(seg, cut) {
   const own = clean(cut?.endHold?.state);
   if (own) return own;
   const inFrame = new Set((cut?.characters ?? []).map((id) => `@${id}`));
-  return clausesOf(seg?.endState).filter((c) => { const who = subjectOf(c); return !who || inFrame.has(who) || OFF_FRAME.test(c); }).join('; ');
+  // IDEA_03_12_01 (2026-12-04): a clause without a person subject was always kept, so a phone close-up held "her shoes by the front door" (segment 055: the
+  // clause of the two people was dropped because it starts with the one off frame) and a two-shot held "the couple on the sofa across the room" (060: an extra
+  // figure was drawn). A clause with no subject is held only when every reference it names is in the final cut and it names no person in plain words; when
+  // no clause of a person in the cut is left, the held image is the final cut's own composition.
+  const shown = new Set([...inFrame, ...(cut?.props ?? []).map((id) => `@${id}`), ...(String(cut?.composition ?? '').match(TAG_RE) ?? [])]);
+  const keep = clausesOf(seg?.endState).filter((c) => {
+    const who = subjectOf(c);
+    if (who) return inFrame.has(who) || OFF_FRAME.test(c);
+    const tags = String(c).match(TAG_RE) ?? [];
+    if (tags.some((t) => !t.startsWith('@LOC-') && !shown.has(t))) return false; // the place is the picture itself
+    return !PEOPLE_WORDS.test(c);
+  });
+  const placed = keep.some((c) => inFrame.has(subjectOf(c)));
+  if (!placed && clean(cut?.composition) && (inFrame.size || !keep.length)) return clean(cut.composition);
+  return keep.join('; ');
 }
+const PEOPLE_WORDS = /\b(?:couple|people|family|crowd|man|woman|men|women|boys?|girls?|kids?|children|he|she|they|them|him|his|her|their|everyone|somebody|someone)\b/i;
 
 /**
  * Gate end-hold-match: what the final hold shows must be what the next clip opens on (endState, copied by the position lock).
