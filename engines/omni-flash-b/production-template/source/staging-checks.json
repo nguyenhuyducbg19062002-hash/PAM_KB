@@ -1,0 +1,4 @@
+{
+  "stagingChecks": 1,
+  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01, 58 clips reviewed): a phone described by its app and its steps came out as a sharp, garbled interface (016, 017, 019, 055); a walk across the room in a 2.5 s cut was drawn as two people (039); two cuts in a row from one set-up were merged and an off-frame person came back (050-052). With this pin the gate refuses those three (skill stagingchecks.mjs) and the performance line of a person seen only from behind says the face stays turned away (005, 010, 012). Remove this file to build and gate a film as before, byte for byte."
+}

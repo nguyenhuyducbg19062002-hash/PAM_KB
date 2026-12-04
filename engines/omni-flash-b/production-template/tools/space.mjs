@@ -291,6 +291,18 @@ export function lookOf(sp, looks, from, people = {}) {
 /* ---------------------------------------------------------------- people over the beats of a scene ---------------------------------------------------------------- */
 
 /** people of a staging sheet as points: { CHAR-X: { p, facing, facingRef } }; a person placed relative to another is resolved after them (a cycle stays unresolved) */
+// IDEA_03_12_01 (2026-12-04, segments 006, 007, 045, 068): a person the staging seats ("seated at the round table") was drawn standing in every shot whose words
+// did not repeat it. The place words of a staging position or move say it; a move without them stands the person up.
+const seatedPlace = (place) => /\b(?:seated|sitting|sits)\b/i.test(String(place ?? '')) && !/\bstanding\b|\bthe (?:seated|sitting)\b/i.test(String(place ?? ''));
+/** 'away' | 'toward' when a sentence of the author's words about @w says which way they walk against the lens, else null */
+const authorWay = (text, w) => {
+  for (const s of String(text ?? '').split(/[.;]/)) {
+    if (!new RegExp(`@${w}(?![A-Z0-9-])`).test(s)) continue;
+    if (/\bwalk\w* away\b|\baway from the (?:camera|lens)\b/i.test(s)) return 'away';
+    if (/\btowards? the (?:camera|lens)\b/i.test(s)) return 'toward';
+  }
+  return null;
+};
 export function placePeople(sp, positions, prior = {}) {
   const people = { ...prior };
   const todo = [...(positions ?? [])];
@@ -299,7 +311,7 @@ export function placePeople(sp, positions, prior = {}) {
       const pos = todo[k];
       const p =placeOf(sp, pos.at, pos.side, people, { dist: pos.dist });
       if (!p) continue;
-      people[pos.who] = { p, facingRef: pos.facing ?? null };
+      people[pos.who] = { p, facingRef: pos.facing ?? null, ...(seatedPlace(pos.place) ? { seated: true } : {}) };
       todo.splice(k, 1);
     }
   }
@@ -338,7 +350,7 @@ export function peopleAt(sp, entries, scene, b, until = b) {
   for (const m of [...moves].sort((x, y) => x.beat - y.beat)) {
     if (m.beat < b) {
       const p = placeOf(sp, m.to, m.side, people, { dist: m.dist });
-      if (p) people[m.who] = { ...people[m.who], p, facingRef: m.facing ?? people[m.who]?.facingRef ?? null };
+      if (p) { const { seated: _s, ...was } = people[m.who] ?? {}; people[m.who] = { ...was, p, facingRef: m.facing ?? people[m.who]?.facingRef ?? null, ...(seatedPlace(m.place) ? { seated: true } : {}) }; }
     } else if (m.beat <= until) moving.add(m.who);
   }
   facingsOf(sp, people);
@@ -688,7 +700,13 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor);
   const awayText = away.map((w) => `@${w} is not in the shot, off frame`);
   const placeAll = shown.length && !(CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2);
-  if (!placeAll && !awayText.length) return none;
+  // seated (IDEA01 006, 007, 068): said for a person the staging seats at both ends of the cut, unless the cut stands someone up or its words already seat them
+  const cutWords = [cut?.composition, cut?.action, ...(cut?.performance ?? []).map((p) => JSON.stringify(p))].join(' ');
+  const risesHere = /\b(?:stands? up|standing up|rises|rising|gets? up|getting up|to (?:his|her|their) feet|jumps up|springs up|pushes (?:himself|herself|themselves) up)\b/i.test(cutWords);
+  const seatedOf = (w) => !risesHere && P0?.[w]?.seated === true && P1?.[w]?.seated !== false && (P1?.[w] == null || P1[w].seated === true)
+    && !new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,60}\\b(?:seated|sitting|sits|sat)\\b`).test(String(cut?.composition ?? ''));
+  const soloSeated = !placeAll && shown.length === 1 && !partial.has(shown[0]) && seatedOf(shown[0]) ? `positions in this shot: @${shown[0]} seated` : '';
+  if (!placeAll && !awayText.length) return soloSeated ? { text: soloSeated, warns: [] } : none;
   const claims = new Map([...claimsOf({ composition: cut?.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
   const turning = new Set([...turnsOf(cut)].map((t) => personOfTag(t, ids)));
   const sideWords = (side) => (side === 'centre' ? 'in the centre of the frame' : `on the ${side} of the frame`);
@@ -716,7 +734,12 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
       const same = from && to && from.id === to.id;
       const fromWords = same ? ` by ${what(sp, from.id)}` : from ? ` from ${what(sp, from.id)}` : '';
       const toWords = to && !same ? ` to ${what(sp, to.id)}` : '';
-      const way = b.depth > a.depth + 0.5 ? ', walking away from the camera' : b.depth < a.depth - 0.5 ? ', walking toward the camera' : '';
+      const way0 = b.depth > a.depth + 0.5 ? ', walking away from the camera' : b.depth < a.depth - 0.5 ? ', walking toward the camera' : '';
+      // IDEA_03_12_01 (2026-12-04, segment 053): the author wrote "walking away toward the short hall", this sentence said "walking toward the camera", and the
+      // model drew two Chloes, one for each. When the author's words already give the way against the lens, they are the only words that do.
+      const said = authorWay(cutWords, w);
+      const way = said && way0 && !way0.includes(said) ? '' : way0;
+      if (said && way0 && !way0.includes(said)) warns.push(`${cid}: @${w} walks ${said === 'away' ? 'away from' : 'toward'} the camera in the author's words, the staging walks them the other way: check the camera or the staging`);
       const shut = to && (sp?.openings ?? []).some((o) => o.id === to.id && CLOSABLE_KINDS.includes(o.kind)) && doors1[to.id] === 'closed' ? `, and does not open ${what(sp, to.id)}: it stays shut` : '';
       if (!inPic(a) && !inPic(b)) where = `crosses the frame${fromWords}${toWords}, coming in ${exitOf(a)} and going out ${exitOf(b)}${way}${shut}`;
       else if (inPic(a) && inPic(b)) where = a.side === b.side ? `walks${fromWords}${toWords}, staying ${sideWords(a.side)}${way}${shut}` : `walks${fromWords}${toWords}, moving from the ${a.side} to the ${b.side} of the frame${way}${shut}`;
@@ -732,9 +755,16 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
     // for the whole shot" next to it was a contradiction the model drew as two people (KB Tes 3, segments 024, 025)
     const rel = !own && !moved && !turning.has(w) && s.relation ? REL[s.relation] : null;
     if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
-    return { bearing: s.bearing, text: `@${w} ${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
+    return { w, bearing: s.bearing, side: moved ? null : s.side, depth: s.depth, text: `@${w} ${!moved && seatedOf(w) ? 'seated, ' : ''}${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
   });
-  const placed = parts.length ? `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}` : '';
+  // IDEA_03_12_01 (2026-12-04, segments 002, 004): three people were all "on the left of the frame, in profile, facing frame right" and the model merged two of them
+  // into one and doubled another. People who share a side of the frame are told apart by their distance from the camera.
+  for (const side of new Set(parts.map((x) => x.side).filter(Boolean))) {
+    const same = parts.filter((x) => x.side === side && Number.isFinite(x.depth)).sort((x, y) => x.depth - y.depth);
+    if (same.length < 2 || same.at(-1).depth - same[0].depth < 0.8) continue;
+    same.forEach((x, k) => { x.text += k === 0 ? ', nearest the camera' : k === same.length - 1 ? ', further back, smaller in the frame' : ', in the middle distance'; });
+  }
+  const placed = parts.length ? `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}` : soloSeated;
   return { text: [placed, ...awayText].filter(Boolean).join('; '), warns };
 }
 

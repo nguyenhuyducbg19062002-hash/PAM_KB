@@ -27,6 +27,7 @@ import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
 import { declareReferences, declaredOn, identityLinesOn, sortedManifest, subjectLine } from './declared.mjs';
+import { PARTIAL_PERFORMANCE, stagingChecksOn } from './stagingchecks.mjs';
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
 import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
@@ -355,7 +356,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
     if (!(lean && cut?.stability === 'stable')) line('Stability', capital(STABILITY[cut?.stability] ?? '')); // lean: "Stable" is the constant of every cut, only a different stability is said
     line('Action', cut?.action);
     const perf = (cut?.performance ?? []).filter((p) => p?.who);
-    if (perf.length) out.push('Performance:', ...perf.map(performanceLine));
+    if (perf.length) out.push('Performance:', ...perf.map((p) => (stagingChecksOn(input) && p?.partial === true ? `${performanceLine(p)} (${PARTIAL_PERFORMANCE})` : performanceLine(p)))); // staging checks: a person seen from behind keeps the face away (IDEA01 005, 010, 012)
     const spoken = cutDialogue(input, seg, cut, scene);
     if (spoken.length) {
       out.push('Dialogue:');

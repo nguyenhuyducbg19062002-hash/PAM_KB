@@ -390,6 +390,9 @@ export async function buildInput({ references = {} } = {}) {
   // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
   // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
   if (identityLines && declaredReferences) input.identityLines = 1;
+  // staging checks (skill stagingchecks.mjs): source/staging-checks.json { "stagingChecks": 1 } — gates readable screens, a walk too short for its cut, two cuts from one set-up; absent = gated as before
+  const scFile = join(TRIAL, 'source', 'staging-checks.json');
+  if (existsSync(scFile) && Number(readJson(scFile).stagingChecks) >= 1) input.stagingChecks = 1;
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

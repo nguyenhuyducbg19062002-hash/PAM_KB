@@ -19,6 +19,7 @@ import { SHOT_SIZES, segSeconds } from './upstream.mjs';
 import { BODY_STATE_RULE, bodyStateIssues, bodyStateLine, bodyStatesOf, bodyStatesOn, checkBodyStates } from './bodystate.mjs';
 import { DOOR_RULE, doorBoundaryIssues, doorIssues, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { viewGeometryIssues, viewGeometryOn, viewGeometryWarnings } from './viewgeometry.mjs';
+import { stagingChecksOn, stagingIssues } from './stagingchecks.mjs';
 import { MUSIC_RULE, musicGateOn, musicIssues } from './music.mjs';
 import { directionOn, endHoldIssues, heldComposition } from './direction.mjs';
 import { cutSplitOf } from './cutsplit.mjs';
@@ -555,6 +556,8 @@ export function gateReport(plan, input, ctx = {}) {
 
     /* view geometry (input.viewGeometry, viewgeometry.mjs): the background behind a face and the sides of the frame after a reverse angle */
     if (viewGeometryOn(input)) for (const { cut, msg } of viewGeometryIssues(seg)) bad.comp.push(`${sid}#${cut}: ${msg}`);
+    /* staging checks (input.stagingChecks, stagingchecks.mjs; IDEA_03_12_01): readable screens, a walk too short for its cut, two cuts from one set-up */
+    if (stagingChecksOn(input)) bad.comp.push(...stagingIssues(seg));
 
     /* omni-prompt/3 — segment-level performance contract */
     if (v3) {

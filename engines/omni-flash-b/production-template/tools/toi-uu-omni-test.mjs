@@ -15,7 +15,8 @@ const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills'
 const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
 const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
 const { heldComposition } = await imp('direction.mjs');
-const { cutHandsText } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
+const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
+const { stagingIssues, ADVICE, GATED } = await imp('stagingchecks.mjs');
 
 let checks = 0;
 const failures = [];
@@ -97,6 +98,22 @@ eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR
 const canon = 'GENERATION GOAL\nx\n\n\nREFERENCE BINDING\n@CHAR-GRACE\n\n\nSCENE STATE\ny\n\n\nTIMELINE\n[0-2s]\nComposition: @CHAR-GRACE at the sink\nAction: a\n[2-4s]\nComposition: the cup\n[final hold]\nHeld composition: z.';
 const fin = declareReferences(canon, [man[1]], inp(true), ['', 'Subject: @CHAR-GRACE, the same person as declared: q.']);
 ok(/\[2-4s\]\nComposition: the cup\nSubject: Grace, the same person as declared: q\./.test(fin) && !/\[0-2s\]\nComposition: Grace at the sink\nSubject/.test(fin), `B4 the subject goes after the Composition of its own cut, named: ${fin}`);
+
+/* Đợt 3: staging checks (source/staging-checks.json) and positions */
+const seg = (cuts) => ({ id: 'E01-39', cuts });
+eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-DYLAN'], action: '@CHAR-DYLAN gets up off the sofa and crosses the floor to Chloe' }])).length, 1, 'C2 (039) a walk across the room in 2.5 s');
+eq(stagingIssues(seg([{ seconds: 4, characters: ['CHAR-DYLAN'], action: '@CHAR-DYLAN gets up off the sofa and crosses the floor to Chloe' }])).length, 0, 'C2 the same walk in 4 s passes');
+eq(stagingIssues(seg([{ seconds: 3, characters: ['CHAR-GRACE'], composition: "the banking app open on Grace's phone", action: 'she taps in an amount' }])).length, 1, 'D3 (016) a screen named by its app');
+eq(stagingIssues(seg([{ seconds: 3, characters: ['CHAR-GRACE'], composition: "a pale blue glow on Grace's thumb, the screen soft and out of focus" }])).length, 0, 'D3 light only passes');
+eq(stagingIssues(seg([{ setup: 'A', size: 'medium', lens: '35mm', characters: ['CHAR-A', 'CHAR-B'] }, { setup: 'A', size: 'medium', lens: '35mm', characters: ['CHAR-A'] }])).length, 1, 'C10 two cuts in a row from one set-up and size, someone left');
+eq(stagingIssues(seg([{ setup: 'F', size: 'close', lens: '85mm', characters: ['CHAR-A'] }, { setup: 'F', size: 'close', lens: '85mm', characters: ['CHAR-A'] }])).length, 0, 'C10 the same person from the same camera is one shot going on');
+eq(stagingIssues(seg([{ setup: 'A', size: 'medium', lens: '35mm' }, { setup: 'A', size: 'close', lens: '35mm' }])).length, 0, 'C10 a different size passes');
+eq(stagingIssues(seg([{ seconds: 3, characters: ['CHAR-DYLAN'], performance: [{ who: 'CHAR-DYLAN', reaction: 'his eyes go to his father' }] }])).length, 0, 'C8 kinship is advice, not a gate');
+eq(stagingIssues(seg([{ seconds: 3, characters: ['CHAR-DYLAN'], performance: [{ who: 'CHAR-DYLAN', reaction: 'his eyes go to his father' }] }]), ADVICE).length, 1, 'C8 kinship is listed as advice');
+ok(GATED.length === 3, 'C three gated kinds');
+const room = { size: { width: 10, depth: 10 }, objects: [], openings: [] };
+const P = placePeople(room, [{ who: 'A', place: 'seated at the round table for three', at: 'C' }, { who: 'B', place: 'standing beside the seated mother', at: 'N' }]);
+ok(P.A.seated === true && !P.B.seated, 'C5 the staging place seats a person ("beside the seated mother" does not)');
 
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
