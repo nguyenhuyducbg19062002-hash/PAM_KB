@@ -228,3 +228,38 @@ Thời gian: khoảng 1–1,5 ngày. **Nên làm sau Đợt 1–3**, vì vòng t
 Đợt 1 → Đợt 2 → render thử đối chứng → Đợt 3 → Đợt 4 → Đợt 5.
 
 Sau mỗi đợt mình báo số liệu trước/sau, anh/chị duyệt rồi mới làm đợt tiếp. Cài vào app (cổng 8096) chỉ khi không có job đang chạy.
+
+## 7. Đã làm (04/12/2026, nhánh `toi-uu-omni`, đã cài vào app cổng 8096)
+
+Đo bằng cách dựng lại 328 prompt IDEA01 từ plan có sẵn (không tốn Claude). Bản dựng bằng code cũ khớp từng byte với bản đã giao, nên số liệu trước/sau là so sánh đúng.
+
+| Đợt | Commit | Kết quả đo trên IDEA01 |
+|---|---|---|
+| 0 | `904846f` | `.gitignore` từng bỏ qua cả `production-template/tools/` (công cụ engine chưa từng vào git); nay đã theo dõi |
+| 1 | `311f1b5` | Tên đạo cụ lặp: sửa **1.116 chỗ / 190 prompt**. Câu giữ cuối: 54 prompt (055 giữ đúng khung điện thoại, 060 hết "the couple"). Dòng tay: 173 → 106; "cầm xe đẩy" sai chỗ 12 → 1 (chỗ còn lại đúng). Đồ "out of the frame": 81 → 16 (còn lại là người) |
+| 2 | `f3fa3d2` | Khai báo người có da, tóc, bộ đồ (Dylan "dyed honey-blond", Frank "salt-and-pepper beard"). Câu tách cặp giống nhau (Grace / Đồng nghiệp, Dylan / Frank). **260** cận một người có dòng "Subject". Gate gốc của sếp (identity-profile-leak / identity-descriptors) giữ nguyên, vì phần thêm chỉ chèn ở bản giao |
+| 3 | `2028edc` | "seated" ở **288** dòng vị trí. Nhiều người cùng bên khung có thêm chữ xa/gần (80). Chiều đi theo chữ tác giả (053). Gate mới: màn hình / đi quá nhanh / cut trùng máy, trả về PLANS **13/328** đoạn. Luật PLANS mới |
+| 4 | `7f9510d` | Dự báo so với mục tiêu: IDEA01 **72 phút / 30 phút (×2,4)**, tô đỏ 13 tập vượt |
+| 5 | `99811a9` | Nút 🤖 Tự động hoàn toàn, Ngân sách một đêm, `BAO-CAO-SANG.md` |
+
+Test:
+- engine: `toi-uu-omni-test` 45, cùng toàn bộ test engine cũ (trừ `author-brief-test`, lỗi có từ trước), selftest qua (cả bản dev và bản cài);
+- app: 97/97 (thêm `ForecastLengthTest`, `AutoPilotTest`).
+
+Độ dài prompt: trung vị 12.225 → 13.0xx ký tự (+6%).
+
+### Chưa làm / giới hạn
+
+- **Render thử để đối chứng:** cần người render 8–10 đoạn (001, 003, 011, 038, 043, 046, 050, 063) bằng prompt mới.
+- **Phim IDEA01 đã giao vẫn là prompt cũ:**
+  - muốn có prompt mới miễn phí (Đợt 1–2, phần code của Đợt 3): dựng lại từ plan có sẵn;
+  - muốn qua gate mới của Đợt 3: cần một vòng PLANS cho 13 đoạn (tốn Claude).
+- **Không chặn được bằng gate** (bắt quá nhiều, chỉ thành luật PLANS):
+  - người quay lưng có biểu cảm mặt: 367 chỗ;
+  - gọi người vắng mặt bằng quan hệ: 131 chỗ.
+- **Shot cuối dài** (219/328 > 4,5 s) do khung segment khóa số giây; người dựng cắt theo `KHUNG-GIU-CUOI.csv`.
+- **Chưa làm:**
+  - sơ đồ chỗ ngồi cố định giữa các đoạn (C6);
+  - câu ánh sáng cố định giữa các đoạn (T8);
+  - làm lại ảnh Đồng nghiệp với tạp dề yếm cho khác Grace.
+- **Lệch bối cảnh / ánh sáng do model** (nhóm F): cần soát video tự động (N7).
