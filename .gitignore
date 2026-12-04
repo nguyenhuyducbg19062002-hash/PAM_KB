@@ -5,7 +5,7 @@ backend/src/main/resources/static/
 data/*
 !data/rules.json
 # bộ công cụ nhúng (node, python) — gom lại từ app cũ / tải riêng
-tools/
+/tools/
 # phim đã chạy trong engine (engine giữ nguyên bản gốc)
 engines/omni-flash-b/production-*/
 !engines/omni-flash-b/production-template/
