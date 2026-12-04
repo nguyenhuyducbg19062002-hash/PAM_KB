@@ -42,7 +42,7 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
 const nn = (n, w = 2) => String(n).padStart(w, '0');
 
 const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
-const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
+const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, sceneAxisIssues, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
 const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
 const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
 const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
@@ -166,6 +166,10 @@ const spaces = spatialSpaces();
 const framePeopleOn = (() => { const f = join(TRIAL, 'source', 'frame-people.json'); try { return existsSync(f) && Number(readJson(f).framePeople) >= 1; } catch { return false; } })();
 const spatialFails = new Map();
 const spatialWarns = [];
+// 180-degree rule (pin source/axis-rule.json; app patch 2026-12-04): the side of the line between two people who look at each other is kept across the
+// cuts and segments of a scene (tools/space.mjs sceneAxisIssues); the sides go into the CAMERA sentence of the prompt. No pin: the same prompts as before.
+const axisRuleOn = Number(input.axisRule) >= 1; // build-input.mjs reads the pin
+const axisState = new Map();
 if (spaces) {
   const st = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), input.scenes, { props: (input.props ?? []).map((p) => p.id), spaces });
   const ids = input.characters.map((c) => c.id);
@@ -188,6 +192,12 @@ if (spaces) {
       const res = segmentSpaceIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene });
       fails.push(...res.fails.filter((f) => !/view /.test(f) || !fails.some((x) => x === f)));
       spatialWarns.push(...res.warns);
+      if (axisRuleOn) {
+        if (!axisState.has(seg.scene)) axisState.set(seg.scene, new Map());
+        const ax = sceneAxisIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene }, axisState.get(seg.scene));
+        fails.push(...ax.fails);
+        if (ax.sides.length) seg.axisSides = ax.sides;
+      }
       // scene objects (staging items): every medium or wide camera names the ones it sees, after the author's composition (the check above read the author's words alone)
       seg.cuts = seg.cuts.map((c) => {
         const spec = c.view ?? (c.setup && c.setup !== 'new' ? (setupsByScene[seg.scene] ?? []).find((x) => x.id === c.setup) ?? null : null);
@@ -200,7 +210,7 @@ if (spaces) {
         const I1 = itemsAt(sp, st.entries, seg.scene, b1, P1);
         const t = spec ? cutItemsText(sp, spec, c, { P0, P1, I0, I1, ids }) : '';
         // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
-        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], opening: seg.startState ?? '' }) : { text: '', warns: [] };
+        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], opening: seg.startState ?? '', tight: axisRuleOn }) : { text: '', warns: [] };
         spatialWarns.push(...fp.warns);
         // hands (same pin): who holds what when the shot starts and ends, a hand-over named, close shots too (video 012: the small brush stayed in the wrong hand)
         const hands = framePeopleOn ? cutHandsText(c, { I0, I1, ids }) : '';
@@ -217,7 +227,7 @@ if (framePeopleOn) {
   const sceneOfSeg = new Map(planAuthored.segments.map((s) => [s.id, s.scene]));
   for (const seg of planAuthored.segments) {
     seg.cuts = seg.cuts.map((c, i) => {
-      const r = cutCraftNotes(c, { characters: input.characters, scene: sceneOfSeg.get(seg.id), cid: `${seg.id}#${i + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] });
+      const r = cutCraftNotes(c, { characters: input.characters, scene: sceneOfSeg.get(seg.id), cid: `${seg.id}#${i + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], tight: axisRuleOn });
       spatialWarns.push(...r.warns);
       return r.cut;
     });
@@ -289,6 +299,17 @@ const verdict = compiled.map((c) => {
   for (const e of spatialFails.get(c.segmentId) ?? []) failedGates.push({ gate: 'spatial-model', detail: e }); // tools/space.mjs (pin source/spatial-model.json)
   return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
 });
+
+// dialogue density (app patch 2026-12-04): on-screen speech above 35 words per 15 seconds is spoken too fast for natural lip-sync. Not a gate: the seconds
+// of a segment come from the locked skeleton, which a plan cannot change; the line is listed for the editor.
+{
+  const dense = compiled.map((c) => {
+    const words = (String(finalPrompt(c) ?? '').match(/^- [^\n]*"([^"\n]+)"/gm) ?? []).reduce((n, l) => n + (l.match(/"([^"\n]+)"/)?.[1].split(/\s+/).filter(Boolean).length ?? 0), 0);
+    const cap = Math.floor((35 * Number(c.durationSeconds || 15)) / 15);
+    return { id: c.segmentId, words, cap };
+  }).filter((x) => x.words > x.cap);
+  console.log(`DIALOGUE DENSITY: ${dense.length} segment(s) above 35 words per 15 s${dense.length ? `: ${dense.map((x) => `${x.id} ${x.words}/${x.cap}`).join(', ')}` : ''}`);
+}
 
 // SHOW_PROMPT=34 or SHOW_PROMPT=34-40 (any mode): print the compiled prompt of those segments, even when gates refuse them
 if (process.env.SHOW_PROMPT) {

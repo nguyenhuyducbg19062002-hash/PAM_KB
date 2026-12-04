@@ -180,6 +180,14 @@ const manG = ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'].map((id) => ({ kind: 'ch
 ok(/@CHAR-FRANK/.test(moverLine(inputG, manG, { characters: ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'], action: a047 }).split('; ')[1] ?? ''), 'G2 047: Frank is promised still');
 ok(!onlyMoversMove("@CHAR-OFFICER walks on while @CHAR-GRACE stays, her eyes following her son", G), 'G3 an unexplained "following": nothing promised');
 
+/* H: prompt length and screen direction (app patch 2026-12-04) */
+const { mergeSilentLines, dropRepeatedBackground, axisLine } = await imp('declared.mjs');
+eq(mergeSilentLines('X\nOutside the explicitly written dialogue, Grace does not add speech or silent mouthing.\nOutside the explicitly written dialogue, Chloe does not add speech or silent mouthing.\nBrunette does not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.'),
+  'X\nOutside the explicitly written dialogue, Grace and Chloe do not add speech or silent mouthing.\nBrunette does not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.', 'H1 one silence sentence per kind, for all the people of that kind');
+const bg = dropRepeatedBackground('Camera position: at shoulder height, over-the-shoulder shot over @CHAR-CHLOE\'s left shoulder toward @CHAR-GRACE; @CHAR-CHLOE in the right foreground, the wall with the double glass doors to the lobby and the host stand in the background; the double glass doors to the lobby, on the left of the frame in the background\nComposition: the back of @CHAR-CHLOE\'s head in the right foreground; @CHAR-GRACE at the centre; behind her the wall with the double glass doors to the lobby and the host stand, the double glass doors on the left of the frame in the background; a red umbrella by the stand');
+ok(/^Composition: the back of @CHAR-CHLOE's head in the right foreground; @CHAR-GRACE at the centre; a red umbrella by the stand$/m.test(bg), `H2 a composition clause that only repeats the camera's background is dropped, people and new things kept (${bg.split('\n')[1]})`);
+ok(/^Screen direction \(180-degree rule\): Grace stays on the left of Chloe/.test(axisLine([{ left: 'CHAR-GRACE', right: 'CHAR-CHLOE' }], (w) => ({ 'CHAR-GRACE': 'Grace', 'CHAR-CHLOE': 'Chloe' }[w]))) && axisLine([]) === '', 'H3 the screen direction sentence names who stays left; none without a pair');
+
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
   for (const f of failures) console.log(`  FAIL ${f}`);

@@ -193,7 +193,7 @@ export default [
       },
       {
         beats: [14, 14], seconds: 4, size: 'close', camera: 'push-in', stability: 'stable', cameraMove: 'starts on his face over her shoulder and closes until his eyes fill the frame',
-        lens: '85mm', setup: 'new', view: { over: 'CHAR-CLARA', shoulder: 'right', toward: 'CHAR-LUCAS', height: 'at eye level', framing: 'favouring his face, easing in' }, purpose: `his face over her shoulder as he demands an answer`, composition: '@CHAR-LUCAS\'s face large in the centre, the back of @CHAR-CLARA\'s head and shoulder in the left foreground, out of focus, this foreground figure is @CHAR-CLARA and no one else',
+        lens: '85mm', setup: 'new', view: { over: 'CHAR-CLARA', shoulder: 'left', toward: 'CHAR-LUCAS', height: 'at eye level', framing: 'favouring his face, easing in' }, purpose: `his face over her shoulder as he demands an answer`, composition: '@CHAR-LUCAS\'s face large in the centre, the back of @CHAR-CLARA\'s head and shoulder in the right foreground, out of focus, this foreground figure is @CHAR-CLARA and no one else',
         characters: ['CHAR-LUCAS', 'CHAR-CLARA'], incidentals: [],
         endHold: { seconds: 1, state: '@CHAR-LUCAS\'s hard stare fixed on @CHAR-CLARA, her shoulder drawn tight in the foreground' }, props: [],
         action: '@CHAR-LUCAS puts his question to @CHAR-CLARA at point-blank range, his eyes boring into her while a corner of his mouth curls. She cannot hold his look.',
@@ -223,7 +223,7 @@ export default [
     cuts: [
       {
         beats: [15, 16], seconds: 4.5, size: 'close', camera: 'static', stability: 'handheld',
-        lens: '85mm', setup: 'new', view: { over: 'CHAR-LUCAS', shoulder: 'left', toward: 'CHAR-CLARA', height: 'at eye level', framing: 'his shoulder at the frame edge' }, purpose: `her stammer and his hand coming, seen past him so both bodies carry it`, cutReason: `the blow lands; the picture follows her head turning with it`, turn: 16, composition: '@CHAR-CLARA\'s face at the left of frame, her mouth open mid-word, @CHAR-LUCAS\'s raised arm entering from the right',
+        lens: '85mm', setup: 'new', view: { over: 'CHAR-LUCAS', shoulder: 'right', toward: 'CHAR-CLARA', height: 'at eye level', framing: 'his shoulder at the frame edge' }, purpose: `her stammer and his hand coming, seen past him so both bodies carry it`, cutReason: `the blow lands; the picture follows her head turning with it`, turn: 16, composition: '@CHAR-CLARA\'s face at the left of frame, her mouth open mid-word, @CHAR-LUCAS\'s raised arm entering from the right',
         characters: ['CHAR-CLARA', 'CHAR-LUCAS'], incidentals: [], props: [],
         action: '@CHAR-CLARA tries to stammer an answer, the words breaking apart. Before she can finish, @CHAR-LUCAS swings his arm across and strikes her across the face.',
         performance: [

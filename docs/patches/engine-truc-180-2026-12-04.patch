@@ -1,0 +1,456 @@
+diff --git a/engines/omni-flash-b/examples/selftest/planning/full-plan/sc-EP01-S1.mjs b/engines/omni-flash-b/examples/selftest/planning/full-plan/sc-EP01-S1.mjs
+index 618aeb8..21df1a8 100644
+--- a/engines/omni-flash-b/examples/selftest/planning/full-plan/sc-EP01-S1.mjs
++++ b/engines/omni-flash-b/examples/selftest/planning/full-plan/sc-EP01-S1.mjs
+@@ -193,7 +193,7 @@ export default [
+       },
+       {
+         beats: [14, 14], seconds: 4, size: 'close', camera: 'push-in', stability: 'stable', cameraMove: 'starts on his face over her shoulder and closes until his eyes fill the frame',
+-        lens: '85mm', setup: 'new', view: { over: 'CHAR-CLARA', shoulder: 'right', toward: 'CHAR-LUCAS', height: 'at eye level', framing: 'favouring his face, easing in' }, purpose: `his face over her shoulder as he demands an answer`, composition: '@CHAR-LUCAS\'s face large in the centre, the back of @CHAR-CLARA\'s head and shoulder in the left foreground, out of focus, this foreground figure is @CHAR-CLARA and no one else',
++        lens: '85mm', setup: 'new', view: { over: 'CHAR-CLARA', shoulder: 'left', toward: 'CHAR-LUCAS', height: 'at eye level', framing: 'favouring his face, easing in' }, purpose: `his face over her shoulder as he demands an answer`, composition: '@CHAR-LUCAS\'s face large in the centre, the back of @CHAR-CLARA\'s head and shoulder in the right foreground, out of focus, this foreground figure is @CHAR-CLARA and no one else',
+         characters: ['CHAR-LUCAS', 'CHAR-CLARA'], incidentals: [],
+         endHold: { seconds: 1, state: '@CHAR-LUCAS\'s hard stare fixed on @CHAR-CLARA, her shoulder drawn tight in the foreground' }, props: [],
+         action: '@CHAR-LUCAS puts his question to @CHAR-CLARA at point-blank range, his eyes boring into her while a corner of his mouth curls. She cannot hold his look.',
+@@ -223,7 +223,7 @@ export default [
+     cuts: [
+       {
+         beats: [15, 16], seconds: 4.5, size: 'close', camera: 'static', stability: 'handheld',
+-        lens: '85mm', setup: 'new', view: { over: 'CHAR-LUCAS', shoulder: 'left', toward: 'CHAR-CLARA', height: 'at eye level', framing: 'his shoulder at the frame edge' }, purpose: `her stammer and his hand coming, seen past him so both bodies carry it`, cutReason: `the blow lands; the picture follows her head turning with it`, turn: 16, composition: '@CHAR-CLARA\'s face at the left of frame, her mouth open mid-word, @CHAR-LUCAS\'s raised arm entering from the right',
++        lens: '85mm', setup: 'new', view: { over: 'CHAR-LUCAS', shoulder: 'right', toward: 'CHAR-CLARA', height: 'at eye level', framing: 'his shoulder at the frame edge' }, purpose: `her stammer and his hand coming, seen past him so both bodies carry it`, cutReason: `the blow lands; the picture follows her head turning with it`, turn: 16, composition: '@CHAR-CLARA\'s face at the left of frame, her mouth open mid-word, @CHAR-LUCAS\'s raised arm entering from the right',
+         characters: ['CHAR-CLARA', 'CHAR-LUCAS'], incidentals: [], props: [],
+         action: '@CHAR-CLARA tries to stammer an answer, the words breaking apart. Before she can finish, @CHAR-LUCAS swings his arm across and strikes her across the face.',
+         performance: [
+diff --git a/engines/omni-flash-b/examples/selftest/source/scene-staging.json b/engines/omni-flash-b/examples/selftest/source/scene-staging.json
+index 467349b..a2885a3 100644
+--- a/engines/omni-flash-b/examples/selftest/source/scene-staging.json
++++ b/engines/omni-flash-b/examples/selftest/source/scene-staging.json
+@@ -109,7 +109,7 @@
+             "id": "G",
+             "shows": "him towering over her",
+             "over": "CHAR-CLARA",
+-            "shoulder": "right",
++            "shoulder": "left",
+             "toward": "CHAR-LUCAS",
+             "height": "low",
+             "framing": "looking up",
+diff --git a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
+index ed33cc6..cb1590c 100644
+--- a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
++++ b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
+@@ -42,7 +42,7 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
+ const nn = (n, w = 2) => String(n).padStart(w, '0');
+ 
+ const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
+-const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
++const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, sceneAxisIssues, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
+ const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
+ const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
+ const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
+@@ -166,6 +166,10 @@ const spaces = spatialSpaces();
+ const framePeopleOn = (() => { const f = join(TRIAL, 'source', 'frame-people.json'); try { return existsSync(f) && Number(readJson(f).framePeople) >= 1; } catch { return false; } })();
+ const spatialFails = new Map();
+ const spatialWarns = [];
++// 180-degree rule (pin source/axis-rule.json; app patch 2026-12-04): the side of the line between two people who look at each other is kept across the
++// cuts and segments of a scene (tools/space.mjs sceneAxisIssues); the sides go into the CAMERA sentence of the prompt. No pin: the same prompts as before.
++const axisRuleOn = Number(input.axisRule) >= 1; // build-input.mjs reads the pin
++const axisState = new Map();
+ if (spaces) {
+   const st = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), input.scenes, { props: (input.props ?? []).map((p) => p.id), spaces });
+   const ids = input.characters.map((c) => c.id);
+@@ -188,6 +192,12 @@ if (spaces) {
+       const res = segmentSpaceIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene });
+       fails.push(...res.fails.filter((f) => !/view /.test(f) || !fails.some((x) => x === f)));
+       spatialWarns.push(...res.warns);
++      if (axisRuleOn) {
++        if (!axisState.has(seg.scene)) axisState.set(seg.scene, new Map());
++        const ax = sceneAxisIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene }, axisState.get(seg.scene));
++        fails.push(...ax.fails);
++        if (ax.sides.length) seg.axisSides = ax.sides;
++      }
+       // scene objects (staging items): every medium or wide camera names the ones it sees, after the author's composition (the check above read the author's words alone)
+       seg.cuts = seg.cuts.map((c) => {
+         const spec = c.view ?? (c.setup && c.setup !== 'new' ? (setupsByScene[seg.scene] ?? []).find((x) => x.id === c.setup) ?? null : null);
+@@ -200,7 +210,7 @@ if (spaces) {
+         const I1 = itemsAt(sp, st.entries, seg.scene, b1, P1);
+         const t = spec ? cutItemsText(sp, spec, c, { P0, P1, I0, I1, ids }) : '';
+         // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
+-        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], opening: seg.startState ?? '' }) : { text: '', warns: [] };
++        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], opening: seg.startState ?? '', tight: axisRuleOn }) : { text: '', warns: [] };
+         spatialWarns.push(...fp.warns);
+         // hands (same pin): who holds what when the shot starts and ends, a hand-over named, close shots too (video 012: the small brush stayed in the wrong hand)
+         const hands = framePeopleOn ? cutHandsText(c, { I0, I1, ids }) : '';
+@@ -217,7 +227,7 @@ if (framePeopleOn) {
+   const sceneOfSeg = new Map(planAuthored.segments.map((s) => [s.id, s.scene]));
+   for (const seg of planAuthored.segments) {
+     seg.cuts = seg.cuts.map((c, i) => {
+-      const r = cutCraftNotes(c, { characters: input.characters, scene: sceneOfSeg.get(seg.id), cid: `${seg.id}#${i + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] });
++      const r = cutCraftNotes(c, { characters: input.characters, scene: sceneOfSeg.get(seg.id), cid: `${seg.id}#${i + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], tight: axisRuleOn });
+       spatialWarns.push(...r.warns);
+       return r.cut;
+     });
+@@ -290,6 +300,17 @@ const verdict = compiled.map((c) => {
+   return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
+ });
+ 
++// dialogue density (app patch 2026-12-04): on-screen speech above 35 words per 15 seconds is spoken too fast for natural lip-sync. Not a gate: the seconds
++// of a segment come from the locked skeleton, which a plan cannot change; the line is listed for the editor.
++{
++  const dense = compiled.map((c) => {
++    const words = (String(finalPrompt(c) ?? '').match(/^- [^\n]*"([^"\n]+)"/gm) ?? []).reduce((n, l) => n + (l.match(/"([^"\n]+)"/)?.[1].split(/\s+/).filter(Boolean).length ?? 0), 0);
++    const cap = Math.floor((35 * Number(c.durationSeconds || 15)) / 15);
++    return { id: c.segmentId, words, cap };
++  }).filter((x) => x.words > x.cap);
++  console.log(`DIALOGUE DENSITY: ${dense.length} segment(s) above 35 words per 15 s${dense.length ? `: ${dense.map((x) => `${x.id} ${x.words}/${x.cap}`).join(', ')}` : ''}`);
++}
++
+ // SHOW_PROMPT=34 or SHOW_PROMPT=34-40 (any mode): print the compiled prompt of those segments, even when gates refuse them
+ if (process.env.SHOW_PROMPT) {
+   const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
+diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
+index 23dea47..0f381d4 100644
+--- a/engines/omni-flash-b/production-template/tools/build-input.mjs
++++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
+@@ -396,6 +396,9 @@ export async function buildInput({ references = {} } = {}) {
+   // declared travel (skill stagingchecks.mjs whoMovesOn): source/who-moves.json { "whoMoves": 1 } — every cut whose action walks or runs someone says who, to whom, and whether they arrive (cut field travel); the prompt prints exactly that; absent = as before
+   const wmFile = join(TRIAL, 'source', 'who-moves.json');
+   if (existsSync(wmFile) && Number(readJson(wmFile).whoMoves) >= 1) input.whoMoves = 1;
++  // 180-degree rule and shorter prompts (app patch 2026-12-04, tools/space.mjs sceneAxisIssues, skill declared.mjs axisLine): source/axis-rule.json { "axisRule": 1 }; absent = as before
++  const axFile = join(TRIAL, 'source', 'axis-rule.json');
++  if (existsSync(axFile) && Number(readJson(axFile).axisRule) >= 1) input.axisRule = 1;
+   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
+   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
+   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
+diff --git a/engines/omni-flash-b/production-template/tools/space-test.mjs b/engines/omni-flash-b/production-template/tools/space-test.mjs
+index a7cc511..5540f52 100644
+--- a/engines/omni-flash-b/production-template/tools/space-test.mjs
++++ b/engines/omni-flash-b/production-template/tools/space-test.mjs
+@@ -571,5 +571,21 @@ const drop = S.cutHandsText({ size: 'close', characters: ['CHAR-PAIGE'] }, { I0:
+ ok(/@CHAR-PAIGE puts down a cardboard tray of two cups during the shot/.test(drop) && !/both hands empty/.test(drop), `K3 a put-down is said as a put-down (${drop})`);
+ ok(S.heldName('a cardboard tray of two cups on his car roof') === 'a cardboard tray of two cups' && S.heldName('a photo in a silver frame') === 'a photo in a silver frame' && S.heldName('the open can of white paint') === 'the open can of white paint', 'K3 heldName drops only a place, never a description');
+ 
++// AX  the 180-degree rule across a scene (app patch 2026-12-04, IDEA_03_12_01: 70 of 328 segments filmed a pair from both sides of the line)
++const axCtx = { sp: ROOM, entries: [talkSheet], scene: sc2, ids: sc2.characters, setupsByScene: { S2: talkSheet.design.setups } };
++const axCut = (setup, o = {}) => ({ beats: [1, 1], setup, size: 'medium', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [], eyeline: '@CHAR-ANNA looks at @CHAR-BEN; @CHAR-BEN looks at @CHAR-ANNA', ...o });
++const OBL = { id: 'OBL', shows: 'her over his left shoulder', over: 'CHAR-BEN', shoulder: 'left', toward: 'CHAR-ANNA', height: 'at eye level' };
++const axCtx2 = { ...axCtx, setupsByScene: { S2: [...talkSheet.design.setups, OBL] } };
++const ax1 = S.sceneAxisIssues({ id: 'E01-30', cuts: [axCut('OA'), axCut('OB')] }, axCtx, new Map());
++ok(!ax1.fails.length && ax1.sides.length === 1, `AX1 over her left shoulder, then over his right shoulder: one side of the line, no failure (${ax1.fails.join(' | ')})`);
++const ax2 = S.sceneAxisIssues({ id: 'E01-31', cuts: [axCut('OA'), axCut('OBL')] }, axCtx2, new Map());
++ok(ax2.fails.some((m) => /E01-31#2: the camera crosses the line between @CHAR-ANNA and @CHAR-BEN \(180-degree rule\)/.test(m)), `AX2 over her left shoulder, then over his LEFT shoulder: the camera crossed the line, refused (${ax2.fails.join(' | ')})`);
++const axState = new Map();
++S.sceneAxisIssues({ id: 'E01-32', cuts: [axCut('OA')] }, axCtx2, axState);
++ok(S.sceneAxisIssues({ id: 'E01-33', cuts: [axCut('OBL')] }, axCtx2, axState).fails.length === 1, 'AX3 the side is kept across segments of one scene: the next segment that crosses is refused');
++ok(!S.sceneAxisIssues({ id: 'E01-34', cuts: [axCut('OA'), axCut('OBL', { size: 'wide' })] }, axCtx2, new Map()).fails.length, 'AX4 a wide shot may set a new side (it shows the room again)');
++ok(S.eyelinePairs({ eyeline: '@CHAR-ANNA looks frame-right, away from @CHAR-BEN; @CHAR-BEN looks past @CHAR-ANNA at the door' }, sc2.characters).length === 0 && S.eyelinePairs({ eyeline: '@CHAR-ANNA looks up at @CHAR-BEN\'s face' }, sc2.characters).length === 1, 'AX5 only a look AT someone joins a pair ("away from", "past" do not)');
++ok(S.sceneAxisIssues({ id: 'E01-35', cuts: [axCut('OA', { eyeline: '@CHAR-ANNA looks at the door' }), axCut('OBL', { eyeline: '@CHAR-ANNA looks at the door' })] }, axCtx2, new Map()).fails.length === 0, 'AX6 people who do not look at each other make no line');
++
+ console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
+ process.exitCode = failures.length ? 1 : 0;
+diff --git a/engines/omni-flash-b/production-template/tools/space.mjs b/engines/omni-flash-b/production-template/tools/space.mjs
+index e4833bf..72060d6 100644
+--- a/engines/omni-flash-b/production-template/tools/space.mjs
++++ b/engines/omni-flash-b/production-template/tools/space.mjs
+@@ -687,7 +687,7 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
+  * person, the anchor of an over-the-shoulder camera (its own words place them) or a person seen only in part. A relation the author's own words state is not
+  * repeated (nor contradicted: segmentSpaceIssues warns about that). Returns { text, warns }.
+  */
+-export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [], opening = '' }) {
++export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [], opening = '', tight = false }) {
+   const none = { text: '', warns: [] };
+   if (!spec) return none;
+   const shot = cutShot(sp, spec, P0, P1, { lens: cut?.lens });
+@@ -711,7 +711,9 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
+   const shown = listed.filter((w) => w !== anchor && (inPic(shot.start.frame.subjects[w]) || inPic(shot.end.frame.subjects[w]) || crossing(w)));
+   // a person of the segment that this cut does not show is said to be out of it, plainly (video 003: "Emma out of the frame by the mudroom doorway" was drawn
+   // as Emma coming in through the only door in the picture). The words match the gate's off-frame test, one sentence per person.
+-  const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor);
++  // (app patch 2026-12-04, prompt length) a person the author's composition already sends out of the frame is not said a second time
++  const saidAway = (w) => new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,40}\\b(?:out of (?:the )?(?:frame|shot|picture)|off[- ](?:frame|screen)|not in (?:the )?(?:frame|shot))`, 'i').test(String(cut?.composition ?? ''));
++  const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor && !(tight && saidAway(w)));
+   const awayText = away.map((w) => `@${w} is not in the shot, off frame`);
+   const placeAll = shown.length && !(CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2);
+   // seated (IDEA01 006, 007, 068): said for a person the staging seats at both ends of the cut, unless the cut stands someone up or its words already seat them
+@@ -757,10 +759,14 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
+     const upright = /\b(?:on (?:his|her|their) feet|standing|stands|stood|rises|risen|gets up|getting up|upright)\b/i.test(`${compAbout} ${actAbout}`);
+     const profile = /\bin profile\b|\bside-on\b|\bprofile\b/i.test(compAbout);
+     const looksAtSomeone = new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,25}\\blooks? (?:at|across at|up at|down at|into) [^;.]{0,30}@CHAR-`).test(eyelineText);
+-    const authorSide = Boolean(claims.get(w)?.side);
++    // the centre is a side too (app patch 2026-12-04, prompt length: "Chloe at the centre of the frame" was followed by "Chloe in the centre of the frame by the table")
++    const authorSide = Boolean(claims.get(w)?.side) || tight && /\b(?:at|in) the cent(?:re|er)(?: of the (?:frame|picture|shot))?\b/i.test(compAbout);
+     const authorDest = moved && /\b(?:toward|towards|to the|into|out of|through|up to|over to)\b/i.test(actAbout);
+     let where = sideWords(s.side);
+     let by = nearWords(sp, s.p);
++    // the thing they are by, when the author's words about them already name it, is not named again (app patch 2026-12-04, prompt length)
++    const core = by.replace(/^(?:by|near|at|on|beside|next to) (?:the |a |an )?/i, '').split(/\s+(?:by|with|under|beside|on|at|near|in)\s+/i)[0].toLowerCase();
++    if (tight && by && core.length > 3 && compAbout.toLowerCase().includes(core)) by = '';
+     if (moved) {
+       // a person who walks in this cut: where from, where to, and which way against the lens (video 003: a walk TO the front door with no start was drawn
+       // as an entrance THROUGH it). A closed door they reach stays shut.
+@@ -892,13 +898,15 @@ const NOT_LETTERING = new Set(['OK', 'TV', 'ID', 'USA', 'FBI', 'CCTV', 'LED', 'A
+  *   - lettering on an object: 'the lettering "MARGARET ANN" is written exactly so, in one single line, … in every shot'
+  *   - a covering action: the end is solid and opaque, nothing underneath shows through; a warning when a whole thing is covered in 3 s or less
+  */
+-export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', absent = [] } = {}) {
++export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', absent = [], tight = false } = {}) {
+   const warns = [];
+   const notes = [];
+   // the people of the segment this cut does not list, for a cut whose camera is not placed in the space (no positions sentence said it yet)
+   if (!/is not in the shot, off frame/.test(String(cut?.composition ?? ''))) {
+     const listed = new Set((cut?.characters ?? []).map((x) => String(x).replace(/^@/, '')));
+-    for (const w of new Set(absent.map((x) => String(x).replace(/^@/, '')))) if (!listed.has(w)) notes.push(`@${w} is not in the shot, off frame`);
++    // (app patch 2026-12-04, prompt length) not again for a person the author's composition already sends out of the frame
++    const saidAway = (w) => new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,40}\\b(?:out of (?:the )?(?:frame|shot|picture)|off[- ](?:frame|screen)|not in (?:the )?(?:frame|shot))`, 'i').test(String(cut?.composition ?? ''));
++    for (const w of new Set(absent.map((x) => String(x).replace(/^@/, '')))) if (!listed.has(w) && !(tight && saidAway(w))) notes.push(`@${w} is not in the shot, off frame`);
+   }
+   const text = `${cut?.composition ?? ''} ${cut?.action ?? ''}`;
+   const close = CLOSE_SIZES.test(String(cut?.size ?? ''));
+@@ -1416,6 +1424,92 @@ export function segmentSpaceIssues(seg, ctx) {
+   return { fails, warns };
+ }
+ 
++/* ---------------------------------------------------------------- the 180-degree rule across a scene (app patch 2026-12-04) ---------------------------------------------------------------- */
++
++const AXIS_NEAR = 0.25;          // a camera closer than this to the line between two people stands on it (no side) ...
++const AXIS_ANGLE = 0.26;         // ... or within about 15 degrees of it, seen from the nearer of the two
++const AXIS_RESET_SIZE = /\b(?:wide|establishing|master)\b/i; // a wide shot shows the whole room again: it may set a new side of the line
++
++/** the pairs of people a cut's eyeline joins: "@A looks … at @B" → [A, B] (the first tag of a clause is the one who looks) */
++export function eyelinePairs(cut, ids = []) {
++  const out = [];
++  for (const clause of String(cut?.eyeline ?? '').split(';')) {
++    const ms = [...clause.matchAll(/@CHAR-[A-Z0-9][A-Z0-9-]*/g)];
++    if (ms.length < 2) continue;
++    const a = personOfTag(ms[0][0], ids);
++    // a target is looked AT: "at @B", "toward @B", "up to @B" (not "away from @B", not "past @B", not "beside @B")
++    for (let k = 1; k < ms.length; k += 1) {
++      const before = clause.slice(ms[k - 1].index + ms[k - 1][0].length, ms[k].index);
++      if (!/\b(?:at|towards?|to|on|into)\s+$/i.test(before) || /\b(?:away|past|beside|behind)\b[^,]*$/i.test(before)) continue;
++      const b = personOfTag(ms[k][0], ids);
++      if (b && b !== a) out.push([a, b]);
++    }
++  }
++  return out;
++}
++
++/**
++ * which side of the line from A to B a camera stands on: 1, -1, or 0 when it has no side: on or near the line (a camera that looks along the line, a
++ * person looking into the lens), or with one of the two at or behind the lens (the look goes into the lens, not across the frame)
++ */
++function lineSide(a, b, cam) {
++  const ab = unit(sub(b, a));
++  const v = sub(cam.p, a);
++  const c = ab[0] * v[1] - ab[1] * v[0];
++  const near = Math.min(len(sub(cam.p, a)), len(sub(cam.p, b)));
++  if (dot(sub(a, cam.p), cam.look) <= 0.1 || dot(sub(b, cam.p), cam.look) <= 0.1) return 0;
++  return Math.abs(c) < Math.max(AXIS_NEAR, AXIS_ANGLE * near) ? 0 : Math.sign(c);
++}
++
++/**
++ * The 180-degree rule over the cuts of one scene, segment after segment (one Omni generation cuts hard between shots, and the next segment continues the
++ * same room): the first camera that sees two people look at each other sets the side of the line between them; a later cut that stands on the other side
++ * swaps them across the frame and flips their looks, which the video model draws as two people changing places. Valid: a wide shot (it shows the room
++ * again and sets the new side), a camera that moves across in the shot, either person moving (the line moves with them). Everything else is an ERROR.
++ * state: one Map per scene, kept by the caller across the scene's segments. Returns { fails, sides } where sides lists, per pair of the segment, who is
++ * on the left of the frame when both are in it ({ left, right }), for the camera sentence of the prompt.
++ */
++export function sceneAxisIssues(seg, ctx, state) {
++  const fails = [];
++  const sides = new Map();
++  const { sp, entries, scene, ids } = ctx;
++  if (!sp) return { fails, sides: [] };
++  (seg?.cuts ?? []).forEach((c, i) => {
++    const cid = `${seg.id}#${i + 1}`;
++    let spec = null;
++    if (c.view) spec = c.view;
++    else if (c.setup && c.setup !== 'new') spec = (ctx.setupsByScene?.[scene.id] ?? []).find((x) => x.id === c.setup) ?? null;
++    if (!spec) return;
++    const b0 = c.beats?.[0] ?? 1;
++    const b1 = c.beats?.[1] ?? b0;
++    const P0 = peopleAt(sp, entries, scene.id, b0).people;
++    const P1 = peopleAt(sp, entries, scene.id, b1 + 1).people;
++    const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
++    if (shot.error) return;
++    const seen0 = new Set();
++    for (const [x, y] of eyelinePairs(c, ids)) {
++      const [a, b] = x < y ? [x, y] : [y, x];
++      const key = `${a}|${b}`;
++      if (seen0.has(key) || !P0[a]?.p || !P0[b]?.p) continue;
++      seen0.add(key);
++      const s0 = lineSide(P0[a].p, P0[b].p, shot.start.frame.cam);
++      const s1 = P1[a]?.p && P1[b]?.p ? lineSide(P1[a].p, P1[b].p, shot.end.frame.cam) : 0;
++      const est = state.get(key);
++      const moved = est && (len(sub(est.a, P0[a].p)) > SAME_SPOT || len(sub(est.b, P0[b].p)) > SAME_SPOT);
++      if (est && !moved && s0 && s0 !== est.side && !AXIS_RESET_SIZE.test(String(c.size ?? ''))) {
++        fails.push(`${cid}: the camera crosses the line between @${a} and @${b} (180-degree rule): ${est.cid} filmed them from one side, this cut from the other, so they swap sides of the frame and their looks flip, and the video model draws them changing places. Keep this camera on the side of ${est.cid} (another set-up of the scene, or a view on that side; an over-the-shoulder pair uses opposite shoulders: over A's right, then over B's left), or make this cut a wide shot that shows the room again`);
++      }
++      const side = s1 || s0 || est?.side || 0;
++      if (side) state.set(key, { side, a: (P1[a] ?? P0[a]).p, b: (P1[b] ?? P0[b]).p, cid });
++      // who is left of whom from this camera (bearings, + right), when both stand in front of the lens
++      const fa = shot.start.frame.subjects[a];
++      const fb = shot.start.frame.subjects[b];
++      if (!sides.has(key) && fa && fb && fa.depth > 0.1 && fb.depth > 0.1 && Math.abs(fa.bearing - fb.bearing) > 2) sides.set(key, fa.bearing < fb.bearing ? { left: a, right: b } : { left: b, right: a });
++    }
++  });
++  return { fails, sides: [...sides.values()] };
++}
++
+ /* ---------------------------------------------------------------- derived views for the other tools ---------------------------------------------------------------- */
+ 
+ /** the four panels' cameras: { key, label, cam: { p, look } } (metres) */
+diff --git a/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
+index cb0ef2f..6c269ac 100644
+--- a/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
++++ b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
+@@ -180,6 +180,14 @@ const manG = ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'].map((id) => ({ kind: 'ch
+ ok(/@CHAR-FRANK/.test(moverLine(inputG, manG, { characters: ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'], action: a047 }).split('; ')[1] ?? ''), 'G2 047: Frank is promised still');
+ ok(!onlyMoversMove("@CHAR-OFFICER walks on while @CHAR-GRACE stays, her eyes following her son", G), 'G3 an unexplained "following": nothing promised');
+ 
++/* H: prompt length and screen direction (app patch 2026-12-04) */
++const { mergeSilentLines, dropRepeatedBackground, axisLine } = await imp('declared.mjs');
++eq(mergeSilentLines('X\nOutside the explicitly written dialogue, Grace does not add speech or silent mouthing.\nOutside the explicitly written dialogue, Chloe does not add speech or silent mouthing.\nBrunette does not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.'),
++  'X\nOutside the explicitly written dialogue, Grace and Chloe do not add speech or silent mouthing.\nBrunette does not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.', 'H1 one silence sentence per kind, for all the people of that kind');
++const bg = dropRepeatedBackground('Camera position: at shoulder height, over-the-shoulder shot over @CHAR-CHLOE\'s left shoulder toward @CHAR-GRACE; @CHAR-CHLOE in the right foreground, the wall with the double glass doors to the lobby and the host stand in the background; the double glass doors to the lobby, on the left of the frame in the background\nComposition: the back of @CHAR-CHLOE\'s head in the right foreground; @CHAR-GRACE at the centre; behind her the wall with the double glass doors to the lobby and the host stand, the double glass doors on the left of the frame in the background; a red umbrella by the stand');
++ok(/^Composition: the back of @CHAR-CHLOE's head in the right foreground; @CHAR-GRACE at the centre; a red umbrella by the stand$/m.test(bg), `H2 a composition clause that only repeats the camera's background is dropped, people and new things kept (${bg.split('\n')[1]})`);
++ok(/^Screen direction \(180-degree rule\): Grace stays on the left of Chloe/.test(axisLine([{ left: 'CHAR-GRACE', right: 'CHAR-CHLOE' }], (w) => ({ 'CHAR-GRACE': 'Grace', 'CHAR-CHLOE': 'Chloe' }[w]))) && axisLine([]) === '', 'H3 the screen direction sentence names who stays left; none without a pair');
++
+ if (failures.length) {
+   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
+   for (const f of failures) console.log(`  FAIL ${f}`);
+diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
+index bfa4e97..734567f 100644
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
+@@ -96,7 +96,7 @@ function declaredForm(canonical, manifest, input, seg = null) {
+     // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
+     const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
+     const movers = whoMovesOn(input) ? travelLines(seg, tagOf) : stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
+-    return { final: declareReferences(canonical, manifest, input, subjects, movers) };
++    return { final: declareReferences(canonical, manifest, input, subjects, movers, seg?.axisSides ?? []) };
+   } catch (e) {
+     return { declareError: e.message };
+   }
+diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
+index e7aeacb..48227bc 100644
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
+@@ -247,7 +247,62 @@ function applyMarks(text) {
+  * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
+  * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
+  */
+-export function declareReferences(prompt, manifest, input, subjects = [], movers = []) {
++/**
++ * The screen direction of a segment (pin source/axis-rule.json; app patch 2026-12-04): for each pair of people who look at each other, who stays on the left
++ * of the frame. The builder has already refused a cut that crosses the line (tools/space.mjs sceneAxisIssues), so the sentence is true of every shot.
++ */
++export function axisLine(sides = [], tagOf = (w) => `@${w}`) {
++  const pairs = (sides ?? []).filter((x) => x?.left && x?.right).slice(0, 3);
++  if (!pairs.length) return '';
++  const one = ({ left, right }) => `${tagOf(left)} stays on the left of ${tagOf(right)} and looks toward frame right at them, ${tagOf(right)} looks toward frame left`;
++  return `Screen direction (180-degree rule): ${pairs.map(one).join('; ')}. This holds in every shot, also when only one of them is in the frame: the camera never crosses to the other side of the line between them, and nobody swaps sides.`;
++}
++
++/** CONSTRAINTS lines that repeat one sentence per person become one sentence for all of them (app patch 2026-12-04, prompt length) */
++export function mergeSilentLines(text) {
++  const names = (xs) => (xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
++  const RULES = [
++    [/^Outside the explicitly written dialogue, (.+?) does not add speech or silent mouthing\.$/, (xs) => `Outside the explicitly written dialogue, ${names(xs)} do not add speech or silent mouthing.`],
++    [/^(.+?) does not speak\. Do not lip-sync or silently mouth words\. Breathing, swallowing and involuntary facial movement are allowed\.$/, (xs) => `${names(xs)} do not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.`],
++  ];
++  const lines = String(text).split('\n');
++  const out = [];
++  let i = 0;
++  while (i < lines.length) {
++    const rule = RULES.find(([re]) => re.test(lines[i]));
++    if (!rule) { out.push(lines[i]); i += 1; continue; }
++    const xs = [];
++    while (i < lines.length && rule[0].test(lines[i])) { xs.push(lines[i].match(rule[0])[1]); i += 1; }
++    out.push(xs.length > 1 ? rule[1](xs) : lines[i - 1]);
++  }
++  return out.join('\n');
++}
++
++/**
++ * Composition clauses that only repeat the background the camera position of the same shot already gives (app patch 2026-12-04, prompt length: the author
++ * copies the set-up's walls and doors into the composition). A clause that names a person (a tag) or holds a word the camera position does not have is kept.
++ */
++const STOP = new Set(['the', 'and', 'with', 'behind', 'them', 'him', 'her', 'his', 'its', 'their', 'into', 'onto', 'from', 'frame', 'beyond', 'over', 'under', 'deep', 'soft', 'out', 'focus', 'far', 'end', 'room']);
++const contentWords = (s) => (String(s).toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w));
++export function dropRepeatedBackground(text) {
++  return String(text).split('\n').reduce((acc, line, i, lines) => {
++    if (!line.startsWith('Composition: ')) { acc.push(line); return acc; }
++    let k = i - 1;
++    while (k >= 0 && !lines[k].startsWith('Camera position: ') && !/^\[/.test(lines[k])) k -= 1;
++    const cam = k >= 0 && lines[k].startsWith('Camera position: ') ? new Set(contentWords(lines[k])) : null;
++    if (!cam) { acc.push(line); return acc; }
++    const clauses = line.slice('Composition: '.length).split(/;\s*/);
++    const kept = clauses.filter((c) => {
++      if (/@(?:CHAR|PROP)-/.test(c) || /\bpositions in this shot\b/i.test(c)) return true;
++      const ws = contentWords(c);
++      return ws.length < 3 || ws.some((w) => !cam.has(w));
++    });
++    acc.push(kept.length ? `Composition: ${kept.join('; ')}` : line);
++    return acc;
++  }, []).join('\n');
++}
++
++export function declareReferences(prompt, manifest, input, subjects = [], movers = [], axis = []) {
+   const decls = declarations(input, manifest);
+   const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
+   if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
+@@ -266,7 +321,14 @@ export function declareReferences(prompt, manifest, input, subjects = [], movers
+   const binding = [...decls.map((d) => d.declaration), ...apartLines(decls), ...[...new Set(rest)]].join('\n');
+   const before = prompt.slice(0, m.index);
+   const after = prompt.slice(m.index + m[0].length);
+-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after, subjects, movers)) : withSubjects(after, subjects, movers))), decls)}`;
++  // the screen direction goes at the end of the CAMERA section (its fixed lines are read by the gates in the canonical prompt, not here)
++  // pin source/axis-rule.json (input.axisRule): the screen direction sentence and the shorter prompt; absent = as before, byte for byte
++  const tight = Number(input?.axisRule) >= 1;
++  const ax = tight ? axisLine(axis, (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`) : '';
++  const after1 = tight ? dropRepeatedBackground(after) : after;
++  const after2 = ax ? after1.replace(/(\nCAMERA\n\n[^\n]+(?:\n[^\n]+)*)/, `$1\n${ax}`) : after1;
++  const named = nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after2, subjects, movers)) : withSubjects(after2, subjects, movers))), decls);
++  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${tight ? mergeSilentLines(named) : named}`;
+   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
+   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
+   return out;
+diff --git a/engines/omni-flash-b/run-pipeline.mjs b/engines/omni-flash-b/run-pipeline.mjs
+index 1612a0f..b8f4aba 100644
+--- a/engines/omni-flash-b/run-pipeline.mjs
++++ b/engines/omni-flash-b/run-pipeline.mjs
+@@ -314,7 +314,7 @@ async function stagePlans(slug) {
+     '  - shot chỉ có một người: người vắng mặt gọi bằng CHỖ ("looks toward the sofa", "toward the head of the table"), không gọi bằng quan hệ / tên ("his father", "the couple", "the two across the table") — 058, 063: model kéo luôn người đó vào khung, thành hai Frank',
+     '  - màn hình / điện thoại chỉ là ÁNH SÁNG ("a pale blue glow on her thumb", "the screen turned away, soft and out of focus"); không nêu tên app, bước bấm, số tiền hay chữ (gate screen-words; 016, 019, 055 ra giao diện đọc được). Chữ màn hình người dựng chèn theo Cho dựng/CHU-MAN-HINH.csv',
+     '  - đi băng qua phòng cần cut ≥ 3 s, cut ngắn hơn thì người bắt đầu ở chỗ đích (gate short-travel; 039: hai Dylan); hai cut liền nhau không cùng set-up và cùng cỡ cảnh (gate twin-cuts; 050–052: người đã ra khỏi khung quay lại)',
+-    '  - LOGIC HÌNH (rà 100 prompt IDEA01 04/12): (1) shot < 3 s chỉ 1–2 động tác, không nhồi cả chuỗi "cúi, nhặt túi, mở cửa, bước ra"; (2) đếm tay: ai cầm hai thứ thì không còn tay ôm / mở cửa; (3) đồ đã đặt xuống / đã lau sạch thì ở yên như thế ở cut và segment sau, đồ mới xuất hiện phải có người mang vào; (4) góc qua vai ngược (máy sau lưng A nhìn mặt B): B nhìn vào MẶT A, không "the back of his head"; (5) cửa mở / đóng giữ nguyên trạng thái cho tới khi có người đóng / mở trong hình; (6) chỗ ngồi quanh bàn cố định cả cảnh; (7) Held composition gọi TÊN từng người, không "her / them"; (8) cận cảnh không chứa cả người đang đi băng phòng; (9) không dùng hướng la bàn (north / east…) trong chữ của cut',
++    '  - LOGIC HÌNH (rà 100 prompt IDEA01 04/12): (1) shot < 3 s chỉ 1–2 động tác, không nhồi cả chuỗi "cúi, nhặt túi, mở cửa, bước ra"; (2) đếm tay: ai cầm hai thứ thì không còn tay ôm / mở cửa; (3) đồ đã đặt xuống / đã lau sạch thì ở yên như thế ở cut và segment sau, đồ mới xuất hiện phải có người mang vào; (4) góc qua vai ngược (máy sau lưng A nhìn mặt B): B nhìn vào MẶT A, không "the back of his head"; (5) cửa mở / đóng giữ nguyên trạng thái cho tới khi có người đóng / mở trong hình; (6) chỗ ngồi quanh bàn cố định cả cảnh; (7) Held composition gọi TÊN từng người, không "her / them"; (8) cận cảnh không chứa cả người đang đi băng phòng; (9) không dùng hướng la bàn (north / east…) trong chữ của cut; (10) trục 180° (phim ghim source/axis-rule.json): hai người nhìn nhau thì mọi cut của cảnh đặt máy CÙNG MỘT PHÍA đường nối hai người, A trái thì A trái suốt cảnh kể cả cut đơn; cặp qua vai dùng hai vai ngược nhau; muốn đổi phía chỉ qua một cut wide',
+     '  - AI DI CHUYỂN (ghim source/who-moves.json): cut nào có người đi / chạy / bước tới thì khai travel: [{ who: "CHAR-A", to: "CHAR-B" hoặc chỗ bằng chữ, arrives: true | false }] (travel: [] = không ai đi). arrives: false = cut kết thúc khi A còn đang đi: cut kế tiếp có A phải khai tiếp A (đi tiếp, không đi lại từ đầu, không đổi người); cut chen giữa nhìn B thì travel: [] để B đứng yên; hết segment không ai còn đang đi. Action: A làm chủ ngữ của động từ đi ("@CHAR-GRACE hurries from the cabinet to @CHAR-FRANK"), composition mở ra khi hai người còn cách nhau; lời diễn của B không dùng động từ chạy của A ("feels an arm come under his", không "his wife rushing to him"). Prompt in đúng dòng "Who moves" từ dữ liệu này (037, 038, 047: A chạy tới đỡ B bị vẽ thành B chạy vào)',
+     '  - đồ cùng loại của nhiều người (điện thoại, túi) luôn ghi chủ: "Grace’s phone @PROP-GRACE-PHONE", không "her phone" trống (013, 014, 018: điện thoại đổi màu giữa Grace và Chloe); đồ có nhắc thì có PROP',
+     '  - hành động mấu chốt ghi KẾT QUẢ nhìn thấy (009: "the water splashes onto the carpet at Grace’s shoes", không chỉ "tips the glass"); sàn / tường tả đúng chữ của LOC (015: "carpet level" biến sàn gỗ thành thảm); giọng sau cửa đóng: "voice only, the door stays shut, nobody in the hall" (035); bàn ghi đúng số người thật (017: "table for three" sinh người thứ ba)',
+@@ -345,7 +345,7 @@ function failureLines(ws, manifest, build) {
+ async function stageFinish(slug, st) {
+   const ws = wsOf(slug);
+   const build = () => runTool(ws, 'build-full-video-prompts.mjs');
+-  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Sửa mà GIỮ ý đồ của cut: setup, purpose, turn, cutReason và diễn xuất chỉ đổi phần gate nêu, không đổi khung cut. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
++  const fixStop = (title, extra) => new Stop(10, 'FIX', [title, ...extra, `VIỆC CỦA CLAUDE: sửa plan trong production-${slug}/planning/full-plan/ (đúng file/segment được nêu; kiểm từng file bằng node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs), KHÔNG nới gate, KHÔNG sửa engine. Sửa mà GIỮ ý đồ của cut: setup, purpose, turn, cutReason và diễn xuất chỉ đổi phần gate nêu, không đổi khung cut. Riêng lỗi "180-degree rule" (máy vượt trục giữa hai người nhìn nhau): ĐƯỢC đổi setup (một set-up khác của cảnh ở cùng phía trục, hoặc setup: 'new' + view ở phía đó; cặp qua vai dùng hai vai ngược nhau: qua vai PHẢI của A rồi vai TRÁI của B) hoặc đổi cut đó thành wide; giữ purpose/diễn xuất, rồi viết lại composition/eyeline theo trái/phải mới; sửa lần lượt từ segment đầu cảnh vì phía trục nối từ segment này sang segment sau. Xong thì chạy lại: node run-pipeline.mjs ${slug}`]);
+ 
+   let b = build();
+   let m = readManifest(ws);
+@@ -767,7 +767,7 @@ async function selftest() {
+       ok(readJson(join(ws, 'source', 'spatial-model.json')).spatialModel === 1 && (refTxt.match(/SPACE PLAN \(one single fixed space/g) ?? []).length === 3 && /REVERSE: the camera stands at the north end, at eye level, looking south\. Ahead: the south side/.test(refTxt) && /never a mirrored copy of the establishing panel/.test(refTxt), 'with the spatial model each of the three location sheets is drawn from its space plan: the reverse panel is a camera at the far end looking back, never a mirror');
+       ok(/Camera position: raised above the heads, by the double door to the entrance hall, looking toward the far corner turning toward the library;(?: [^;]+;)* tall glass windows over a low run of lockers on the left of the frame and tall navy lockers and wood classroom doors on the right/.test(finalTxt), 'a set-up placed in the space prints its camera position, its background, the doors it sees and both sides of the frame into the video prompt (set-up A of the hallway)');
+       const vin = readJson(join(ws, 'video-full', 'input.json'));
+-      ok(vin.spatialModel === 1 && vin.sceneDirection.scenes['EP01-S1'].setups.every((s) => s.position && s.behind) && /^low, over-the-shoulder shot over @CHAR-CLARA's right shoulder toward @CHAR-LUCAS, looking up; @CHAR-CLARA in the (?:left|right) foreground, [^;]+ in the background(?:; [^;]+)*$/.test(vin.sceneDirection.scenes['EP01-S1'].setups.find((s) => s.id === 'G')?.position ?? '') && !vin.viewGeometry, 'the engine receives every set-up of the hallway scene with its position and background computed from the space (the over-the-shoulder set-up says whose shoulder, toward whom and on which side), and the prose view-geometry reader is off (one geometry)');
++      ok(vin.spatialModel === 1 && vin.sceneDirection.scenes['EP01-S1'].setups.every((s) => s.position && s.behind) && /^low, over-the-shoulder shot over @CHAR-CLARA's left shoulder toward @CHAR-LUCAS, looking up; @CHAR-CLARA in the (?:left|right) foreground, [^;]+ in the background(?:; [^;]+)*$/.test(vin.sceneDirection.scenes['EP01-S1'].setups.find((s) => s.id === 'G')?.position ?? '') && !vin.viewGeometry, 'the engine receives every set-up of the hallway scene with its position and background computed from the space (the over-the-shoulder set-up says whose shoulder, toward whom and on which side), and the prose view-geometry reader is off (one geometry)');
+       ok(/Camera position: [^.]*over-the-shoulder shot over Liam's right shoulder toward Clara; Liam in the (?:left|right) foreground/.test(finalTxt) && !/looking at (?:Liam|Clara|Lucas), [^.]*over-the-shoulder|over-the-shoulder[^.]*looking at (?:Liam|Clara|Lucas)/.test(finalTxt), 'an over-the-shoulder camera reaches the video prompt as whose shoulder, toward whom and on which side of the frame, never as "looking at" that person');
+     }
+     if (wantMode === 'lean') ok(readJson(join(ws, 'video-full', 'input.json')).promptMode === 'lean' && /Authoritative identity reference; preserve face, hair, body proportions/.test(finalTxt) && !/Authoritative identity references\.|WARDROBE CONTINUITY LOCK|Stability: Stable|Closing state:|Hard cut from the previous shot\.|Dialogue: none|\bVISUAL\b/.test(finalTxt) && /Held composition: /.test(finalTxt) && /\bACTING\b|PERFORMANCE Play each line as what it is/.test(finalTxt), 'the exported prompts are the lean ones: one short identity / environment line, no long wardrobe lock, no VISUAL section, no constant Stability line, the closing state as the held composition');
+diff --git a/engines/omni-flash-b/production-template/source/axis-rule.json b/engines/omni-flash-b/production-template/source/axis-rule.json
+new file mode 100644
+index 0000000..33a3841
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/axis-rule.json
+@@ -0,0 +1,4 @@
++{
++  "axisRule": 1,
++  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01: 70 of 328 segments filmed two people who look at each other from both sides of the line between them, so they swapped sides of the frame between cuts). With this pin the builder refuses a cut that crosses that line inside a scene (a wide shot may set a new side; tools/space.mjs sceneAxisIssues), the delivered prompt says who stays on the left (CAMERA: Screen direction), and the delivered text drops what it repeats (a background the camera position already gives, a person already said to be out of the frame, one silence sentence for several people). Remove this file to build and gate a film as before, byte for byte."
++}

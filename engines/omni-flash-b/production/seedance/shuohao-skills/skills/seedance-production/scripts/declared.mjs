@@ -247,7 +247,62 @@ function applyMarks(text) {
  * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
  * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
  */
-export function declareReferences(prompt, manifest, input, subjects = [], movers = []) {
+/**
+ * The screen direction of a segment (pin source/axis-rule.json; app patch 2026-12-04): for each pair of people who look at each other, who stays on the left
+ * of the frame. The builder has already refused a cut that crosses the line (tools/space.mjs sceneAxisIssues), so the sentence is true of every shot.
+ */
+export function axisLine(sides = [], tagOf = (w) => `@${w}`) {
+  const pairs = (sides ?? []).filter((x) => x?.left && x?.right).slice(0, 3);
+  if (!pairs.length) return '';
+  const one = ({ left, right }) => `${tagOf(left)} stays on the left of ${tagOf(right)} and looks toward frame right at them, ${tagOf(right)} looks toward frame left`;
+  return `Screen direction (180-degree rule): ${pairs.map(one).join('; ')}. This holds in every shot, also when only one of them is in the frame: the camera never crosses to the other side of the line between them, and nobody swaps sides.`;
+}
+
+/** CONSTRAINTS lines that repeat one sentence per person become one sentence for all of them (app patch 2026-12-04, prompt length) */
+export function mergeSilentLines(text) {
+  const names = (xs) => (xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+  const RULES = [
+    [/^Outside the explicitly written dialogue, (.+?) does not add speech or silent mouthing\.$/, (xs) => `Outside the explicitly written dialogue, ${names(xs)} do not add speech or silent mouthing.`],
+    [/^(.+?) does not speak\. Do not lip-sync or silently mouth words\. Breathing, swallowing and involuntary facial movement are allowed\.$/, (xs) => `${names(xs)} do not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.`],
+  ];
+  const lines = String(text).split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const rule = RULES.find(([re]) => re.test(lines[i]));
+    if (!rule) { out.push(lines[i]); i += 1; continue; }
+    const xs = [];
+    while (i < lines.length && rule[0].test(lines[i])) { xs.push(lines[i].match(rule[0])[1]); i += 1; }
+    out.push(xs.length > 1 ? rule[1](xs) : lines[i - 1]);
+  }
+  return out.join('\n');
+}
+
+/**
+ * Composition clauses that only repeat the background the camera position of the same shot already gives (app patch 2026-12-04, prompt length: the author
+ * copies the set-up's walls and doors into the composition). A clause that names a person (a tag) or holds a word the camera position does not have is kept.
+ */
+const STOP = new Set(['the', 'and', 'with', 'behind', 'them', 'him', 'her', 'his', 'its', 'their', 'into', 'onto', 'from', 'frame', 'beyond', 'over', 'under', 'deep', 'soft', 'out', 'focus', 'far', 'end', 'room']);
+const contentWords = (s) => (String(s).toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w));
+export function dropRepeatedBackground(text) {
+  return String(text).split('\n').reduce((acc, line, i, lines) => {
+    if (!line.startsWith('Composition: ')) { acc.push(line); return acc; }
+    let k = i - 1;
+    while (k >= 0 && !lines[k].startsWith('Camera position: ') && !/^\[/.test(lines[k])) k -= 1;
+    const cam = k >= 0 && lines[k].startsWith('Camera position: ') ? new Set(contentWords(lines[k])) : null;
+    if (!cam) { acc.push(line); return acc; }
+    const clauses = line.slice('Composition: '.length).split(/;\s*/);
+    const kept = clauses.filter((c) => {
+      if (/@(?:CHAR|PROP)-/.test(c) || /\bpositions in this shot\b/i.test(c)) return true;
+      const ws = contentWords(c);
+      return ws.length < 3 || ws.some((w) => !cam.has(w));
+    });
+    acc.push(kept.length ? `Composition: ${kept.join('; ')}` : line);
+    return acc;
+  }, []).join('\n');
+}
+
+export function declareReferences(prompt, manifest, input, subjects = [], movers = [], axis = []) {
   const decls = declarations(input, manifest);
   const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
   if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
@@ -266,7 +321,14 @@ export function declareReferences(prompt, manifest, input, subjects = [], movers
   const binding = [...decls.map((d) => d.declaration), ...apartLines(decls), ...[...new Set(rest)]].join('\n');
   const before = prompt.slice(0, m.index);
   const after = prompt.slice(m.index + m[0].length);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after, subjects, movers)) : withSubjects(after, subjects, movers))), decls)}`;
+  // the screen direction goes at the end of the CAMERA section (its fixed lines are read by the gates in the canonical prompt, not here)
+  // pin source/axis-rule.json (input.axisRule): the screen direction sentence and the shorter prompt; absent = as before, byte for byte
+  const tight = Number(input?.axisRule) >= 1;
+  const ax = tight ? axisLine(axis, (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`) : '';
+  const after1 = tight ? dropRepeatedBackground(after) : after;
+  const after2 = ax ? after1.replace(/(\nCAMERA\n\n[^\n]+(?:\n[^\n]+)*)/, `$1\n${ax}`) : after1;
+  const named = nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after2, subjects, movers)) : withSubjects(after2, subjects, movers))), decls);
+  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${tight ? mergeSilentLines(named) : named}`;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

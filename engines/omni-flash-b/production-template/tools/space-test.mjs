@@ -571,5 +571,21 @@ const drop = S.cutHandsText({ size: 'close', characters: ['CHAR-PAIGE'] }, { I0:
 ok(/@CHAR-PAIGE puts down a cardboard tray of two cups during the shot/.test(drop) && !/both hands empty/.test(drop), `K3 a put-down is said as a put-down (${drop})`);
 ok(S.heldName('a cardboard tray of two cups on his car roof') === 'a cardboard tray of two cups' && S.heldName('a photo in a silver frame') === 'a photo in a silver frame' && S.heldName('the open can of white paint') === 'the open can of white paint', 'K3 heldName drops only a place, never a description');
 
+// AX  the 180-degree rule across a scene (app patch 2026-12-04, IDEA_03_12_01: 70 of 328 segments filmed a pair from both sides of the line)
+const axCtx = { sp: ROOM, entries: [talkSheet], scene: sc2, ids: sc2.characters, setupsByScene: { S2: talkSheet.design.setups } };
+const axCut = (setup, o = {}) => ({ beats: [1, 1], setup, size: 'medium', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [], eyeline: '@CHAR-ANNA looks at @CHAR-BEN; @CHAR-BEN looks at @CHAR-ANNA', ...o });
+const OBL = { id: 'OBL', shows: 'her over his left shoulder', over: 'CHAR-BEN', shoulder: 'left', toward: 'CHAR-ANNA', height: 'at eye level' };
+const axCtx2 = { ...axCtx, setupsByScene: { S2: [...talkSheet.design.setups, OBL] } };
+const ax1 = S.sceneAxisIssues({ id: 'E01-30', cuts: [axCut('OA'), axCut('OB')] }, axCtx, new Map());
+ok(!ax1.fails.length && ax1.sides.length === 1, `AX1 over her left shoulder, then over his right shoulder: one side of the line, no failure (${ax1.fails.join(' | ')})`);
+const ax2 = S.sceneAxisIssues({ id: 'E01-31', cuts: [axCut('OA'), axCut('OBL')] }, axCtx2, new Map());
+ok(ax2.fails.some((m) => /E01-31#2: the camera crosses the line between @CHAR-ANNA and @CHAR-BEN \(180-degree rule\)/.test(m)), `AX2 over her left shoulder, then over his LEFT shoulder: the camera crossed the line, refused (${ax2.fails.join(' | ')})`);
+const axState = new Map();
+S.sceneAxisIssues({ id: 'E01-32', cuts: [axCut('OA')] }, axCtx2, axState);
+ok(S.sceneAxisIssues({ id: 'E01-33', cuts: [axCut('OBL')] }, axCtx2, axState).fails.length === 1, 'AX3 the side is kept across segments of one scene: the next segment that crosses is refused');
+ok(!S.sceneAxisIssues({ id: 'E01-34', cuts: [axCut('OA'), axCut('OBL', { size: 'wide' })] }, axCtx2, new Map()).fails.length, 'AX4 a wide shot may set a new side (it shows the room again)');
+ok(S.eyelinePairs({ eyeline: '@CHAR-ANNA looks frame-right, away from @CHAR-BEN; @CHAR-BEN looks past @CHAR-ANNA at the door' }, sc2.characters).length === 0 && S.eyelinePairs({ eyeline: '@CHAR-ANNA looks up at @CHAR-BEN\'s face' }, sc2.characters).length === 1, 'AX5 only a look AT someone joins a pair ("away from", "past" do not)');
+ok(S.sceneAxisIssues({ id: 'E01-35', cuts: [axCut('OA', { eyeline: '@CHAR-ANNA looks at the door' }), axCut('OBL', { eyeline: '@CHAR-ANNA looks at the door' })] }, axCtx2, new Map()).fails.length === 0, 'AX6 people who do not look at each other make no line');
+
 console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
 process.exitCode = failures.length ? 1 : 0;

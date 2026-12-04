@@ -396,6 +396,9 @@ export async function buildInput({ references = {} } = {}) {
   // declared travel (skill stagingchecks.mjs whoMovesOn): source/who-moves.json { "whoMoves": 1 } — every cut whose action walks or runs someone says who, to whom, and whether they arrive (cut field travel); the prompt prints exactly that; absent = as before
   const wmFile = join(TRIAL, 'source', 'who-moves.json');
   if (existsSync(wmFile) && Number(readJson(wmFile).whoMoves) >= 1) input.whoMoves = 1;
+  // 180-degree rule and shorter prompts (app patch 2026-12-04, tools/space.mjs sceneAxisIssues, skill declared.mjs axisLine): source/axis-rule.json { "axisRule": 1 }; absent = as before
+  const axFile = join(TRIAL, 'source', 'axis-rule.json');
+  if (existsSync(axFile) && Number(readJson(axFile).axisRule) >= 1) input.axisRule = 1;
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

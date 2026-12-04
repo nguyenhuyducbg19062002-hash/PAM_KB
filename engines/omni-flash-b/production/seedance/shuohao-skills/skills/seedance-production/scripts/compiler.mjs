@@ -96,7 +96,7 @@ function declaredForm(canonical, manifest, input, seg = null) {
     // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
     const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
     const movers = whoMovesOn(input) ? travelLines(seg, tagOf) : stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
-    return { final: declareReferences(canonical, manifest, input, subjects, movers) };
+    return { final: declareReferences(canonical, manifest, input, subjects, movers, seg?.axisSides ?? []) };
   } catch (e) {
     return { declareError: e.message };
   }

@@ -687,7 +687,7 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
  * person, the anchor of an over-the-shoulder camera (its own words place them) or a person seen only in part. A relation the author's own words state is not
  * repeated (nor contradicted: segmentSpaceIssues warns about that). Returns { text, warns }.
  */
-export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [], opening = '' }) {
+export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [], opening = '', tight = false }) {
   const none = { text: '', warns: [] };
   if (!spec) return none;
   const shot = cutShot(sp, spec, P0, P1, { lens: cut?.lens });
@@ -711,7 +711,9 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   const shown = listed.filter((w) => w !== anchor && (inPic(shot.start.frame.subjects[w]) || inPic(shot.end.frame.subjects[w]) || crossing(w)));
   // a person of the segment that this cut does not show is said to be out of it, plainly (video 003: "Emma out of the frame by the mudroom doorway" was drawn
   // as Emma coming in through the only door in the picture). The words match the gate's off-frame test, one sentence per person.
-  const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor);
+  // (app patch 2026-12-04, prompt length) a person the author's composition already sends out of the frame is not said a second time
+  const saidAway = (w) => new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,40}\\b(?:out of (?:the )?(?:frame|shot|picture)|off[- ](?:frame|screen)|not in (?:the )?(?:frame|shot))`, 'i').test(String(cut?.composition ?? ''));
+  const away = [...new Set(absent.map((x) => personOfTag(x, ids)).filter(Boolean))].filter((w) => !listed.includes(w) && !partial.has(w) && w !== anchor && !(tight && saidAway(w)));
   const awayText = away.map((w) => `@${w} is not in the shot, off frame`);
   const placeAll = shown.length && !(CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2);
   // seated (IDEA01 006, 007, 068): said for a person the staging seats at both ends of the cut, unless the cut stands someone up or its words already seat them
@@ -757,10 +759,14 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
     const upright = /\b(?:on (?:his|her|their) feet|standing|stands|stood|rises|risen|gets up|getting up|upright)\b/i.test(`${compAbout} ${actAbout}`);
     const profile = /\bin profile\b|\bside-on\b|\bprofile\b/i.test(compAbout);
     const looksAtSomeone = new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,25}\\blooks? (?:at|across at|up at|down at|into) [^;.]{0,30}@CHAR-`).test(eyelineText);
-    const authorSide = Boolean(claims.get(w)?.side);
+    // the centre is a side too (app patch 2026-12-04, prompt length: "Chloe at the centre of the frame" was followed by "Chloe in the centre of the frame by the table")
+    const authorSide = Boolean(claims.get(w)?.side) || tight && /\b(?:at|in) the cent(?:re|er)(?: of the (?:frame|picture|shot))?\b/i.test(compAbout);
     const authorDest = moved && /\b(?:toward|towards|to the|into|out of|through|up to|over to)\b/i.test(actAbout);
     let where = sideWords(s.side);
     let by = nearWords(sp, s.p);
+    // the thing they are by, when the author's words about them already name it, is not named again (app patch 2026-12-04, prompt length)
+    const core = by.replace(/^(?:by|near|at|on|beside|next to) (?:the |a |an )?/i, '').split(/\s+(?:by|with|under|beside|on|at|near|in)\s+/i)[0].toLowerCase();
+    if (tight && by && core.length > 3 && compAbout.toLowerCase().includes(core)) by = '';
     if (moved) {
       // a person who walks in this cut: where from, where to, and which way against the lens (video 003: a walk TO the front door with no start was drawn
       // as an entrance THROUGH it). A closed door they reach stays shut.
@@ -892,13 +898,15 @@ const NOT_LETTERING = new Set(['OK', 'TV', 'ID', 'USA', 'FBI', 'CCTV', 'LED', 'A
  *   - lettering on an object: 'the lettering "MARGARET ANN" is written exactly so, in one single line, … in every shot'
  *   - a covering action: the end is solid and opaque, nothing underneath shows through; a warning when a whole thing is covered in 3 s or less
  */
-export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', absent = [] } = {}) {
+export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', absent = [], tight = false } = {}) {
   const warns = [];
   const notes = [];
   // the people of the segment this cut does not list, for a cut whose camera is not placed in the space (no positions sentence said it yet)
   if (!/is not in the shot, off frame/.test(String(cut?.composition ?? ''))) {
     const listed = new Set((cut?.characters ?? []).map((x) => String(x).replace(/^@/, '')));
-    for (const w of new Set(absent.map((x) => String(x).replace(/^@/, '')))) if (!listed.has(w)) notes.push(`@${w} is not in the shot, off frame`);
+    // (app patch 2026-12-04, prompt length) not again for a person the author's composition already sends out of the frame
+    const saidAway = (w) => new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,40}\\b(?:out of (?:the )?(?:frame|shot|picture)|off[- ](?:frame|screen)|not in (?:the )?(?:frame|shot))`, 'i').test(String(cut?.composition ?? ''));
+    for (const w of new Set(absent.map((x) => String(x).replace(/^@/, '')))) if (!listed.has(w) && !(tight && saidAway(w))) notes.push(`@${w} is not in the shot, off frame`);
   }
   const text = `${cut?.composition ?? ''} ${cut?.action ?? ''}`;
   const close = CLOSE_SIZES.test(String(cut?.size ?? ''));
@@ -1414,6 +1422,92 @@ export function segmentSpaceIssues(seg, ctx) {
     prev = new Map(Object.values(shot.end.frame.subjects).filter((s) => s.depth > 0.1 && s.side !== 'outside' && listed.has(s.who)).map((s) => [s.who, s.bearing]));
   });
   return { fails, warns };
+}
+
+/* ---------------------------------------------------------------- the 180-degree rule across a scene (app patch 2026-12-04) ---------------------------------------------------------------- */
+
+const AXIS_NEAR = 0.25;          // a camera closer than this to the line between two people stands on it (no side) ...
+const AXIS_ANGLE = 0.26;         // ... or within about 15 degrees of it, seen from the nearer of the two
+const AXIS_RESET_SIZE = /\b(?:wide|establishing|master)\b/i; // a wide shot shows the whole room again: it may set a new side of the line
+
+/** the pairs of people a cut's eyeline joins: "@A looks … at @B" → [A, B] (the first tag of a clause is the one who looks) */
+export function eyelinePairs(cut, ids = []) {
+  const out = [];
+  for (const clause of String(cut?.eyeline ?? '').split(';')) {
+    const ms = [...clause.matchAll(/@CHAR-[A-Z0-9][A-Z0-9-]*/g)];
+    if (ms.length < 2) continue;
+    const a = personOfTag(ms[0][0], ids);
+    // a target is looked AT: "at @B", "toward @B", "up to @B" (not "away from @B", not "past @B", not "beside @B")
+    for (let k = 1; k < ms.length; k += 1) {
+      const before = clause.slice(ms[k - 1].index + ms[k - 1][0].length, ms[k].index);
+      if (!/\b(?:at|towards?|to|on|into)\s+$/i.test(before) || /\b(?:away|past|beside|behind)\b[^,]*$/i.test(before)) continue;
+      const b = personOfTag(ms[k][0], ids);
+      if (b && b !== a) out.push([a, b]);
+    }
+  }
+  return out;
+}
+
+/**
+ * which side of the line from A to B a camera stands on: 1, -1, or 0 when it has no side: on or near the line (a camera that looks along the line, a
+ * person looking into the lens), or with one of the two at or behind the lens (the look goes into the lens, not across the frame)
+ */
+function lineSide(a, b, cam) {
+  const ab = unit(sub(b, a));
+  const v = sub(cam.p, a);
+  const c = ab[0] * v[1] - ab[1] * v[0];
+  const near = Math.min(len(sub(cam.p, a)), len(sub(cam.p, b)));
+  if (dot(sub(a, cam.p), cam.look) <= 0.1 || dot(sub(b, cam.p), cam.look) <= 0.1) return 0;
+  return Math.abs(c) < Math.max(AXIS_NEAR, AXIS_ANGLE * near) ? 0 : Math.sign(c);
+}
+
+/**
+ * The 180-degree rule over the cuts of one scene, segment after segment (one Omni generation cuts hard between shots, and the next segment continues the
+ * same room): the first camera that sees two people look at each other sets the side of the line between them; a later cut that stands on the other side
+ * swaps them across the frame and flips their looks, which the video model draws as two people changing places. Valid: a wide shot (it shows the room
+ * again and sets the new side), a camera that moves across in the shot, either person moving (the line moves with them). Everything else is an ERROR.
+ * state: one Map per scene, kept by the caller across the scene's segments. Returns { fails, sides } where sides lists, per pair of the segment, who is
+ * on the left of the frame when both are in it ({ left, right }), for the camera sentence of the prompt.
+ */
+export function sceneAxisIssues(seg, ctx, state) {
+  const fails = [];
+  const sides = new Map();
+  const { sp, entries, scene, ids } = ctx;
+  if (!sp) return { fails, sides: [] };
+  (seg?.cuts ?? []).forEach((c, i) => {
+    const cid = `${seg.id}#${i + 1}`;
+    let spec = null;
+    if (c.view) spec = c.view;
+    else if (c.setup && c.setup !== 'new') spec = (ctx.setupsByScene?.[scene.id] ?? []).find((x) => x.id === c.setup) ?? null;
+    if (!spec) return;
+    const b0 = c.beats?.[0] ?? 1;
+    const b1 = c.beats?.[1] ?? b0;
+    const P0 = peopleAt(sp, entries, scene.id, b0).people;
+    const P1 = peopleAt(sp, entries, scene.id, b1 + 1).people;
+    const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
+    if (shot.error) return;
+    const seen0 = new Set();
+    for (const [x, y] of eyelinePairs(c, ids)) {
+      const [a, b] = x < y ? [x, y] : [y, x];
+      const key = `${a}|${b}`;
+      if (seen0.has(key) || !P0[a]?.p || !P0[b]?.p) continue;
+      seen0.add(key);
+      const s0 = lineSide(P0[a].p, P0[b].p, shot.start.frame.cam);
+      const s1 = P1[a]?.p && P1[b]?.p ? lineSide(P1[a].p, P1[b].p, shot.end.frame.cam) : 0;
+      const est = state.get(key);
+      const moved = est && (len(sub(est.a, P0[a].p)) > SAME_SPOT || len(sub(est.b, P0[b].p)) > SAME_SPOT);
+      if (est && !moved && s0 && s0 !== est.side && !AXIS_RESET_SIZE.test(String(c.size ?? ''))) {
+        fails.push(`${cid}: the camera crosses the line between @${a} and @${b} (180-degree rule): ${est.cid} filmed them from one side, this cut from the other, so they swap sides of the frame and their looks flip, and the video model draws them changing places. Keep this camera on the side of ${est.cid} (another set-up of the scene, or a view on that side; an over-the-shoulder pair uses opposite shoulders: over A's right, then over B's left), or make this cut a wide shot that shows the room again`);
+      }
+      const side = s1 || s0 || est?.side || 0;
+      if (side) state.set(key, { side, a: (P1[a] ?? P0[a]).p, b: (P1[b] ?? P0[b]).p, cid });
+      // who is left of whom from this camera (bearings, + right), when both stand in front of the lens
+      const fa = shot.start.frame.subjects[a];
+      const fb = shot.start.frame.subjects[b];
+      if (!sides.has(key) && fa && fb && fa.depth > 0.1 && fb.depth > 0.1 && Math.abs(fa.bearing - fb.bearing) > 2) sides.set(key, fa.bearing < fb.bearing ? { left: a, right: b } : { left: b, right: a });
+    }
+  });
+  return { fails, sides: [...sides.values()] };
 }
 
 /* ---------------------------------------------------------------- derived views for the other tools ---------------------------------------------------------------- */

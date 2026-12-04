@@ -241,6 +241,7 @@ Sau mỗi đợt mình báo số liệu trước/sau, anh/chị duyệt rồi m�
 | 3 | `2028edc` | "seated" ở **288** dòng vị trí. Nhiều người cùng bên khung có thêm chữ xa/gần (80). Chiều đi theo chữ tác giả (053). Gate mới: màn hình / đi quá nhanh / cut trùng máy, trả về PLANS **13/328** đoạn. Luật PLANS mới |
 | 4 | `7f9510d` | Dự báo so với mục tiêu: IDEA01 **72 phút / 30 phút (×2,4)**, tô đỏ 13 tập vượt |
 | 5 | `99811a9` | Nút 🤖 Tự động hoàn toàn, Ngân sách một đêm, `BAO-CAO-SANG.md` |
+| 6 | (chiều 04/12) | **Trục 180°** (ghim `source/axis-rule.json`, phim mới tự có): đo trên IDEA01, **70/328 đoạn** quay hai người nhìn nhau từ cả hai phía trục (ví dụ 041→042: Frank nhìn sang phải rồi sang trái; 077: Grace bên phải Frank rồi bên trái). Gate mới chặn cut vượt trục trong cảnh (cut wide được đặt lại phía); prompt giao có câu "Screen direction" ở CAMERA (244/328 đoạn). Bớt chữ lặp (nền đã có ở Camera position, người đã "out of the frame", gộp câu im lặng): trung bình 12.672 → 12.109 ký tự (−4,4%), chưa tính câu trục. Mật độ thoại: 0 đoạn > 35 từ/15 s (chỉ cảnh báo). Không ghim: dựng lại giống từng byte. Bản vá `docs/patches/engine-truc-180-2026-12-04.patch` |
 
 Test:
 - engine: `toi-uu-omni-test` 45, cùng toàn bộ test engine cũ (trừ `author-brief-test`, lỗi có từ trước), selftest qua (cả bản dev và bản cài);

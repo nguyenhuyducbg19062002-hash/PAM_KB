@@ -1,0 +1,4 @@
+{
+  "axisRule": 1,
+  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01: 70 of 328 segments filmed two people who look at each other from both sides of the line between them, so they swapped sides of the frame between cuts). With this pin the builder refuses a cut that crosses that line inside a scene (a wide shot may set a new side; tools/space.mjs sceneAxisIssues), the delivered prompt says who stays on the left (CAMERA: Screen direction), and the delivered text drops what it repeats (a background the camera position already gives, a person already said to be out of the frame, one silence sentence for several people). Remove this file to build and gate a film as before, byte for byte."
+}
