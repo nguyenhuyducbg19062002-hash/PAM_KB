@@ -150,8 +150,66 @@ Kỳ vọng: số đoạn render giảm khoảng 35–50%, tiền render giảm 
 
 Rủi ro của đợt này: nếu ép quá chặt có thể làm thiếu hành động. Vì vậy chỉ cảnh báo kèm đề xuất cắt, không tự cắt khi chưa có người duyệt.
 
-## 4. Thứ tự đề xuất
+## 4. Lỗi tiềm ẩn: chưa lộ ở IDEA01 nhưng sẽ lộ ở kịch bản khác
 
-Đợt 1 → Đợt 2 → render thử để đối chứng → Đợt 3 → Đợt 4.
+Rút ra từ cùng các nguyên nhân gốc ở mục 2. Sửa luôn trong các đợt ở mục 3, không làm riêng.
+
+| # | Lỗi tiềm ẩn | Vì sao sẽ xảy ra | Gộp vào |
+|---|---|---|---|
+| T1 | **Prompt quá dài**: trung vị 12.194 ký tự, dài nhất 21.625 | Model bỏ qua phần cuối, nên shot cuối và câu giữ bị lờ (061, 056 đã bỏ shot). Thêm dòng nhận dạng còn dài hơn nữa | Đợt 2: thêm dòng nhận dạng thì phải bỏ phần chữ mẫu lặp ("X is not in the shot", câu tay, đạo cụ ngoài khung). Thêm gate trần độ dài, mục tiêu ≤ 9.000 ký tự |
+| T2 | Bản khác tuổi (Grace 17 / 32 / 49) xuất hiện cùng đoạn với bản chính, ví dụ cảnh hồi tưởng xen hiện tại | Cùng mặt, khác tuổi: lại là một "cặp dễ lẫn" như B1 | Đợt 2: tự đưa vào danh sách cặp dễ lẫn. Dòng nhận dạng phải ghi rõ tuổi và nét tuổi |
+| T3 | Trẻ em và người nhỏ tuổi (Chloe-CHILD, Dylan-CHILD) | Model hay vẽ trẻ thành người lớn thu nhỏ, hoặc lấy mặt bố mẹ | Đợt 2: dòng nhận dạng có chiều cao so với người lớn |
+| T4 | Đưa đồ từ tay người này sang tay người kia (chìa khóa, phong bì, tiền) | Không ai ghi đồ đang ở tay ai sau mỗi shot nên đồ nhân đôi hoặc biến mất (đã thấy 036, 047) | Đợt 3: STAGING ghi "đồ đang ở tay ai" theo shot, gate kiểm tra liên tục |
+| T5 | Cảnh trong xe (pickup truck), hai người ngồi sát nhau | Không gian hẹp, OTS và người trùng chỗ dễ gộp nhất | Đợt 3: luật riêng cho xe: ghế lái/ghế phụ cố định, không OTS qua vô-lăng |
+| T6 | Gọi điện thoại hai đầu (hai địa điểm) | Model ghép hai nơi vào một khung | Đợt 3: mỗi đầu dây là một shot riêng, một LOC; giọng bên kia ghi "voice only" |
+| T7 | Gương, kính, cửa kính | Dễ sinh người thứ hai (bóng phản chiếu thành người thật) | Đợt 3: cấm tả phản chiếu người, trừ khi kịch bản bắt buộc |
+| T8 | Cùng một LOC ở giờ khác (ngày/đêm) | Ảnh LOC chỉ có một giờ nên ánh sáng nhảy (049, 054, 056) | Đợt 3: câu ánh sáng của cảnh nhắc lại ở mọi shot, đoạn liền nhau cùng cảnh phải cùng câu ánh sáng |
+| T9 | Đổi đồ giữa các tập: cùng một người, tập sau mặc lại đồ tập trước | Bảng trang phục theo cảnh có, nhưng nếu biên kịch không ghi thì engine tự chọn | Đợt 2: cảnh không ghi đồ thì lấy đồ của cảnh gần nhất cùng ngày truyện, không tự đổi |
+| T10 | Cảnh đông người (tiệc, bệnh viện, đường phố) | Người nền mô tả mơ hồ thì nhân đôi người chính (014, 017) | Đợt 3: người nền chỉ tả là "dáng mờ ở hậu cảnh", không quần áo giống người chính |
+| T11 | Sửa A1 (bỏ tên lặp) có thể xóa nhầm câu đúng ("the bag" xuất hiện hai lần hợp lệ) | Rủi ro của chính bản sửa | Đợt 1: chỉ bỏ khi lặp **liền kề** và đúng tên đạo cụ. Test với toàn bộ prompt cũ: số ký tự đổi = đúng số chỗ lặp |
+| T12 | Gate mới chặn quá tay làm PLANS lặp 4 lần rồi dừng | Bản sửa sinh lỗi mới | Mỗi gate mới phải chạy trên 3 phim cũ trước: số lần bị bắt phải hợp lý (không quá 1 lần cho mỗi 5 đoạn) |
+
+## 5. Đợt 5: nút "🤖 Tự động hoàn toàn"
+
+Mục tiêu là bấm một nút: từ ý tưởng hoặc kịch bản ra thẳng 6 file giao, không cần người duyệt. **Điều kiện là không hạ chất lượng.** Nguyên tắc: máy chỉ thay **người bấm**, không bỏ **bước kiểm tra** nào. Chỗ nào người duyệt vì lý do chất lượng thì phải có một kiểm tra tự động thay vào.
+
+### Các điểm hiện đang dừng chờ người và cách tự xử lý
+
+| Điểm dừng hiện tại | Khi bật Tự động hoàn toàn | Vì sao không hại chất lượng |
+|---|---|---|
+| Duyệt kịch bản sau QC | Dùng "✅ Tự duyệt" có sẵn: Đạt thì duyệt; "Sửa" thì chạy một vòng sửa rồi chấm QC **lại** (hiện chưa chấm lại); chỉ duyệt nếu lần chấm sau Đạt hoặc Sửa cục bộ. "Chưa đủ dữ liệu" thì sửa thêm 1 vòng, vẫn không đạt thì **dừng** | Ngưỡng duyệt chặt hơn người bấm vội. Người đọc QC vẫn độc lập theo RUN_PROMPT |
+| Xác nhận dự báo trước Omni | Tự xác nhận khi tổng thời lượng ≤ mục tiêu × 1,3 (theo Đợt 4). Vượt thì cho PLANS một lần gộp hoặc gọn shot, rồi xét lại; vẫn vượt thì dừng | Chặn được đúng lỗi E1 (phim dài 2,4 lần) |
+| Claude hỏi người (EXIT 2) | Gửi câu hỏi cho một **"giám đốc sản xuất" tự động** (Claude, lệnh riêng). Lệnh này buộc chọn phương án **an toàn nhất cho hình ảnh**: giữ kịch bản gốc, ít người trong khung, không bịa thêm. Mọi quyết định ghi vào `QUYET-DINH-TU-DONG.md` trong bộ giao | Có biên bản để xem lại. Câu hỏi thuộc loại "thiếu dữ liệu bắt buộc" (không có ảnh, kịch bản trống) thì vẫn dừng |
+| Bước lặp 4 lần chưa qua | Chạy lại bước đó với **phiên Claude mới**, kèm toàn bộ lỗi gate đã gặp, tối đa 2 lần. Vẫn không qua thì dừng | Không hạ gate, chỉ thử thêm |
+| Hết số vòng tối đa | Tự bấm Tiếp tục, tối đa 2 lần | Như trên |
+| Nhập bộ biên kịch (KB): danh mục nhân vật/đồ | Tự nhận nếu không có cảnh báo thiếu mã hoặc mã lẫn. Có cảnh báo thì Claude sửa 1 vòng, vẫn còn thì dừng | Cảnh báo hiện có được giữ làm cổng chặn |
+| Bộ giao xong | **Vòng tự soát cuối**: đọc báo cáo "Kiểm tra" và chạy lại các gate mới trên toàn bộ prompt. Có lỗi thì chạy FIX cho đúng các đoạn đó, 1 vòng. Kết quả ghi vào "Kiểm tra/TU-SOAT.md" | Bộ giao không bao giờ kém hơn chế độ có người duyệt |
+
+### Không bao giờ tự động (vẫn dừng)
+
+- Chạm giới hạn chi phí cho một lần chạy. Đây là tiền, người quyết. Bản tự động thêm một **giới hạn tổng của cả chuỗi**, đặt ở cùng chỗ cài đặt.
+- Hết hạn mức Claude: tự chờ rồi chạy tiếp, không bỏ bước.
+- Ảnh trong "Ảnh chờ duyệt / từ bible" không bao giờ tự gắn, giữ nguyên quy tắc cũ.
+- Không đụng RUN_PROMPT / QC_STANDARD.
+
+### Giao diện
+
+- Thêm một nút gạt **"🤖 Tự động hoàn toàn"** cạnh "⏭ Tự chạy hết" và "✅ Tự duyệt". Bật nút này là bật cả hai nút kia cùng các xử lý ở trên. Có tooltip ghi rõ các điểm vẫn dừng.
+- Thanh tiến độ ghi "🤖 tự quyết: …" ở mỗi chỗ máy thay người.
+- Khi xong có tóm tắt: số quyết định tự động, số vòng sửa, các đoạn đã chạy FIX.
+- Mặc định **tắt**. Dự án cũ không đổi hành vi.
+
+### Kiểm tra trước khi cài
+
+1. Chạy trọn một ý tưởng mới (chế độ FULL) và một bộ KB (IDEA01) ở chế độ tự động hoàn toàn.
+2. So bộ giao với lần chạy có người duyệt: số lỗi gate, thời lượng, số đoạn.
+3. Render thử 10 đoạn để xem bằng mắt.
+4. Test đơn vị cho từng điểm dừng: có xử lý, ghi biên bản, giới hạn số lần, và dừng khi phải dừng.
+
+Thời gian: khoảng 1–1,5 ngày. **Nên làm sau Đợt 1–3**, vì vòng tự soát cuối dựa trên các gate mới.
+
+## 6. Thứ tự đề xuất
+
+Đợt 1 → Đợt 2 → render thử đối chứng → Đợt 3 → Đợt 4 → Đợt 5.
 
 Sau mỗi đợt mình báo số liệu trước/sau, anh/chị duyệt rồi mới làm đợt tiếp. Cài vào app (cổng 8096) chỉ khi không có job đang chạy.
