@@ -205,7 +205,7 @@ Mục tiêu: không có điểm nào bắt người phải dậy bấm.
   - số lỗi gate đã tự sửa;
   - danh sách đoạn nên xem kỹ trước khi render;
   - chi phí.
-- **Prompt giao đi** vẫn theo khuôn của công cụ render đang dùng (Vidora omi-1.2: 4/6/8/10/15 s, tối đa 7 ảnh tham chiếu). Không thay đổi gì với phần gửi đi làm phim.
+- **Prompt giao đi** vẫn theo khuôn của công cụ render đang dùng (Vidora omi-1.2: **mỗi prompt tối đa 15 s**, đoạn ngắn hơn làm tròn lên 4/6/8/10/15 s; tối đa 7 ảnh tham chiếu). Không đợt nào được đổi giới hạn này; Đợt 4 chỉ giảm số đoạn, không kéo dài đoạn. Không thay đổi gì với phần gửi đi làm phim.
 
 ### Giao diện
 
