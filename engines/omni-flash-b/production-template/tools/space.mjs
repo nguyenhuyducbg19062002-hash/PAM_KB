@@ -702,7 +702,8 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   const placeAll = shown.length && !(CLOSE_SIZES.test(String(cut?.size ?? '')) && shown.length < 2);
   // seated (IDEA01 006, 007, 068): said for a person the staging seats at both ends of the cut, unless the cut stands someone up or its words already seat them
   const cutWords = [cut?.composition, cut?.action, ...(cut?.performance ?? []).map((p) => JSON.stringify(p))].join(' ');
-  const risesHere = /\b(?:stands? up|standing up|rises|rising|gets? up|getting up|to (?:his|her|their) feet|jumps up|springs up|pushes (?:himself|herself|themselves) up)\b/i.test(cutWords);
+  // IDEA01 047: "half-risen", "as he comes upright", "levers himself up" are a rise too (Frank was printed "seated" while Grace took his weight)
+  const risesHere = /\b(?:stands? up|standing up|rises|rising|risen|gets? up|getting up|to (?:his|her|their) feet|jumps up|springs up|(?:pushes|pushing|levers?|levering|hauls?|hauling|heaves?|heaving|pulls?|pulling) (?:himself|herself|themselves) (?:up|upright)|comes? upright|coming upright)\b/i.test(cutWords);
   const seatedOf = (w) => !risesHere && P0?.[w]?.seated === true && P1?.[w]?.seated !== false && (P1?.[w] == null || P1[w].seated === true)
     && !new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,60}\\b(?:seated|sitting|sits|sat)\\b`).test(String(cut?.composition ?? ''));
   const soloSeated = !placeAll && shown.length === 1 && !partial.has(shown[0]) && seatedOf(shown[0]) ? `positions in this shot: @${shown[0]} seated` : '';

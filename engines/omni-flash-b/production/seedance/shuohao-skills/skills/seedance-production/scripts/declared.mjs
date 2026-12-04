@@ -14,6 +14,7 @@
 // Nothing else in the prompt is touched: sections, timings, dialogue text, rules.
 
 import { indexInput } from './planner.mjs';
+import { mayMove, moversOf } from './stagingchecks.mjs';
 
 export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
 
@@ -71,6 +72,19 @@ export function subjectLine(input, manifest, cut) {
   if (!m) return '';
   const text = identityText(input, indexInput(input).chars.get(ids[0]), m);
   return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
+}
+
+/** "Who moves: only @A moves across the floor in this shot (…); @B and @C stay on their own spots …" for a cut whose action sends some of its people walking or
+ * running while others stay (stagingchecks.mjs moversOf; IDEA01 037, 038, 047), '' otherwise. */
+export function moverLine(input, manifest, cut) {
+  const ix = indexInput(input);
+  const movers = moversOf(cut?.action, (id) => ix.chars.get(id)?.look?.gender).filter((id) => (cut?.characters ?? []).includes(id));
+  const still = [...new Set(cut?.characters ?? [])].filter((id) => !movers.includes(id));
+  if (!movers.length || !still.length || still.some((id) => mayMove(cut?.action, id))) return '';
+  const tagOf = (id) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id)?.tag ?? `@${id}`;
+  const list = (ids) => (ids.length < 2 ? tagOf(ids[0]) : `${ids.slice(0, -1).map(tagOf).join(', ')} and ${tagOf(ids.at(-1))}`);
+  const many = (ids, one, more) => (ids.length > 1 ? more : one);
+  return `Who moves: only ${list(movers)} ${many(movers, 'moves', 'move')} across the floor in this shot, exactly as the action says; ${list(still)} ${many(still, 'stays', 'stay')} on ${many(still, 'that spot', 'their own spots')} and ${many(still, 'does', 'do')} not walk, run or come toward anyone (turning, rising or sitting in place is allowed).`;
 }
 
 /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
@@ -171,15 +185,16 @@ export function dropOffFrameThings(text) {
   }).join('\n');
 }
 
-/** puts subjects[i] after the Composition line of the i-th timed block of the TIMELINE ("[0-2.5s]"; the final hold is not a cut) */
-function withSubjects(text, subjects) {
-  if (!subjects.some(Boolean)) return text;
+/** puts subjects[i] after the Composition line and movers[i] after the Action line of the i-th timed block of the TIMELINE ("[0-2.5s]"; the final hold is not a cut) */
+function withSubjects(text, subjects, movers = []) {
+  if (!subjects.some(Boolean) && !movers.some(Boolean)) return text;
   let cut = -1;
   const out = [];
   for (const l of String(text).split('\n')) {
     if (/^\[\d/.test(l)) cut += 1;
     out.push(l);
     if (cut >= 0 && subjects[cut] && /^Composition: /.test(l)) out.push(subjects[cut]);
+    if (cut >= 0 && movers[cut] && /^Action: /.test(l)) out.push(movers[cut]);
   }
   return out.join('\n');
 }
@@ -202,7 +217,7 @@ function applyMarks(text) {
  * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
  * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
  */
-export function declareReferences(prompt, manifest, input, subjects = []) {
+export function declareReferences(prompt, manifest, input, subjects = [], movers = []) {
   const decls = declarations(input, manifest);
   const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
   if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
@@ -221,7 +236,7 @@ export function declareReferences(prompt, manifest, input, subjects = []) {
   const binding = [...decls.map((d) => d.declaration), ...apartLines(decls), ...[...new Set(rest)]].join('\n');
   const before = prompt.slice(0, m.index);
   const after = prompt.slice(m.index + m[0].length);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(withSubjects(after, subjects)), decls)}`;
+  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(withSubjects(after, subjects, movers)), decls)}`;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

@@ -16,7 +16,8 @@ const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
 const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
-const { stagingIssues, ADVICE, GATED } = await imp('stagingchecks.mjs');
+const { stagingIssues, ADVICE, GATED, moversOf, mayMove } = await imp('stagingchecks.mjs');
+const { moverLine } = await imp('declared.mjs');
 
 let checks = 0;
 const failures = [];
@@ -114,6 +115,25 @@ ok(GATED.length === 3, 'C three gated kinds');
 const room = { size: { width: 10, depth: 10 }, objects: [], openings: [] };
 const P = placePeople(room, [{ who: 'A', place: 'seated at the round table for three', at: 'C' }, { who: 'B', place: 'standing beside the seated mother', at: 'N' }]);
 ok(P.A.seated === true && !P.B.seated, 'C5 the staging place seats a person ("beside the seated mother" does not)');
+
+/* D: who moves (037, 038, 047, 074, 086, 095, 261) */
+const G = (id) => ({ 'CHAR-GRACE': 'woman', 'CHAR-CHLOE': 'woman', 'CHAR-FRANK': 'man', 'CHAR-DYLAN': 'man' }[id] ?? '');
+const mv = (a) => moversOf(a, G).sort().join(',');
+eq(mv("@CHAR-GRACE hurries two quick steps across the corner and slides an arm under her husband's arm, taking his weight as he comes upright, while @CHAR-CHLOE keeps her arms folded"), 'CHAR-GRACE', 'D1 047 Grace hurries to Frank');
+eq(mv("As she says the line @CHAR-GRACE's eyes go wide, then fall away and she lunges forward past the frame edge toward @CHAR-FRANK"), 'CHAR-GRACE', 'D2 037 she lunges = Grace');
+eq(mv("@CHAR-CHLOE spots the old luggage bag in @CHAR-FRANK's hand and rushes over"), 'CHAR-CHLOE', 'D3 038 not the owner of the hand');
+eq(mv("@CHAR-CHLOE catches @CHAR-DYLAN's eyes, then at once steps over to stand beside @CHAR-GRACE"), 'CHAR-CHLOE', 'D4 095 not the possessive');
+eq(mv("@CHAR-GRACE looks at @CHAR-DYLAN, completely confused, while he paces behind her focus."), 'CHAR-DYLAN', 'D5 086 he = Dylan');
+eq(mv("Officer walks up the corridor with @CHAR-DYLAN following close beside, passing @CHAR-GRACE"), 'CHAR-DYLAN', 'D6 261 with X following');
+eq(mv("@CHAR-GRACE runs her eyes down the papers; tears run down her cheeks; @CHAR-CHLOE bursts into laughter; the line runs on"), '', 'D7 eyes, tears, laughter, a line are not a walk');
+eq(mayMove("@CHAR-DYLAN storms off; @CHAR-FRANK follows him with his eyes from the head of the table", 'CHAR-FRANK'), false, 'D8 074 following with the eyes is not a walk');
+eq(mayMove("@CHAR-GRACE walks out. @CHAR-FRANK follows to the door", 'CHAR-FRANK'), true, 'D9 187 following to the door is');
+const inputD = { characters: [{ id: 'CHAR-GRACE', name: 'Grace', look: { gender: 'woman' } }, { id: 'CHAR-FRANK', name: 'Frank', look: { gender: 'man' } }] };
+const manD = [{ kind: 'character', id: 'CHAR-GRACE', tag: '@CHAR-GRACE' }, { kind: 'character', id: 'CHAR-FRANK', tag: '@CHAR-FRANK' }];
+const lineD = moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over to @CHAR-FRANK and takes his weight.' });
+ok(/^Who moves: only @CHAR-GRACE moves .*; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone/.test(lineD), `D10 the line: ${lineD}`);
+eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over and @CHAR-FRANK walks to meet her.' }), '', 'D11 both walk: no line');
+eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE'], action: '@CHAR-GRACE hurries over.' }), '', 'D12 alone: no line');
 
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
