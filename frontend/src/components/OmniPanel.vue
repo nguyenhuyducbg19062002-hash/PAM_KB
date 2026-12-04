@@ -36,6 +36,13 @@
           Đã tiêu cho Omni: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
           <template v-if="fc.engineCli"> Ở chế độ gói Claude, phim ~{{ fc.segmentsHigh }} segment có thể cần nhiều khung 5 giờ — app tự tạm dừng khi chạm hạn mức.</template>
         </div>
+        <div v-if="fc.targetMinutes" class="muted" style="margin-top: 6px">
+          🎯 Mục tiêu biên kịch: <b>{{ fc.targetMinutes }} phút</b>
+          <template v-if="fc.plannedMinutes"> · engine đã chia: <b>{{ fc.plannedMinutes }} phút</b></template>
+          (×{{ fc.lengthRatio }})
+          <span v-for="e in (fc.episodes || []).filter((x) => x.ratio)" :key="e.ep" :style="{ marginLeft: '6px', color: e.ratio > 1.3 ? '#c0392b' : 'inherit' }">{{ e.ep }} ×{{ e.ratio }}</span>
+        </div>
+        <div v-if="fc.lengthWarning" class="warn-box" style="margin-top: 6px">⚠ {{ fc.lengthWarning }}</div>
       </template>
     </div>
 

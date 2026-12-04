@@ -88,7 +88,75 @@ public class ForecastService {
         m.put("spentOmni", ledger.rows(p.id).stream().filter(r -> r.kind().equals("omni")).mapToDouble(CostLedger.Row::usd).sum());
         m.put("maxCostPerRun", settings.get().maxCostPerRun);
         m.put("engineCli", !"api".equals(settings.get().engine));
+        putLength(m, episodeTargets(script), episodeSeconds(p));
         return m;
+    }
+
+    // ---- thời lượng mục tiêu (IDEA_03_12_01, 04/12/2026): biên kịch ghi "(TARGET 1:40)" ở tiêu đề tập; engine tự tính giờ theo từng hành động / câu thoại
+    //      và phim ra 72 phút cho mục tiêu ~30 phút (328 segment, render gấp ~2,4 lần). Chỉ cảnh báo, không tự cắt.
+    static final java.util.regex.Pattern TARGET = java.util.regex.Pattern.compile("(?im)^#{1,3}\\s*(EP\\s*\\d+)\\b[^\\n]*?\\(\\s*TARGET\\s*(\\d+):(\\d{2})\\s*\\)");
+    /** vượt mục tiêu bao nhiêu thì cảnh báo (1,3 = hơn 30%) */
+    static final double OVER_TARGET = 1.3;
+
+    /** EP01 → giây mục tiêu, theo thứ tự trong kịch bản; rỗng khi kịch bản không ghi */
+    static Map<String, Integer> episodeTargets(String script) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        var mt = TARGET.matcher(script == null ? "" : script);
+        while (mt.find()) out.merge(epKey(mt.group(1)), Integer.parseInt(mt.group(2)) * 60 + Integer.parseInt(mt.group(3)), Integer::sum);
+        return out;
+    }
+
+    static String epKey(String s) {
+        String d = s.replaceAll("\\D", "");
+        return "EP" + (d.length() < 2 ? "0" + d : d);
+    }
+
+    /** EP01 → tổng giây các segment engine đã chia (planning/all-segments.json, cột seconds); rỗng khi chưa chia */
+    Map<String, Double> episodeSeconds(Project p) {
+        Map<String, Double> out = new LinkedHashMap<>();
+        if (p.film == null || p.film.isBlank()) return out;
+        Path f = Engines.omni(settings.get()).resolve("production-" + p.film).resolve("planning").resolve("all-segments.json");
+        if (!Files.isRegularFile(f)) return out;
+        try {
+            JsonNode j = M.readTree(f.toFile());
+            for (JsonNode s : j.isArray() ? j : j.path("segments")) {
+                var mt = java.util.regex.Pattern.compile("(?i)^(EP\\s*\\d+)").matcher(s.path("scene").asText(""));
+                if (mt.find()) out.merge(epKey(mt.group(1)), s.path("seconds").asDouble(0), Double::sum);
+            }
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
+        return out;
+    }
+
+    /** targetMinutes, plannedMinutes, episodes [{ep, targetSeconds, plannedSeconds}], lengthRatio và lengthWarning (null khi trong mục tiêu / không có mục tiêu) */
+    static void putLength(Map<String, Object> m, Map<String, Integer> targets, Map<String, Double> planned) {
+        if (targets.isEmpty()) { m.put("targetMinutes", null); m.put("lengthWarning", null); return; }
+        int target = targets.values().stream().mapToInt(Integer::intValue).sum();
+        m.put("targetMinutes", Math.round(target / 6.0) / 10.0);
+        java.util.List<Map<String, Object>> eps = new java.util.ArrayList<>();
+        for (var e : targets.entrySet()) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("ep", e.getKey());
+            r.put("targetSeconds", e.getValue());
+            Double got = planned.get(e.getKey());
+            r.put("plannedSeconds", got == null ? null : Math.round(got));
+            r.put("ratio", got == null || e.getValue() == 0 ? null : Math.round(got / e.getValue() * 10) / 10.0);
+            eps.add(r);
+        }
+        m.put("episodes", eps);
+        double plannedTotal = planned.values().stream().mapToDouble(Double::doubleValue).sum();
+        double expected = plannedTotal > 0 ? plannedTotal / 60.0 : ((Number) m.getOrDefault("videoMinutesHigh", 0)).doubleValue();
+        m.put("plannedMinutes", plannedTotal > 0 ? Math.round(plannedTotal / 6.0) / 10.0 : null);
+        double ratio = target > 0 ? expected * 60 / target : 0;
+        m.put("lengthRatio", Math.round(ratio * 10) / 10.0);
+        if (ratio > OVER_TARGET) {
+            String over = eps.stream().filter(r -> r.get("ratio") != null && (double) r.get("ratio") > OVER_TARGET)
+                    .map(r -> r.get("ep") + " ×" + r.get("ratio")).collect(java.util.stream.Collectors.joining(", "));
+            m.put("lengthWarning", String.format(java.util.Locale.ROOT, "Phim %s khoảng %.1f phút, biên kịch đặt mục tiêu %.1f phút (gấp %.1f lần) — số segment và tiền render tăng theo. %s",
+                    plannedTotal > 0 ? "đã chia" : "dự kiến", expected, target / 60.0, ratio,
+                    over.isEmpty() ? "Cân nhắc rút gọn kịch bản trước khi chạy Omni." : "Tập vượt nhiều: " + over + ". Cân nhắc rút gọn các tập này, hoặc chấp nhận và cắt khi dựng."));
+        } else m.put("lengthWarning", null);
     }
 
     // ---- máy tính mục tiêu (trước khi viết): X phút / Y segment → cần bao nhiêu cảnh, chữ, thời gian, chi phí ----
