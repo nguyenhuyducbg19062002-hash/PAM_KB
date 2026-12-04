@@ -131,7 +131,7 @@ eq(mayMove("@CHAR-GRACE walks out. @CHAR-FRANK follows to the door", 'CHAR-FRANK
 const inputD = { characters: [{ id: 'CHAR-GRACE', name: 'Grace', look: { gender: 'woman' } }, { id: 'CHAR-FRANK', name: 'Frank', look: { gender: 'man' } }] };
 const manD = [{ kind: 'character', id: 'CHAR-GRACE', tag: '@CHAR-GRACE' }, { kind: 'character', id: 'CHAR-FRANK', tag: '@CHAR-FRANK' }];
 const lineD = moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over to @CHAR-FRANK and takes his weight.' });
-ok(/^Who moves: only @CHAR-GRACE moves .*; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone/.test(lineD), `D10 the line: ${lineD}`);
+ok(/^Who moves: @CHAR-GRACE moves .*; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone/.test(lineD), `D10 the line: ${lineD}`);
 eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over and @CHAR-FRANK walks to meet her.' }), '', 'D11 both walk: no line');
 eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE'], action: '@CHAR-GRACE hurries over.' }), '', 'D12 alone: no line');
 
@@ -155,6 +155,21 @@ const badEntry = travelIssues(segE([{ characters: ['CHAR-GRACE'], action: 'x', t
 eq(badEntry.length, 4, `E7 unknown field, who not listed, empty to, arrives not boolean: ${badEntry.join(' | ')}`);
 eq(travelIssues(segE([{ characters: ['CHAR-GRACE'], action: '@CHAR-GRACE runs her eyes down the page.' }]), G).length, 0, 'E8 no walk, no field needed');
 eq(travelLines(segE([{ characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: 'x', travel: [] }]))[0], '', 'E9 travel [] with no walk before prints nothing');
+
+/* F: generated lines never contradict the author (IDEA01 audit of 100 prompts, 2026-12-04) */
+const { seenFromBehind } = await imp('stagingchecks.mjs');
+const { plainWords } = await imp('declared.mjs');
+ok(!seenFromBehind({ composition: '@CHAR-GRACE a small figure facing the camera with her handbag' }, 'CHAR-GRACE'), 'F1 a person facing the camera is not seen from behind');
+ok(seenFromBehind({ composition: "the back of @CHAR-GRACE's head and shoulder in the right foreground" }, 'CHAR-GRACE'), 'F1 the back of a head is');
+ok(seenFromBehind({ composition: 'x' }, 'CHAR-DYLAN', ['CHAR-DYLAN']), 'F1 the foreground shoulder of an over-the-shoulder shot is');
+ok(!seenFromBehind({ composition: '@CHAR-CHLOE in profile at the left' }, 'CHAR-CHLOE'), 'F1 a profile is not');
+eq(plainWords('Opening state: Grace standing in the north-east corner, one step west of the cabinet, facing west.'), 'Opening state: Grace standing in the corner, one step aside of the cabinet.', 'F2 compass words go');
+eq(plainWords('- Grace: "We drive north tonight."'), '- Grace: "We drive north tonight."', 'F2 dialogue is never touched');
+eq(plainWords('Camera movement: Static locked-off shot\nStability: Slight handheld shake'), 'Camera movement: Static shot held by hand: no pan, no travel\nStability: Slight handheld shake', 'F3 static and handheld are one order');
+eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: "@CHAR-GRACE's eyes cross the floor to her husband." }])).length, 0, 'F4 eyes that cross the floor are not a walk (051)');
+eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-CHLOE'], action: '@CHAR-CHLOE crosses to the sofa and lowers herself onto it.' }])).length, 1, 'F4 a walk across the room in 2.5 s is refused (274)');
+eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-DYLAN'], action: '@CHAR-DYLAN storms off out of the frame at the right.' }])).length, 0, 'F4 a walk out of the picture shows one end only');
+eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-CHLOE'], action: '@CHAR-CHLOE snaps the word, bends, snatches up the bag, pulls the door open, steps out and lets it swing.' }]), ADVICE).filter((m) => m.includes('actions: the model drops')).length, 1, 'F5 a crowded short cut is advised');
 
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);

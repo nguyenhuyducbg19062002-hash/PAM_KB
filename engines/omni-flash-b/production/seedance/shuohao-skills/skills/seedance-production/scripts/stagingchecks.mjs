@@ -18,10 +18,11 @@ const KIN_WORDS = /\b(?:his|her|their) (?:father|mother|mom|mum|dad|son|daughter
 const SCREEN_WORDS = /\b(?:banking app|(?:the|an?) app\b|app (?:open|screen)|opens the app|taps in|types (?:in|out)|enters (?:the|an?) (?:amount|number|pin|code|password)|the screen (?:shows|reads|displays)|notification (?:card|banner)|message preview|text on the screen|(?:words|numbers|digits) on the screen)\b/i;
 const TRAVEL = /\b(?:cross(?:es|ing)? (?:the )?(?:room|floor|hall|kitchen|yard|street|aisle|lobby)|walks? (?:across|over to|the length of)|strides? (?:across|over|to)|hurries (?:across|over|to)|gets? up\b[^.;]{0,40}\band (?:crosses|walks|goes))\b/i;
 
+const LONG_WALK = /\b(?:cross(?:es|ing) (?:to|toward|towards|over|the)|walks? (?:across|over|to|down|up|away|out|round|toward|towards|the length)|strides? (?:across|over|to|toward|towards|straight)|hurries (?:across|over|to|along|down|up|toward|towards)|runs? (?:across|to|toward|towards|down|up|over)|rushes (?:to|toward|towards|across|into|over)|races (?:to|toward|towards|across)|sets? off|storms? (?:off|out|away|across))\b/i;
 /** GATED kinds (IDEA01: 8 screen, 6 travel, 0 twin hits in 1190 cuts). ots-face (367 hits) and kin-off-frame (131) would send half the plans back: they are
  * PLANS rules (STAGING_RULES) and the compiler's partial line instead, and stagingIssues(seg, ADVICE) lists them for a report. */
 export const GATED = ['screen-words', 'short-travel', 'twin-cuts'];
-export const ADVICE = ['ots-face', 'kin-off-frame'];
+export const ADVICE = ['ots-face', 'kin-off-frame', 'crowded-cut'];
 /** Problems of one segment of the plan, as "SEG#N: …" messages, of the given kinds (default: the gated ones). */
 export function stagingIssues(seg, kinds = GATED) {
   const all = [];
@@ -46,8 +47,15 @@ export function stagingIssues(seg, kinds = GATED) {
     const sm = shown.match(SCREEN_WORDS);
     if (sm) out.push('screen-words', `${cid}: a screen is described by its app, its steps or its text ("${sm[0]}"): the model draws a sharp, garbled interface. Say only light ("a pale blue glow on her thumb", "the screen turned away, soft and out of focus"); the editor adds the text`);
     const secs = Number(cut?.seconds) || 0;
-    const tm = clean(cut?.action).match(TRAVEL);
+    // a walk is a person's (moversOf): "her eyes cross the floor to her husband" is not one (IDEA01 051); and every long walk counts, not only the listed phrases
+    // (038, 053, 151, 153, 267, 269, 274 passed with a whole room crossed in 1.3-2.5 s)
+    // a walk out of the picture shows only its start ("walks away", "storms off", "out of the frame"): one person, no second end to draw
+    const exits = /\bwalks? (?:away|out)\b|\bstorms? (?:off|away|out)\b|\bout of (?:the )?(?:frame|shot)\b|\bpast the camera\b|\bleaves? the frame\b/i.test(clean(cut?.action));
+    const tm = moversOf(cut?.action).length ? (clean(cut?.action).match(TRAVEL) ?? (exits ? null : clean(cut?.action).match(LONG_WALK))) : null;
     if (secs > 0 && secs < 3 && tm) out.push('short-travel', `${cid}: ${secs}s is too short for "${tm[0]}": the start and the end of the walk are drawn as two people. Start the person where the walk ends, or give the walk a cut of 3 s or more`);
+    // crowded-cut (advice; IDEA01 audit: 144 cuts of 2.5 s carried five or more actions, and the model dropped or merged them): a cut under 3 s holds one or two moves
+    const joints = (clean(cut?.action).match(/,| and |;| then /g) ?? []).length;
+    if (secs > 0 && secs < 3 && joints >= 5) out.push('crowded-cut', `${cid}: ${secs}s carries ${joints + 1} actions: the model drops or merges them. Keep one or two moves in a short cut; move the rest to a longer cut or to the cut before`);
     const prev = cuts[i - 1];
     const who = (c) => [...new Set(c?.characters ?? [])].sort().join('|'); // the same people from the same camera is one shot going on (selftest E01-12); a different cast is the merge
     if (prev && cut?.setup && cut.setup !== 'new' && cut.setup === prev.setup && clean(cut.size) === clean(prev.size) && clean(cut.lens) === clean(prev.lens) && who(cut) !== who(prev))
@@ -58,6 +66,19 @@ export function stagingIssues(seg, kinds = GATED) {
 
 /** the words added to the performance line of a person seen only from behind (compiler, pin stagingChecks): IDEA01 005, 010, 012 */
 export const PARTIAL_PERFORMANCE = 'seen only from behind: this shows in the shoulders, the back of the head and the hands; the face stays turned away from the lens';
+/**
+ * true when the cut really shows person `who` from behind: the foreground shoulder of an over-the-shoulder shot, or a clause about them that says back / shoulder /
+ * back of the head, and none that turns them to the lens. IDEA01 audit 255-274: "partial" also means a profile, a blur or a hand, and the line above was added to
+ * people the same cut placed "facing the camera" (257, 261, 262), so the model got two opposite orders about one face.
+ */
+export function seenFromBehind(cut, who, owners = []) {
+  const id = String(who ?? '').replace(/^@/, '');
+  if (owners.map((x) => String(x).replace(/^@/, '')).includes(id)) return true;
+  const tag = new RegExp(`@${id.replace(/[-]/g, '\\-')}(?![A-Z0-9-])`);
+  const clauses = [cut?.cameraPosition, cut?.composition].map(clean).join('; ').split(/;\s*|\.\s+/).filter((c) => tag.test(c));
+  if (clauses.some((c) => /\bfacing (?:the )?(?:camera|lens)\b|\bfaces (?:the )?(?:camera|lens)\b|\btoward the lens\b|\bin profile\b/i.test(c))) return false;
+  return clauses.some((c) => /\bback of (?:the|his|her|their) head\b|\bback to (?:the )?(?:camera|lens)\b|\bwith (?:his|her|their) back\b|\bfrom behind\b|\bover-the-shoulder\b|\bshoulder\b/i.test(c));
+}
 
 export const STAGING_RULES = [
   'A person seen only from behind (a shoulder, the back of a head) gets a body reaction only: shoulders, head angle, hands. Their face reaction belongs to their own shot.',
@@ -78,7 +99,7 @@ const MOVE_VERB = /\b(?:runs?|running|ran|rush(?:es|ing)?|hurr(?:y|ies|ying|ied)
 // "runs her eyes down", "runs a hand through", "tears run", "the line runs on", "words rush out", "walks a stuffed animal along the rim": not a walk
 const NOT_A_WALK = /^(?:runs?|running|ran) (?:(?:her|his|their|a|one) (?:eyes?|hand|hands|finger|fingers|thumb|gaze|tongue)|through (?:her|his|their) (?:mind|head)|down (?:her|his|their) (?:cheeks?|face))|^rush(?:es|ing)? out\b|^walks? (?:a|an) (?!few|couple|short|little|step|pace)|^follows? (?:her|his|their|the) (?:gaze|eyes?|look|finger)|^follow(?:s|ing)?\b[^,;.]{0,30}\bwith (?:his|her|their) (?:eyes|gaze|look)/i;
 // any word that puts a person on their feet and away from their spot: a person the line would call still but whom the action moves drops the whole line
-const ANY_MOTION = /^(?:walks?|walking|runs?|running|steps?|stepping|comes?|coming|goes|going|moves?|moving|storms?|leaves|leaving|enters?|entering|exits?|crosses|crossing|joins?|trails?|trailing|backs? (?:away|off|up)|retreats?|approach(?:es|ing)|follows?|following|hurr(?:y|ies|ying)|rush(?:es|ing)|heads?|heading|strides?|stalks?|marches|wanders?|paces?|pacing|takes? (?:a|one|two|a few) (?:\w+ )?steps?|gets? up and|darts?|lunges?)\b/i;
+const ANY_MOTION = /^(?:walks?|walking|runs?|running|steps?|stepping|comes?|coming|goes|going|moves?|moving|storms?|leaves|leaving|enters?|entering|exits?|crosses|crossing|joins?|trails?|trailing|backs? (?:away|off|up)|retreats?|approach(?:es|ing)|follows?|following|hurr(?:y|ies|ying)|rush(?:es|ing)|heads?|heading|strides?|stalks?|marches|wanders?|paces?|pacing|takes? (?:a|one|two|a few) (?:\w+ )?steps?|gets? up and|darts?|lunges?|disappears? (?:into|through|down|round)|meets?|bursts? in)\b/i;
 // the verb's subject: a person named right before it (not "@CHAR-X's eyes dart"), a pronoun, or a joint of a list of actions
 const SUBJECT_BEFORE = /(?:^|[\s,;])(?:@CHAR-[A-Z0-9-]+|she|he|they|and|then|now|quickly|suddenly|at once|already|immediately|forward|straight|both|together|also|soon|instinct)\s*,?\s*$/i;
 const possessive = (before, t) => /^['’]s\b/.test(before.slice(t.index + t[0].length));

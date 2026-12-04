@@ -39,6 +39,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { mayMove, moversOf } from '../../production/seedance/shuohao-skills/skills/seedance-production/scripts/stagingchecks.mjs';
 
 export const spatialModelOn = (trial) => {
   const f = join(trial, 'source', 'spatial-model.json');
@@ -652,7 +653,20 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
   const b = itemsInView(sp, shot.end, shot.end.frame.fov, I1, shot.end.frame, listed);
   const placeOfItem = (I, w) => { const x = (I ?? []).find((y) => y.what === w); return x ? (x.holder ? `@${x.holder}` : x.on) : null; };
   const parts = [];
+  // the author's words win (IDEA01 audit 001-020, 140-159, 255-274, 2026-12-04): a thing the composition puts out of the frame is not placed in it ("the cleaning
+  // cart are out of the frame" next to "the cleaning cart in the middle of the frame"), and a thing "held by" someone is said only when the cut's words name it
+  // ("the cleaning cart, held by Grace" while she mops with both hands; "the truck key, held by Dylan" while it is in the ignition)
+  const compText = String(cut?.composition ?? '');
+  const cutWords = [cut?.composition, cut?.action, ...(cut?.performance ?? []).map((p) => JSON.stringify(p))].join(' ').toLowerCase().replace(/@[a-z0-9-]+/g, ' ');
+  const headOf = (w) => (String(heldName(w)).toLowerCase().replace(/@[a-z0-9-]+/g, ' ').match(/[a-z]+/g) ?? []).at(-1) ?? '';
+  const offFrame = (w) => { const h = headOf(w); return Boolean(h) && compText.split(/;\s*|\.\s+/).some((c) => /\bout of (?:the )?frame\b|\bnot in the shot\b/i.test(c) && c.toLowerCase().includes(h)); };
+  const namedHere = (w) => { const h = headOf(w).replace(/(?:es|s)$/, ''); return Boolean(h) && cutWords.includes(h); };
   for (const w of new Set([...a.keys(), ...b.keys()])) {
+    if (offFrame(w)) continue;
+    // the composition already places it ("the cleaning cart beside her"): the author's place stands, the staging's ("held by Grace") is not added (IDEA01 001, 004)
+    if (headOf(w) && compText.toLowerCase().replace(/@[a-z0-9-]+/g, ' ').includes(headOf(w))) continue;
+    const changes = placeOfItem(I0, w) !== placeOfItem(I1, w);
+    if (cutWords.trim() && !changes && [a.get(w), b.get(w)].some((z) => z?.state?.startsWith('held by')) && !namedHere(w)) continue; // an author who wrote the cut and did not name it
     const x = a.get(w);
     const y = b.get(w);
     const moved = placeOfItem(I0, w) !== placeOfItem(I1, w); // taken or put down during the cut (not only a camera that turns toward it or away)
@@ -673,7 +687,7 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
  * person, the anchor of an over-the-shoulder camera (its own words place them) or a person seen only in part. A relation the author's own words state is not
  * repeated (nor contradicted: segmentSpaceIssues warns about that). Returns { text, warns }.
  */
-export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [] }) {
+export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absent = [], opening = '' }) {
   const none = { text: '', warns: [] };
   if (!spec) return none;
   const shot = cutShot(sp, spec, P0, P1, { lens: cut?.lens });
@@ -704,7 +718,10 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   const cutWords = [cut?.composition, cut?.action, ...(cut?.performance ?? []).map((p) => JSON.stringify(p))].join(' ');
   // IDEA01 047: "half-risen", "as he comes upright", "levers himself up" are a rise too (Frank was printed "seated" while Grace took his weight)
   const risesHere = /\b(?:stands? up|standing up|rises|rising|risen|gets? up|getting up|to (?:his|her|their) feet|jumps up|springs up|(?:pushes|pushing|levers?|levering|hauls?|hauling|heaves?|heaving|pulls?|pulling) (?:himself|herself|themselves) (?:up|upright)|comes? upright|coming upright)\b/i.test(cutWords);
-  const seatedOf = (w) => !risesHere && P0?.[w]?.seated === true && P1?.[w]?.seated !== false && (P1?.[w] == null || P1[w].seated === true)
+  // the author's opening state of the segment stands them up ("Grace standing behind the dining chair", IDEA01 266-269 after she rose in 265): the staging sheet's
+  // seat is stale, never printed
+  const standsInOpening = (w) => String(opening ?? '').split(/;\s*|\.\s+/).some((c) => new RegExp(`@${w}(?![A-Z0-9-])`).test(c) && /\b(?:standing|stands|on (?:his|her|their) feet|upright)\b/i.test(c) && !/\b(?:seated|sitting|sits)\b/i.test(c));
+  const seatedOf = (w) => !risesHere && !standsInOpening(w) && P0?.[w]?.seated === true && P1?.[w]?.seated !== false && (P1?.[w] == null || P1[w].seated === true)
     && !new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,60}\\b(?:seated|sitting|sits|sat)\\b`).test(String(cut?.composition ?? ''));
   const soloSeated = !placeAll && shown.length === 1 && !partial.has(shown[0]) && seatedOf(shown[0]) ? `positions in this shot: @${shown[0]} seated` : '';
   if (!placeAll && !awayText.length) return soloSeated ? { text: soloSeated, warns: [] } : none;
@@ -719,11 +736,29 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   const performers = new Set((cut?.performance ?? []).filter((p) => !p?.partial).map((p) => personOfTag(p.who, ids)));
   const doors1 = doorsOf(sp, P1);
   const warns = [];
+  // the author's words win over the staging sheet (IDEA01 audit 001-274, 2026-12-04: "Frank seated" next to "Frank on his feet", "Grace in the centre" next to
+  // "Grace at the left", "Chloe comes into the frame … walks" while the action keeps her still, "walks to the water cooler" while the action walks him to the door,
+  // "facing the camera" for two people who face each other): what the author says of a person is never repeated or contradicted, only what they left unsaid is added
+  const about = (text, w) => String(text ?? '').split(/;\s*|\.\s+/).filter((c) => new RegExp(`@${w}(?![A-Z0-9-])`).test(c)).join(' ; ');
+  const eyelineText = String(cut?.eyeline ?? '');
+  const declaredTravel = new Set((Array.isArray(cut?.travel) ? cut.travel : []).map((e) => personOfTag(String(e?.who ?? ''), ids)));
   const parts = (placeAll ? shown : []).map((w) => {
     const a = shot.start.frame.subjects[w];
     const b = shot.end.frame.subjects[w];
     const s = inPic(a) ? a : inPic(b) ? b : a;
-    const moved = a && b && len(sub(a.p, b.p)) > 0.3;
+    const compAbout = about(`${cut?.cameraPosition ?? ''}; ${cut?.composition ?? ''}`, w);
+    const actAbout = about(cut?.action, w);
+    const authorMoves = declaredTravel.has(w) || moversOf(cut?.action).includes(w) || mayMove(cut?.action, w);
+    const stagedMove = Boolean(a && b && len(sub(a.p, b.p)) > 0.3);
+    // the staging walks them and the author's words, which speak of them, keep them still ("stays where she is", "seated"): the author's composition places them
+    const keptStill = (actAbout && !authorMoves) || /\b(?:seated|sitting|sits|lying|lies|stays where|stays put|remains)\b/i.test(compAbout);
+    if (stagedMove && keptStill) return null;
+    const moved = stagedMove;
+    const upright = /\b(?:on (?:his|her|their) feet|standing|stands|stood|rises|risen|gets up|getting up|upright)\b/i.test(`${compAbout} ${actAbout}`);
+    const profile = /\bin profile\b|\bside-on\b|\bprofile\b/i.test(compAbout);
+    const looksAtSomeone = new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,25}\\blooks? (?:at|across at|up at|down at|into) [^;.]{0,30}@CHAR-`).test(eyelineText);
+    const authorSide = Boolean(claims.get(w)?.side);
+    const authorDest = moved && /\b(?:toward|towards|to the|into|out of|through|up to|over to)\b/i.test(actAbout);
     let where = sideWords(s.side);
     let by = nearWords(sp, s.p);
     if (moved) {
@@ -733,8 +768,9 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
       const to = nearOf(sp, b.p);
       // KB Tes 3 (002): "walks from the glass front door to the glass front door" — a few steps that stay by one thing name it once
       const same = from && to && from.id === to.id;
-      const fromWords = same ? ` by ${what(sp, from.id)}` : from ? ` from ${what(sp, from.id)}` : '';
-      const toWords = to && !same ? ` to ${what(sp, to.id)}` : '';
+      // the author's action gives the destination ("walks up the corridor toward the security door"): the staging's nearest objects are not added ("to the water cooler")
+      const fromWords = authorDest ? '' : same ? ` by ${what(sp, from.id)}` : from ? ` from ${what(sp, from.id)}` : '';
+      const toWords = authorDest ? '' : to && !same ? ` to ${what(sp, to.id)}` : '';
       const way0 = b.depth > a.depth + 0.5 ? ', walking away from the camera' : b.depth < a.depth - 0.5 ? ', walking toward the camera' : '';
       // IDEA_03_12_01 (2026-12-04, segment 053): the author wrote "walking away toward the short hall", this sentence said "walking toward the camera", and the
       // model drew two Chloes, one for each. When the author's words already give the way against the lens, they are the only words that do.
@@ -747,17 +783,22 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
       else if (!inPic(a)) where = `comes into the frame ${edgeOf(a)}${fromWords}, walks${toWords} and ends ${sideWords(b.side)}${way}${shut}`;
       else where = `starts ${sideWords(a.side)}${fromWords} and walks${toWords}, leaving the frame ${exitOf(b)}${way}${shut}`;
       by = '';
-    } else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
+    } else if (authorSide) { where = ''; by = ''; } // the composition already places them on a side of the frame
+    else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
     else if (!inPic(b)) where = `${sideWords(a.side)} when the shot starts`;
     const own = claims.get(w)?.relation;
     // a person who walks gets no facing words: the walk says it ("walking toward the camera, with their back to the camera for the whole shot" was drawn as
     // two Marcuses, KB Test 2026-12-02 segments 012, 014, 017, 031)
     // a person the author's words turn during the shot ("turning from it to face the camera") gets no fixed facing either: "with their back to the camera
     // for the whole shot" next to it was a contradiction the model drew as two people (KB Tes 3, segments 024, 025)
-    const rel = !own && !moved && !turning.has(w) && s.relation ? REL[s.relation] : null;
+    // nor for a person the author shows in profile, nor "facing the camera" for a person whose eyeline goes to someone in the picture (IDEA01 255, 265, 159)
+    const rel = !own && !moved && !turning.has(w) && !profile && !(looksAtSomeone && s.relation === 'faces the camera') && s.relation ? REL[s.relation] : null;
     if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
-    return { w, bearing: s.bearing, side: moved ? null : s.side, depth: s.depth, text: `@${w} ${!moved && seatedOf(w) ? 'seated, ' : ''}${where}${by ? ` ${by}` : ''}${rel ? `, ${rel}` : ''}` };
-  });
+    const body = [!moved && !upright && seatedOf(w) ? 'seated' : '', [where, by].filter(Boolean).join(' '), rel ?? ''].filter(Boolean).join(', ');
+    if (!body) return null; // the author's words say it all
+    const placedByAuthor = authorSide || Boolean(claims.get(w)?.layer);
+    return { w, bearing: s.bearing, side: moved || placedByAuthor ? null : s.side, depth: s.depth, text: `@${w} ${body}` };
+  }).filter(Boolean);
   // IDEA_03_12_01 (2026-12-04, segments 002, 004): three people were all "on the left of the frame, in profile, facing frame right" and the model merged two of them
   // into one and doubled another. People who share a side of the frame are told apart by their distance from the camera.
   for (const side of new Set(parts.map((x) => x.side).filter(Boolean))) {
@@ -819,9 +860,14 @@ export function cutHandsText(cut, { I0, I1, ids = [] }) {
   const and = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
   // KB Tes 3 (010, 051, 017): "Grant starts with both hands empty and ends with a cardboard tray … on his car roof in one hand" — the engine knows only the
   // objects it tracks (Grant also held a phone and a folder), so an empty start or end is said as a pick-up / put-down, and a held thing is named without its place
+  // one person lets go of a thing and another listed person ends with it in the same cut: that is a hand-over, not a put-down and a pick-up (IDEA01 audit 142,
+  // 149, 155: "Frank puts down the pickup truck keys … Grace picks up" for keys pressed from palm to palm)
+  // the pass line already says it: the giver's and the taker's own lines leave that thing out
+  const handed = new Set((I0 ?? []).filter((x) => { const y = (I1 ?? []).find((z) => z.what === x.what); return x.holder && y?.holder && y.holder !== x.holder; }).map((x) => x.what));
   const per = listed.filter((w) => held(I0, w).length || held(I1, w).length).map((w) => {
     const a = held(I0, w).map(heldName);
     const b = held(I1, w).map(heldName);
+    if ([...held(I0, w), ...held(I1, w)].some((x) => handed.has(x)) && a.join('|') !== b.join('|')) return `@${w} starts with ${a.length ? list(a) : 'both hands empty'} and ends with ${b.length ? list(b) : 'both hands empty'}`;
     if (a.join('|') === b.join('|')) { const k = held(I0, w).filter(named).map(heldName); return k.length ? `@${w} holds ${list(k)}` : ''; }
     if (!a.length) return `@${w} picks up ${and(b)} during the shot`;
     if (!b.length) return `@${w} puts down ${and(a)} during the shot`;
@@ -862,6 +908,11 @@ export function cutCraftNotes(cut, { characters = [], scene = '', cid = '', abse
     // close shots only: in a wide or medium cut the same line pulled far or back-turned people into the foreground and merged their outfits
     // (KB Test 2026-12-02, segments 009, 012, 025, 037: Dolores in Vanessa's blazer, Vanessa in Ruth's apron, Marcus brought indoors)
     if (!ch || !close) continue;
+    // only when the cut shows their hand: not over a shoulder or the back of a head (the Foreground figure line says that), nor a shot of feet, knees or a face
+    // (IDEA01 audit 001, 004, 011, 145, 148, 216, 270: "only part of X … hand and sleeve" next to "the back of X's head and shoulder", a shot of shoes, "the edge of Chloe's face")
+    const mine = [cut?.cameraPosition, cut?.composition].map((x) => String(x ?? '')).join('; ').split(/;\s*|\.\s+/).filter((c) => new RegExp(`@${id}(?![A-Z0-9-])`).test(c)).join(' ');
+    if (/\b(?:shoulders?|back of (?:the|his|her|their) head|head|face|profile|feet|shoes?|knees?|legs?|lap|back|over-the-shoulder)\b/i.test(mine) && !/\b(?:hand|hands|fingers?|sleeve|wrist|palm|arm)\b/i.test(mine)) continue;
+    if (new RegExp(`over @${id}(?![A-Z0-9-])['’]s`).test(String(cut?.cameraPosition ?? ''))) continue;
     notes.push(`only part of @${id} is in the shot: @${id}'s own hand and sleeve, exactly as @${id}'s reference shows them, never anyone else's sleeve or hand`); // no garment word: the wardrobe audit refuses clothing the plan names
   }
   const letters = new Set();

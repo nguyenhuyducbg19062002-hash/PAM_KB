@@ -25,8 +25,8 @@ export default [
         beats: [2, 2], seconds: 2.5, size: 'medium', camera: 'tracking', stability: 'handheld', cameraMove: 'starts in front of her at chest height and backs away at her running pace until the end of the hallway shows behind her',
         lens: '35mm', setup: 'new', view: { at: `CHAR-CLARA`, side: `south`, looks: `north`, height: `at chest height`, framing: `walking backward in front of @CHAR-CLARA` }, purpose: `runs with her, head down, unable to see ahead`, cutReason: `she is running blind; now what she is running into`, composition: `@CHAR-CLARA at the centre hurrying toward the lens with her head down, one arm hugging her backpack to her side, the phone clutched in the other hand, lockers sliding past behind her`,
         characters: ['CHAR-CLARA'], incidentals: [], props: [],
-        travel: [{ who: 'CHAR-CLARA', to: 'along the hallway, away from the restroom door', arrives: true }],
-        action: `@CHAR-CLARA bursts out of the restroom and hurries along the hallway with her head down, one arm crushing her backpack against her, the other hand gripping her phone with the message glowing on the screen.`,
+        travel: [{ who: 'CHAR-CLARA', to: 'a few steps from the restroom door', arrives: true }],
+        action: `@CHAR-CLARA bursts out of the restroom and hurries a few steps with her head down, one arm crushing her backpack against her, the other hand gripping her phone with the message glowing on the screen.`,
         performance: [
           { who: 'CHAR-CLARA', level: 8, stimulus: `the order on her phone and the clock running against her`, reaction: `her head stays bowed and her face is set in dread as her stride quickens to a half-run`, shift: `fear of being late drives out every other feeling`, response: `she hugs the backpack tighter and pushes on without looking up` },
         ],

@@ -14,7 +14,7 @@
 // Nothing else in the prompt is touched: sections, timings, dialogue text, rules.
 
 import { indexInput } from './planner.mjs';
-import { mayMove, moversOf } from './stagingchecks.mjs';
+import { mayMove, moversOf, stagingChecksOn } from './stagingchecks.mjs';
 
 export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
 
@@ -79,12 +79,20 @@ export function subjectLine(input, manifest, cut) {
 export function moverLine(input, manifest, cut) {
   const ix = indexInput(input);
   const movers = moversOf(cut?.action, (id) => ix.chars.get(id)?.look?.gender).filter((id) => (cut?.characters ?? []).includes(id));
-  const still = [...new Set(cut?.characters ?? [])].filter((id) => !movers.includes(id));
-  if (!movers.length || !still.length || still.some((id) => mayMove(cut?.action, id))) return '';
+  const others = [...new Set(cut?.characters ?? [])].filter((id) => !movers.includes(id));
+  if (!movers.length || !others.length || others.some((id) => mayMove(cut?.action, id))) return '';
+  // called still only when the author's words say so: the one the walk goes to ("hurries to @B", "rushes at @B") or a person the action keeps in place ("@B stays
+  // where he stands", "@B waits", "@B keeps her seat"); a person the action does not speak of is not promised anything (IDEA01 audit 053, 155, 273: "Dylan stays"
+  // while his back disappears into the hall, "Blonde … meets her")
+  const action = String(cut?.action ?? '');
+  const esc = (id) => id.replace(/-/g, '\\-');
+  const still = others.filter((id) => new RegExp(`\\b(?:to|toward|towards|at|up to|over to|beside|under)\\s+(?:@${esc(id)}(?![A-Z0-9-])|[^,;.]{0,20}@${esc(id)}['’]s\\b)`).test(action)
+    || new RegExp(`@${esc(id)}(?![A-Z0-9-])[^,;.]{0,25}\\b(?:stays|stand(?:s)? where|remains|waits|keeps (?:his|her|their) (?:seat|place|ground|arms)|sits|is seated|stands rigid|stands with|holds (?:his|her|their) ground|does not move)\\b`).test(action));
   const tagOf = (id) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id)?.tag ?? `@${id}`;
   const list = (ids) => (ids.length < 2 ? tagOf(ids[0]) : `${ids.slice(0, -1).map(tagOf).join(', ')} and ${tagOf(ids.at(-1))}`);
   const many = (ids, one, more) => (ids.length > 1 ? more : one);
-  return `Who moves: only ${list(movers)} ${many(movers, 'moves', 'move')} across the floor in this shot, exactly as the action says; ${list(still)} ${many(still, 'stays', 'stay')} on ${many(still, 'that spot', 'their own spots')} and ${many(still, 'does', 'do')} not walk, run or come toward anyone (turning, rising or sitting in place is allowed).`;
+  if (!still.length) return '';
+  return `Who moves: ${list(movers)} ${many(movers, 'moves', 'move')} across the floor in this shot, exactly as the action says; ${list(still)} ${many(still, 'stays', 'stay')} on ${many(still, 'that spot', 'their own spots')} and ${many(still, 'does', 'do')} not walk, run or come toward anyone (turning, rising or sitting in place is allowed).`;
 }
 
 /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
@@ -185,6 +193,27 @@ export function dropOffFrameThings(text) {
   }).join('\n');
 }
 
+/*
+ * Plain words for the video model (pin stagingChecks; IDEA01 audit 2026-12-04, segments 041, 042, 053-055, 259-274, 159):
+ *   - compass words of the staging ("the north-east corner", "one step west", "facing west", "a step to the north… looking south") mean nothing to the model: the
+ *     corner / the end / the wall stay, the direction goes; "a step west" is "a step aside";
+ *   - "Static locked-off shot" next to "Stability: Slight handheld shake" is two orders: the camera does not pan or travel and is held by hand.
+ * Dialogue lines are never touched.
+ */
+const COMPASS = '(?:north|south|east|west)(?:-(?:east|west))?';
+export function plainWords(text) {
+  return String(text).split('\n').map((line) => {
+    if (line.startsWith('- ') && line.includes('"')) return line;
+    return line
+      .replace(new RegExp(`\\b(the|its|a) ${COMPASS} (corner|wall|end|side|edge|half|window|doorway)\\b`, 'gi'), '$1 $2')
+      .replace(new RegExp(`\\b(steps?|paces?) (?:to the )?${COMPASS}\\b`, 'gi'), '$1 aside')
+      .replace(new RegExp(`,?\\s*\\b(?:facing|looking|turned|faces|looks) (?:to the )?${COMPASS}\\b`, 'gi'), '')
+      .replace(new RegExp(`\\b(?:to|toward|towards) the ${COMPASS}\\b`, 'gi'), 'aside')
+      .replace(new RegExp(`\\b(?:on|at|in) the ${COMPASS}\\b(?! of)`, 'gi'), '')
+      .replace(/(\S) {2,}/g, '$1 ').replace(/ ([,;.])/g, '$1');
+  }).join('\n').replace(/^Camera movement: Static locked-off shot(?=\nStability: (?:Slight handheld shake|Handheld))/gm, 'Camera movement: Static shot held by hand: no pan, no travel');
+}
+
 /** puts subjects[i] after the Composition line and movers[i] after the Action line of the i-th timed block of the TIMELINE ("[0-2.5s]"; the final hold is not a cut) */
 function withSubjects(text, subjects, movers = []) {
   if (!subjects.some(Boolean) && !movers.some(Boolean)) return text;
@@ -236,7 +265,7 @@ export function declareReferences(prompt, manifest, input, subjects = [], movers
   const binding = [...decls.map((d) => d.declaration), ...apartLines(decls), ...[...new Set(rest)]].join('\n');
   const before = prompt.slice(0, m.index);
   const after = prompt.slice(m.index + m[0].length);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(withSubjects(after, subjects, movers)), decls)}`;
+  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after, subjects, movers)) : withSubjects(after, subjects, movers))), decls)}`;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

@@ -200,7 +200,7 @@ if (spaces) {
         const I1 = itemsAt(sp, st.entries, seg.scene, b1, P1);
         const t = spec ? cutItemsText(sp, spec, c, { P0, P1, I0, I1, ids }) : '';
         // frame people (pin source/frame-people.json): where every listed person stands in THIS picture, from the same geometry (app patch 2026-12-02)
-        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))] }) : { text: '', warns: [] };
+        const fp = framePeopleOn && spec ? cutPeopleText(sp, spec, c, { P0, P1, ids, cid: `${seg.id}#${seg.cuts.indexOf(c) + 1}`, absent: [...new Set(seg.cuts.flatMap((x) => x.characters ?? []))], opening: seg.startState ?? '' }) : { text: '', warns: [] };
         spatialWarns.push(...fp.warns);
         // hands (same pin): who holds what when the shot starts and ends, a hand-over named, close shots too (video 012: the small brush stayed in the wrong hand)
         const hands = framePeopleOn ? cutHandsText(c, { I0, I1, ids }) : '';
@@ -239,6 +239,15 @@ const staging = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), in
 if (staging.errors.length) { console.log(['BLOCKERS:', ...staging.errors.map((e) => `scene-staging: ${e}`)].join('\n  ')); process.exit(2); }
 const lockRun = writePositionLockReport(input, TRIAL, { lock: lock.report, entries: staging.entries, checks: stagingChecks(input, plan, staging.entries, { openingOf, castTags }), errors: staging.errors }, writeFileSync, (d) => mkdirSync(d, { recursive: true }));
 for (const line of [...positionLockSummary(lock.report), ...stagingSummary(lockRun)]) console.log(line);
+// staging advice (skill stagingchecks.mjs, pin source/staging-checks.json): the kinds that are not gates (a face given to a back, a relative named in a shot of
+// one person, a short cut crowded with actions) are listed for the authors and the editor in planning/STAGING-ADVICE.md. Never a gate. No pin: nothing is written.
+if (input.stagingChecks) {
+  const { stagingIssues, ADVICE } = await imp(SKILL, 'stagingchecks.mjs');
+  const advice = plan.segments.flatMap((s) => stagingIssues(s, ADVICE));
+  const kinds = ADVICE.map((k) => [k, advice.filter((m) => ({ 'ots-face': /seen only from behind/, 'kin-off-frame': /names someone who is not in it/, 'crowded-cut': /actions: the model drops/ }[k]).test(m)).length]);
+  writeFileSync(join(TRIAL, 'planning', 'STAGING-ADVICE.md'), `# Staging advice (not gates)\n\n${kinds.map(([k, n]) => `- ${k}: ${n}`).join('\n')}\n\n${advice.map((m) => `- ${m}`).join('\n')}\n`);
+  console.log(`STAGING ADVICE: ${advice.length} (${kinds.map(([k, n]) => `${k} ${n}`).join(' · ')}) - planning/STAGING-ADVICE.md`);
+}
 // frame progression (tools/frame-progression.mjs, pin source/frame-progression.json): each cut's size beside the intensity of the people in it, and warnings
 // where the design's closest beat or a detail is played wider than asked. Never a gate. No pin: nothing is computed or written.
 const frames = input.frameProgression ? frameProgression(plan, (id) => designOf(staging.entries, id)) : null;
