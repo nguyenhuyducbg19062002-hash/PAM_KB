@@ -192,6 +192,21 @@ Mục tiêu là bấm một nút: từ ý tưởng hoặc kịch bản ra thẳn
 - Ảnh trong "Ảnh chờ duyệt / từ bible" không bao giờ tự gắn, giữ nguyên quy tắc cũ.
 - Không đụng RUN_PROMPT / QC_STANDARD.
 
+### Chạy qua đêm (yêu cầu 04/12): tối bấm, sáng có bộ giao
+
+Mục tiêu: không có điểm nào bắt người phải dậy bấm.
+
+- **Hết hạn mức Claude:** tự chờ đến giờ mở lại rồi chạy tiếp, từ đúng bước đang dở.
+- **Giới hạn chi phí:** thêm ô "Ngân sách một đêm" trong cài đặt. Còn trong ngân sách thì không dừng. Vượt ngân sách thì dừng, kèm ghi chú tiến độ để sáng bấm Tiếp tục.
+- **Kịch bản QC vẫn không đạt sau 2 vòng sửa:** vẫn đi tiếp bằng bản tốt nhất, để sáng ra có bộ giao, nhưng đánh dấu đỏ "KỊCH BẢN CHƯA ĐẠT QC — xem trước khi render" trong báo cáo sáng. Chỉ dừng hẳn khi thiếu dữ liệu bắt buộc.
+- **Báo cáo sáng `BAO-CAO-SANG.md`** nằm trong bộ giao, ghi:
+  - đã xong bước nào;
+  - các quyết định máy đã tự đưa ra;
+  - số lỗi gate đã tự sửa;
+  - danh sách đoạn nên xem kỹ trước khi render;
+  - chi phí.
+- **Prompt giao đi** vẫn theo khuôn của công cụ render đang dùng (Vidora omi-1.2: 4/6/8/10/15 s, tối đa 7 ảnh tham chiếu). Không thay đổi gì với phần gửi đi làm phim.
+
 ### Giao diện
 
 - Thêm một nút gạt **"🤖 Tự động hoàn toàn"** cạnh "⏭ Tự chạy hết" và "✅ Tự duyệt". Bật nút này là bật cả hai nút kia cùng các xử lý ở trên. Có tooltip ghi rõ các điểm vẫn dừng.
