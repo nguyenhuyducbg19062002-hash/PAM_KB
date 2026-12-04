@@ -171,6 +171,15 @@ eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-CHLOE'], action: '@CHAR
 eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-DYLAN'], action: '@CHAR-DYLAN storms off out of the frame at the right.' }])).length, 0, 'F4 a walk out of the picture shows one end only');
 eq(stagingIssues(seg([{ seconds: 2.5, characters: ['CHAR-CHLOE'], action: '@CHAR-CHLOE snaps the word, bends, snatches up the bag, pulls the door open, steps out and lets it swing.' }]), ADVICE).filter((m) => m.includes('actions: the model drops')).length, 1, 'F5 a crowded short cut is advised');
 
+/* G: everyone the action does not move is still, when every word of motion is the walker's (IDEA01 047: Frank is "her husband", never named) */
+const { onlyMoversMove } = await imp('stagingchecks.mjs');
+const a047 = "@CHAR-GRACE hurries two quick steps across the corner and slides an arm under her husband's arm, taking his weight as he comes upright, while @CHAR-CHLOE keeps her arms folded beside them and @CHAR-DYLAN stands with his back to the camera watching.";
+ok(onlyMoversMove(a047, G), 'G1 047: only Grace moves');
+const inputG = { characters: [{ id: 'CHAR-GRACE', name: 'Grace', look: { gender: 'woman' } }, { id: 'CHAR-FRANK', name: 'Frank', look: { gender: 'man' } }, { id: 'CHAR-CHLOE', name: 'Chloe', look: { gender: 'woman' } }] };
+const manG = ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'].map((id) => ({ kind: 'character', id, tag: `@${id}` }));
+ok(/@CHAR-FRANK/.test(moverLine(inputG, manG, { characters: ['CHAR-GRACE', 'CHAR-FRANK', 'CHAR-CHLOE'], action: a047 }).split('; ')[1] ?? ''), 'G2 047: Frank is promised still');
+ok(!onlyMoversMove("@CHAR-OFFICER walks on while @CHAR-GRACE stays, her eyes following her son", G), 'G3 an unexplained "following": nothing promised');
+
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
   for (const f of failures) console.log(`  FAIL ${f}`);

@@ -14,7 +14,7 @@
 // Nothing else in the prompt is touched: sections, timings, dialogue text, rules.
 
 import { indexInput } from './planner.mjs';
-import { mayMove, moversOf, stagingChecksOn } from './stagingchecks.mjs';
+import { mayMove, moversOf, onlyMoversMove, stagingChecksOn } from './stagingchecks.mjs';
 
 export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
 
@@ -86,7 +86,8 @@ export function moverLine(input, manifest, cut) {
   // while his back disappears into the hall, "Blonde … meets her")
   const action = String(cut?.action ?? '');
   const esc = (id) => id.replace(/-/g, '\\-');
-  const still = others.filter((id) => new RegExp(`\\b(?:to|toward|towards|at|up to|over to|beside|under)\\s+(?:@${esc(id)}(?![A-Z0-9-])|[^,;.]{0,20}@${esc(id)}['’]s\\b)`).test(action)
+  const certain = onlyMoversMove(action, (id) => ix.chars.get(id)?.look?.gender);
+  const still = certain ? others : others.filter((id) => new RegExp(`\\b(?:to|toward|towards|at|up to|over to|beside|under)\\s+(?:@${esc(id)}(?![A-Z0-9-])|[^,;.]{0,20}@${esc(id)}['’]s\\b)`).test(action)
     || new RegExp(`@${esc(id)}(?![A-Z0-9-])[^,;.]{0,25}\\b(?:stays|stand(?:s)? where|remains|waits|keeps (?:his|her|their) (?:seat|place|ground|arms)|sits|is seated|stands rigid|stands with|holds (?:his|her|their) ground|does not move)\\b`).test(action));
   const tagOf = (id) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id)?.tag ?? `@${id}`;
   const list = (ids) => (ids.length < 2 ? tagOf(ids[0]) : `${ids.slice(0, -1).map(tagOf).join(', ')} and ${tagOf(ids.at(-1))}`);

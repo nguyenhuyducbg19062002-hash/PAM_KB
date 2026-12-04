@@ -97,7 +97,7 @@ export const STAGING_RULES = [
  */
 const MOVE_VERB = /\b(?:runs?|running|ran|rush(?:es|ing)?|hurr(?:y|ies|ying|ied)|dash(?:es|ing)?|darts?|darting|lunges?|lunging|races?|racing|sprints?|sprinting|charges?|charging|strides?|striding|walks?|walking|cross(?:es|ing)|steps? (?:over|forward|across|in|inside|toward|towards|up to|out)|stepping (?:over|forward|across|in|toward|towards|up to|out)|comes? (?:over|in|inside|toward|towards|up to|running|hurrying)|coming (?:over|in|toward|towards|up to)|goes (?:over|to|toward|towards)|heads? (?:over|to|toward|towards|for)|approach(?:es|ing)|sets? off|bursts? in|bursts? into (?:the|a) (?:room|house|kitchen|hall|hallway|office|bedroom|yard|porch)|stumbles? (?:over|toward|towards|forward|across)|follows?|following|falls? in (?:behind|beside|step)|storms? (?:off|out|away|in|across)|stalks? (?:off|out|away)|marches|marching|walks? off|paces?|pacing|takes? (?:a|one|two|three|a few|several) (?:quick |small |slow |short |long |hesitant )?steps?)\b/gi;
 // "runs her eyes down", "runs a hand through", "tears run", "the line runs on", "words rush out", "walks a stuffed animal along the rim": not a walk
-const NOT_A_WALK = /^(?:runs?|running|ran) (?:(?:her|his|their|a|one) (?:eyes?|hand|hands|finger|fingers|thumb|gaze|tongue)|through (?:her|his|their) (?:mind|head)|down (?:her|his|their) (?:cheeks?|face))|^rush(?:es|ing)? out\b|^walks? (?:a|an) (?!few|couple|short|little|step|pace)|^follows? (?:her|his|their|the) (?:gaze|eyes?|look|finger)|^follow(?:s|ing)?\b[^,;.]{0,30}\bwith (?:his|her|their) (?:eyes|gaze|look)/i;
+const NOT_A_WALK = /^(?:runs?|running|ran) (?:(?:her|his|their|a|one) (?:eyes?|hand|hands|finger|fingers|thumb|gaze|tongue)|through (?:her|his|their) (?:mind|head)|down (?:her|his|their) (?:cheeks?|face))|^rush(?:es|ing)? out\b|^walks? (?:a|an) (?!few|couple|short|little|step|pace)|^follows? (?:her|his|their|the) (?:gaze|eyes?|look|finger)|^follow(?:s|ing)?\b[^,;.]{0,30}\bwith (?:his|her|their) (?:eyes|gaze|look)|^com(?:es?|ing) (?:upright|up\b(?! to)|to (?:a stop|rest|life))|^mov(?:es?|ing) (?:her|his|their|a|one) (?:hand|hands|head|eyes|arm|lips|mouth|thumb|fingers?)|^go(?:es|ing) (?:still|quiet|pale|red|white|rigid|silent|stiff|slack|cold)\b/i;
 // any word that puts a person on their feet and away from their spot: a person the line would call still but whom the action moves drops the whole line
 const ANY_MOTION = /^(?:walks?|walking|runs?|running|steps?|stepping|comes?|coming|goes|going|moves?|moving|storms?|leaves|leaving|enters?|entering|exits?|crosses|crossing|joins?|trails?|trailing|backs? (?:away|off|up)|retreats?|approach(?:es|ing)|follows?|following|hurr(?:y|ies|ying)|rush(?:es|ing)|heads?|heading|strides?|stalks?|marches|wanders?|paces?|pacing|takes? (?:a|one|two|a few) (?:\w+ )?steps?|gets? up and|darts?|lunges?|disappears? (?:into|through|down|round)|meets?|bursts? in)\b/i;
 // the verb's subject: a person named right before it (not "@CHAR-X's eyes dart"), a pronoun, or a joint of a list of actions
@@ -107,16 +107,40 @@ const PREPOSITION = /\b(?:in|into|on|onto|to|toward|towards|at|from|of|with|besi
 
 /** The ids of the people the action of one cut sends walking or running. genderOf(id) -> 'woman' | 'man' | … picks the person a she / he points at. */
 export function moversOf(action, genderOf = () => '') {
+  return moverHits(action, genderOf).movers;
+}
+
+/**
+ * true when every word of motion in the action belongs to a walk moversOf gave to a person: the people it does not move are then still for certain
+ * ("@CHAR-GRACE hurries two quick steps … under her husband's arm, taking his weight as he comes upright, while @CHAR-CHLOE keeps her arms folded": Frank is never
+ * named, yet nothing moves him). One unexplained word ("her eyes following her son", "his back disappears into the hall") and nothing is promised.
+ */
+export function onlyMoversMove(action, genderOf = () => '') {
+  const text = clean(action);
+  const { spans } = moverHits(action, genderOf);
+  for (const w of text.matchAll(/\S+/g)) {
+    const rest = text.slice(w.index);
+    if (ANY_MOTION.test(rest) && !NOT_A_WALK.test(rest) && !spans.some(([a, b]) => w.index >= a && w.index < b)) return false;
+  }
+  return true;
+}
+
+function moverHits(action, genderOf) {
   const text = clean(action);
   const movers = new Set();
+  const spans = []; // the walk phrase of each attributed verb, up to the next comma or clause end ("hurries two quick steps across the corner")
+  let cursor = 0;
   for (const clause of text.split(/(?<=[.;])\s+|;\s*/)) {
+    const base = text.indexOf(clause, cursor);
+    cursor = base + clause.length;
     for (const m of clause.matchAll(MOVE_VERB)) {
       const at = m.index;
+      const mark = () => { const end = clause.slice(at).search(/[,;]/); spans.push([base + at, base + (end < 0 ? clause.length : at + end)]); };
       if (NOT_A_WALK.test(clause.slice(at))) continue;
       const before = clause.slice(0, at);
       // "… with @CHAR-DYLAN following close beside": the person of the -ing walks
       const withWho = /ing$/i.test(m[0].split(' ')[0]) ? before.match(/\bwith (@CHAR-[A-Z0-9-]+)\s+$/) : null;
-      if (withWho) { movers.add(withWho[1].slice(1)); continue; }
+      if (withWho) { movers.add(withWho[1].slice(1)); mark(); continue; }
       if (!SUBJECT_BEFORE.test(before)) continue;
       // the people named before the verb who are not the object of a preposition ("in @CHAR-FRANK's hand"), nearest last
       const tags = [...before.matchAll(/@CHAR-[A-Z0-9-]+/g)].filter((t) => !PREPOSITION.test(before.slice(0, t.index)) && !/\b(?:at|to|toward|towards)\s+$/i.test(before.slice(Math.max(0, t.index - 12), t.index)));
@@ -136,12 +160,13 @@ export function moversOf(action, genderOf = () => '') {
         if (!pick) continue;
       }
       movers.add(pick[0].slice(1));
+      mark();
       // "@CHAR-A and @CHAR-B rush in": both
       const pair = before.slice(0, pick.index).match(/(@CHAR-[A-Z0-9-]+)\s+and\s+$/);
       if (pair) movers.add(pair[1].slice(1));
     }
   }
-  return [...movers];
+  return { movers: [...movers], spans };
 }
 
 /** true when the action may move person `id` (named, then within four words a word of motion): such a person is never called still (IDEA01 074, 261) */
