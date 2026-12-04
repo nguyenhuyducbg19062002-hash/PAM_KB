@@ -28,6 +28,51 @@ export const sortedManifest = (items) => {
   return [...refs, ...items.filter((m) => m.kind === 'keyframe')].map((m, i) => ({ ...m, attachment: i + 1 }));
 };
 
+/*
+ * Identity lines (pin input.identityLines, source/identity-lines.json; Script Studio 2026-12-04, film IDEA_03_12_01). The 58 rendered clips swapped look-alike people
+ * whenever two of them shared a segment: Grace and her coworker (one navy uniform for both, "woman, 49" / "woman, 45" in the text) in most of episode 1, Dylan's
+ * bleached hair on his father in episode 3, a close-up taking the body of the shot before it. The declaration of a character then also says, in the spec's own
+ * words (tools/look.mjs), the skin, the hair and the outfit of the reference that is attached; two people of the same gender are told apart in one line.
+ */
+export const identityLinesOn = (input) => Number(input?.identityLines) >= 1;
+function identityText(input, ch, m) {
+  if (!identityLinesOn(input)) return '';
+  const look = ch?.look ?? {};
+  const outfit = m.outfit ? (ch?.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
+  const hair = clean(outfit.hair ?? look.hair);
+  const wear = clean(outfit.outfit ?? look.outfit);
+  const body = [clean(look.skin), hair].filter(Boolean).join(', ');
+  return [body, wear && `wearing ${wear.replace(/^(?:wearing|in)\s+/i, '')}`].filter(Boolean).join('; ');
+}
+/** "Grace and Coworker are two different women: …" for each pair of declared people of one gender (at most three lines, the closest look-alikes first) */
+export function apartLines(decls) {
+  const people = decls.filter((d) => d.kind === 'character' && d.who && d.gender);
+  const words = (s) => new Set((String(s).toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !['wearing', 'with', 'from', 'over', 'under'].includes(w)));
+  const pairs = [];
+  for (let i = 0; i < people.length; i += 1) for (let j = i + 1; j < people.length; j += 1) {
+    const a = people[i]; const b = people[j];
+    if (a.gender !== b.gender) continue;
+    const A = words(a.who); let shared = 0;
+    for (const w of words(b.who)) if (A.has(w)) shared += 1;
+    pairs.push({ a, b, shared });
+  }
+  const plural = (g) => ({ woman: 'women', man: 'men', girl: 'girls', boy: 'boys' }[g] ?? 'people');
+  return pairs.filter((p) => p.shared >= 2).sort((x, y) => y.shared - x.shared).slice(0, 3)
+    .map(({ a, b }) => `${a.name} and ${b.name} are two different ${plural(a.gender)} (${a.name}: ${a.who.split('; ')[0]}; ${b.name}: ${b.who.split('; ')[0]}); never swap or blend their faces, hair or clothes.`);
+}
+
+/** "Subject: @CHAR-X — <skin, hair; wearing …>." for a close shot of exactly one person seen whole (not a shoulder), '' otherwise. IDEA01 025 / 026: a close-up right after
+ * another person's shot took that person's body (June's cardigan on Grace, Dylan's hoodie on Grace). */
+export function subjectLine(input, manifest, cut) {
+  const partial = new Set((cut?.performance ?? []).filter((p) => p?.partial).map((p) => String(p.who ?? '').replace(/^@/, '')));
+  const ids = [...new Set(cut?.characters ?? [])].filter((id) => !partial.has(id) && ![...partial].some((p) => p.startsWith(`${id}-`)));
+  if (ids.length !== 1) return '';
+  const m = manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === ids[0]);
+  if (!m) return '';
+  const text = identityText(input, indexInput(input).chars.get(ids[0]), m);
+  return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
+}
+
 /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
 export function declarations(input, manifest) {
   const ix = indexInput(input);
@@ -43,7 +88,8 @@ export function declarations(input, manifest) {
       const gender = clean(look.gender);
       const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
       const bits = [gender, age && `${age} years old`].filter(Boolean);
-      return { tag: m.tag, id: m.id, kind: m.kind, name, declaration: `@${m.id} = ${name}${bits.length ? ` (${bits.join(', ')})` : ''}.` };
+      const who = identityText(input, ch, m);
+      return { tag: m.tag, id: m.id, kind: m.kind, name, gender, who, declaration: `@${m.id} = ${name}${bits.length ? ` (${bits.join(', ')})` : ''}${who ? `: ${who}` : ''}.` };
     }
     const ent = (m.kind === 'location' ? ix.locs : ix.props).get(m.id);
     const phrase = lowerThe(clean(ent?.profile?.declare?.phrase ?? ent?.name ?? m.id));
@@ -125,6 +171,19 @@ export function dropOffFrameThings(text) {
   }).join('\n');
 }
 
+/** puts subjects[i] after the Composition line of the i-th timed block of the TIMELINE ("[0-2.5s]"; the final hold is not a cut) */
+function withSubjects(text, subjects) {
+  if (!subjects.some(Boolean)) return text;
+  let cut = -1;
+  const out = [];
+  for (const l of String(text).split('\n')) {
+    if (/^\[\d/.test(l)) cut += 1;
+    out.push(l);
+    if (cut >= 0 && subjects[cut] && /^Composition: /.test(l)) out.push(subjects[cut]);
+  }
+  return out.join('\n');
+}
+
 /** applies the rewrites of echoOf: MARK n MARK words replaces the n characters before the mark with the words */
 function applyMarks(text) {
   let out = text;
@@ -143,7 +202,7 @@ function applyMarks(text) {
  * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
  * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
  */
-export function declareReferences(prompt, manifest, input) {
+export function declareReferences(prompt, manifest, input, subjects = []) {
   const decls = declarations(input, manifest);
   const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
   if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
@@ -159,10 +218,10 @@ export function declareReferences(prompt, manifest, input) {
     const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
     rest.push(`${lead}${text.join(' ')}`);
   }
-  const binding = [...decls.map((d) => d.declaration), ...[...new Set(rest)]].join('\n');
+  const binding = [...decls.map((d) => d.declaration), ...apartLines(decls), ...[...new Set(rest)]].join('\n');
   const before = prompt.slice(0, m.index);
   const after = prompt.slice(m.index + m[0].length);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(after), decls)}`;
+  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${nameTags(dropOffFrameThings(withSubjects(after, subjects)), decls)}`;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

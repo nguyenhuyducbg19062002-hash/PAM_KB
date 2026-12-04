@@ -1,0 +1,4 @@
+{
+  "identityLines": 1,
+  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01, 58 clips reviewed): look-alike people were swapped whenever two of them shared a segment (Grace and her coworker in one navy uniform, Dylan's dyed hair on his father, a close-up taking the body of the shot before it), and the prompt said only \"woman, 49\" / \"woman, 45\". With this pin the delivered prompt declares each person with the skin, the hair and the outfit of the attached reference in the spec's own words (tools/spec-characters.mjs), adds one line telling apart two people of one gender who look alike, and a close shot of one person restates who it is. The canonical prompt (what every gate reads) is unchanged. Needs reference-declaration.json. Remove this file to build a film as before, byte for byte."
+}

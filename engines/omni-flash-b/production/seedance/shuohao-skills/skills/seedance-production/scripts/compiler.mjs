@@ -26,7 +26,7 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
 import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
-import { declareReferences, declaredOn, sortedManifest } from './declared.mjs';
+import { declareReferences, declaredOn, identityLinesOn, sortedManifest, subjectLine } from './declared.mjs';
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
 import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
@@ -87,9 +87,11 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
 
 /** The text that is delivered for a compiled segment: the canonical prompt, or (declared references pinned) the same prompt with its references declared once and called by name. */
 /** The delivered form of a prompt, or the reason it cannot be written: gates.mjs reports that reason as a failure of this one segment (no delivered text exists for it). */
-function declaredForm(canonical, manifest, input) {
+function declaredForm(canonical, manifest, input, seg = null) {
   try {
-    return { final: declareReferences(canonical, manifest, input) };
+    // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
+    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : '')) : [];
+    return { final: declareReferences(canonical, manifest, input, subjects) };
   } catch (e) {
     return { declareError: e.message };
   }
@@ -430,7 +432,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
     silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
     wardrobe,
     prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
-    ...(declaredOn(input) ? declaredForm(withOutfitTags(sections.join(SECTION_GAP), manifest), manifest, input) : {}),
+    ...(declaredOn(input) ? declaredForm(withOutfitTags(sections.join(SECTION_GAP), manifest), manifest, input, seg) : {}),
   };
 }
 

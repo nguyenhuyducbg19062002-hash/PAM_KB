@@ -259,11 +259,33 @@ export async function buildInput({ references = {} } = {}) {
   const declFile = join(TRIAL, 'source', 'reference-declaration.json');
   const declaredReferences = existsSync(declFile) ? readJson(declFile).declaredReferences : undefined;
   const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
+  // identity lines (Script Studio 2026-12-04, film IDEA_03_12_01): source/identity-lines.json { "identityLines": 1 }. The declaration of a character also says, in the spec's own
+  // words, the skin, the hair and the outfit of the attached reference (skill declared.mjs), and two people of the same gender are told apart in one line. Grace and her
+  // coworker wore the same navy uniform and the prompt said only "woman, 49" / "woman, 45": the model swapped their faces in most of episode 1. Absent = as before.
+  const idFile = join(TRIAL, 'source', 'identity-lines.json');
+  const identityLines = existsSync(idFile) && Number(readJson(idFile).identityLines) >= 1;
+  const skinOf = (specOf) => String((specOf?.colors ?? []).find((x) => /^SKIN$/i.test(String(x?.label ?? '')))?.descriptor ?? '').trim();
+  // the first sentence of the spec's words, cut at a joint (", with", ", and", ",") within `max` words, never down to a lone adjective ("long")
+  const firstPart = (text, max) => {
+    const t = String(text ?? '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().split(/\s*[;.]\s+|;\s*/)[0].replace(/[.;\s]+$/, '').replace(/^(?:a|an|the)\s+/i, '');
+    const w = t.split(' ').filter(Boolean);
+    if (w.length <= max) return w.join(' ');
+    let cut = max;
+    for (let i = max; i >= 4; i -= 1) if (/,$/.test(w[i - 1]) || /^(?:with|and|over|under)$/i.test(w[i] ?? '')) { cut = i; break; }
+    return w.slice(0, cut).join(' ').replace(/[,\s]+$/, '');
+  };
+  const identityOf = (specOf) => {
+    const d = specOf?.design ?? {};
+    const hair = specOf?.minor === true ? '' : firstPart(d.hairGrooming, 20);
+    const outfit = firstPart(d.wardrobe, 24);
+    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}) };
+  };
   const characters = src.characters.map((c) => {
     const { id, name, aliases, ...rest } = c;
     const specOf = CHARACTER_SPEC[id];
-    const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}) })).filter((o) => o.scenes.length);
-    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: declaredGender(specOf) } : {}), ...(outfits.length ? { outfits } : {}) };
+    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(hair ? { hair } : {}) } }; };
+    const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}), ...outfitLook(o.code) })).filter((o) => o.scenes.length);
+    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
   });
   const locations = locAuto.locations.map((l) => ({ id: l.id, name: l.name, aliases: l.aliases, ...(references[l.id] ? { reference: references[l.id] } : {}), ...(declaredReferences ? { declare: { phrase: String(LOCATION_SPEC.find((x) => x.id === l.id)?.name ?? l.name) } } : {}) }));
   const propList = props.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, ...(references[p.id] ? { reference: references[p.id] } : {}) }));
@@ -367,6 +389,7 @@ export async function buildInput({ references = {} } = {}) {
   if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
   // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
   // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
+  if (identityLines && declaredReferences) input.identityLines = 1;
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

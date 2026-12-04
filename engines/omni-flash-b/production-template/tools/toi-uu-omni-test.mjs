@@ -13,7 +13,7 @@ const TOOLS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TOOLS, '..', '..');
 const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
 const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
-const { nameTags, dropOffFrameThings } = await imp('declared.mjs');
+const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
 
@@ -73,6 +73,30 @@ eq(dropOffFrameThings('Composition: @CHAR-GRACE at the left of the frame; her sh
 eq(dropOffFrameThings('Composition: @CHAR-GRACE at the left; the cleaning cart is out of the frame'), 'Composition: @CHAR-GRACE at the left', 'A4 untagged thing');
 eq(dropOffFrameThings('Composition: @CHAR-GRACE at the left; @CHAR-DYLAN is out of the frame'), 'Composition: @CHAR-GRACE at the left; @CHAR-DYLAN is out of the frame', 'A4 a person off frame is still said');
 eq(dropOffFrameThings('- @CHAR-GRACE: "the shoes are out of the frame; yes"'), '- @CHAR-GRACE: "the shoes are out of the frame; yes"', 'A4 dialogue untouched');
+
+/* Đợt 2: identity lines (source/identity-lines.json) */
+const ok = (c, msg) => { checks += 1; if (!c) failures.push(msg); };
+const people = [
+  { id: 'CHAR-GRACE', name: 'Grace Miller', profile: { age: '49' }, look: { gender: 'woman', skin: 'deep warm brown skin', hair: 'black curly hair gathered in a low bun', outfit: "navy cleaner's polo shirt, black trousers, a grey apron tied at the waist" },
+    outfits: [{ id: 'CHAR-GRACE-OUTING', code: 'OUTING', scenes: ['S2'], look: { outfit: 'grey knit cardigan over a cream cotton top' } }] },
+  { id: 'CHAR-COWORKER', name: 'Coworker', profile: { age: '45' }, look: { gender: 'woman', skin: 'light brown skin', hair: 'straight black hair pulled into a tight high bun', outfit: "navy cleaner's uniform shirt, black trousers, a grey apron" } },
+  { id: 'CHAR-FRANK', name: 'Frank Miller', profile: { age: '53' }, look: { gender: 'man', skin: 'deep brown skin', hair: 'close-cropped hair flecked with grey', outfit: 'blue-grey flannel shirt' } },
+];
+const inp = (on) => ({ declaredReferences: 1, ...(on ? { identityLines: 1 } : {}), characters: people, locations: [], props: [], scenes: [] });
+const man = [{ tag: '@CHAR-COWORKER', kind: 'character', id: 'CHAR-COWORKER', characterId: 'CHAR-COWORKER' }, { tag: '@CHAR-GRACE', kind: 'character', id: 'CHAR-GRACE', characterId: 'CHAR-GRACE' }, { tag: '@CHAR-FRANK', kind: 'character', id: 'CHAR-FRANK', characterId: 'CHAR-FRANK' }];
+eq(declarations(inp(false), man)[1].declaration, '@CHAR-GRACE = Grace (woman, 49 years old).', 'B no pin: the declaration as before');
+const dOn = declarations(inp(true), man);
+eq(dOn[1].declaration, "@CHAR-GRACE = Grace (woman, 49 years old): deep warm brown skin, black curly hair gathered in a low bun; wearing navy cleaner's polo shirt, black trousers, a grey apron tied at the waist.", 'B1 skin, hair and outfit in the declaration');
+eq(declarations(inp(true), [{ tag: '@CHAR-GRACE-OUTING', kind: 'character', id: 'CHAR-GRACE-OUTING', characterId: 'CHAR-GRACE', outfit: 'OUTING' }])[0].declaration, '@CHAR-GRACE-OUTING = Grace (woman, 49 years old): deep warm brown skin, black curly hair gathered in a low bun; wearing grey knit cardigan over a cream cotton top.', 'B5 the outfit of the attached reference');
+const apart = apartLines(dOn);
+eq(apart.length, 1, 'B1 one look-alike pair of the same gender (the man is not paired with a woman)');
+ok(/^Coworker and Grace are two different women \(Coworker: light brown skin, straight black hair pulled into a tight high bun; Grace: deep warm brown skin, black curly hair gathered in a low bun\); never swap or blend/.test(apart[0] ?? ''), `B1 the pair is told apart by skin and hair: ${apart[0]}`);
+eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE'] }), "Subject: @CHAR-GRACE, the same person as declared: deep warm brown skin, black curly hair gathered in a low bun; wearing navy cleaner's polo shirt, black trousers, a grey apron tied at the waist.", 'B4 a close shot of one person restates who it is');
+eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: '@CHAR-FRANK', partial: true }] }).slice(0, 21), 'Subject: @CHAR-GRACE,', 'B4 a shoulder in the foreground is not the subject');
+eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
+const canon = 'GENERATION GOAL\nx\n\n\nREFERENCE BINDING\n@CHAR-GRACE\n\n\nSCENE STATE\ny\n\n\nTIMELINE\n[0-2s]\nComposition: @CHAR-GRACE at the sink\nAction: a\n[2-4s]\nComposition: the cup\n[final hold]\nHeld composition: z.';
+const fin = declareReferences(canon, [man[1]], inp(true), ['', 'Subject: @CHAR-GRACE, the same person as declared: q.']);
+ok(/\[2-4s\]\nComposition: the cup\nSubject: Grace, the same person as declared: q\./.test(fin) && !/\[0-2s\]\nComposition: Grace at the sink\nSubject/.test(fin), `B4 the subject goes after the Composition of its own cut, named: ${fin}`);
 
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);
