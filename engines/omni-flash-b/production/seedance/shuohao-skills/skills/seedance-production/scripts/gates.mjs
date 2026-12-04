@@ -19,7 +19,7 @@ import { SHOT_SIZES, segSeconds } from './upstream.mjs';
 import { BODY_STATE_RULE, bodyStateIssues, bodyStateLine, bodyStatesOf, bodyStatesOn, checkBodyStates } from './bodystate.mjs';
 import { DOOR_RULE, doorBoundaryIssues, doorIssues, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { viewGeometryIssues, viewGeometryOn, viewGeometryWarnings } from './viewgeometry.mjs';
-import { stagingChecksOn, stagingIssues } from './stagingchecks.mjs';
+import { stagingChecksOn, stagingIssues, travelIssues, whoMovesOn } from './stagingchecks.mjs';
 import { MUSIC_RULE, musicGateOn, musicIssues } from './music.mjs';
 import { directionOn, endHoldIssues, heldComposition } from './direction.mjs';
 import { cutSplitOf } from './cutsplit.mjs';
@@ -558,6 +558,8 @@ export function gateReport(plan, input, ctx = {}) {
     if (viewGeometryOn(input)) for (const { cut, msg } of viewGeometryIssues(seg)) bad.comp.push(`${sid}#${cut}: ${msg}`);
     /* staging checks (input.stagingChecks, stagingchecks.mjs; IDEA_03_12_01): readable screens, a walk too short for its cut, two cuts from one set-up */
     if (stagingChecksOn(input)) bad.comp.push(...stagingIssues(seg));
+    /* declared travel (input.whoMoves, stagingchecks.mjs; IDEA01 037, 038, 047): who walks or runs in each cut, continued from one cut to the next */
+    if (whoMovesOn(input)) bad.comp.push(...travelIssues(seg, (w) => ix.chars.get(w)?.look?.gender));
 
     /* omni-prompt/3 — segment-level performance contract */
     if (v3) {

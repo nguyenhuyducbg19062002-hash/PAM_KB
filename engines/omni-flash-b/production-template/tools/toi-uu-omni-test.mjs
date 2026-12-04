@@ -16,7 +16,7 @@ const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
 const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
-const { stagingIssues, ADVICE, GATED, moversOf, mayMove } = await imp('stagingchecks.mjs');
+const { stagingIssues, ADVICE, GATED, moversOf, mayMove, travelIssues, travelLines } = await imp('stagingchecks.mjs');
 const { moverLine } = await imp('declared.mjs');
 
 let checks = 0;
@@ -134,6 +134,27 @@ const lineD = moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK']
 ok(/^Who moves: only @CHAR-GRACE moves .*; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone/.test(lineD), `D10 the line: ${lineD}`);
 eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over and @CHAR-FRANK walks to meet her.' }), '', 'D11 both walk: no line');
 eq(moverLine(inputD, manD, { characters: ['CHAR-GRACE'], action: '@CHAR-GRACE hurries over.' }), '', 'D12 alone: no line');
+
+/* E: declared travel (pin whoMoves): the author says who moves, the prompt prints it, cut after cut */
+const segE = (cuts) => ({ id: 'E01-37', cuts });
+const run3 = [
+  { characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE lunges forward toward @CHAR-FRANK.', travel: [{ who: 'CHAR-GRACE', to: 'CHAR-FRANK', arrives: false }] },
+  { characters: ['CHAR-FRANK'], action: '@CHAR-FRANK braces, smiling.', travel: [] },
+  { characters: ['CHAR-FRANK', 'CHAR-GRACE'], action: '@CHAR-GRACE reaches him and they hug.', travel: [{ who: 'CHAR-GRACE', to: 'CHAR-FRANK', arrives: true }] },
+];
+eq(travelIssues(segE(run3), G).join(' | '), '', 'E1 a run over three cuts, declared, passes');
+const L = travelLines(segE(run3));
+eq(L[0], 'Who moves: only @CHAR-GRACE moves in this shot: @CHAR-GRACE goes to @CHAR-FRANK, still on the way when the shot ends; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).', 'E2 first cut: Grace goes, Frank stays');
+eq(L[1], 'Who moves: nobody walks or runs in this shot; @CHAR-FRANK stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).', 'E3 the cut on Frank: Frank does not run in (the IDEA01 bug)');
+ok(/^Who moves: only @CHAR-GRACE moves in this shot: @CHAR-GRACE is still on the way from the shot before and goes on to @CHAR-FRANK and reaches @CHAR-FRANK before the shot ends; @CHAR-FRANK stays/.test(L[2]), `E4 the walk goes on and ends: ${L[2]}`);
+const noField = travelIssues(segE([{ characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: '@CHAR-GRACE hurries over to @CHAR-FRANK.' }]), G);
+ok(noField.length === 1 && noField[0].includes('say who travels'), 'E5 a walk without travel is refused');
+const broken = travelIssues(segE([run3[0], { characters: ['CHAR-FRANK', 'CHAR-GRACE'], action: '@CHAR-FRANK smiles.', travel: [] }]), G);
+ok(broken.some((m) => m.includes('still on the way at the end of the cut before')) && broken.some((m) => m.includes('still on the way when the segment ends')), `E6 a walk dropped between two shots and left unfinished is refused: ${broken.join(' | ')}`);
+const badEntry = travelIssues(segE([{ characters: ['CHAR-GRACE'], action: 'x', travel: [{ who: 'CHAR-FRANK', to: '', arrives: 'yes', speed: 1 }] }]), G);
+eq(badEntry.length, 4, `E7 unknown field, who not listed, empty to, arrives not boolean: ${badEntry.join(' | ')}`);
+eq(travelIssues(segE([{ characters: ['CHAR-GRACE'], action: '@CHAR-GRACE runs her eyes down the page.' }]), G).length, 0, 'E8 no walk, no field needed');
+eq(travelLines(segE([{ characters: ['CHAR-GRACE', 'CHAR-FRANK'], action: 'x', travel: [] }]))[0], '', 'E9 travel [] with no walk before prints nothing');
 
 if (failures.length) {
   console.log(`TOI-UU-OMNI TEST FAILED — ${failures.length} of ${checks}`);

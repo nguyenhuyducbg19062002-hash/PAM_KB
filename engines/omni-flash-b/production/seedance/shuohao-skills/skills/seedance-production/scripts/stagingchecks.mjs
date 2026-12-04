@@ -135,3 +135,95 @@ export function mayMove(action, id) {
   }
   return false;
 }
+
+/*
+ * Declared travel (pin input.whoMoves, source/who-moves.json; Script Studio 2026-12-04 after IDEA01 037, 038, 047). Reading the verbs of an action is a guess;
+ * on a pinned film the plan author SAYS who travels in each cut, and the prompt prints exactly that, from one cut to the next:
+ *
+ *   travel: [{ who: 'CHAR-GRACE', to: 'CHAR-FRANK' | 'the front door', arrives: true | false }]     travel: [] = nobody walks or runs in this cut
+ *
+ *   - a cut whose action reads as a walk or a run (moversOf), or that shows a person still on the way from the cut before, must carry `travel`;
+ *   - who: a person listed in the cut's characters, once; to: a person of the cut's segment (CHAR id) or a place in words; arrives: a boolean;
+ *   - arrives: false leaves the person on the way: the next cut that shows them lists them again in travel (the walk goes on, never restarts or reverses);
+ *     nobody is still on the way when the segment ends (the held composition holds no walk).
+ * The compiler then adds after the Action line: "Who moves: only Grace moves in this shot: Grace goes to Frank and reaches Frank before the shot ends;
+ * Frank, Chloe and Dylan stay on their own spots …", and in the cut after a walk, "nobody walks or runs in this shot" when travel is [].
+ */
+export const whoMovesOn = (input) => Number(input?.whoMoves) >= 1;
+const TRAVEL_KEYS = ['who', 'to', 'arrives'];
+const charId = (s) => String(s ?? '').trim().replace(/^@/, '');
+
+/** gate messages "SEG#N: …" for the travel of one segment (pinned films only) */
+export function travelIssues(seg, genderOf = () => '') {
+  const out = [];
+  const cuts = seg?.cuts ?? [];
+  const id = seg?.id ?? seg?.seedId ?? '?';
+  const segPeople = new Set(cuts.flatMap((c) => c?.characters ?? []));
+  let onWay = new Set();
+  cuts.forEach((cut, i) => {
+    const cid = `${id}#${i + 1}`;
+    const listed = new Set(cut?.characters ?? []);
+    const t = cut?.travel;
+    const pending = [...onWay].filter((w) => listed.has(w));
+    if (t === undefined) {
+      const seen = moversOf(cut?.action, genderOf).filter((w) => listed.has(w));
+      if (seen.length || pending.length) {
+        const why = seen.length ? `the action moves @${seen.join(', @')}` : `@${pending.join(', @')} ${pending.length > 1 ? 'are' : 'is'} still on the way from the cut before`;
+        out.push(`${cid}: ${why}: say who travels in this cut with travel: [{ who: 'CHAR-X', to: 'CHAR-Y' or a place in words, arrives: true | false }] (travel: [] when nobody walks or runs). The prompt then says who moves and who stays. Without it the model gives the walk to the person the shot looks at (IDEA01 047)`);
+      }
+      return;
+    }
+    if (!Array.isArray(t)) { out.push(`${cid}: travel must be a list: [{ who, to, arrives }] or []`); return; }
+    const whos = new Set();
+    t.forEach((e, k) => {
+      const w = `${cid} travel[${k + 1}]`;
+      for (const key of Object.keys(e ?? {})) if (!TRAVEL_KEYS.includes(key)) out.push(`${w}: unknown field "${key}" (travel: who, to, arrives)`);
+      const who = charId(e?.who);
+      if (!/^CHAR-/.test(who) || !listed.has(who)) out.push(`${w}: who must be a person listed in this cut's characters (got ${JSON.stringify(e?.who ?? null)})`);
+      if (whos.has(who)) out.push(`${w}: @${who} is listed twice`);
+      whos.add(who);
+      const to = String(e?.to ?? '').trim();
+      if (!to) out.push(`${w}: to is missing: the person (CHAR id) or the place in words they go to`);
+      else if (/^@?CHAR-/.test(to) && (!segPeople.has(charId(to)) || charId(to) === who)) out.push(`${w}: to ${to} must be another person of this segment`);
+      if (typeof e?.arrives !== 'boolean') out.push(`${w}: arrives must be true (they reach it in this cut) or false (still on the way when the cut ends)`);
+    });
+    for (const p of pending) if (!whos.has(p)) out.push(`${cid}: @${p} is still on the way at the end of the cut before (arrives: false): list them in this cut's travel and say whether they arrive. A walk does not stop or restart between two shots`);
+    const next = new Set(onWay);
+    for (const e of t) { const who = charId(e?.who); if (e?.arrives === false) next.add(who); else next.delete(who); }
+    onWay = next;
+  });
+  if (cuts.length && onWay.size) out.push(`${id}#${cuts.length}: @${[...onWay].join(', @')} ${onWay.size > 1 ? 'are' : 'is'} still on the way when the segment ends: the held composition holds no walk. Set arrives: true in the last cut where they travel`);
+  return out;
+}
+
+/** the "Who moves: …" line of every cut of a segment, from the declared travel only (tags in canonical form; tagOf maps a CHAR id to its reference tag) */
+export function travelLines(seg, tagOf = (w) => `@${w}`) {
+  const cuts = seg?.cuts ?? [];
+  let onWay = new Set();
+  let before = false; // the cut before had someone travel
+  const list = (ids) => (ids.length < 2 ? tagOf(ids[0]) : `${ids.slice(0, -1).map(tagOf).join(', ')} and ${tagOf(ids.at(-1))}`);
+  const stayText = (still) => (still.length ? `${list(still)} ${still.length > 1 ? 'stay on their own spots and do' : 'stays on that spot and does'} not walk, run or come toward anyone (turning, rising or sitting in place is allowed)` : '');
+  return cuts.map((cut) => {
+    const t = Array.isArray(cut?.travel) ? cut.travel : null;
+    const listed = [...new Set(cut?.characters ?? [])];
+    let line = '';
+    if (t && t.length) {
+      const movers = t.map((e) => charId(e?.who));
+      const still = listed.filter((w) => !movers.includes(w));
+      const goes = t.map((e) => {
+        const who = charId(e?.who);
+        const to = String(e?.to ?? '').trim();
+        const dest = /^@?CHAR-/.test(to) ? tagOf(charId(to)) : to;
+        const start = onWay.has(who) ? `${tagOf(who)} is still on the way from the shot before and goes on to ${dest}` : `${tagOf(who)} goes to ${dest}`;
+        return `${start}${e?.arrives ? ` and reaches ${dest} before the shot ends` : ', still on the way when the shot ends'}`;
+      });
+      const head = movers.length > 1 ? `only ${list(movers)} move in this shot` : `only ${tagOf(movers[0])} moves in this shot`;
+      line = `Who moves: ${head}: ${goes.join('; ')}${still.length ? `; ${stayText(still)}` : ''}.`;
+    } else if (t && listed.length && (before || onWay.size)) {
+      line = `Who moves: nobody walks or runs in this shot; ${stayText(listed)}.`;
+    }
+    before = Boolean(t && t.length);
+    if (t) for (const e of t) { const who = charId(e?.who); if (e?.arrives === false) onWay.add(who); else onWay.delete(who); }
+    return line;
+  });
+}

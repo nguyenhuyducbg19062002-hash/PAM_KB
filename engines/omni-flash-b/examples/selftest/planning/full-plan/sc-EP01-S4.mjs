@@ -63,6 +63,7 @@ export default [
         beats: [4, 4], seconds: 2.5, size: 'medium', camera: 'push-in', stability: 'stable', cameraMove: 'starts at chest height beside the car and closes to his shoulders as he steps out and straightens',
         lens: '50mm', setup: 'D', purpose: `the door and the man who steps out of it`, cutReason: `he straightens his cuff; the picture goes to what is on it`, composition: `the chauffeur in a suit at the left holding the door wide, @CHAR-LIAM stepping out at the centre with one hand rising to his cuff, the supercar gleaming behind them`,
         characters: ['CHAR-LIAM'], incidentals: [], props: [],
+        travel: [{ who: 'CHAR-LIAM', to: 'the pavement beside the open rear door', arrives: true }],
         action: `A chauffeur in a suit opens the rear door and @CHAR-LIAM steps out into the sun with easy, unhurried poise, then straightens his cuff with a tug, never glancing at the man holding the door. The camera pushes in as he steps out and straightens.`,
         performance: [
           { who: 'CHAR-LIAM', level: 3, stimulus: `the door held wide for him as he arrives at school`, reaction: `he steps out with his chin high, tugs his cuff straight and rolls his shoulders as the sun hits him`, shift: `entitled ease settles into polished command of the pavement`, response: `he strides forward without a glance at the chauffeur` },

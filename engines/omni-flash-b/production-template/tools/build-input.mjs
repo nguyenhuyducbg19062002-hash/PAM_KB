@@ -393,6 +393,9 @@ export async function buildInput({ references = {} } = {}) {
   // staging checks (skill stagingchecks.mjs): source/staging-checks.json { "stagingChecks": 1 } — gates readable screens, a walk too short for its cut, two cuts from one set-up; absent = gated as before
   const scFile = join(TRIAL, 'source', 'staging-checks.json');
   if (existsSync(scFile) && Number(readJson(scFile).stagingChecks) >= 1) input.stagingChecks = 1;
+  // declared travel (skill stagingchecks.mjs whoMovesOn): source/who-moves.json { "whoMoves": 1 } — every cut whose action walks or runs someone says who, to whom, and whether they arrive (cut field travel); the prompt prints exactly that; absent = as before
+  const wmFile = join(TRIAL, 'source', 'who-moves.json');
+  if (existsSync(wmFile) && Number(readJson(wmFile).whoMoves) >= 1) input.whoMoves = 1;
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

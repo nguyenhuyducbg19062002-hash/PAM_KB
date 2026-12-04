@@ -92,6 +92,7 @@ export default [
         beats: [6, 6], seconds: 2.5, size: 'wide', camera: 'tracking', stability: 'handheld', cameraMove: 'starts behind her at shoulder height and follows her through the gap in the crowd to the moment she sees him',
         lens: '28mm', setup: 'new', view: { at: `CHAR-CLARA`, side: `north-east`, looks: `south-west`, height: `at shoulder height`, framing: `following @CHAR-CLARA through the crowd` }, purpose: `brings her in against the flow and keeps him ahead of her in the frame`, cutReason: `she has reached him; now her face as she says it`, composition: '@CHAR-CLARA small in the foreground hugging a tall stack of books, @CHAR-LUCAS and his group ahead beyond the shoulders of students',
         characters: ['CHAR-CLARA', 'CHAR-LUCAS'], incidentals: [], props: [],
+        travel: [{ who: 'CHAR-CLARA', to: 'the middle of the hallway, behind the group of friends', arrives: true }],
         action: '@CHAR-CLARA hurries through the crowd, squeezing between students with a stack of books held to her chest. She spots @CHAR-LUCAS ahead and her whole face lights up; he is turned away, laughing with his friends.',
         performance: [
           { who: 'CHAR-LUCAS', level: 6, stimulus: 'the laughter of his friends around him', reaction: 'he throws his head back in a wide, smug grin, his shoulders rolling with the laugh', shift: 'easy pleasure in being the centre of the crowd', response: 'he stays turned away from the girl approaching behind him' },

@@ -27,7 +27,7 @@ import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
 import { declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
-import { PARTIAL_PERFORMANCE, stagingChecksOn } from './stagingchecks.mjs';
+import { PARTIAL_PERFORMANCE, stagingChecksOn, travelLines, whoMovesOn } from './stagingchecks.mjs';
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
 import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
@@ -93,7 +93,9 @@ function declaredForm(canonical, manifest, input, seg = null) {
     // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
     const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : '')) : [];
     // staging checks: a cut where some people walk or run and others stay says who moves (IDEA01 037, 038, 047: the walk went to the person the shot looked at)
-    const movers = stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
+    // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
+    const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
+    const movers = whoMovesOn(input) ? travelLines(seg, tagOf) : stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
     return { final: declareReferences(canonical, manifest, input, subjects, movers) };
   } catch (e) {
     return { declareError: e.message };

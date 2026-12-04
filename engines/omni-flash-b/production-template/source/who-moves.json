@@ -1,0 +1,4 @@
+{
+  "whoMoves": 1,
+  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01, segments 037, 038, 047): 'Grace hurries over to catch Frank' was drawn as Frank walking in, then a cut to Grace. With this pin every cut whose action walks or runs someone declares it (cut field travel: [{ who, to, arrives }]; [] = nobody), a walk left unfinished goes on in the next cut that shows the person, and the delivered prompt says who moves and who stays, from that data only (skill stagingchecks.mjs). Remove this file to build and gate a film as before, byte for byte."
+}
