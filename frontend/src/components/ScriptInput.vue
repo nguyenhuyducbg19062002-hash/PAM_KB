@@ -1,7 +1,11 @@
 <template>
   <div>
     <div class="card">
-      <div class="row"><b>📄 Nhập kịch bản có sẵn — 1 file gộp (hoặc thư mục)</b></div>
+      <div class="row"><b>📄 Nhập kịch bản Drama có sẵn — 1 file gộp (hoặc thư mục)</b></div>
+      <div class="ok-box" style="margin-top: 6px">
+        🔒 <b>Giữ nguyên 100% câu thoại gốc:</b> kịch bản có thoại nào thì giữ và chạy đúng nguyên văn thoại đó (không sửa, không viết lại lời thoại).
+        Chạy xong xuất bộ 6 file để tạo ảnh tham chiếu và render video trực tiếp trên <b>Google Flow</b>.
+      </div>
       <div class="muted" style="margin-top: 4px">
         <b>1 file gộp</b> (.md/.txt) gồm 3 phần, mỗi phần mở đầu bằng một dòng đánh dấu:
         <code>===== IDEA =====</code> · <code>===== KỊCH BẢN =====</code> · <code>===== NHÂN VẬT =====</code> (IDEA có thể để trống).

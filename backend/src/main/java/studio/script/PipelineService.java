@@ -152,7 +152,8 @@ public class PipelineService {
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
         String ruleBlock = rules.omniBlock(p.rules());
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
-        String system = systemPrompt(claudeMd, claude.useCli())
+        boolean keepDialogue = "SCRIPT".equals(p.mode);
+        String system = systemPrompt(claudeMd, claude.useCli(), keepDialogue)
                 + "\n\n===== CONTENT COMPLIANCE (applies to every prompt, plan, description and reference you write) =====\n" + ruleBlock;
         String lastStageText = null;
         int sameStage = 0;
@@ -215,12 +216,13 @@ public class PipelineService {
             String task = (r.code() == 2
                     ? "The pipeline stopped with EXIT 2: it needs a decision from the USER. Read the message, inspect what you need, then ask the user a clear question in Vietnamese and apply the answer (e.g. edit the input copy in input-" + p.film + "/, never the originals).\n\n"
                     : "The pipeline stopped with EXIT 10. Do exactly the work described under VIỆC CỦA CLAUDE below.\n\n")
+                    + (keepDialogue ? "DIALOGUE LOCK (Kịch bản có sẵn): Never modify, rewrite, shorten, or remove any spoken dialogue line — keep every spoken line word-for-word as in the user's script.\n\n" : "")
                     + ("SPEAKERS".equals(stage) ? SPEAKERS_NOTE.replace("<film>", p.film) : "")
                     + ("SPECS".equals(stage) ? WriterProps.specsNote(store.inputDir(projectId)) : "") // đạo cụ của biên kịch / danh mục cầu nối (03/12/2026)
                     + "Film: " + p.film + "\nWorkspace: production-" + p.film + "/\n\n--- pipeline output ---\n"
                     + AgentTools.tail(r.out(), 60_000);
             if ("PLANS".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
-                    && runPlansParallel(job, root, node, system, p.film, s)) continue;
+                    && runPlansParallel(job, root, node, system, p.film, s, keepDialogue)) continue;
             if ("STAGING".equals(stage) && r.code() == 10 && s.parallelWorkers > 1
                     && runSceneStageParallel(job, root, node, system, p.film, s, stage, r.out())) continue;
             runAgent(job, root, node, system, task, s, "", null, p.film, stage == null ? "" : stage);
@@ -239,7 +241,7 @@ public class PipelineService {
      * Khác bản cũ: chạm hạn mức gói Claude thì dừng cả đợt (không sinh worker mới để rồi chết ngay); worker lỗi giữa chừng mà file
      * plan của nó đã qua --check thì vẫn gộp về; worker chỉ đọc plan của pilot làm mẫu (không đọc mọi plan đã xong).
      */
-    private boolean runPlansParallel(Job job, Path root, String node, String system, String film, Settings s) throws Exception {
+    private boolean runPlansParallel(Job job, Path root, String node, String system, String film, Settings s, boolean keepDialogue) throws Exception {
         Path ws = root.resolve("production-" + film);
         AgentTools.ProcResult st = AgentTools.exec(List.of(node, "tools/plan-status.mjs", "--json"), ws, job, 5);
         JsonNode j;
@@ -265,7 +267,7 @@ public class PipelineService {
             String scene = scenes.keySet().iterator().next();
             job.stage = "Bước PLANS — pilot cảnh " + scene;
             job.log("stage", "▶ Pilot: một Claude làm cảnh " + scene + " trước để rút bài học gate, sau đó các cảnh còn lại chạy song song.");
-            runAgent(job, root, node, system, workerTask(film, scene, scenes.get(scene), "production-" + film, true, null), s,
+            runAgent(job, root, node, system, workerTask(film, scene, scenes.get(scene), "production-" + film, true, null, keepDialogue), s,
                     "pilot " + scene, null, film, "PLANS");
             appendHandoff(root, film, "Pilot cảnh " + scene + " xong (xem planning/PILOT-LESSONS.md).");
             return true;
@@ -299,7 +301,7 @@ public class PipelineService {
                     String abs = root.resolve(copy).toAbsolutePath().normalize().toString().replace('\\', '/');
                     Map<String, List<String>> mine = new LinkedHashMap<>();
                     for (String sc : group) mine.put(sc, scenes.get(sc));
-                    String task = workerTask(film, mine, copy, false, pilotScene)
+                    String task = workerTask(film, mine, copy, false, pilotScene, keepDialogue)
                             + "\nShell note: for Bash commands always cd with the ABSOLUTE path: cd \"" + abs + "\" (the shell may already be inside your copy, so a relative cd fails).";
                     boolean ok = false;
                     try {
@@ -391,13 +393,13 @@ public class PipelineService {
         return out;
     }
 
-    private static String workerTask(String film, String scene, List<String> ranges, String copy, boolean pilot, String pilotScene) {
+    private static String workerTask(String film, String scene, List<String> ranges, String copy, boolean pilot, String pilotScene, boolean keepDialogue) {
         Map<String, List<String>> one = new LinkedHashMap<>();
         one.put(scene, ranges);
-        return workerTask(film, one, copy, pilot, pilotScene);
+        return workerTask(film, one, copy, pilot, pilotScene, keepDialogue);
     }
 
-    private static String workerTask(String film, Map<String, List<String>> scenes, String copy, boolean pilot, String pilotScene) {
+    private static String workerTask(String film, Map<String, List<String>> scenes, String copy, boolean pilot, String pilotScene, boolean keepDialogue) {
         String lessons = "production-" + film + "/planning/PILOT-LESSONS.md";
         StringBuilder list = new StringBuilder();
         for (var e : scenes.entrySet()) list.append("- ").append(e.getKey()).append(": ").append(String.join(", ", e.getValue())).append('\n');
@@ -421,6 +423,7 @@ public class PipelineService {
                 + (pilot
                 ? "5. Write " + lessons + ": a short list (Vietnamese or English) of the gate failures you hit and how you fixed them, plus conventions the other authors must follow for consistency.\n"
                 : "")
+                + (keepDialogue ? "DIALOGUE LOCK (Kịch bản có sẵn): keep every spoken dialogue line verbatim from the script — never rewrite, shorten, or drop any spoken line.\n" : "")
                 + "Do not write anything for other scenes. Do not run run-pipeline.mjs (the app merges and re-runs). End with a one-line Vietnamese summary.";
     }
 
@@ -972,7 +975,7 @@ public class PipelineService {
         throw new IllegalArgumentException("Tool input is not an object");
     }
 
-    private static String systemPrompt(String claudeMd, boolean cli) {
+    private static String systemPrompt(String claudeMd, boolean cli, boolean keepDialogue) {
         String mode = cli
                 ? """
                 You are operating the Omni Flash Pipeline for "PAM Studio", a desktop app that launches you through Claude Code \
@@ -1003,7 +1006,9 @@ public class PipelineService {
                 - For non-interactive decisions, decide sensibly and record as "inferred" where requested. Partial stage progress is fine on large jobs.
 
                 ===== CLAUDE.md =====
-                """ + claudeMd;
+                """ + (keepDialogue
+                ? "DIALOGUE LOCK (Kịch bản có sẵn — MANDATORY): This project uses an imported script. NEVER rewrite, shorten, expand, paraphrase, censor, or delete ANY spoken dialogue line (neither in input-<film>/ nor inside plans/prompts). Every spoken line must stay WORD FOR WORD as written in the imported script.\n\n"
+                : "") + claudeMd;
     }
 
     // ------------------------------------------------------------------ kiểu prompt + giao file

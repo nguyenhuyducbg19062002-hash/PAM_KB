@@ -1,4 +1,4 @@
-# PAM Studio — hướng dẫn nhanh
+# PAM Studio — hướng dẫn nhanh (Drama & Google Flow)
 
 Không cần cài Java, Node hay Python: tất cả đã nằm trong thư mục `tools/`.
 
@@ -14,9 +14,7 @@ Nhấp đúp **`PAM Studio.bat`** → app mở trong cửa sổ riêng. Đóng c
 ## Các luồng
 - **Trọn gói:** IDEA → viết kịch bản (Writer) → Duyệt → cầu nối → Omni → 6 file prompt.
 - **Chỉ viết kịch bản.**
-- **Kịch bản có sẵn:** tab *Kịch bản có sẵn* → nhập **1 file gộp** gồm 3 phần
-  `===== IDEA =====` · `===== KỊCH BẢN =====` · `===== NHÂN VẬT =====` (hoặc chọn thư mục có `input.md` + kịch bản `.md` + `characters.md`)
-  → *Nhập + chuyển sang dạng Omni* → duyệt các dòng "(proposed)" ở nhân vật → tab Omni.
+- **Kịch bản có sẵn:** tab *Kịch bản có sẵn* → nhập **1 file gộp** gồm 3 phần `===== IDEA =====` · `===== KỊCH BẢN =====` · `===== NHÂN VẬT =====` (hoặc chọn thư mục / bộ Word + Excel) → *Nhập + chuyển sang dạng Omni* (**giữ nguyên 100% câu thoại gốc, không sửa lời thoại**) → duyệt các dòng "(proposed)" ở nhân vật → tab Omni → xuất 6 file để tạo ảnh tham chiếu và render video drama trên **Google Flow**.
 
 Hướng dẫn đầy đủ có ảnh: **`HuongDan-PAMStudio.pdf`** (cùng thư mục, hoặc Start Menu → PAM Studio → Hướng dẫn sử dụng).
 

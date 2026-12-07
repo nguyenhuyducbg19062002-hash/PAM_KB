@@ -62,7 +62,7 @@
   <div>
     <div class="logo"><img src="../icon.png" alt="PAM Studio"></div>
     <h1>PAM Studio</h1>
-    <div class="sub">Hướng dẫn sử dụng: từ IDEA hoặc kịch bản có sẵn đến bộ 6 file prompt video và bảng theo dõi render</div>
+    <div class="sub">Hướng dẫn sử dụng: từ IDEA Drama hoặc kịch bản có sẵn (giữ nguyên thoại) đến bộ 6 file ảnh tham chiếu &amp; prompt video cho Google Flow</div>
   </div>
   <ul>
     <li>Cài app, đăng nhập Claude lần đầu, cài đặt và quy chuẩn nội dung</li>
@@ -91,7 +91,7 @@
   </ol></div>
 
   <h3>PAM Studio làm gì?</h3>
-  <p>App nhận một <b>IDEA</b> (hoặc một <b>kịch bản đã viết sẵn</b>) và cho ra bộ <b>6 file</b> để làm video AI: prompt video theo từng segment 15 giây, danh sách và prompt ảnh tham chiếu (nhân vật, bối cảnh, đạo cụ), và file thoại ngoài hình. Mọi việc viết đều do <b>Claude</b> làm, chạy trên tài khoản Claude của chính bạn.</p>
+  <p>App chuyên làm phim <b>Drama</b>: nhận một <b>IDEA</b> (hoặc một <b>kịch bản đã viết sẵn</b>) và cho ra bộ <b>6 file</b> để làm ảnh tham chiếu và render video trực tiếp trên <b>Google Flow</b>: prompt video theo từng segment 15 giây, danh sách và prompt ảnh tham chiếu (nhân vật, bối cảnh, đạo cụ), và file thoại ngoài hình. Mọi việc viết đều do <b>Claude</b> làm, chạy trên tài khoản Claude của chính bạn.</p>
   <div class="tree"><span class="k">IDEA</span>  →  <span class="k">Writer Pipeline</span> (viết kịch bản, QC độc lập)  →  <span class="k">bạn Duyệt</span>
         →  <span class="k">cầu nối</span> (đổi sang định dạng Omni)  →  <span class="k">Omni Nhánh B 15s</span>  →  <span class="k">6 file</span>  →  <span class="k">bảng render</span>
 <span class="c">Luồng "Kịch bản có sẵn" bắt đầu thẳng từ bước cầu nối.</span></div>
@@ -189,7 +189,7 @@
 <!-- ============ 4 ============ -->
 <section class="chapter">
   <h2><span class="num">4</span>Luồng “Kịch bản có sẵn”</h2>
-  <p>Vào tab <b class="ui">② Kịch bản có sẵn</b>. Có 3 cách đưa kịch bản vào: <b>1 file gộp</b>, <b>1 thư mục</b>, hoặc <b>bộ biên kịch Word + Excel</b>.</p>
+  <p>Vào tab <b class="ui">② Kịch bản có sẵn</b>. Có 3 cách đưa kịch bản Drama vào: <b>1 file gộp</b>, <b>1 thư mục</b>, hoặc <b>bộ biên kịch Word + Excel</b>. <b>Nguyên tắc: 100% câu thoại gốc trong kịch bản được giữ nguyên từng chữ</b> — có thoại nào thì chạy đúng thoại đó, không sửa hay viết lại lời thoại.</p>
   <figure><img src="img/05-script-empty.jpg"><figcaption>Dự án “Kịch bản có sẵn” vừa tạo: chưa có kịch bản trong input/.</figcaption></figure>
 
   <h3>Cách 1: một file gộp (.md hoặc .txt)</h3>
@@ -349,8 +349,8 @@ Voice: Mid-range female voice, clipped and precise…</div>
 └─ <span class="k">phim\</span>             <span class="c">← để clip đã render</span></div>
   <h3>Việc còn lại ngoài app</h3>
   <ol class="steps">
-    <li>Tạo ảnh tham chiếu theo <code>reference-prompts</code>, lưu vào <code>Ảnh tham chiếu</code>, đặt tên file đúng ID (ví dụ <code>CHAR-NORA-1.jpg</code>; <code>12. CHAR-NORA-1.png</code> cũng được).</li>
-    <li>Render từng segment trên Flow / Seedance, gắn ảnh theo cột Reference IDs.</li>
+    <li>Tạo ảnh tham chiếu trên <b>Google Flow</b> theo <code>reference-prompts</code>, lưu vào <code>Ảnh tham chiếu</code>, đặt tên file đúng ID (ví dụ <code>CHAR-NORA-1.jpg</code>; <code>12. CHAR-NORA-1.png</code> cũng được).</li>
+    <li>Render từng segment video drama trên <b>Google Flow</b> (hoặc Seedance), gắn ảnh tham chiếu theo cột Reference IDs.</li>
     <li>Tạo giọng theo <code>voice-overlay.xlsx</code>.</li>
   </ol>
 </section>

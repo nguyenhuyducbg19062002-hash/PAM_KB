@@ -1,4 +1,4 @@
-# PAM Studio
+# PAM Studio — Kịch Bản Drama & Video Google Flow
 
 App mới, làm lại từ bộ gốc trong `D:\Dev\Tai nguyen` (Writer Pipeline v0.1 + Omni-Flash-Pipeline Nhánh B 15s).
 App cũ `D:\Dev\Script-Studio` không bị đụng tới; hai app chạy độc lập (app mới dùng cổng **8096**, dữ liệu riêng ở `data/`).
@@ -15,7 +15,7 @@ App cũ `D:\Dev\Script-Studio` không bị đụng tới; hai app chạy độc 
 |---|---|
 | 🚀 Trọn gói | ① IDEA (tự nhập / AI gợi ý / cải biên đối thủ) → Writer Pipeline (thiết kế → chia tập → viết → thời lượng → đóng băng draft-1 → người đọc QC độc lập → QC-REPORT → tùy chọn 1 vòng sửa) → **bạn duyệt** → cầu nối Writer → Omni (tự chạy) · ② xem / sửa đầu vào Omni · ③ **dự báo khối lượng + chi phí → xác nhận** → Omni Nhánh B → 6 file · ④ giao file + **bảng render** · 💰 chi phí |
 | ✍ Chỉ viết kịch bản | ① như trên, dừng sau khi duyệt |
-| 📄 Kịch bản có sẵn | ② dán kịch bản + nhân vật → đổi định dạng thoại (nếu cần) → kiểm bằng bộ đọc của Omni (không tốn token) · ③ · ④ · 💰 |
+| 📄 Kịch bản có sẵn | ② dán/nhập kịch bản + nhân vật (**giữ nguyên 100% câu thoại gốc, không sửa lời thoại**) → kiểm bằng bộ đọc của Omni (không tốn token) · ③ · ④ giao 6 file qua **Google Flow** tạo ảnh tham chiếu & render video drama · 💰 |
 
 Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ app cũ) được nạp vào mọi bước viết / cầu nối / Omni, giống app cũ.
 Đúng RUN_PROMPT, người đọc QC độc lập không nhận các luật này.

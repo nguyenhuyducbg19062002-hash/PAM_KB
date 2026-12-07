@@ -2,7 +2,7 @@
   <div class="layout">
     <aside class="side">
       <div class="side-head">
-        <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch Bản &amp; Phim AI · Omni 15s</small></div></div>
+        <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch bản Drama → Google Flow</small></div></div>
         <el-button type="primary" style="width: 100%; margin-top: 12px" @click="newOpen = true">＋ Dự án mới</el-button>
         <el-button style="width: 100%; margin: 8px 0 0" @click="importOpen = true">⤓ Nhập từ app cũ</el-button>
       </div>
@@ -50,9 +50,9 @@
         <el-form-item label="Tên dự án"><el-input v-model="newName" placeholder="VD: Quân Bài Cuối Ở Mayfair" @keyup.enter="create" /></el-form-item>
         <el-form-item label="Luồng làm việc">
           <el-radio-group v-model="newMode" class="modes">
-            <el-radio value="FULL">🚀 Trọn gói — IDEA → Writer Pipeline (QC độc lập, bạn duyệt) → prompt Omni → 6 file → bảng render</el-radio>
-            <el-radio value="WRITER">✍ Chỉ viết kịch bản — dừng sau khi duyệt</el-radio>
-            <el-radio value="SCRIPT">📄 Kịch bản có sẵn — dán kịch bản + nhân vật → prompt Omni → 6 file</el-radio>
+            <el-radio value="FULL">🚀 Trọn gói — IDEA Drama → Writer Pipeline (QC độc lập, bạn duyệt) → Prompt &amp; ảnh tham chiếu Google Flow (6 file)</el-radio>
+            <el-radio value="WRITER">✍ Chỉ viết kịch bản Drama — dừng sau khi duyệt</el-radio>
+            <el-radio value="SCRIPT">📄 Kịch bản có sẵn — Nhập kịch bản (giữ nguyên 100% câu thoại) → Prompt &amp; ảnh tham chiếu Google Flow</el-radio>
           </el-radio-group>
         </el-form-item>
       </el-form>

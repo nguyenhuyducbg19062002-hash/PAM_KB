@@ -10,8 +10,8 @@
         <a v-for="f in files" :key="f.name" class="file" :href="`/api/projects/${id}/files/${encodeURIComponent(f.name)}`">
           ⬇ {{ f.name }} <span class="muted">({{ Math.round(f.size / 1024) }} KB)</span></a>
       </div>
-      <div class="muted" style="margin-top: 8px">Việc còn lại ngoài app: tạo ảnh reference theo <code>reference-prompts</code>, gắn ảnh theo thẻ
-        <code>@CHAR-/@LOC-/@PROP-</code> (cột Reference IDs), render từng segment trên Flow, tạo giọng theo <code>voice-overlay.xlsx</code>.</div>
+      <div class="muted" style="margin-top: 8px">Việc còn lại ngoài app: tạo ảnh tham chiếu theo <code>reference-prompts</code>, gắn ảnh theo thẻ
+        <code>@CHAR-/@LOC-/@PROP-</code> (cột Reference IDs), render từng segment video drama trên <b>Google Flow</b>, tạo giọng theo <code>voice-overlay.xlsx</code>.</div>
     </div>
 
     <div v-if="sf.lines" class="card">
