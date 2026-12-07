@@ -1,4 +1,4 @@
-# Script Studio 2
+# PAM Studio
 
 App mới, làm lại từ bộ gốc trong `D:\Dev\Tai nguyen` (Writer Pipeline v0.1 + Omni-Flash-Pipeline Nhánh B 15s).
 App cũ `D:\Dev\Script-Studio` không bị đụng tới; hai app chạy độc lập (app mới dùng cổng **8096**, dữ liệu riêng ở `data/`).
@@ -84,10 +84,10 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 
 ## Gửi app cho đồng nghiệp
 
-Chạy `build.bat` rồi `build-package.bat` → `dist\Script-Studio-2.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `Script Studio 2.bat`. Không cần cài gì khác.
+Chạy `build.bat` rồi `build-package.bat` → `dist\PAM-Studio.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `PAM Studio.bat`. Không cần cài gì khác.
 
-Có Inno Setup 6 thì `build-package.bat` dựng thêm **bộ cài** `dist\Script-Studio-2-Setup.exe` (~150 MB): cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%\Programs\Script-Studio-2`, tạo lối tắt Desktop + Start menu, lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
+Có Inno Setup 6 thì `build-package.bat` dựng thêm **bộ cài** `dist\PAM-Studio-Setup.exe` (~150 MB): cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%\Programs\PAM-Studio`, tạo lối tắt Desktop + Start menu, lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
 
-**Gửi cho người dùng:** `build-package.bat` cũng tạo `dist\Gui-cho-nguoi-dung\` (và `dist\Script-Studio-2-Gui-cho-nguoi-dung.zip`) gồm đúng 3 file: `Script-Studio-2-Setup.exe` + `HuongDan-ScriptStudio2.pdf` + `DOC-TRUOC.txt`. Gửi thư mục / file zip đó là đủ. PDF cũng nằm trong thư mục cài (Start Menu → Script Studio 2 → Hướng dẫn sử dụng (PDF)).
+**Gửi cho người dùng:** `build-package.bat` cũng tạo `dist\Gui-cho-nguoi-dung\` (và `dist\PAM-Studio-Gui-cho-nguoi-dung.zip`) gồm đúng 3 file: `PAM-Studio-Setup.exe` + `HuongDan-PAMStudio.pdf` + `DOC-TRUOC.txt`. Gửi thư mục / file zip đó là đủ. PDF cũng nằm trong thư mục cài (Start Menu → PAM Studio → Hướng dẫn sử dụng (PDF)).
 
-**Hướng dẫn PDF** (`docs/HuongDan-ScriptStudio2.pdf`, nguồn `docs/huong-dan/`): giao diện đổi thì chụp lại ảnh bằng `docs/huong-dan/shots.js` (chạy với một bản app riêng ở cổng 18096, `studio.home` tạm — không chụp bản đang dùng), sửa `guide.html`, rồi `node docs/huong-dan/pdf.js <playwright-core> docs/huong-dan/guide.html docs/HuongDan-ScriptStudio2.pdf`.
+**Hướng dẫn PDF** (`docs/HuongDan-PAMStudio.pdf`, nguồn `docs/huong-dan/`): giao diện đổi thì chụp lại ảnh bằng `docs/huong-dan/shots.js` (chạy với một bản app riêng ở cổng 18096, `studio.home` tạm — không chụp bản đang dùng), sửa `guide.html`, rồi `node docs/huong-dan/pdf.js <playwright-core> docs/huong-dan/guide.html docs/HuongDan-PAMStudio.pdf`.

@@ -1,23 +1,23 @@
-﻿; Bộ cài Script Studio 2 (Inno Setup 6). Dựng từ dist\Script-Studio-2 (make-package.mjs) → dist\Script-Studio-2-Setup.exe
-; Cài cho riêng người dùng (không cần quyền admin) vào %LOCALAPPDATA%\Programs\Script-Studio-2; gỡ trong Settings → Apps.
+; Bộ cài PAM Studio (Inno Setup 6). Dựng từ dist\PAM-Studio (make-package.mjs) → dist\PAM-Studio-Setup.exe
+; Cài cho riêng người dùng (không cần quyền admin) vào %LOCALAPPDATA%\Programs\PAM-Studio; gỡ trong Settings → Apps.
 
-#define AppName "Script Studio 2"
+#define AppName "PAM Studio"
 #ifndef AppVersion
   #define AppVersion "2.0.0"
 #endif
-#define Src "..\dist\Script-Studio-2"
+#define Src "..\dist\PAM-Studio"
 
 [Setup]
-AppId={{B7A2C5E1-5D2F-4C7B-9E41-2B6D0F3A9C22}
+AppId={{8D4F1A9E-3C2B-4E91-A72D-9C6E1B4F8D10}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Script Studio
-DefaultDirName={localappdata}\Programs\Script-Studio-2
+AppPublisher=PAM Studio
+DefaultDirName={localappdata}\Programs\PAM-Studio
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=Script-Studio-2-Setup
+OutputBaseFilename=PAM-Studio-Setup
 SetupIconFile=files\icon.ico
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName={#AppName}
@@ -38,17 +38,17 @@ Source: "{#Src}\data\rules.json"; DestDir: "{app}\data"; Flags: onlyifdoesntexis
 Source: "files\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\script-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
+Name: "{group}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
 Name: "{group}\Đăng nhập Claude (lần đầu)"; Filename: "{app}\Dang-nhap-Claude.bat"; WorkingDir: "{app}"
-Name: "{group}\Hướng dẫn sử dụng (PDF)"; Filename: "{app}\HuongDan-ScriptStudio2.pdf"
+Name: "{group}\Hướng dẫn sử dụng (PDF)"; Filename: "{app}\HuongDan-PAMStudio.pdf"
 Name: "{group}\Hướng dẫn nhanh"; Filename: "{app}\HUONG-DAN-DONG-NGHIEP.md"
 Name: "{group}\Gỡ cài đặt {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\script-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Dang-nhap-Claude.bat"; Description: "Cài / đăng nhập Claude Code (bắt buộc lần đầu trên máy này)"; Flags: postinstall shellexec; Check: NeedClaude
-Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\script-studio.jar"" --desktop"; WorkingDir: "{app}"; Description: "Mở {#AppName}"; Flags: postinstall nowait skipifsilent; Check: not NeedClaude
-Filename: "{app}\HuongDan-ScriptStudio2.pdf"; Description: "Mở hướng dẫn sử dụng (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Description: "Mở {#AppName}"; Flags: postinstall nowait skipifsilent; Check: not NeedClaude
+Filename: "{app}\HuongDan-PAMStudio.pdf"; Description: "Mở hướng dẫn sử dụng (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\engines"

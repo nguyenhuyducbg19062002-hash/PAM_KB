@@ -409,7 +409,7 @@ public class PipelineService {
                 + "Your workspace: " + copy + "/" + (pilot ? " (the main workspace)" : " (your private copy; its planning/full-plan/ starts empty)") + "\n\n"
                 + "Steps:\n"
                 + "1. Read " + copy + "/planning/AUTHOR-BRIEF.md carefully (the author rules) — once, it applies to all your scenes. "
-                + "Read the reference pages it marks READ IT (performance.md, performance-direction.md, director-craft.md). "
+                + "Read the reference pages it marks (performance.md, director-craft.md). "
                 + "Its 'Work dir' / cd lines name the main workspace: ignore them and run every command in " + copy + "/. "
                 + (pilot ? "\n" : " Also read " + lessons + " and, as the one worked example, the pilot's finished plan production-" + film
                 + "/planning/full-plan/sc-" + pilotScene + ".mjs (read only; do not read the other finished plans).\n")
@@ -446,7 +446,7 @@ public class PipelineService {
                     throw new IllegalStateException("Không gỡ được liên kết engine trong bản sao " + name + " (" + eng + ")");
             }
             copyTree(root.resolve("production"), eng);
-            Files.writeString(eng.resolve(".engine-copy"), "copied by Script Studio 2\n");
+            Files.writeString(eng.resolve(".engine-copy"), "copied by PAM Studio\n");
         }
     }
 
@@ -779,7 +779,7 @@ public class PipelineService {
     private static void appendHandoff(Path root, String film, String text) {
         try {
             Path f = root.resolve("production-" + film).resolve("HANDOFF.md");
-            String head = Files.exists(f) ? "" : "# HANDOFF — " + film + " (Script Studio ghi giữa các đợt)\n";
+            String head = Files.exists(f) ? "" : "# HANDOFF — " + film + " (PAM Studio ghi giữa các đợt)\n";
             Files.writeString(f, head + "\n## " + LocalDateTime.now().format(TS) + "\n\n- " + text + "\n", StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Exception ignored) {
@@ -973,55 +973,34 @@ public class PipelineService {
     }
 
     private static String systemPrompt(String claudeMd, boolean cli) {
-        if (cli) return """
-                You are operating the Omni Flash Pipeline for "Script Studio", a desktop app that launches you through Claude Code \
+        String mode = cli
+                ? """
+                You are operating the Omni Flash Pipeline for "PAM Studio", a desktop app that launches you through Claude Code \
                 (print mode, no human at the keyboard). The app runs `node run-pipeline.mjs`, and whenever it stops with EXIT 10 \
-                (STAGE + "VIỆC CỦA CLAUDE") or EXIT 2, it hands you that output. Do the owed work with your tools, verify it with the \
-                check commands the stage names, and then end your turn with a short summary in Vietnamese of what you did and which \
-                design decisions the producer should review. The app then re-runs the pipeline automatically.
+                (STAGE + "VIỆC CỦA CLAUDE") or EXIT 2, it hands you that output. Do the owed work with your tools, verify with the \
+                stage check commands, and end with a short Vietnamese summary + design decisions to review. The app re-runs automatically.
 
                 Ground rules:
-                - Your working directory is the pipeline root; use paths relative to it. You may write only inside production-<film>/ \
-                and input-<film>/ (never input-<film>/original/) — or, if the task gives you a private copy, only inside that copy. \
-                Any other write is denied automatically: do not try to work around a denial.
-                - Bash is for running Node scripts (`node <script> …`, optionally `cd <folder> && node <script> …`) and read-only \
-                commands. Never run run-pipeline.mjs, never use node -e / --eval, never loosen a gate, never edit tools to make \
-                something pass. Write .mjs files with Write/Edit, not with shell heredocs.
-                - You have no sub-agents: where the pipeline guide suggests splitting work across agents, the app already does that \
-                for PLANS; for other stages do the parts yourself, one file at a time. Keep each Write reasonably sized.
-                - Read the files a stage points to (AUTHOR-BRIEF.md, worklists, reports, examples/selftest/) before writing. For long \
-                worklists, read the parts you need (Grep / offset) rather than the whole file.
-                - Asking the user: you cannot ask interactively. Only for decisions that truly belong to the user, finish \
-                everything else, then end your turn with a last line exactly: `ASK_USER: <câu hỏi rõ ràng bằng tiếng Việt>`. The app \
-                shows it to the user and resumes this conversation with the answer. Otherwise decide sensibly and record the decision \
-                where the pipeline asks (e.g. "inferred").
-                - If a stage is large, it is fine to finish part of it and end your turn: the pipeline will report what remains.
-
-                The pipeline's own operating guide (CLAUDE.md) follows. Where it talks about the user typing "Chạy pipeline" \
-                or about Claude Code features such as sub-agents, the app already handles that part.
-
-                ===== CLAUDE.md =====
-                """ + claudeMd;
-        return """
-                You are operating the Omni Flash Pipeline from inside "Script Studio", a desktop app. You replace Claude Code: \
-                the app runs `node run-pipeline.mjs`, and whenever it stops with EXIT 10 (STAGE + "VIỆC CỦA CLAUDE") or EXIT 2, \
-                it hands you that output. Do the owed work with your tools, verify it with the check commands the stage names \
-                (via run_node), and then end your turn with a short summary in Vietnamese of what you did and which design \
-                decisions the producer should review. The app then re-runs the pipeline automatically.
+                - Working dir is the pipeline root; use relative paths. Write only inside production-<film>/ and input-<film>/ \
+                (never input-<film>/original/), or your assigned private copy.
+                - Bash is only for `node <script>` and read-only commands. Never run `run-pipeline.mjs`, `node -e`/`--eval`, loosen gates, \
+                or edit `tools/`. Write `.mjs` with Write/Edit, never shell heredocs.
+                - Asking the user: only for true producer decisions, finish everything else and end with a last line `ASK_USER: <câu hỏi tiếng Việt>`.
+                """
+                : """
+                You are operating the Omni Flash Pipeline from inside "PAM Studio", a desktop app replacing Claude Code. \
+                The app runs `node run-pipeline.mjs`, and whenever it stops with EXIT 10 (STAGE + "VIỆC CỦA CLAUDE") or EXIT 2, \
+                it hands you that output. Do the owed work, verify via `run_node`, and end with a short Vietnamese summary + design decisions to review.
 
                 Ground rules:
-                - All paths are relative to the pipeline root. You cannot modify the engine (production/), production-template/, \
-                examples/, inbox/, output/, root files, or the user's originals; work inside production-<film>/ and input-<film>/.
-                - Never run run-pipeline.mjs yourself, never loosen a gate, never edit tools to make something pass.
-                - You have no sub-agents: the app already splits PLANS across agents; for other stages do the parts yourself, \
-                one file at a time. Keep each write_file reasonably sized.
-                - Read the files a stage points to (AUTHOR-BRIEF.md, worklists, reports, examples/selftest/) before writing.
-                - Use ask_user only for decisions that truly belong to the user; otherwise decide sensibly and record the \
-                decision where the pipeline asks (e.g. "inferred").
-                - If a stage is large, it is fine to finish part of it and end your turn: the pipeline will report what remains.
-
-                The pipeline's own operating guide (CLAUDE.md) follows. Where it talks about the user typing "Chạy pipeline" \
-                or about Claude Code features, the app already handles that part.
+                - Use paths relative to pipeline root. Write only inside production-<film>/ and input-<film>/ (never modify `production/`, \
+                `production-template/`, `examples/`, `inbox/`, `output/`, root files, or originals).
+                - Never run `run-pipeline.mjs`, loosen gates, or edit `tools/`. Use `ask_user` only for true producer decisions.
+                """;
+        return mode + """
+                - You have no sub-agents: the app splits PLANS across workers; for other stages work one file at a time with reasonably sized writes.
+                - Read stage-referenced files (AUTHOR-BRIEF.md, worklists, reports, examples/selftest/) before writing; use offset/Grep for long worklists.
+                - For non-interactive decisions, decide sensibly and record as "inferred" where requested. Partial stage progress is fine on large jobs.
 
                 ===== CLAUDE.md =====
                 """ + claudeMd;
@@ -1066,12 +1045,12 @@ public class PipelineService {
             List<String> rs = new ArrayList<>();
             for (int r : RENDER_SECONDS) if (r <= sec) rs.add(String.valueOf(r));
             want = "{\n  \"segmentLength\": 1,\n  \"maxSegmentSeconds\": " + sec + ",\n  \"maxContentSeconds\": " + (sec - 1)
-                    + ",\n  \"wholeSeconds\": true,\n  \"renderSeconds\": [" + String.join(", ", rs) + "],\n  \"reason\": \"Script Studio: chạy full từ ý tưởng, tối đa " + sec
+                    + ",\n  \"wholeSeconds\": true,\n  \"renderSeconds\": [" + String.join(", ", rs) + "],\n  \"reason\": \"PAM Studio: chạy full từ ý tưởng, tối đa " + sec
                     + "s mỗi prompt video (nội dung " + (sec - 1) + "s + giữ cuối). renderSeconds: Vidora chỉ tạo video " + String.join("/", rs)
                     + "s, nên khung giữ cuối được kéo dài cho segment dài đúng một mức đó (không còn phần thừa để model bịa cảnh). Chốt trước khi viết plan.\"\n}\n";
         } else if (sec == 15 && Files.exists(template)) want = Files.readString(template, StandardCharsets.UTF_8);
         else want = "{\n  \"segmentLength\": 1,\n  \"maxSegmentSeconds\": " + sec + ",\n  \"maxContentSeconds\": " + (sec - 1)
-                + ",\n  \"wholeSeconds\": true,\n  \"reason\": \"Script Studio: người dùng chọn " + sec + "s mỗi prompt video (nội dung " + (sec - 1)
+                + ",\n  \"wholeSeconds\": true,\n  \"reason\": \"PAM Studio: người dùng chọn " + sec + "s mỗi prompt video (nội dung " + (sec - 1)
                 + "s + 1s giữ cuối). Chốt trước khi viết plan.\"\n}\n";
         if (Files.exists(pin) && Files.readString(pin, StandardCharsets.UTF_8).strip().equals(want.strip())) return null;
         Files.deleteIfExists(off);

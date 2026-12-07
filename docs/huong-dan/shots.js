@@ -1,4 +1,4 @@
-// Screenshots for the Script Studio 2 user guide.
+// Screenshots for the PAM Studio user guide.
 // Runs against an isolated instance (own studio.home in temp, port 18096) — never the installed app.
 // The "TEARS" project shows a running Omni job: its /omni, /progress, /jobs responses are snapshots (mock/), no Claude is started.
 const fs = require('fs'), path = require('path');
@@ -7,8 +7,8 @@ fs.mkdirSync(out, { recursive: true });
 const { chromium } = require(pw);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rd = (f) => fs.readFileSync(path.join(mockDir, f), 'utf8').replaceAll('ide-25', 'tears').replaceAll('IDE 25', "TEARS CAN'T BUY BACK LOVE")
-  .replaceAll('D:\\\\Dev\\\\app test\\\\Script-Studio-2', 'C:\\\\Users\\\\ban\\\\AppData\\\\Local\\\\Programs\\\\Script-Studio-2')
-  .replaceAll('D:/Dev/app test/Script-Studio-2', 'C:/Users/ban/AppData/Local/Programs/Script-Studio-2');
+  .replaceAll('D:\\\\Dev\\\\app test\\\\Script-Studio-2', 'C:\\\\Users\\\\ban\\\\AppData\\\\Local\\\\Programs\\\\PAM-Studio')
+  .replaceAll('D:/Dev/app test/Script-Studio-2', 'C:/Users/ban/AppData/Local/Programs/PAM-Studio');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
@@ -32,7 +32,7 @@ const rd = (f) => fs.readFileSync(path.join(mockDir, f), 'utf8').replaceAll('ide
   await page.route('**/api/settings', async (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     const t = await (await r.fetch()).text();
-    r.fulfill({ body: t.replaceAll(HOME, 'C:\\\\Users\\\\ban\\\\AppData\\\\Local\\\\Programs\\\\Script-Studio-2')
+    r.fulfill({ body: t.replaceAll(HOME, 'C:\\\\Users\\\\ban\\\\AppData\\\\Local\\\\Programs\\\\PAM-Studio')
       .replaceAll('C:\\\\Users\\\\admin\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\\\\@anthropic-ai\\\\claude-code\\\\bin\\\\claude.exe', 'C:\\\\Users\\\\ban\\\\.local\\\\bin\\\\claude.exe'), contentType: 'application/json' });
   });
   // never let anything start work by accident

@@ -32,28 +32,18 @@ public final class Acting {
 
     /** luật viết hồ sơ diễn (tiếng Anh, chèn vào prompt Cầu nối / Nhập bộ biên kịch) */
     public static final String PROFILE_RULES = """
-            ACTING PROFILE (how this person behaves on camera; read by the video planner so that every character acts like themselves, never \
-            put into the video prompt). Labels and their meaning:
-              Pressure    — how this person pushes or holds on when pressed: what the body, hands, eyes and voice do; and ONE thing they never do \
-            ("never raises his voice", "never begs").
-              Countered   — what they do when someone blocks or answers back; how they differ with the people who matter to them \
-            ("with her son: softer, says 'baby'").
-              Falls       — how they lose ground or come apart, in visible behaviour.
-              Returns     — how they come back after a loss (only when the story gives a comeback).
-              Breaks when — the one thing that makes them drop their usual way (only when the story gives it).
-              Mask        — the face and the habits they show the world: two or three small tells of their own (a habit of the hands, the way \
-            they look or avoid looking, a rhythm of speech).
+            ACTING PROFILE (camera behavior for the video planner; never put into the video prompt):
+              Pressure    — how they push/hold when pressed (body, hands, eyes, voice) + ONE thing they never do.
+              Countered   — response when blocked or with key people.
+              Falls       — visible behavior when losing ground.
+              Returns     — comeback behavior (only if scripted).
+              Breaks when — trigger that drops their mask (only if scripted).
+              Mask        — 2–3 distinct outward tells (hand habit, gaze, speech rhythm).
             Rules:
-            - Every character who speaks gets Pressure, Countered, Falls and Mask; Returns and Breaks when only where the story supports them. A \
-            minor role (a few lines) gets Pressure and Mask only, one short clause each.
-            - Take it from the writer's character file (Under pressure / When blocked / When they lose ground / With X / Flaw / Voice / Wants / \
-            Fears) and from what the person does in the script. Keep its meaning; where the sources are silent, propose something that fits the \
-            role and end that line with " (proposed)".
-            - Write behaviour an actor can play and a camera can see: body, hands, eyes, distance, voice, rhythm — not adjectives about the soul.
-            - Make the people different: no two characters share a wording or a default reaction (not everyone "cold and hard"). Hero and \
-            villain hold power in different ways; two villains are not the same villain (control and false care, performed injury, paternal \
-            authority, procedure as cover are different acts).
-            - English, one line per label, at most 45 words each. Never empty: leave a label out instead.
+            - Speaking roles need Pressure, Countered, Falls, Mask (minor roles: Pressure + Mask only). Add Returns/Breaks when only if scripted.
+            - Derive from source character/script; if silent, propose fitting behavior ending with " (proposed)".
+            - Write playable physical/vocal behavior (not abstract adjectives), distinct per character (never generic "cold and hard" for everyone).
+            - English, one line per label, ≤ 45 words each; omit empty labels.
             """;
 
     // ------------------------------------------------------------------ đọc hồ sơ (cho báo cáo)

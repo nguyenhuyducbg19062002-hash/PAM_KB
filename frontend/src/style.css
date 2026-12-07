@@ -4,7 +4,9 @@ body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: va
 .layout { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
 .side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .side-head { padding: 16px; border-bottom: 1px solid var(--line); }
-.brand { font-weight: 700; font-size: 18px; }
+.brand-row { display: flex; align-items: center; gap: 10px; }
+.brand-logo { width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; display: block; }
+.brand { font-weight: 700; font-size: 18px; line-height: 1.2; }
 .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
 .plist { flex: 1; overflow: auto; padding: 8px; }
 .pitem { padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 4px; }

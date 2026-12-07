@@ -552,7 +552,7 @@ public class WriterPipelineService {
                 .append("- TARGET_SCENES: ").append(st.targetScenes > 0 ? st.targetScenes + " · thực tế: " + sceneCount(w, st) + " cảnh" : "(tự quyết theo thời lượng) · thực tế: " + sceneCount(w, st) + " cảnh").append('\n')
                 .append("- Model: ").append(st.model).append(" · effort: ").append(st.effort).append('\n')
                 .append("- Bắt đầu: ").append(st.startedAt).append('\n')
-                .append("- Chạy bởi app Script Studio: mỗi bước là một lượt gọi Claude qua ")
+                .append("- Chạy bởi app PAM Studio: mỗi bước là một lượt gọi Claude qua ")
                 .append(st.engine.isBlank() ? (claude.useCli() ? "Claude Code CLI (gói Claude)" : "Claude API") : st.engine)
                 .append("; file trong thư mục chạy là nguồn sự thật.\n")
                 .append("- Thời lượng tính bằng bản Java của `short-drama/scripts/estimate_runtime.py` (cùng hằng số 90/200, cùng cách đếm; không chạy Python).\n")
@@ -762,7 +762,7 @@ public class WriterPipelineService {
         Path research = root().resolve(RESEARCH);
         String ruleBlock = rules.block(p.rules());
         return """
-                You are running WRITER PIPELINE V0.1 (the method below, written in Vietnamese) from inside "Script Studio", a desktop app \
+                You are running WRITER PIPELINE V0.1 (the method below, written in Vietnamese) from inside "PAM Studio", a desktop app \
                 that replaces Claude Code. The app manages the run folder and files, runs the runtime estimator (a Java port of \
                 estimate_runtime.py), freezes draft-1, runs the independent QC reader as a separate fresh conversation and assembles \
                 QC-REPORT.md. Each request asks you for ONE step of the method and names the exact output sections; reply with only \
@@ -779,7 +779,7 @@ public class WriterPipelineService {
                 ? "\n\n===== " + RESEARCH + " — các mục A.2, A.3, B.3, B.4, D (RUN_PROMPT mục 2 chỉ định đọc đúng các mục này) =====\n"
                 + researchSections(read(research)) : "")
                 + (ruleBlock.isBlank() ? ""
-                : "\n\n===== CONTENT COMPLIANCE (Script Studio — applies to every scene and line you write; the film will be generated "
+                : "\n\n===== CONTENT COMPLIANCE (PAM Studio — applies to every scene and line you write; the film will be generated "
                 + "by AI video platforms) =====\n" + ruleBlock);
     }
 

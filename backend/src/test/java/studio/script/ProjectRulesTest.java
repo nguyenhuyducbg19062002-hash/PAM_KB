@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * LUẬT CODE BẮT BUỘC của Script Studio 2 (lint chạy trong `mvnw package` — vi phạm là build hỏng).
+ * LUẬT CODE BẮT BUỘC của PAM Studio (lint chạy trong `mvnw package` — vi phạm là build hỏng).
  * Mỗi luật có mã theo vai: R-DEV (Giám đốc sản xuất / CTO), R-BIZ (Kinh doanh), R-DIR (Đạo diễn).
  * Giải thích đầy đủ từng luật + cách sửa khi vi phạm: docs/YEU-CAU-VA-LUAT-CODE.md.
  * Muốn đổi luật: sửa tài liệu trước (lý do + người duyệt), rồi sửa test này — không tắt luật để cho qua.
@@ -113,14 +113,24 @@ class ProjectRulesTest {
             int i = l.indexOf("  ");
             manifest.put(l.substring(i + 2), l.substring(0, i));
         }
-        // bản vá đạo diễn 25/11/2026 (docs/patches/engine-dao-dien-2026-11-25.patch): file sửa/thêm có hash riêng, mọi file khác vẫn phải đúng bản gốc
+        // bản vá đạo diễn / tối ưu ngữ cảnh: file sửa/thêm có hash riêng, file tài liệu thừa đã xóa liệt kê trong PATCH-CONTEXT-REMOVED.txt
         Path patch = engines.resolve("PATCH-DAO-DIEN.sha256");
         if (Files.exists(patch)) for (String l : Files.readAllLines(patch, StandardCharsets.UTF_8)) {
             if (l.isBlank()) continue;
             int i = l.indexOf("  ");
             manifest.put(l.substring(i + 2), l.substring(0, i));
         }
+        Set<String> removed = new LinkedHashSet<>();
+        Path rem = engines.resolve("PATCH-CONTEXT-REMOVED.txt");
+        if (Files.exists(rem)) for (String l : Files.readAllLines(rem, StandardCharsets.UTF_8)) {
+            if (!l.isBlank()) {
+                String rel = l.strip();
+                removed.add(rel);
+                manifest.remove(rel);
+            }
+        }
         List<String> v = new ArrayList<>();
+        for (String r : removed) if (Files.exists(engines.resolve(r))) v.add("tài liệu thừa đáng lẽ đã xóa vẫn tồn tại: " + r);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         for (var e : manifest.entrySet()) {
             Path f = engines.resolve(e.getKey());
@@ -133,7 +143,8 @@ class ProjectRulesTest {
         try (Stream<Path> s = Files.walk(engines)) {
             for (Path p : s.filter(Files::isRegularFile).toList()) {
                 String rel = engines.relativize(p).toString().replace('\\', '/');
-                if (rel.equals("MANIFEST.sha256") || rel.equals("PATCH-DAO-DIEN.sha256") || runtime.matcher(rel).matches()) continue;
+                if (rel.equals("MANIFEST.sha256") || rel.equals("PATCH-DAO-DIEN.sha256") || rel.equals("PATCH-CONTEXT-REMOVED.txt")
+                        || runtime.matcher(rel).matches()) continue;
                 if (!manifest.containsKey(rel)) v.add("file lạ trong engine (không có trong bản gốc): " + rel);
             }
         }
@@ -367,5 +378,38 @@ class ProjectRulesTest {
         String craft = Files.readString(e.resolve(sk + "references/director-craft.md"));
         assertTrue(craft.contains("closest") && craft.contains("setups") && !craft.contains("shotType"), "R-DIR-7: director-craft.md dùng trường gốc của engine, không có shotType");
         assertTrue(code(javaFiles().get("PipelineService.java")).contains("director-craft.md"), "R-DIR-7: worker PLANS phải được dặn đọc director-craft.md");
+    }
+
+    /** R-DEV-8: ngữ cảnh agent & prompt hệ thống gọn, đúng ngân sách, đồng bộ STAGE và không trỏ tài liệu đã xóa. */
+    @Test
+    void rDev8_agentContextStayLeanAndSynced() throws Exception {
+        Path e = ROOT.resolve("engines/omni-flash-b");
+        String sk = "production/seedance/shuohao-skills/skills/seedance-production/";
+        List<String> v = new ArrayList<>();
+        Map<String, Integer> budgets = Map.of(
+                "CLAUDE.md", 6500,
+                sk + "SKILL.md", 6500,
+                sk + "references/performance.md", 22000,
+                sk + "references/contract.md", 14000,
+                sk + "references/author-brief.template.md", 17000,
+                sk + "references/director-craft.md", 7500,
+                sk + "references/set-dressing.md", 3500,
+                sk + "references/sensitive-scenes.md", 4500);
+        for (var b : budgets.entrySet()) {
+            Path p = e.resolve(b.getKey());
+            if (!Files.isRegularFile(p)) { v.add("thiếu file: " + b.getKey()); continue; }
+            long len = Files.size(p);
+            if (len > b.getValue()) v.add(b.getKey() + " vượt ngân sách (" + len + " > " + b.getValue() + " bytes)");
+        }
+        String claudeMd = Files.readString(e.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
+        for (String st : Steps.OMNI) {
+            if (!claudeMd.contains("`" + st + "`")) v.add("CLAUDE.md thiếu STAGE " + st);
+        }
+        if (RulesStore.CRAFT.length() > 4500) v.add("RulesStore.CRAFT quá dài: " + RulesStore.CRAFT.length());
+        if (RulesStore.CRAFT_OMNI.length() > 1500) v.add("RulesStore.CRAFT_OMNI quá dài: " + RulesStore.CRAFT_OMNI.length());
+        if (Acting.PROFILE_RULES.length() > 1500) v.add("Acting.PROFILE_RULES quá dài: " + Acting.PROFILE_RULES.length());
+        if (code(javaFiles().get("PipelineService.java")).contains("performance-direction.md"))
+            v.add("PipelineService.java vẫn nhắc file đã xóa performance-direction.md");
+        report("R-DEV-8 ngữ cảnh agent gọn & đồng bộ", v);
     }
 }

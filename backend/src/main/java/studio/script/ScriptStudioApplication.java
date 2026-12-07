@@ -62,7 +62,7 @@ public class ScriptStudioApplication {
     /** Trả về tiến trình cửa sổ (để chờ nó đóng), hoặc null nếu phải dùng trình duyệt mặc định. */
     private static Process openWindow() throws Exception {
         String local = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
-        Path profile = Path.of(local, "ScriptStudio2", "window");
+        Path profile = Path.of(local, "PAMStudio", "window");
         Files.createDirectories(profile);
         List<Path> browsers = new ArrayList<>();
         for (String pf : new String[]{System.getenv("ProgramFiles(x86)"), System.getenv("ProgramFiles"), local}) {

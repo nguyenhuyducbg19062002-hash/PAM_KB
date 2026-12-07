@@ -28,7 +28,7 @@ const CONSTRAINTS = [
   ['scene presence', 'source/scene-presence.json'], ['prop persistence', 'source/prop-persistence.json'], ['continuity', 'clause by clause'], ['endState names everyone', 'EVERY character and prop'],
   ['opening', 'OPENING'], ['seats', 'rear seat'], ['one target', 'ONE target'], ['sides', 'Sides, behind and reverse'], ['behind a face', 'NOT looking at'], ['left right', 'Left / right'],
   ['held image', 'endHold.state'], ['hold words', 'look up/down/away'], ['hold length', '1.5s'], ['end hold match', 'end-hold-match'], ['chain', 'stimulus → reaction → shift → response'],
-  ['inner life', 'NOUN PHRASES'], ['want', 'starts with "to"'], ['levels', 'within 1 of'], ['steady', 'steady because'], ['delivery', 'dialogueDelivery'], ['delivery facets', 'at least 3 facets'],
+  ['inner life', 'NOUN PHRASES'], ['want', 'starts with "to"'], ['levels', 'within 1 of'], ['steady', 'steady because'], ['delivery', 'dialogueDelivery'], ['delivery facets', 'AUDIBLE dimensions'],
   ['voice acoustics', 'voiceAcoustics'], ['routing', 'INTERNAL_VOICE'], ['mouths', 'silently talking'], ['static cut', 'following, panning, pushing'], ['camera move', 'at least eight words'],
   ['set-up', "setup: 'new'"], ['purpose', 'purpose'], ['turn', 'turn: <beat>'], ['cut reason', 'cutReason'], ['locked skeleton', 'Locked skeleton'], ['no invention', 'do not invent plot'], ['decision needed', 'DECISION NEEDED'],
   ['camera sentence', 'The camera shows only'], ['bare sound', 'THUD'], ['check loop', '--check'],

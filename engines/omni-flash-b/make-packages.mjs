@@ -23,11 +23,7 @@ const outDir = resolve(flag('out') ?? ROOT);
 
 export const ROOT_FILES = ['CLAUDE.md', 'GHI-CHU-V7.md', 'HUONG-DAN-CAI-DAT.md', 'HUONG-DAN-SU-DUNG.md', 'README.md', 'check-tools-sync.mjs', 'make-packages.mjs', 'new-story.mjs', 'run-pipeline.mjs', 'setup-check.mjs'];
 export const TREES = ['production-template', 'production', 'examples'];
-export const DOCS = [
-  'docs/audit-2026-11-05/A-audit-omni-flash-v4.md', 'docs/audit-2026-11-05/KE-HOACH-DIEU-CHINH.md', 'docs/audit-2026-11-05/KE-HOACH-HIEU-LUC.md', 'docs/audit-2026-11-05/TONG-HOP-audit-va-ke-hoach.md',
-  'docs/dao-dien-hinh-audit-thiet-ke-2026-11-07.md', 'docs/gan-tham-chieu-api-va-tool.md', 'docs/loi-vi-tri-hanh-dong-o-cut-2026-10-22.md', 'docs/nghien-cuu-omni-flash-2026-10-22.md',
-  'docs/nguyen-nhan-nham-mat-thu-tu-tai-anh.md', 'docs/nhan-vat-na-na-nhau.md', 'docs/ra-soat-luat-vi-tri-huong-nen-2026-10-31.md', 'docs/yeu-cau-thiet-ke-nhan-vat.md',
-];
+export const DOCS = [];
 const PIN = 'production-template/source/segment-length.json';
 export const VARIANTS = {
   '10s': { drop: [PIN], line: '> **Gói 10s:** phim mới mỗi segment tối đa 10s (9s nội dung + 1s giữ cuối), dùng cho Omni 1.1 Flash trở lên. Gói này không có `production-template/source/segment-length.json`; mọi chỗ nói về ghim 15s bên dưới không áp dụng cho phim mới.' },

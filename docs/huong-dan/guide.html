@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Hướng dẫn sử dụng Script Studio 2</title>
+<title>Hướng dẫn sử dụng PAM Studio</title>
 <style>
   @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
   :root { --ink: #1d2230; --muted: #5b6275; --line: #dfe2ea; --brand: #2b59c3; --accent: #ffd166; --soft: #f6f7fa; --warn: #fff6e0; --warn-line: #f0c454; --tip: #eef8ef; --tip-line: #7cc68a; --bad: #fdecee; --bad-line: #e5838d; }
@@ -42,7 +42,8 @@
   .p-run { background: #e3ecff; color: #23468f; } .p-wait { background: #fff0cc; color: #8a5a00; } .p-done { background: #dff4e5; color: #1e6b35; }
   .p-err { background: #c0000f; color: #fff; } .p-stop { background: #eceef3; color: #444b5c; } .p-pause { background: #ffe2c2; color: #8a4200; }
   .cover { height: 263mm; display: flex; flex-direction: column; justify-content: space-between; padding: 18mm 6mm 6mm; background: linear-gradient(160deg, #142f73 0%, #2b59c3 55%, #4f86ea 100%); color: #fff; border-radius: 10px; margin: -2mm -2mm 0; }
-  .cover .logo { width: 70px; height: 70px; border-radius: 18px; background: var(--accent); color: #142f73; font: 800 40px/70px "Segoe UI", Arial; text-align: center; }
+  .cover .logo { width: 76px; height: 76px; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .cover .logo img { width: 100%; height: 100%; display: block; }
   .cover h1 { color: #fff; font-size: 34pt; margin: 22px 0 6px; letter-spacing: -0.5px; }
   .cover .sub { font-size: 14pt; opacity: .92; max-width: 150mm; }
   .cover ul { font-size: 11pt; opacity: .95; padding-left: 18px; }
@@ -59,8 +60,8 @@
 <!-- ============ COVER ============ -->
 <div class="cover">
   <div>
-    <div class="logo">S2</div>
-    <h1>Script Studio 2</h1>
+    <div class="logo"><img src="../icon.png" alt="PAM Studio"></div>
+    <h1>PAM Studio</h1>
     <div class="sub">Hướng dẫn sử dụng: từ IDEA hoặc kịch bản có sẵn đến bộ 6 file prompt video và bảng theo dõi render</div>
   </div>
   <ul>
@@ -89,7 +90,7 @@
     <li>Những điểm cần lưu ý <span>· danh sách kiểm tra nhanh</span></li>
   </ol></div>
 
-  <h3>Script Studio 2 làm gì?</h3>
+  <h3>PAM Studio làm gì?</h3>
   <p>App nhận một <b>IDEA</b> (hoặc một <b>kịch bản đã viết sẵn</b>) và cho ra bộ <b>6 file</b> để làm video AI: prompt video theo từng segment 15 giây, danh sách và prompt ảnh tham chiếu (nhân vật, bối cảnh, đạo cụ), và file thoại ngoài hình. Mọi việc viết đều do <b>Claude</b> làm, chạy trên tài khoản Claude của chính bạn.</p>
   <div class="tree"><span class="k">IDEA</span>  →  <span class="k">Writer Pipeline</span> (viết kịch bản, QC độc lập)  →  <span class="k">bạn Duyệt</span>
         →  <span class="k">cầu nối</span> (đổi sang định dạng Omni)  →  <span class="k">Omni Nhánh B 15s</span>  →  <span class="k">6 file</span>  →  <span class="k">bảng render</span>
@@ -108,14 +109,14 @@
   </ul>
   <h3>Cài app</h3>
   <ol class="steps">
-    <li>Bấm đúp file <code>Script-Studio-2-Setup.exe</code>. Nếu Windows hiện “Windows protected your PC”: bấm <b class="ui">More info</b> → <b class="ui">Run anyway</b>.</li>
-    <li>Bộ cài không cần quyền admin. App được cài vào <code>%LOCALAPPDATA%\Programs\Script-Studio-2</code>, có lối tắt <b>Script Studio 2</b> trên Desktop và Start Menu.</li>
+    <li>Bấm đúp file <code>PAM-Studio-Setup.exe</code>. Nếu Windows hiện “Windows protected your PC”: bấm <b class="ui">More info</b> → <b class="ui">Run anyway</b>.</li>
+    <li>Bộ cài không cần quyền admin. App được cài vào <code>%LOCALAPPDATA%\Programs\PAM-Studio</code>, có lối tắt <b>PAM Studio</b> trên Desktop và Start Menu.</li>
     <li>Nếu máy chưa có Claude Code, cuối bộ cài có ô <b class="ui">Cài / đăng nhập Claude Code</b> (để nguyên dấu tick). Một cửa sổ đen mở ra, tự cài Claude Code (cần Internet) rồi mở Claude.</li>
     <li>Trong cửa sổ đó, đăng nhập bằng tài khoản Claude của <b>bạn</b> (nếu nó không tự hỏi thì gõ <code>/login</code>). Đăng nhập xong gõ <code>/exit</code>, đóng cửa sổ.</li>
-    <li>Mở <b>Script Studio 2</b> từ Desktop. App mở trong một cửa sổ riêng (không có thanh địa chỉ).</li>
+    <li>Mở <b>PAM Studio</b> từ Desktop. App mở trong một cửa sổ riêng (không có thanh địa chỉ).</li>
   </ol>
   <div class="note warn"><b class="t">Lưu ý khi cài</b>
-    Cần làm lại bước đăng nhập (Start Menu → <b>Script Studio 2</b> → <b>Đăng nhập Claude (lần đầu)</b>) khi đổi tài khoản Claude hoặc khi app báo không gọi được Claude.<br>
+    Cần làm lại bước đăng nhập (Start Menu → <b>PAM Studio</b> → <b>Đăng nhập Claude (lần đầu)</b>) khi đổi tài khoản Claude hoặc khi app báo không gọi được Claude.<br>
     Nếu Avast / Windows Defender chặn hoặc xoá file: cho phép (thêm ngoại lệ) thư mục cài app.<br>
     Cài lại bản mới đè lên bản cũ: dự án và bộ quy chuẩn bạn đã sửa được giữ nguyên.</div>
   <h3>Giao diện chính</h3>
@@ -410,12 +411,12 @@ Voice: Mid-range female voice, clipped and precise…</div>
     <tr><td>Antivirus báo / xoá file của app</td><td>Thêm ngoại lệ cho thư mục cài app, cài lại.</td></tr>
   </table>
   <h3>Dữ liệu và log nằm ở đâu</h3>
-  <div class="tree"><span class="k">%LOCALAPPDATA%\Programs\Script-Studio-2\</span>
+  <div class="tree"><span class="k">%LOCALAPPDATA%\Programs\PAM-Studio\</span>
 ├─ data\settings.json, rules.json     <span class="c">← cài đặt, quy chuẩn</span>
 ├─ data\projects\&lt;dự án&gt;\            <span class="c">← input/, writer/, cost-ledger.jsonl</span>
 │   └─ <span class="k">logs\</span>                         <span class="c">← log từng tác vụ (gửi kèm khi báo lỗi)</span>
 └─ engines\omni-flash-b\production-&lt;phim&gt;\   <span class="c">← thư mục làm việc của engine</span></div>
-  <p>Mở nhanh bằng nút <b class="ui">📜 Log</b> và <b class="ui">📂 Thư mục phim (engine)</b> ở tab ③. Gỡ app trong Cài đặt Windows → Ứng dụng → Script Studio 2; bộ gỡ hỏi có xoá luôn dữ liệu dự án hay không (chọn No để giữ).</p>
+  <p>Mở nhanh bằng nút <b class="ui">📜 Log</b> và <b class="ui">📂 Thư mục phim (engine)</b> ở tab ③. Gỡ app trong Cài đặt Windows → Ứng dụng → PAM Studio; bộ gỡ hỏi có xoá luôn dữ liệu dự án hay không (chọn No để giữ).</p>
 
   <h3 style="margin-top:18px">Câu hỏi thường gặp</h3>
   <p><b>Tắt máy giữa chừng có sao không?</b> Không mất phần đã xong. Mở lại app, vào dự án, bấm <b>▶ Chạy tiếp</b>.</p>

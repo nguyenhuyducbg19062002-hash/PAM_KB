@@ -2,7 +2,7 @@
   <div class="layout">
     <aside class="side">
       <div class="side-head">
-        <div class="brand">Script Studio 2<small>IDEA → kịch bản → prompt Omni 15s → render</small></div>
+        <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch Bản &amp; Phim AI · Omni 15s</small></div></div>
         <el-button type="primary" style="width: 100%; margin-top: 12px" @click="newOpen = true">＋ Dự án mới</el-button>
         <el-button style="width: 100%; margin: 8px 0 0" @click="importOpen = true">⤓ Nhập từ app cũ</el-button>
       </div>

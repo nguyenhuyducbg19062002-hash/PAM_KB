@@ -17,7 +17,7 @@ if not exist "%CLAUDE%" if not "%CLAUDE%"=="claude" (
 )
 echo.
 echo Cua so Claude Code se mo. Dang nhap theo huong dan tren man hinh ^(go /login neu no khong tu hoi^),
-echo dang nhap xong thi go /exit roi mo "Script Studio 2.bat".
+echo dang nhap xong thi go /exit roi mo "PAM Studio.bat".
 echo.
 "%CLAUDE%"
 pause

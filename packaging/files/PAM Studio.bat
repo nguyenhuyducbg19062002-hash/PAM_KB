@@ -1,10 +1,10 @@
 @echo off
-rem Mo Script Studio 2 (ban gui dong nghiep: Java, Node, Python da kem san trong thu muc tools).
+rem Mo PAM Studio (ban gui dong nghiep: Java, Node, Python da kem san trong thu muc tools).
 setlocal
 set "HOME_DIR=%~dp0."
 set "JAVA=%~dp0tools\java\bin\javaw.exe"
 if not exist "%JAVA%" (
-  echo Thieu tools\java - hay giai nen lai ca thu muc Script-Studio-2.
+  echo Thieu tools\java - hay giai nen lai ca thu muc PAM-Studio.
   pause
   exit /b 1
 )
@@ -13,4 +13,4 @@ where claude >nul 2>nul || if not exist "%USERPROFILE%\.local\bin\claude.exe" (
   pause
   exit /b 1
 )
-start "" "%JAVA%" -Dstudio.home="%HOME_DIR%" -jar "%~dp0app\script-studio.jar" --desktop
+start "" "%JAVA%" -Dstudio.home="%HOME_DIR%" -jar "%~dp0app\pam-studio.jar" --desktop

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * API của Script Studio 2. Ba luồng nghiệp vụ:
+ * API của PAM Studio. Ba luồng nghiệp vụ:
  * FULL   = IDEA → Writer Pipeline (QC độc lập) → chủ dự án duyệt → cầu nối → dự báo → Omni Nhánh B → 6 file → bảng render
  * WRITER = chỉ viết kịch bản (dừng sau duyệt)
  * SCRIPT = kịch bản + nhân vật có sẵn → kiểm đầu vào → dự báo → Omni → 6 file → bảng render

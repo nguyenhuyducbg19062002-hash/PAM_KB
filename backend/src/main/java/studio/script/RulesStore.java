@@ -162,89 +162,36 @@ public class RulesStore {
     public static final String CRAFT = """
 
             EMOTIONAL STORYTELLING WITHIN THE RULES (mandatory craft standard)
-            Compliance must never make a beat flat or confusing. The viewer must always understand WHAT happened and FEEL it, \
-            the way prime-time TV drama does. A compliant beat that loses its meaning or emotion is a failed beat. Use these \
-            film-language tools (they show the emotion, not the prohibited act):
-            1. Before → cut → after: show the moment just before (raised hand, step forward, door opening) and the moment \
-            just after (stunned face, red cheek, shattered glass on the floor). The viewer's mind fills the gap (Kuleshov effect).
-            2. The witness's face carries the scene: give the emotional peak to a reaction close-up with ONE readable expression \
-            and its cause — eyes widening, tears welling but not falling, a frozen smile fading, a look that drops away; a muscle \
-            detail (trembling lip, tightening jaw, knuckles whitening on a bag strap) at most once in a segment, never as the default.
-            3. Sound tells what the picture doesn't: an off-screen slap sound over the cut, a door slamming, a glass breaking, \
-            muffled shouting through a wall, a heart-monitor tone, rain growing louder, sudden silence.
-            4. Objects as evidence and symbol: a wedding ring slipped off and set on the table, lipstick on a collar, two wine \
-            glasses, a second coat on the hook, a torn photo, an untouched dinner going cold, a packed suitcase by the door.
-            5. Body language and distance: one person steps back, backs turned, a hand reaching then stopping, someone left \
-            alone in a wide frame, a couple separated by a doorway or window.
-            6. Camera and light as feeling: slow push-in on a face for realisation, a held silent beat before the line, \
-            handheld for chaos, a wide shot for loneliness, cold blue light vs warm lamplight, rain on the window, shadows.
-            7. Subtext dialogue: specific lines with pauses beat explicit speeches ("Who is she?" > a paragraph of \
-            accusation). Specific does not mean clipped: people react, hesitate and repeat (item 12). Give each line a delivery \
-            note (voice breaking, cold whisper, forced laugh).
-            8. Aftermath carries consequence: mascara streaks, a trembling hand holding a phone, a bandaged wrist from a fall, \
-            a hospital corridor, family waiting — consequences prove the event happened without showing it.
-            10. Screens and recorded footage: when a character re-watches an old clip, a CCTV recording, a news report or a \
-            video call, show the footage as its own full-frame shot in the ORIGINAL place with the same characters and \
-            outfits (device look: handheld phone video, high fixed CCTV angle, flat TV image), intercut with the viewer's \
-            face lit by the screen glow. The reaction is the emotional peak; no legible on-screen text or real app UI.
-            9. End each segment on an emotional hold (a reaction, a look, a reveal) so the next cut lands — micro-drama hooks.
-            Typical mappings: affair → hand on a waist, shared laughter, lipstick, a hotel key card face-down; slap → raised \
-            hand, cut on the sound, red cheek, a held stare; fight → the first swing, cut, aftermath; intimacy → a kiss, \
-            the door closes, morning light on two coffee cups; death → the monitor tone, a hand going still, a family \
-            breaking down; self-harm → never shown or described; show the character's pain and someone reaching out to help.
-            11. Every character acts like themselves (producer feedback 2026-12: "every character acts the same"). An acting \
-            direction — a parenthetical in the script, a reaction or a delivery in a plan — comes from THAT person's profile \
-            (how they press, answer, fall, their habits, what they never do), not from the genre. Two characters never share one \
-            default reaction; a hero and a villain hold power in different ways; a person who never shouts does not shout unless \
-            the beat breaks them. Words that fit anyone (cold, hard, steely, contempt, narrowed eyes, clenched jaw) are used only \
-            when they are this person's way.
-            12. Spoken, not written (producer feedback 2026-12: "the lines sound like a machine reading out information"). When you \
-            write the script, write every line the way THIS person would say it out loud under THIS pressure; later steps keep the \
-            lines word for word and only read this item to know how they are said. People in a fight or a shock do not talk in \
-            clean telegrams. The reaction comes before the content: a sound or word that belongs to the person ("Oh.", "Wait—", \
-            "Mm-hm.", "Ha.", "No. No, no.", "Come on."), a name or endearment ("Mama…", "Honey"), the word that hurt thrown back \
-            ("Grandma's? YOUR grandma's?"). Feeling breaks the sentence: a start that stops ("I just— I thought…"), a question \
-            thrown back, a correction mid-line, a trailing off, an answer that dodges. Contractions and everyday words; no line is \
-            a list of facts ("Buttermilk. Every Friday. Thirty years." is a telegram; "Every Friday I soak it. Thirty years, \
-            Marcus." is a person). A quarrel has questions, interruptions and exclamations; a scene where nobody asks, cuts in or \
-            cries out is flat. Proportion, not padding: about one line in three carries such a spoken touch, more at the peaks; \
-            never stack fillers (um, uh, like, you know) and never add lines to fill runtime; subtext stays (what is said is still \
-            not the whole truth). Each person has their own sounds (item 11): the quiet one says "Mm." and goes still, the \
-            performer gushes for the audience, the schemer gives one soft "Ha."; two characters never share one stock reaction. \
-            Only speakable words go inside the quotation marks: a laugh, sigh, sob or gasp with no words goes in the \
-            parenthetical before the line ("(a short, disbelieving laugh)"), never inside the quotes, because the video model \
-            speaks everything inside them; no quotation marks inside a line. Interjections follow the content compliance rules: \
-            no swearing and no disguised swearing.
-            13. What the video model must keep the same (video review 2026-12, The Trophy with No Name: a tin lid "screwed" shut, a \
-            round tin with a square lid, a nameless assistant drawn as a second copy of the coach, a crowd drawn as one man in twenty \
-            copies). (a) Objects behave like the real object: a cookie tin's lid presses on and lifts off, it is never screwed or \
-            twisted; a jar lid screws; a box flap folds; a pen clicks. Anger put into an object uses a move the object allows ("presses \
-            the lid down hard, knuckles pale"). (b) An object that is opened, passed or carried in two or more scenes gets ONE fixed \
-            description where it first appears: shape, colour, size and how it opens ("a round blue-gray cookie tin with a press-on \
-            lid"), and later mentions keep those words. (c) A person with no lines who appears in more than one scene, or takes or \
-            hands things to the main characters, is an individual: list them in the character file with their own look (hair, build, \
-            clothes) so they get a reference image; never dress them in a main character's signature colour or garment. A crowd, a \
-            board, a team or "the parents" is a group: describe it as a group with its mix of people, never as one representative \
-            person. (d) One task per hand: nobody holds a notebook, a mic and checks a watch at once. (e) When the writing on an \
-            object changes (taped over, repainted), every later mention names the new words.
+            Compliance must keep every beat sharp, clear, and emotionally readable — stage prohibited acts via implication, reactions, and aftermath:
+            1. Before → cut → after: show the setup (raised hand, step forward) and the aftermath (stunned face, red cheek, broken glass) so the viewer fills the gap.
+            2. Witness reaction carries the peak: close-up with ONE readable expression and clear cause (at most one physical detail like trembling lip or tightening jaw per segment).
+            3. Diegetic sound tells what picture skips: off-screen slap, slamming door, breaking glass, muffled shouting, heart monitor, sudden silence.
+            4. Objects as proof and symbol: slipped ring on table, lipstick on collar, two glasses, torn photo, cold dinner, packed suitcase.
+            5. Blocking and distance: stepping back, turned backs, reaching then stopping, isolated wide frame, doorway separation.
+            6. Camera and light express feeling: push-in on realization, held silent beat, handheld for chaos, wide for isolation, warm vs cold light contrast.
+            7. Subtext dialogue: brief, sharp lines with purposeful pauses and delivery notes beat long speeches.
+            8. Consequence proves the event: mascara streaks, trembling hands, bandaged wrist, hospital corridor.
+            9. Emotional segment holds: end segments on a readable reaction, look, or reveal.
+            10. Screens and playback: stage re-watched clips/CCTV/calls as full-frame shots at the ORIGINAL location with same cast/outfits (device look: shaky phone, high CCTV, flat TV) intercut with the viewer's screen-lit reaction; no legible app UI or real brands.
+            11. Distinct character behavior: reactions and deliveries must come from THAT character's profile (how they press, answer, fall, habits) — never share one generic `cold/hard/steely/contempt/narrowed eyes/clenched jaw` template across the cast.
+            12. Spoken, not telegraphed: write dialogue as spoken out loud under pressure (natural reaction openers like "Wait—"/"Ha.", echoed words, self-corrections, trailing off, contractions; ~1 in 3 lines, more at peaks; never stack empty fillers or pad runtime). Put non-verbal sounds (laughs/sighs/sobs/gasps) in parentheticals, never inside quotes; no inner quotes or profanity.
+            13. Physical consistency:
+                (a) Objects move only as physics allow (press-on tin lids lift/press; jars screw; flaps fold; pens click).
+                (b) Recurring hand-held/opened objects keep one fixed description (shape, color, size, opening mechanism) from first appearance.
+                (c) Recurring silent extras who interact get their own distinct character entry and wardrobe (never main-cast signature colors); crowds/teams/boards are described as mixed groups, never one representative clone.
+                (d) One task per hand; updated object lettering must be stated explicitly in later scenes.
             """;
 
     /** Ghi chú riêng cho bước Omni (đè danh sách trên chỗ khác nhau): máy theo thiết kế cảnh của engine, khung cut do engine khóa. */
     public static final String CRAFT_OMNI = """
 
-            OMNI STEP NOTES (they override the craft list above where the two differ)
-            - The camera follows the engine's own scene direction: the set-ups, strategy and closest beat the lead wrote at STAGING, \
-            and each cut's purpose. Item 6 above is a vocabulary of what a choice can mean, never a default: no move, size or angle \
-            is added because a list mentions it, and fixed and moving are both choices.
-            - The cut skeleton (beats, seconds, end hold) is locked by the engine: "end each segment on an emotional hold" means choosing \
-            what the locked last cut holds, and a long beat is divided only with a split, never by re-timing.
-            - Delivery fits the engine's budget (words / 2.6 + 0.3 s per line): pauses only where the cut has room.
-            - How to decide a cut, the acting and where the picture changes: references/director-craft.md (READ IT before writing plans; \
-            section 6: each person acts like themselves, from their Pressure / Countered / Falls / Mask lines in characters.md).
-            - Locations (SPECS): dress every place in layers, never an empty set — references/set-dressing.md (READ IT before \
-            spec-locations.mjs). Kept in order is not empty; a place most scenes use in one dressed state (a wedding hall) is drawn dressed.
-            - Where people stand: under the frame-people pin the engine prints each listed person's side of the frame from the staging \
-            sheet; keep the staging facings true (a person who must show their face faces the camera that films them).
+            OMNI STEP NOTES (override above where different)
+            - Camera choices derive from STAGING (`setups`, `strategy`, `closest`) and each cut's `purpose`; item 6 is vocabulary only, never a quota or default.
+            - Cut skeleton (`beats`, `seconds`, `endHold`) is engine-locked: apply item 9 by choosing what the locked last cut holds; use `split` only when a beat needs another angle.
+            - Delivery must fit the engine budget (`words / 2.6 + 0.3`s per line).
+            - Before writing plans: read `references/director-craft.md` (§6 for character-specific acting from `Pressure/Countered/Falls/Mask`).
+            - Before writing `spec-locations.mjs`: read `references/set-dressing.md` (dress places in layers; majority dressed state is default decor).
+            - Keep STAGING facings true to camera frame sides under `frame-people`.
             """;
 
     // ------------------------------------------------------------------ bộ mặc định

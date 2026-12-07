@@ -5,7 +5,7 @@ import java.nio.file.Path;
 
 /**
  * Thư mục gốc của app: chứa data/, engines/ (bộ Writer Pipeline + Omni-Flash-Pipeline tích hợp sẵn) và tools/ (node, python).
- * Thứ tự: -Dstudio.home → thư mục của file .exe (jpackage) → thư mục cha của app/script-studio.jar → thư mục đang chạy
+ * Thứ tự: -Dstudio.home → thư mục của file .exe (jpackage) → thư mục cha của app/pam-studio.jar → thư mục đang chạy
  * (chạy từ backend/ bằng mvnw thì lấy thư mục cha). Nhờ vậy bản đóng gói giải nén ở đâu cũng chạy, không gắn cứng đường dẫn máy build.
  */
 public final class Paths2 {
@@ -23,13 +23,13 @@ public final class Paths2 {
     private static Path detect() {
         String prop = System.getProperty("studio.home");
         if (prop != null && !prop.isBlank() && Files.isDirectory(Path.of(prop))) return Path.of(prop).toAbsolutePath().normalize();
-        // jpackage đặt jpackage.app-path = đường dẫn tới "Script Studio.exe"
+        // jpackage đặt jpackage.app-path = đường dẫn tới "PAM Studio.exe"
         String exe = System.getProperty("jpackage.app-path");
         if (exe != null && !exe.isBlank()) {
             Path d = Path.of(exe).toAbsolutePath().getParent();
             if (d != null && Files.isDirectory(d)) return d.normalize();
         }
-        // chạy bằng java -jar <gốc>/app/script-studio.jar (launcher .bat trong bản đóng gói)
+        // chạy bằng java -jar <gốc>/app/pam-studio.jar (launcher .bat trong bản đóng gói)
         try {
             // java -jar x.jar → java.class.path = x.jar (vị trí lớp trong fat jar của Spring Boot là jar:…!/, không dùng được)
             Path jar = Path.of(System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)[0]).toAbsolutePath();

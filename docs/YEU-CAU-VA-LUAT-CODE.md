@@ -1,4 +1,4 @@
-# Yêu cầu, luật code bắt buộc và kế hoạch — Script Studio 2
+# Yêu cầu, luật code bắt buộc và kế hoạch — PAM Studio
 
 > Tài liệu gốc cho mọi thay đổi của app. Mỗi yêu cầu theo 3 vai: **Đạo diễn** (chất lượng phim, đúng phương pháp của sếp),
 > **Giám đốc sản xuất / CTO** (ổn định, tự động, không sửa engine), **Kinh doanh** (chi phí đo được, có phanh, kiếm tiền được).
@@ -43,13 +43,14 @@
 
 | Luật | Vai | Kiểm gì | Vi phạm thì sửa thế nào |
 |---|---|---|---|
-| R-DEV-1 | CTO | Mọi file trong `engines/` khớp `MANIFEST.sha256` (bỏ qua khác biệt CRLF/LF); không có file lạ, trừ thư mục phim engine tự tạo (`production-<phim>`, `input-*`, `work`, `output`, `inbox`) | Trả file về bản gốc. Muốn nâng engine thì chép bản mới **sếp đã duyệt** từ Tai nguyen, sinh lại manifest, ghi lý do vào commit |
+| R-DEV-1 | CTO | Mọi file trong `engines/` khớp `MANIFEST.sha256` + `PATCH-DAO-DIEN.sha256` (trừ các file đã cắt bỏ có chủ đích trong `PATCH-CONTEXT-REMOVED.txt`, bỏ qua khác biệt CRLF/LF); không có file lạ, trừ thư mục phim engine tự tạo (`production-<phim>`, `input-*`, `work`, `output`, `inbox`) | Trả file về bản gốc, hoặc cập nhật `PATCH-DAO-DIEN.sha256` / `PATCH-CONTEXT-REMOVED.txt` khi có bản vá được duyệt |
 | R-DEV-2 | CTO | Chỉ `ClaudeService` tạo client Anthropic. Chỉ `ClaudeService`/`PipelineService` gọi `cli.run`. Chỉ `ClaudeCli` chạy `claude.exe` | Gọi `claude.text(...)` |
 | R-DEV-3 | CTO | `new Thread`, `Executors.`, `CompletableFuture.*Async` chỉ có trong JobRegistry, PipelineService, ClaudeCli, AgentTools | Bọc việc bằng `jobs.start(projectId, kind, job -> …)` |
 | R-DEV-4 | CTO | Không có chuỗi chứa `D:\Dev` / `C:\Users` trong code Java / Vue (chú thích thì được) | Dùng `Paths2.home()`, `Paths2.data()`, hoặc Cài đặt |
 | R-DEV-5 | CTO | `ClaudeCli` đặt `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | Không gỡ dòng đó |
 | R-DEV-6 | CTO | `JobRegistry` và `PipelineService` xử lý `RateLimitPause` | Bắt `RateLimitPause` → PAUSED, dừng đợt song song |
 | R-DEV-7 | CTO | Component Vue không `import axios`, không gọi `fetch(`, không ghi cứng cổng | `import api from '../api'` |
+| R-DEV-8 | CTO | Tài liệu ngữ cảnh & prompt hệ thống (`CLAUDE.md`, `SKILL.md`, `references/`, `RulesStore.CRAFT/CRAFT_OMNI`, `Acting.PROFILE_RULES`) nằm trong giới hạn byte, mọi `Steps.OMNI` có trong `CLAUDE.md`, không trỏ file đã xóa | Xóa chữ thừa/nhật ký lặp, giữ gọn quy tắc nghiệp vụ không thể kiểm bằng code |
 | R-BIZ-1 | KD | `.cost +=` / `totalCost` chỉ có ở `Job.java`; `addUsage(` chỉ có ở Job / ClaudeService / ClaudeCli | Để cổng Claude tự ghi |
 | R-BIZ-2 | KD | Mọi `claude.text(...)` truyền `Steps.*` (hoặc biến `step`). Mọi khóa trong `Steps.APP` và `Steps.OMNI` đều có dòng trong `STEPS` của `SettingsDialog.vue`. `ClaudeService` từ chối khóa lạ lúc chạy | Thêm hằng vào `Steps.java` và một dòng vào `SettingsDialog.vue` |
 | R-BIZ-3 | KD | File gọi Claude (trừ cổng) có `checkBudget(` hoặc dấu `lint:bounded-calls(N)` với N ≤ 3 | Thêm `checkBudget(job)` trong vòng lặp, hoặc dấu kèm lý do số lượt tối đa |

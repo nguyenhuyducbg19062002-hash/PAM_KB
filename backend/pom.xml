@@ -10,9 +10,9 @@
         <relativePath/>
     </parent>
     <groupId>studio.script</groupId>
-    <artifactId>script-studio-2</artifactId>
+    <artifactId>pam-studio</artifactId>
     <version>1.0.0</version>
-    <name>Script Studio – backend</name>
+    <name>PAM Studio – backend</name>
     <properties>
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -47,7 +47,7 @@
         </dependency>
     </dependencies>
     <build>
-        <finalName>script-studio</finalName>
+        <finalName>pam-studio</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

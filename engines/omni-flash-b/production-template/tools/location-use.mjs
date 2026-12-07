@@ -32,6 +32,8 @@ export const USE_KEYS = ['by', 'for', 'before', 'traces'];
 export const EMPTY_RE = /\b(?:shown empty|empty and unset|unset|an empty (?:room|space|hall|kitchen|office)|bare and empty|completely empty)\b/i;
 /** temporary story events the fixed LOC line forbids drawing: a core that contains one contradicts the prompt (Dishwasher VOSS-EXT "Rain falls in thin lines") */
 export const TEMPORARY_RE = /\b(?:rain(?:ing|s)?|raindrops?|smoke|smoking|fire|flames?|burning|shattered|broken glass|crowds?)\b/i;
+/** lettering or quoted signage forbidden in static location specs */
+export const LETTERING_SPEC_RE = /\b(?:sign\s+reads|labeled\s*:|plaque\s+reads|banner\s+reads|words?\s+on\s+the)\b|"[^"]{2,}"/i;
 
 /** spec problems under the pin (empty list = fine). `l` is one L(...) entry of tools/spec-locations.mjs. */
 export function locationUseProblems(l) {
@@ -43,6 +45,7 @@ export function locationUseProblems(l) {
   for (const [k, v] of [['core', l.core], ['decor', l.decor], ['use.before', u.before], ['use.traces', u.traces]]) {
     if (EMPTY_RE.test(String(v ?? ''))) out.push(`${l.id}: ${k} says "${String(v).match(EMPTY_RE)[0]}": the image has no people, but the place is not empty of its use; say what is there`);
     if (TEMPORARY_RE.test(String(v ?? ''))) out.push(`${l.id}: ${k} has a temporary story event ("${String(v).match(TEMPORARY_RE)[0]}"), which the location image never draws: move it to the scenes that have it (design.setting / scene-notes)`);
+    if (LETTERING_SPEC_RE.test(String(v ?? ''))) out.push(`${l.id}: ${k} carries lettering/quoted signage ("${String(v).match(LETTERING_SPEC_RE)[0]}"); keep text off static location specs`);
   }
   return out;
 }
