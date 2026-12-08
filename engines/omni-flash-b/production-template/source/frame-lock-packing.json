@@ -1,0 +1,4 @@
+{
+  "frameLockPacking": 1,
+  "reason": "PAM 2026-12-08, film THE SECOND FACE: once the frame (planning/all-segments.json) is locked the plan authors cannot move a segment boundary, yet the segment-packing gate asked them to merge E01-160/161/162 because their plan needed fewer references than the skeleton counted; FIX looped with no honest way out. With this pin segment-packing never asks to pack two segments the locked skeleton itself could not pack (more references or more content than one segment holds). Changes no prompt text. Remove this file to gate a film as before."
+}

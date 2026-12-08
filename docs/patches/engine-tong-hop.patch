@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 51 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 56 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -4760,6 +4760,64 @@ index 0000000000000000000000000000000000000000..89cefb4b2c07bcc322fef84f9dd12160
 +- No people in location images; no readable text/signage unless scripted.
 +- No compass or `left`/`right` words in `decor`, and movable scene props belong in staging `items` (`propId` when curated), never in `decor`.
 +- Prefer concrete short noun phrases; dress exteriors with matching specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).
+diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/adapter.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/adapter.mjs
+index acf696c91cee414efbeea44efe360fb5214e88ce..41206d74c9e44d40121b56908c48d38307736421 100644
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/adapter.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/adapter.mjs
+@@ -6,7 +6,7 @@
+ 
+ import { BEHAVIOR_KEYS, CHANNELS, DEFAULT_CHANNEL, DESCRIPTOR_RE, ID_PATTERN, KINDS, OUTFIT_CODE, PROFILE_SKIP_KEYS, PROMPT_BUILDERS, PROMPT_BUILDER_LEGACY, PROMPT_BUILDER_V4, PROMPT_MODES, VOICE_KINDS, segmentLengthIssues, VOICE_MODES, VOICE_TRAIT_RE, VOICE_TYPES, incidentalId, isAudibleChannel } from './protocol.mjs';
+ 
+-import { firstWordOf, mentionsPerson } from './namematch.mjs';
++import { firstWordOf, mentionsPerson, presenceText } from './namematch.mjs';
+ 
+ export const INPUT_SCHEMA = 'omni-input/1';
+ 
+@@ -183,7 +183,9 @@ function finishScene(scene, chars, props) {
+     if (b.kind === 'line' && b.incidental && b.visible && !incidentals.some((r) => r.id === b.role)) incidentals.push({ id: b.role, label: b.speakerLabel, descriptor: b.descriptor });
+     if (b.speaker && (b.kind === 'line' || b.kind === 'voice')) note(chIds, b.speaker); // an incidental speaker has no character entry
+     if (b.kind === 'voice') continue; // internal voice / narration text does not decide who or what is in the scene
+-    for (const c of chars) if (mentions(b.text, c)) note(chIds, c.id);
++    // pin source/mention-cast.json (namematch.presenceText): a person named only inside dialogue or only as the owner of a relative ("Elena's mother's necklace") is talked about, not in the room
++    const castText = chars.some((c) => c.mentionCast) ? (b.kind === 'line' ? '' : presenceText(b.text)) : b.text;
++    for (const c of chars) if (mentions(castText, c)) note(chIds, c.id);
+     for (const p of props) if (mentions(b.text, p)) note(prIds, p.id);
+   }
+   return { ...scene, characters: chIds, props: prIds, incidentals };
+@@ -252,6 +254,7 @@ export function adaptInput(src) {
+   if (src.speechFusion != null && ![0, 1].includes(Number(src.speechFusion))) throw new Error(`speechFusion "${src.speechFusion}" must be 0 or 1`);
+   if (src.frameCast != null && ![0, 1].includes(Number(src.frameCast))) throw new Error(`frameCast "${src.frameCast}" must be 0 or 1`);
+   if (src.nameMatching != null && ![0, 1].includes(Number(src.nameMatching))) throw new Error(`nameMatching "${src.nameMatching}" must be 0 or 1`);
++  if (src.mentionCast != null && ![0, 1].includes(Number(src.mentionCast))) throw new Error(`mentionCast "${src.mentionCast}" must be 0 or 1`);
+   if (src.declaredReferences != null && ![0, 1].includes(Number(src.declaredReferences))) throw new Error(`declaredReferences "${src.declaredReferences}" must be 0 or 1`);
+   if (src.promptMode != null && !PROMPT_MODES.includes(src.promptMode)) throw new Error(`promptMode "${src.promptMode}" must be one of ${PROMPT_MODES.join('/')}`);
+   if ((src.promptMode === 'compact' || src.promptMode === 'lean') && src.promptBuilder !== PROMPT_BUILDER_V4) throw new Error(`promptMode ${src.promptMode} needs promptBuilder ${PROMPT_BUILDER_V4} (got ${src.promptBuilder ?? 'none'})`);
+@@ -262,7 +265,8 @@ export function adaptInput(src) {
+   const props = normalizeEntities('prop', src.props ?? [], refs);
+   if (!characters.length) throw new Error('no characters supplied');
+   if (!locations.length) throw new Error('no locations supplied');
+-  const castChars = nameMatching ? characters.map((c) => ({ ...c, proseNames: true })) : characters; // only for working out who a beat names; input.characters stays clean
++  const mentionCast = Number(src.mentionCast) >= 1; // pin (namematch.presenceText): dialogue and kin possessives do not put a person in the scene cast
++  const castChars = nameMatching || mentionCast ? characters.map((c) => ({ ...c, ...(nameMatching ? { proseNames: true } : {}), ...(mentionCast ? { mentionCast: true } : {}) })) : characters; // only for working out who a beat names; input.characters stays clean
+   const parsed = typeof src.script === 'string' ? parseScreenplay(src.script, castChars, locations, props) : normalizeStructured(src.script ?? {}, castChars, locations, props);
+   return {
+     schema: INPUT_SCHEMA,
+@@ -273,6 +277,7 @@ export function adaptInput(src) {
+     ...(Number(src.positionLock) >= 1 ? { positionLock: 1 } : {}), // opt-in (continuity.mjs): an input written without it compiles exactly as before
+     ...(Number(src.speechFusion) >= 1 ? { speechFusion: 1 } : {}), // pin (planner.fusesWithLine): an action that names the speaker is planned together with the line right after it. An input written without it keeps the skeleton it was built with
+     ...(Number(src.declaredReferences) >= 1 ? { declaredReferences: 1 } : {}), // pin (declared.mjs): the delivered prompt declares every reference once (ID = name) and calls it by name; an input written without it is delivered as before
++    ...(mentionCast ? { mentionCast: 1 } : {}), // pin (namematch.presenceText); an input written without it casts its scenes as before
+     ...(nameMatching ? { nameMatching: 1 } : {}), // pin (namematch.mjs); an input written without it is matched and gated as before
+     ...(Number(src.frameCast) >= 1 ? { frameCast: 1 } : {}), // pin (gates.frameCastIssues): everyone who is in a cut's frame is listed and named in that cut. An input written without it is gated as before
+     ...(src.promptMode === 'compact' || src.promptMode === 'lean' ? { promptMode: src.promptMode } : {}), // pin (protocol.isCompact / isLean, omni-prompt/4 only): compact omits what the prompt already says elsewhere, lean also shortens the fixed rule blocks. An input written without it compiles exactly as before ('full')
+@@ -292,6 +297,7 @@ export function checkInput(input) {
+   if (input?.speechFusion != null && ![0, 1].includes(input.speechFusion)) bad.push(`speechFusion must be 0 or 1 (got ${input.speechFusion})`);
+   if (input?.frameCast != null && ![0, 1].includes(input.frameCast)) bad.push(`frameCast must be 0 or 1 (got ${input.frameCast})`);
+   if (input?.nameMatching != null && ![0, 1].includes(input.nameMatching)) bad.push(`nameMatching must be 0 or 1 (got ${input.nameMatching})`);
++  if (input?.mentionCast != null && ![0, 1].includes(input.mentionCast)) bad.push(`mentionCast must be 0 or 1 (got ${input.mentionCast})`);
+   if (input?.declaredReferences != null && ![0, 1].includes(input.declaredReferences)) bad.push(`declaredReferences must be 0 or 1 (got ${input.declaredReferences})`);
+   if (input?.promptMode != null && input.promptMode !== 'compact' && input.promptMode !== 'lean') bad.push(`promptMode must be absent (full), "compact" or "lean" (got ${input.promptMode})`);
+   if ((input?.promptMode === 'compact' || input?.promptMode === 'lean') && input?.promptBuilder !== PROMPT_BUILDER_V4) bad.push(`promptMode ${input.promptMode} needs promptBuilder ${PROMPT_BUILDER_V4} (got ${input?.promptBuilder ?? 'none'})`);
 diff --git a/b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1202eca18
@@ -5686,7 +5744,7 @@ index 9f6d9eed8158a55359afb41087d6b69b6e8cb048..3b75e6c1cedebfd6249d5df5012ca2de
  /**
   * Gate end-hold-match: what the final hold shows must be what the next clip opens on (endState, copied by the position lock).
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
-index ff334499077435658f6a4c375edb7a115ec5aab2..9d36c43f068e08be0e84046c59df055f21db794d 100644
+index ff334499077435658f6a4c375edb7a115ec5aab2..6c9bd4314ff7a9df32da97ca6028d2fa36d2a9dc 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
 @@ -19,6 +19,7 @@ import { SHOT_SIZES, segSeconds } from './upstream.mjs';
@@ -5779,6 +5837,39 @@ index ff334499077435658f6a4c375edb7a115ec5aab2..9d36c43f068e08be0e84046c59df055f
  
      /* omni-prompt/3 — segment-level performance contract */
      if (v3) {
+@@ -778,7 +833,11 @@ export function gateReport(plan, input, ctx = {}) {
+       const open = scene.beats[next.cuts[0].beats[0] - 1];
+       const together = r1(contentSeconds(seg) + contentSeconds(next));
+       const togetherRefs = referenceCount([...seg.cuts, ...next.cuts]);
+-      if (together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) {
++      // pin source/frame-lock-packing.json (ctx.frameLock: seedId -> locked skeleton segment): once the frame is locked the authors cannot move a segment boundary, so two
++      // segments the locked skeleton itself could not pack (its cuts need more references or more content than one segment holds) are never asked to pack. Without the pin: as before.
++      const sk = ctx.frameLock ? [ctx.frameLock.get(seg.id), ctx.frameLock.get(next.id)] : null;
++      const lockedApart = !!(sk?.[0] && sk?.[1]) && (referenceCount([...sk[0].cuts, ...sk[1].cuts]) > p.maxRefs || r1(contentSeconds(sk[0]) + contentSeconds(sk[1])) > p.maxContentSeconds + EPS);
++      if (!lockedApart && together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) {
+         bad.pack.push(`${seg.id} + ${next.id}: adjacent beats of ${seg.scene} would fit one segment (${together}s of content ≤ ${p.maxContentSeconds}s, ${togetherRefs} references ≤ ${p.maxRefs}) — pack them`);
+       }
+     }
+diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/namematch.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/namematch.mjs
+index 0628bdfe0d891b75209922a8d25414d8f71aa832..390337a493dd6788941bd2c748977bc2aebffded 100644
+--- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/namematch.mjs
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/namematch.mjs
+@@ -60,3 +60,15 @@ export function lowerCaseMentions(input) {
+   }
+   return rows;
+ }
++
++// Mention cast (pin source/mention-cast.json { "mentionCast": 1 }; without it a scene's cast is worked out exactly as before).
++// A person named only inside someone's dialogue ("Save your excuses for Carter.") or only as the owner of another person ("Elena's mother's necklace") is talked about,
++// not standing in the room. With the pin those two mentions no longer put the person in the scene cast (adapter.finishScene), so the cut skeleton neither counts a
++// reference for them nor splits a segment around them. A person named in an action beat in any other way, or who speaks, is cast as before.
++const KIN = 'mother|father|mom|mum|dad|parents?|wife|husband|son|daughter|sister|brother|siblings?|grandmother|grandfather|grandma|grandpa|grandparents?|aunt|uncle|cousin|nephew|niece|family|fianc[eé]e?|ex-wife|ex-husband|boyfriend|girlfriend|child|children|baby|stepmother|stepfather|mother-in-law|father-in-law';
++// an owner is one or more capitalised words ("Elena", "Dana Reyes") followed by 's or a bare ' after a final s ("Reyes'")
++const OWNER = String.raw`\p{Lu}[\p{L}\-]*(?:\s+\p{Lu}[\p{L}\-]*)*(?:['’]s|(?<=s)['’])`;
++const KIN_POSSESSIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])${OWNER}\s+(?:late\s+)?(?=(?:${KIN})(?![\p{L}\p{N}]))`, 'gu');
++export const mentionCastOn = (input) => Number(input?.mentionCast) >= 1;
++/** Action text with every "<Name>'s mother/father/…" owner removed (the relative stays): what is left names the people who are there. */
++export const presenceText = (text) => String(text ?? '').replace(KIN_POSSESSIVE, '');
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/offscreen-audio.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/offscreen-audio.mjs
 index f3633b609b5fafa7ff0dd45a0d705f0519df735f..a397c255d57ce74ec7d5862972557ba82ae3dc16 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/offscreen-audio.mjs
@@ -6241,6 +6332,16 @@ index 0000000000000000000000000000000000000000..524b2c638639e990d6d6f552b8a51fe8
 +  "footwear": 1,
 +  "reason": "PAM Studio 2026-12-08 (test film the-spare-key, segment 009): the landlady lay in her hospital bed wearing the tenant's white lace-up sneakers. Her hospital outfit said nothing about her feet (the reference image was barefoot), the only footwear in the prompt was the tenant's, and the video model gave it to her. With this pin every wardrobe of a character spec (design.wardrobe and each outfit) names the footwear or says barefoot (tools/check-specs.mjs), and a shot of two or more people of one gender says each one's footwear with the main garment (skill declared.mjs castLine). Remove this file to check specs as before."
 +}
+diff --git a/b/engines/omni-flash-b/production-template/source/frame-lock-packing.json b/engines/omni-flash-b/production-template/source/frame-lock-packing.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..d20dae58222337420eb066b19b76ca7a54e96eed
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/frame-lock-packing.json
+@@ -0,0 +1,4 @@
++{
++  "frameLockPacking": 1,
++  "reason": "PAM 2026-12-08, film THE SECOND FACE: once the frame (planning/all-segments.json) is locked the plan authors cannot move a segment boundary, yet the segment-packing gate asked them to merge E01-160/161/162 because their plan needed fewer references than the skeleton counted; FIX looped with no honest way out. With this pin segment-packing never asks to pack two segments the locked skeleton itself could not pack (more references or more content than one segment holds). Changes no prompt text. Remove this file to gate a film as before."
++}
 diff --git a/b/engines/omni-flash-b/production-template/source/frame-people.json b/engines/omni-flash-b/production-template/source/frame-people.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..528d8fbf2a977379adce7007ea2d63594e597e41
@@ -6270,6 +6371,16 @@ index 0000000000000000000000000000000000000000..7e2b170a8e65c0052e222d1c66fd86a0
 +{
 +  "identityLines": 1,
 +  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01, 58 clips reviewed): look-alike people were swapped whenever two of them shared a segment (Grace and her coworker in one navy uniform, Dylan's dyed hair on his father, a close-up taking the body of the shot before it), and the prompt said only \"woman, 49\" / \"woman, 45\". With this pin the delivered prompt declares each person with the skin, the hair and the outfit of the attached reference in the spec's own words (tools/spec-characters.mjs), adds one line telling apart two people of one gender who look alike, and a close shot of one person restates who it is. The canonical prompt (what every gate reads) is unchanged. Needs reference-declaration.json. Remove this file to build a film as before, byte for byte."
++}
+diff --git a/b/engines/omni-flash-b/production-template/source/mention-cast.json b/engines/omni-flash-b/production-template/source/mention-cast.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..277f04f1d19ece471fd20c13cd85590b53826108
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/mention-cast.json
+@@ -0,0 +1,4 @@
++{
++  "mentionCast": 1,
++  "reason": "PAM 2026-12-08, film THE SECOND FACE EP08-S1: 'picks up Elena's mother's necklace' and the line 'Save your excuses for Carter.' put Elena and Carter, who are not in the room, in the scene cast; the cut skeleton counted 9 references and split beats 10-15 into three segments, and the FIX step looped 11 times because the true plan needs 7 references and the packing gate asked to merge what the locked frame cannot merge. With this pin a person named only inside dialogue or only as the owner of a relative is not in the scene cast (skill namematch.presenceText); planning/MENTION-CAST-REPORT.md lists everyone it leaves out. Part of the cut skeleton: decide before the authors start. Remove this file to cast a film as before."
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/prompt-budget.json b/engines/omni-flash-b/production-template/source/prompt-budget.json
 new file mode 100644
@@ -6630,7 +6741,7 @@ index 01129a8f394a7969d051884f6650411330d0f7e2..e4fa2754d4f430a02f5c05d58e44321e
  if (failures.length) { console.log(`AUTHOR BRIEF TEST FAILED — ${failures.length} of ${checks}`); for (const f of failures) console.log(`  FAIL ${f}`); process.exit(1); }
  console.log(`AUTHOR BRIEF TEST PASSED — ${checks} assertions (${size} bytes, ${Math.round(100 - (100 * size) / BEFORE)} percent shorter)`);
 diff --git a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-index a14b129f6e51f169655309e0f18ae84283eb7f81..c8077219aa44b772405baf408e396054c07690a2 100644
+index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d0c06c71e 100644
 --- a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 @@ -42,10 +42,11 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
@@ -6728,7 +6839,20 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..c8077219aa44b772405baf408e396054
  // frame progression (tools/frame-progression.mjs, pin source/frame-progression.json): each cut's size beside the intensity of the people in it, and warnings
  // where the design's closest beat or a detail is played wider than asked. Never a gate. No pin: nothing is computed or written.
  const frames = input.frameProgression ? frameProgression(plan, (id) => designOf(staging.entries, id)) : null;
-@@ -252,14 +293,43 @@ for (const g of contentFails) {
+@@ -235,8 +276,10 @@ const fileExists = (f) => {
+   if (!existsSync(p)) return false;
+   try { return imageKind(readFileSync(p)) !== null; } catch { return false; }
+ };
+-const gates = gateReport(plan, input, { constraints: [] });
+-const gatesFiles = gateReport(plan, input, { constraints: [], fileExists });
++// pin source/frame-lock-packing.json { "frameLockPacking": 1 }: segment-packing never asks to pack two segments the locked skeleton (planning/all-segments.json) could not pack itself. Without the file: as before.
++const frameLock = existsSync(join(TRIAL, 'source', 'frame-lock-packing.json')) && Number(readJson(join(TRIAL, 'source', 'frame-lock-packing.json')).frameLockPacking) >= 1 ? new Map(canonical.map((s) => [s.seedId, s])) : null;
++const gates = gateReport(plan, input, { constraints: [], ...(frameLock ? { frameLock } : {}) });
++const gatesFiles = gateReport(plan, input, { constraints: [], fileExists, ...(frameLock ? { frameLock } : {}) });
+ const contentFails = gateFailures(gates);
+ const compiled = compilePlan(input, plan, { constraints: [], fileExists });
+ 
+@@ -252,14 +295,43 @@ for (const g of contentFails) {
      for (const s of hit) perSeg.get(s.seedId).push({ gate: g.id, detail: item });
    }
  }
@@ -6773,7 +6897,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..c8077219aa44b772405baf408e396054
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..81f2bdbac8865f2167af9ddcd900755ea26bd38c 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbcce1e82c8 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -6854,7 +6978,28 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..81f2bdbac8865f2167af9ddcd900755e
    const audioOf = (s, b) => (audioDecl.has(`${s.key}#${b.n}`) ? { audio: audioDecl.get(`${s.key}#${b.n}`) } : {});
    const toBeat = (s, b) => {
      if (b.kind === 'line' && b.incidental && b.visible) return { incidental: true, visible: true, speakerLabel: b.speakerLabel, descriptor: b.descriptor, line: b.text, delivery: '', voiceover: false };
-@@ -367,6 +397,30 @@ export async function buildInput({ references = {} } = {}) {
+@@ -317,7 +347,19 @@ export async function buildInput({ references = {} } = {}) {
+   const { lowerCaseMentions } = await imp('namematch.mjs');
+   const nameMatchingFile = join(TRIAL, 'source', 'name-matching.json');
+   const nameMatching = existsSync(nameMatchingFile) ? readJson(nameMatchingFile).nameMatching : undefined;
+-  const input = adaptInput({ script, characters, locations, props: propList, title: script.title, episode: 1, promptBuilder, contentTreatment, positionLock, speechFusion, frameCast, declaredReferences, promptMode, nameMatching });
++  // mention cast (skill namematch.presenceText): source/mention-cast.json { "mentionCast": 1 }. A person named only inside dialogue or only as the owner of a relative ("Elena's mother's necklace")
++  // is not put in the scene cast. Part of the cut skeleton, like name matching. Without the file: as before. Every person it leaves out is listed in planning/MENTION-CAST-REPORT.md.
++  const mentionCastFile = join(TRIAL, 'source', 'mention-cast.json');
++  const mentionCast = existsSync(mentionCastFile) ? readJson(mentionCastFile).mentionCast : undefined;
++  const adaptArgs = { script, characters, locations, props: propList, title: script.title, episode: 1, promptBuilder, contentTreatment, positionLock, speechFusion, frameCast, declaredReferences, promptMode, nameMatching };
++  const input = adaptInput({ ...adaptArgs, mentionCast });
++  if (Number(mentionCast) >= 1) {
++    const before = new Map(adaptInput(adaptArgs).scenes.map((s) => [s.id, s.characters]));
++    const rows = input.scenes.flatMap((s) => (before.get(s.id) ?? []).filter((id) => !s.characters.includes(id)).map((id) => `- ${s.id}: ${id} is only talked about (named in dialogue or as the owner of a relative), so not in the scene cast`));
++    mkdirSync(join(TRIAL, 'planning'), { recursive: true });
++    writeFileSync(join(TRIAL, 'planning', 'MENTION-CAST-REPORT.md'), ['# People left out of a scene cast (source/mention-cast.json)', '', rows.length ? 'If one of them IS in the room, name them in an action beat of that scene and run again.' : 'None.', '', ...rows, ''].join('\n'));
++    if (rows.length) console.log(`MENTION CAST: ${rows.length} person/scene pair(s) only talked about; see planning/MENTION-CAST-REPORT.md`);
++  }
+   if (Number(nameMatching) >= 1) {
+     const rows = lowerCaseMentions(input);
+     mkdirSync(join(TRIAL, 'planning'), { recursive: true });
+@@ -367,6 +409,30 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -6885,7 +7030,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..81f2bdbac8865f2167af9ddcd900755e
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +469,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +481,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -6895,7 +7040,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..81f2bdbac8865f2167af9ddcd900755e
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +514,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +526,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -7077,6 +7222,91 @@ index d1bd55b9b88e2a46436132513f4b89091978cbf2..978ed139155d91bdae6ad0c600639c1f
    }
    return out;
  }
+diff --git a/b/engines/omni-flash-b/production-template/tools/mention-cast-test.mjs b/engines/omni-flash-b/production-template/tools/mention-cast-test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2ec4e222f9a847554226711b33fe17f585a4270d
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/tools/mention-cast-test.mjs
+@@ -0,0 +1,79 @@
++#!/usr/bin/env node
++// PAM 08/12/2026, phim THE SECOND FACE EP08-S1 (FIX lặp 11 vòng):
++//   M1 người chỉ được nhắc trong thoại / chỉ là chủ của người thân ("Elena's mother's necklace") không vào cast của cảnh   skill namematch.presenceText, adapter.finishScene (ghim mention-cast.json)
++//   M2 không có ghim: cast như cũ
++//   M3 segment-packing không đòi gộp hai segment mà khung khóa không gộp được                                         skill gates.mjs ctx.frameLock (ghim frame-lock-packing.json)
++//   node tools/mention-cast-test.mjs
++
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const TOOLS = dirname(fileURLToPath(import.meta.url));
++const ROOT = resolve(TOOLS, '..', '..');
++const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
++const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
++const { presenceText } = await imp('namematch.mjs');
++const { adaptInput, checkInput } = await imp('adapter.mjs');
++const { gateReport, gateFailures } = await imp('gates.mjs');
++const { seedPlan } = await imp('planner.mjs');
++
++let checks = 0;
++const failures = [];
++const eq = (a, b, msg) => { checks += 1; if (JSON.stringify(a) !== JSON.stringify(b)) failures.push(`${msg}\n    got:      ${JSON.stringify(a)}\n    expected: ${JSON.stringify(b)}`); };
++const ok = (c, msg) => { checks += 1; if (!c) failures.push(msg); };
++
++/* M1 presenceText */
++eq(presenceText("Evelyn picks up Elena's mother's necklace and stands up."), "Evelyn picks up mother's necklace and stands up.", 'M1 the owner of a relative is dropped');
++eq(presenceText("She hugs Dana Reyes' late father's coat."), "She hugs father's coat.", 'M1 a two-word owner and a bare apostrophe after s');
++eq(presenceText("Marcus's hand trembles."), "Marcus's hand trembles.", 'M1 a body part keeps its owner (the owner is there)');
++eq(presenceText("Zola glares at Marcus."), 'Zola glares at Marcus.', 'M1 a plain mention is untouched');
++
++/* M1 / M2 scene cast */
++const ref = (id, name) => ({ id, name, aliases: [], reference: `refs/${id}.png` });
++const characters = [ref('CHAR-EVELYN', 'Evelyn'), ref('CHAR-MARCUS', 'Marcus'), ref('CHAR-ELENA', 'Elena'), ref('CHAR-CARTER', 'Carter')];
++const script = { title: 'cast', scenes: [{ id: 'S', location: 'LOC-D', time: 'DAY', beats: [
++  { action: 'Marcus slams the table.' },
++  { action: "Evelyn picks up Elena's mother's necklace and stands up." },
++  { speaker: 'CHAR-EVELYN', line: 'Save your excuses for Carter.' },
++  { speaker: 'CHAR-MARCUS', line: 'Evelyn, wait.' },
++] }] };
++const build = (pin) => adaptInput({ script, characters, locations: [{ id: 'LOC-D', name: 'dining room', reference: 'refs/D.png' }], props: [], ...(pin == null ? {} : { mentionCast: pin }) });
++const on = build(1);
++const off = build();
++eq([...on.scenes[0].characters].sort(), ['CHAR-EVELYN', 'CHAR-MARCUS'], 'M1 with the pin: Elena (owner of a relative) and Carter (named in dialogue) are not cast');
++eq(on.mentionCast, 1, 'M1 the input carries the pin');
++eq(checkInput(on).filter((m) => /mentionCast/.test(m)), [], 'M1 checkInput accepts the pin');
++eq([...off.scenes[0].characters].sort(), ['CHAR-CARTER', 'CHAR-ELENA', 'CHAR-EVELYN', 'CHAR-MARCUS'], 'M2 without the pin: cast as before');
++eq(off.mentionCast, undefined, 'M2 without the pin the input has no field');
++eq([...build(0).scenes[0].characters].sort(), [...off.scenes[0].characters].sort(), 'M2 pin 0 = as before');
++let threw = false; try { build(2); } catch { threw = true; }
++ok(threw, 'M2 a pin other than 0/1 is refused');
++{
++  const seed = seedPlan(on);
++  ok(seed.segments.every((s) => s.cuts.every((c) => !c.characters.includes('CHAR-ELENA') && !c.characters.includes('CHAR-CARTER'))), 'M1 the seeded skeleton frames neither absent person');
++}
++
++/* M3 frame lock */
++{
++  const input = off; // the old cast: the skeleton counts Elena and Carter
++  const tight = seedPlan(input, { maxRefs: 3 }); // force the skeleton apart on references
++  const plan = { ...tight, segments: tight.segments.map((s) => ({ ...s, cuts: s.cuts.map((c) => ({ ...c, characters: c.characters.filter((id) => id !== 'CHAR-ELENA' && id !== 'CHAR-CARTER') })) })) };
++  ok(plan.segments.length >= 2, `M3 fixture: the skeleton has at least two segments (${plan.segments.length})`);
++  const pack = (ctx) => gateFailures(gateReport(plan, input, { constraints: [], ...ctx })).filter((g) => g.id === 'segment-packing' && /would fit one segment/.test(g.detail));
++  ok(pack({}).length === 1, 'M3 without the pin the plan with fewer people is asked to pack (as before)');
++  // the locked skeleton counts more people than the plan (as EP08-S1 did): pad each locked cut so any two neighbours need more than 7 references
++  const crowd = ['X1', 'X2', 'X3', 'X4'];
++  const lockTight = new Map(tight.segments.map((s, i) => [s.id, { ...s, cuts: s.cuts.map((c) => ({ ...c, characters: [...c.characters, ...crowd.map((x) => `${x}-${i}`)] })) }]));
++  const lockedRefs = (a, b) => 1 + new Set([...a.cuts, ...b.cuts].flatMap((c) => c.characters)).size + new Set([...a.cuts, ...b.cuts].flatMap((c) => c.props)).size;
++  ok(lockedRefs(lockTight.get(tight.segments[0].id), lockTight.get(tight.segments[1].id)) > 7, 'M3 fixture: the locked skeleton needs more than 7 references for the two together');
++  eq(pack({ frameLock: lockTight }), [], 'M3 with the pin: no demand to pack what the locked skeleton could not pack');
++  const lockSame = new Map(plan.segments.map((s) => [s.id, s]));
++  ok(pack({ frameLock: lockSame }).length === 1, 'M3 with the pin: a pair the locked skeleton could pack is still asked to pack');
++}
++
++if (failures.length) {
++  console.error(`mention-cast-test: ${failures.length} of ${checks} checks FAILED`);
++  for (const f of failures) console.error(`  - ${f}`);
++  process.exit(1);
++}
++console.log(`mention-cast-test: all ${checks} checks pass`);
 diff --git a/engines/omni-flash-b/production-template/tools/ots-prop-test.mjs b/engines/omni-flash-b/production-template/tools/ots-prop-test.mjs
 index 99401bfbcf18862fdf927ead15de2d02c073eb76..2e25eda41313497ba024665424afbe03c1d412c6 100644
 --- a/engines/omni-flash-b/production-template/tools/ots-prop-test.mjs

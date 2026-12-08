@@ -833,7 +833,11 @@ export function gateReport(plan, input, ctx = {}) {
       const open = scene.beats[next.cuts[0].beats[0] - 1];
       const together = r1(contentSeconds(seg) + contentSeconds(next));
       const togetherRefs = referenceCount([...seg.cuts, ...next.cuts]);
-      if (together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) {
+      // pin source/frame-lock-packing.json (ctx.frameLock: seedId -> locked skeleton segment): once the frame is locked the authors cannot move a segment boundary, so two
+      // segments the locked skeleton itself could not pack (its cuts need more references or more content than one segment holds) are never asked to pack. Without the pin: as before.
+      const sk = ctx.frameLock ? [ctx.frameLock.get(seg.id), ctx.frameLock.get(next.id)] : null;
+      const lockedApart = !!(sk?.[0] && sk?.[1]) && (referenceCount([...sk[0].cuts, ...sk[1].cuts]) > p.maxRefs || r1(contentSeconds(sk[0]) + contentSeconds(sk[1])) > p.maxContentSeconds + EPS);
+      if (!lockedApart && together <= p.maxContentSeconds + EPS && !isHardBoundary(open) && !looks.has(next.cuts[0].beats[0]) && togetherRefs <= p.maxRefs) {
         bad.pack.push(`${seg.id} + ${next.id}: adjacent beats of ${seg.scene} would fit one segment (${together}s of content ≤ ${p.maxContentSeconds}s, ${togetherRefs} references ≤ ${p.maxRefs}) — pack them`);
       }
     }

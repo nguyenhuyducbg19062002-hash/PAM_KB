@@ -276,8 +276,10 @@ const fileExists = (f) => {
   if (!existsSync(p)) return false;
   try { return imageKind(readFileSync(p)) !== null; } catch { return false; }
 };
-const gates = gateReport(plan, input, { constraints: [] });
-const gatesFiles = gateReport(plan, input, { constraints: [], fileExists });
+// pin source/frame-lock-packing.json { "frameLockPacking": 1 }: segment-packing never asks to pack two segments the locked skeleton (planning/all-segments.json) could not pack itself. Without the file: as before.
+const frameLock = existsSync(join(TRIAL, 'source', 'frame-lock-packing.json')) && Number(readJson(join(TRIAL, 'source', 'frame-lock-packing.json')).frameLockPacking) >= 1 ? new Map(canonical.map((s) => [s.seedId, s])) : null;
+const gates = gateReport(plan, input, { constraints: [], ...(frameLock ? { frameLock } : {}) });
+const gatesFiles = gateReport(plan, input, { constraints: [], fileExists, ...(frameLock ? { frameLock } : {}) });
 const contentFails = gateFailures(gates);
 const compiled = compilePlan(input, plan, { constraints: [], fileExists });
 

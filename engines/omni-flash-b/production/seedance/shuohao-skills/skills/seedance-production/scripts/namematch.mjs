@@ -60,3 +60,15 @@ export function lowerCaseMentions(input) {
   }
   return rows;
 }
+
+// Mention cast (pin source/mention-cast.json { "mentionCast": 1 }; without it a scene's cast is worked out exactly as before).
+// A person named only inside someone's dialogue ("Save your excuses for Carter.") or only as the owner of another person ("Elena's mother's necklace") is talked about,
+// not standing in the room. With the pin those two mentions no longer put the person in the scene cast (adapter.finishScene), so the cut skeleton neither counts a
+// reference for them nor splits a segment around them. A person named in an action beat in any other way, or who speaks, is cast as before.
+const KIN = 'mother|father|mom|mum|dad|parents?|wife|husband|son|daughter|sister|brother|siblings?|grandmother|grandfather|grandma|grandpa|grandparents?|aunt|uncle|cousin|nephew|niece|family|fianc[eé]e?|ex-wife|ex-husband|boyfriend|girlfriend|child|children|baby|stepmother|stepfather|mother-in-law|father-in-law';
+// an owner is one or more capitalised words ("Elena", "Dana Reyes") followed by 's or a bare ' after a final s ("Reyes'")
+const OWNER = String.raw`\p{Lu}[\p{L}\-]*(?:\s+\p{Lu}[\p{L}\-]*)*(?:['’]s|(?<=s)['’])`;
+const KIN_POSSESSIVE = new RegExp(String.raw`(?<![\p{L}\p{N}])${OWNER}\s+(?:late\s+)?(?=(?:${KIN})(?![\p{L}\p{N}]))`, 'gu');
+export const mentionCastOn = (input) => Number(input?.mentionCast) >= 1;
+/** Action text with every "<Name>'s mother/father/…" owner removed (the relative stays): what is left names the people who are there. */
+export const presenceText = (text) => String(text ?? '').replace(KIN_POSSESSIVE, '');

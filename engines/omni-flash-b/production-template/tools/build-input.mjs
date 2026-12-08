@@ -347,7 +347,19 @@ export async function buildInput({ references = {} } = {}) {
   const { lowerCaseMentions } = await imp('namematch.mjs');
   const nameMatchingFile = join(TRIAL, 'source', 'name-matching.json');
   const nameMatching = existsSync(nameMatchingFile) ? readJson(nameMatchingFile).nameMatching : undefined;
-  const input = adaptInput({ script, characters, locations, props: propList, title: script.title, episode: 1, promptBuilder, contentTreatment, positionLock, speechFusion, frameCast, declaredReferences, promptMode, nameMatching });
+  // mention cast (skill namematch.presenceText): source/mention-cast.json { "mentionCast": 1 }. A person named only inside dialogue or only as the owner of a relative ("Elena's mother's necklace")
+  // is not put in the scene cast. Part of the cut skeleton, like name matching. Without the file: as before. Every person it leaves out is listed in planning/MENTION-CAST-REPORT.md.
+  const mentionCastFile = join(TRIAL, 'source', 'mention-cast.json');
+  const mentionCast = existsSync(mentionCastFile) ? readJson(mentionCastFile).mentionCast : undefined;
+  const adaptArgs = { script, characters, locations, props: propList, title: script.title, episode: 1, promptBuilder, contentTreatment, positionLock, speechFusion, frameCast, declaredReferences, promptMode, nameMatching };
+  const input = adaptInput({ ...adaptArgs, mentionCast });
+  if (Number(mentionCast) >= 1) {
+    const before = new Map(adaptInput(adaptArgs).scenes.map((s) => [s.id, s.characters]));
+    const rows = input.scenes.flatMap((s) => (before.get(s.id) ?? []).filter((id) => !s.characters.includes(id)).map((id) => `- ${s.id}: ${id} is only talked about (named in dialogue or as the owner of a relative), so not in the scene cast`));
+    mkdirSync(join(TRIAL, 'planning'), { recursive: true });
+    writeFileSync(join(TRIAL, 'planning', 'MENTION-CAST-REPORT.md'), ['# People left out of a scene cast (source/mention-cast.json)', '', rows.length ? 'If one of them IS in the room, name them in an action beat of that scene and run again.' : 'None.', '', ...rows, ''].join('\n'));
+    if (rows.length) console.log(`MENTION CAST: ${rows.length} person/scene pair(s) only talked about; see planning/MENTION-CAST-REPORT.md`);
+  }
   if (Number(nameMatching) >= 1) {
     const rows = lowerCaseMentions(input);
     mkdirSync(join(TRIAL, 'planning'), { recursive: true });

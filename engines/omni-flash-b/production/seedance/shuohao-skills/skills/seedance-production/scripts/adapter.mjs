@@ -6,7 +6,7 @@
 
 import { BEHAVIOR_KEYS, CHANNELS, DEFAULT_CHANNEL, DESCRIPTOR_RE, ID_PATTERN, KINDS, OUTFIT_CODE, PROFILE_SKIP_KEYS, PROMPT_BUILDERS, PROMPT_BUILDER_LEGACY, PROMPT_BUILDER_V4, PROMPT_MODES, VOICE_KINDS, segmentLengthIssues, VOICE_MODES, VOICE_TRAIT_RE, VOICE_TYPES, incidentalId, isAudibleChannel } from './protocol.mjs';
 
-import { firstWordOf, mentionsPerson } from './namematch.mjs';
+import { firstWordOf, mentionsPerson, presenceText } from './namematch.mjs';
 
 export const INPUT_SCHEMA = 'omni-input/1';
 
@@ -183,7 +183,9 @@ function finishScene(scene, chars, props) {
     if (b.kind === 'line' && b.incidental && b.visible && !incidentals.some((r) => r.id === b.role)) incidentals.push({ id: b.role, label: b.speakerLabel, descriptor: b.descriptor });
     if (b.speaker && (b.kind === 'line' || b.kind === 'voice')) note(chIds, b.speaker); // an incidental speaker has no character entry
     if (b.kind === 'voice') continue; // internal voice / narration text does not decide who or what is in the scene
-    for (const c of chars) if (mentions(b.text, c)) note(chIds, c.id);
+    // pin source/mention-cast.json (namematch.presenceText): a person named only inside dialogue or only as the owner of a relative ("Elena's mother's necklace") is talked about, not in the room
+    const castText = chars.some((c) => c.mentionCast) ? (b.kind === 'line' ? '' : presenceText(b.text)) : b.text;
+    for (const c of chars) if (mentions(castText, c)) note(chIds, c.id);
     for (const p of props) if (mentions(b.text, p)) note(prIds, p.id);
   }
   return { ...scene, characters: chIds, props: prIds, incidentals };
@@ -252,6 +254,7 @@ export function adaptInput(src) {
   if (src.speechFusion != null && ![0, 1].includes(Number(src.speechFusion))) throw new Error(`speechFusion "${src.speechFusion}" must be 0 or 1`);
   if (src.frameCast != null && ![0, 1].includes(Number(src.frameCast))) throw new Error(`frameCast "${src.frameCast}" must be 0 or 1`);
   if (src.nameMatching != null && ![0, 1].includes(Number(src.nameMatching))) throw new Error(`nameMatching "${src.nameMatching}" must be 0 or 1`);
+  if (src.mentionCast != null && ![0, 1].includes(Number(src.mentionCast))) throw new Error(`mentionCast "${src.mentionCast}" must be 0 or 1`);
   if (src.declaredReferences != null && ![0, 1].includes(Number(src.declaredReferences))) throw new Error(`declaredReferences "${src.declaredReferences}" must be 0 or 1`);
   if (src.promptMode != null && !PROMPT_MODES.includes(src.promptMode)) throw new Error(`promptMode "${src.promptMode}" must be one of ${PROMPT_MODES.join('/')}`);
   if ((src.promptMode === 'compact' || src.promptMode === 'lean') && src.promptBuilder !== PROMPT_BUILDER_V4) throw new Error(`promptMode ${src.promptMode} needs promptBuilder ${PROMPT_BUILDER_V4} (got ${src.promptBuilder ?? 'none'})`);
@@ -262,7 +265,8 @@ export function adaptInput(src) {
   const props = normalizeEntities('prop', src.props ?? [], refs);
   if (!characters.length) throw new Error('no characters supplied');
   if (!locations.length) throw new Error('no locations supplied');
-  const castChars = nameMatching ? characters.map((c) => ({ ...c, proseNames: true })) : characters; // only for working out who a beat names; input.characters stays clean
+  const mentionCast = Number(src.mentionCast) >= 1; // pin (namematch.presenceText): dialogue and kin possessives do not put a person in the scene cast
+  const castChars = nameMatching || mentionCast ? characters.map((c) => ({ ...c, ...(nameMatching ? { proseNames: true } : {}), ...(mentionCast ? { mentionCast: true } : {}) })) : characters; // only for working out who a beat names; input.characters stays clean
   const parsed = typeof src.script === 'string' ? parseScreenplay(src.script, castChars, locations, props) : normalizeStructured(src.script ?? {}, castChars, locations, props);
   return {
     schema: INPUT_SCHEMA,
@@ -273,6 +277,7 @@ export function adaptInput(src) {
     ...(Number(src.positionLock) >= 1 ? { positionLock: 1 } : {}), // opt-in (continuity.mjs): an input written without it compiles exactly as before
     ...(Number(src.speechFusion) >= 1 ? { speechFusion: 1 } : {}), // pin (planner.fusesWithLine): an action that names the speaker is planned together with the line right after it. An input written without it keeps the skeleton it was built with
     ...(Number(src.declaredReferences) >= 1 ? { declaredReferences: 1 } : {}), // pin (declared.mjs): the delivered prompt declares every reference once (ID = name) and calls it by name; an input written without it is delivered as before
+    ...(mentionCast ? { mentionCast: 1 } : {}), // pin (namematch.presenceText); an input written without it casts its scenes as before
     ...(nameMatching ? { nameMatching: 1 } : {}), // pin (namematch.mjs); an input written without it is matched and gated as before
     ...(Number(src.frameCast) >= 1 ? { frameCast: 1 } : {}), // pin (gates.frameCastIssues): everyone who is in a cut's frame is listed and named in that cut. An input written without it is gated as before
     ...(src.promptMode === 'compact' || src.promptMode === 'lean' ? { promptMode: src.promptMode } : {}), // pin (protocol.isCompact / isLean, omni-prompt/4 only): compact omits what the prompt already says elsewhere, lean also shortens the fixed rule blocks. An input written without it compiles exactly as before ('full')
@@ -292,6 +297,7 @@ export function checkInput(input) {
   if (input?.speechFusion != null && ![0, 1].includes(input.speechFusion)) bad.push(`speechFusion must be 0 or 1 (got ${input.speechFusion})`);
   if (input?.frameCast != null && ![0, 1].includes(input.frameCast)) bad.push(`frameCast must be 0 or 1 (got ${input.frameCast})`);
   if (input?.nameMatching != null && ![0, 1].includes(input.nameMatching)) bad.push(`nameMatching must be 0 or 1 (got ${input.nameMatching})`);
+  if (input?.mentionCast != null && ![0, 1].includes(input.mentionCast)) bad.push(`mentionCast must be 0 or 1 (got ${input.mentionCast})`);
   if (input?.declaredReferences != null && ![0, 1].includes(input.declaredReferences)) bad.push(`declaredReferences must be 0 or 1 (got ${input.declaredReferences})`);
   if (input?.promptMode != null && input.promptMode !== 'compact' && input.promptMode !== 'lean') bad.push(`promptMode must be absent (full), "compact" or "lean" (got ${input.promptMode})`);
   if ((input?.promptMode === 'compact' || input?.promptMode === 'lean') && input?.promptBuilder !== PROMPT_BUILDER_V4) bad.push(`promptMode ${input.promptMode} needs promptBuilder ${PROMPT_BUILDER_V4} (got ${input?.promptBuilder ?? 'none'})`);
