@@ -1,0 +1,4 @@
+{
+  "heardOnly": 1,
+  "reason": "PAM 2026-12-08, test film the-last-ferry 004: the script gives FERRY WORKER (O.S.) — only his voice — but the plan showed him at the ticket window; his reference image was attached and the model put his face in Noah's place. With this pin a cut that speaks a line the script gives as heard only (off screen, on phone, speakerphone) may not frame its speaker, and a person whose every line is heard only and whom no action names is never framed (gate heard-only, skill castlimit.mjs). Remove this file to build a film as before."
+}

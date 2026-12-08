@@ -99,7 +99,7 @@ eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR
 eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
 /* B6 PAM test the-spare-key 005 (2026-12-08): a wide shot of two women drew the landlady in the tenant's scrubs — a shot of several people of one gender says who wears what */
 eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER', 'CHAR-FRANK'] }),
-  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot.",
+  "Clothes in this shot: @CHAR-GRACE with black curly hair, in navy cleaner's polo shirt; @CHAR-COWORKER with straight black hair, in navy cleaner's uniform shirt; each keeps their own hair and clothes for the whole shot.",
   'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
 eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
 eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');

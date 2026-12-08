@@ -86,6 +86,20 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
   return declaredOn(input) ? sortedManifest(items) : items; // declared references (declared.mjs): the attachment order is the alphabetical order of the ids
 }
 
+/**
+ * Time of day of a medium or wider cut (pin source/time-of-day.json; PAM test the-last-ferry 005, 2026-12-08: the night deck came back in daylight in the third
+ * cut, a wide shot, in both runs — "night" was said once, in SCENE STATE, and the short prompt drops the Lighting lines after the first cut). The hour of the
+ * scene heading, short, on the size line of every medium or wider cut; '' for a day scene (the model's default).
+ */
+export function timeOfDayPhrase(scene) {
+  const t = String(scene?.time ?? '').toUpperCase();
+  const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
+  if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
+  if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
+  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : 'evening, lamps on';
+  return '';
+}
+
 /** The text that is delivered for a compiled segment: the canonical prompt, or (declared references pinned) the same prompt with its references declared once and called by name. */
 /** The delivered form of a prompt, or the reason it cannot be written: gates.mjs reports that reason as a failure of this one segment (no delivered text exists for it). */
 function declaredForm(canonical, manifest, input, seg = null) {
@@ -370,7 +384,9 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
     out.push(`[${fmtSeconds(t)}-${fmtSeconds(t + len)}s]`);
     t += len;
     if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
-    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? capital(SHOT_SIZES[cut.size].phrase) : '');
+    // pin source/time-of-day.json: a medium or wider cut of a night / dawn / dusk scene says the hour on its size line ("Wide shot — night, dark sky")
+    const tod = input?.timeOfDay && !/close/.test(String(cut?.size ?? '')) ? timeOfDayPhrase(scene) : '';
+    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? `${capital(SHOT_SIZES[cut.size].phrase)}${tod ? ` — ${tod}` : ''}` : '');
     line('Lens', cut?.lens);
     line('Camera position', cut?.cameraPosition);
     line('Composition', cut?.composition);

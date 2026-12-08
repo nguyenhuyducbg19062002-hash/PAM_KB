@@ -74,6 +74,13 @@ export function subjectLine(input, manifest, cut) {
   return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
 }
 
+/** The hair in a few words, up to the word "hair" ("short white hair" of "short white hair in loose soft curls"): the prompt has 5,000 characters. '' when none. */
+export const hairCore = (h) => {
+  const x = clean(h).split(/,\s*|;\s*/)[0];
+  const m = x.match(/^(.{0,40}?\bhair)\b/i);
+  return m ? m[1] : x.split(/\s+/).slice(0, 5).join(' ');
+};
+
 /**
  * "Clothes in this shot: @A in <outfit>; @B in <outfit>; each keeps their own clothes …" for a medium or wider cut that lists two or more people of one gender
  * (identity lines pin). PAM test the-spare-key 005 (2026-12-08): a wide shot of two women, one running in past the lens, was drawn with the seated landlady in the
@@ -93,11 +100,13 @@ export function castLine(input, manifest, cut) {
     // footwear only, never the base outfit's (her pumps do not go with the hospital gown)
     const foot = clean(m.outfit ? outfit.footwear : ch.look?.footwear);
     const wear = main && foot && !main.toLowerCase().includes(foot.toLowerCase()) ? `${main}, ${foot}` : main;
-    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
+    // and the hair in a few words (PAM test the-last-ferry 016, both runs: the aunt took the young woman's curly bob in a shot of both women)
+    const hair = hairCore(outfit.hair ?? ch.look?.hair);
+    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear: hair ? `with ${hair}, in ${wear}` : `in ${wear}` } : null;
   }).filter(Boolean);
   const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
   if (shared.length < 2) return '';
-  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot.`;
+  return `Clothes in this shot: ${shared.map((p) => `${p.tag} ${p.wear}`).join('; ')}; each keeps their own hair and clothes for the whole shot.`;
 }
 
 /**
@@ -394,7 +403,7 @@ export function slimPrompt(text, opts = {}) {
     if (section === 'SCENE STATE' && /^Inner state of /.test(l)) continue;
     if (section === 'TIMELINE') {
       const size = l.match(/^Shot size: (.+)$/);
-      if (size) lastSize = size[1].trim();
+      if (size) lastSize = size[1].split(' — ')[0].trim(); // the hour after ' — ' (pin time-of-day) is not part of the size
       if (l === '[final hold]') { inHold = true; out.push(l); continue; }
       if (inHold) {
         // app patch 2026-12-07 (IDEA _05_12_01: 29 clips widened the hold to a two-shot or cut away — 055, 070, 078, 081, 197): the hold names the size of the last shot
@@ -431,7 +440,27 @@ export function slimPrompt(text, opts = {}) {
   const levels = opts?.v2 ? [3, 5, 6, 7, 8] : [2, 3, 4, 5, 6, 7, 8];
   for (const level of levels) { if (flatLength(t) <= max) break; t = compressLevel(t, level); }
   if (flatLength(t) > max) t = compactPamLines(t);
+  if (flatLength(t) > max) t = compactClothes(t);
   return t;
+}
+
+/**
+ * PAM level 10 (2026-12-08): the "Clothes in this shot" line with each main garment to its core ("dark green waxed cotton field jacket" of "… with a corduroy
+ * collar over a grey wool crew-neck sweater"), hair and footwear kept. Only for a prompt still over the ceiling after level 9: the hair and the hour added for
+ * the-last-ferry 005 / 016 put seven of its eighteen prompts 6-150 characters over, and the full outfit is in REFERENCE BINDING already.
+ */
+export function compactClothes(text) {
+  return String(text).split('\n').map((l) => {
+    const m = l.match(/^Clothes in this shot: (.+?)(; each keeps their own (?:hair and )?clothes for the whole shot\.|\.)$/);
+    if (!m) return l;
+    const items = m[1].split('; ').map((it) => {
+      const k = it.lastIndexOf(' in ');
+      if (k < 0) return it;
+      const [main, ...rest] = it.slice(k + 4).split(', ');
+      return [`${it.slice(0, k + 4)}${main.split(/ (?:with|over|under) /)[0]}`, ...rest].join(', ');
+    });
+    return `Clothes in this shot: ${items.join('; ')}${m[2]}`;
+  }).join('\n');
 }
 
 /**
@@ -457,7 +486,7 @@ export function compactPamLines(text) {
     if (m) return `Foreground figure: the shoulder and back of the head${m[1] ? ` at the ${m[1]} edge` : ''} are ${m[2]}'s (same person and outfit as the reference), seen only from behind; nobody else in the foreground${m[3] ? `; the ${m[3]} side is open room` : ''}.`;
     m = l.match(/^(.*)One person, once: (.+?) appears? in this shot only as described here; .*$/);
     if (m) return `${m[1]}${m[2]} appear${/ and /.test(m[2]) ? '' : 's'} once only, as described here; the foreground of the shot before is gone.`;
-    return l.replace(/; each keeps their own clothes for the whole shot\.$/, '.');
+    return l.replace(/; each keeps their own (?:hair and )?clothes for the whole shot\.$/, '.');
   }).join('\n');
 }
 
@@ -652,7 +681,8 @@ export function compressLevel(text, level) {
       if (section === 'SCENE STATE' && l.trim()) l = `${firstWords(l.replace(/\.$/, ''), 30)}.`;
       if (section === 'CAMERA' && /^Grounded cinematic framing/.test(l)) l = 'Use only the cuts, actions and speech written here; each block is a hard cut.';
       if (section === 'TIMELINE' && l === FINAL_HOLD_SLIM) l = 'Hold this shot to the end: no new cut, action, speech or camera move.';
-      if (section === 'TIMELINE') { const sj = l.match(/^Subject: (.+?), the same person as declared: /); if (sj) l = `Subject: ${sj[1]}, the same person as declared.`; }
+      // the hair stays (PAM test the-last-ferry 016, both runs: the aunt in a close-up took the curly bob of the young woman of the shot before)
+      if (section === 'TIMELINE') { const sj = l.match(/^Subject: (.+?), the same person as declared: ([^;]*)/); if (sj) { const hair = hairCore(sj[2].split(/,\s*/).find((c) => /\bhair\b/i.test(c))); l = `Subject: ${sj[1]}, the same person as declared${hair ? `, ${hair.replace(/[.\s]+$/, '')}` : ''}.`; } }
     }
     sink.push(l);
   }

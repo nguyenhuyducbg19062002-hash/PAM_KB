@@ -5,9 +5,9 @@ FILM="$1"
 T=$(mktemp -d)
 cp -r "/d/Dev/app test/PAM-Studio/engines/omni-flash-b" "$T/eng"
 E="$T/eng"; R=/d/Dev/PAM_KB/engines/omni-flash-b; SK=production/seedance/shuohao-skills/skills/seedance-production/scripts
-for f in compiler.mjs declared.mjs planner.mjs stagingchecks.mjs offscreen-audio.mjs; do cp "$R/$SK/$f" "$E/$SK/$f"; done
+for f in compiler.mjs declared.mjs planner.mjs stagingchecks.mjs offscreen-audio.mjs castlimit.mjs; do cp "$R/$SK/$f" "$E/$SK/$f"; done
 for f in space.mjs build-input.mjs check-specs.mjs build-full-video-prompts.mjs; do cp "$R/production-template/tools/$f" "$E/production-template/tools/$f"; cp "$R/production-template/tools/$f" "$E/production-$FILM/tools/$f"; done
-for f in prompt-budget.json; do cp "$R/production-template/source/$f" "$E/production-$FILM/source/"; done
+for f in prompt-budget.json heard-only.json time-of-day.json; do cp "$R/production-template/source/$f" "$E/production-$FILM/source/"; done
 cd "$E"
 /d/Dev/PAM_KB/tools/node/node.exe run-pipeline.mjs "$FILM" 2>&1 | grep -E "STAGE:|segment qua gate|^\s+\[|Xong" | cut -c1-300 | head -6
 cd "production-$FILM/video-full"

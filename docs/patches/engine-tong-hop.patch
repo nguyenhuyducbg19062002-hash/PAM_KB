@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 47 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 51 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -3468,10 +3468,10 @@ index 60cb7adc91c46fa7f9c977970b857d9c1ae59c32..c94c5a77e7a7179461af7f2d707648a0
 +6. **External audio & music.** Keep `music: ''` and diegetic `soundscape` only; music cues route to `voice-overlay.xlsx`.
 +7. **Verification boundary.** Gates verify structure, continuity, and wording deterministically; final visual/lip-sync acceptance in Google Flow is verified only by rendering.
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
-index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..fcfb5b82ac909ff424d2de4ca0a19652fadd8a3f 100644
+index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..1fd99c87e37bdf80075da07b220ce23af1eeabca 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
-@@ -1,129 +1,93 @@
+@@ -1,129 +1,94 @@
  # Author brief — creative plan for the segments of this film
  
 -<!-- The lead does not write this file by hand. `node tools/pipeline.mjs brief` fills this template (rules owned by the skill) with the workspace paths and the film's own section
@@ -3619,7 +3619,7 @@ index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..fcfb5b82ac909ff424d2de4ca0a19652
 +- **Formatting & banned words (`no-static-words`):** No quotes (`"`, `'`, curly doubles), except `‘word’` in `dialogueDelivery` on real line words; No digits, `{ } < >`, shot numbers, timings, or music. Banned: `flat`, `still`, `unchanged`, `frozen`, `motionless`, `does not blink` (use locked/held/fixed/level/remains/rigid); refused in `performance` unless scripted: `small/thin/slight/faint/tiny/polite smile`, `slight glance`, `slight brow movement`, `quietly says/watches`, `calmly watches`, `almost gentle/bored`, `barely reacts`, `mild unease/concern`.
 +- **Text on screens, signs and props:** Describe physically without names, digits, or quotes, except verbatim beat lettering in its exact case (including a lettering-only beat after `reads:` / `labeled:` under `source/lettering-intro.json`).
 +- **Flash beats (`source/flash-beats.json`):** Not a jump — depict the flash in its cut and let `endState` return to the present moment.
-+- **Prompt length (`source/prompt-budget.json`, gate `prompt-budget`):** A segment's delivered prompt must fit 5,000 characters (the video model refuses longer and drops details of long ones). Write each `composition` as one sentence (about 25 words), each `action` in about 30 words, each `reaction` / `response` in about 12; spoken lines are never shortened.
++- **Prompt length (`source/prompt-budget.json`, gate `prompt-budget`):** A segment's delivered prompt must fit 5,000 characters (the video model refuses longer and drops details of long ones). Write each `composition` as one sentence (about 25 words), each `action` in about 30 words, each `reaction` / `response` in about 12; spoken lines are never shortened. At most 3 people per segment and 2 faces per medium or closer cut (the model mixes more): people who do not speak in a segment stay out of its cuts; its speakers always stay.
 +
 +**Skeleton & Rhythm**
 +- **No padding (`no-padding`):** Cut length ≤ beat need + 1.5s; segment attaches at most 7 images (`maxRefs`: 1 location + distinct characters + props; incidentals uncounted).
@@ -3629,6 +3629,7 @@ index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..fcfb5b82ac909ff424d2de4ca0a19652
 +**Space, cast & props (`space.mjs` + `--check` enforce geometry)**
 +- **Single source of truth:** `STAGING` (`space.mjs`) computes room places, frame sides (`left`/`right`), facings, resting items, and the 180° axis. Use scene `setup` (or `setup: 'new'` + `view{}` / `over-shoulder-toward`; prose `cameraPosition` only on `close`) and omit manual `left`/`right` or facing prose unless matching that camera.
 +- **Sides, behind and reverse:** Name camera by side + look target. Behind a face is the side NOT looking at; crossing a divider swaps Left / right and background. Left/right belong to cut frames only (`blocking`/`startState`/`endState` use `"beside"` or fixed objects, and `blocking`/`startState` describe the same moment). An over-the-shoulder pair uses opposite shoulders (over A's right, then over B's left).
++- **Heard only (`source/heard-only.json`, gate `heard-only`):** A line the script gives off screen / on phone is filmed on the listeners; its speaker is not framed in that cut, and a person who is only ever heard is never framed.
 +- **Visible cast & props:** List everyone visible (even shoulder/back/hand) in `characters` + `performance` (`partial: true` with body reaction only when back/shoulder is shown; never dark/silhouette on OTS). List `props` (`@PROP-*`) only when in frame or held; max 3 people per cut without `note`.
 +- **Continuity & held frame:** Continuing segments copy prior `endState` over `startState` — keep every staged character/prop in `endState` and match `OPENING` sheets (`blocking` = cut 1 opening; `soundscape` = diegetic ambience). Fixed-place scenes repeat seat + fixed anchor; gestures aim at ONE target.
 +- **Held image (`endHold.state`):** Adjectives/participles only (≤ 1.5s, no change/speech/camera verbs); everyone held is in last cut and `endState` facing the same target (`end-hold-match`).
@@ -4759,8 +4760,102 @@ index 0000000000000000000000000000000000000000..89cefb4b2c07bcc322fef84f9dd12160
 +- No people in location images; no readable text/signage unless scripted.
 +- No compass or `left`/`right` words in `decor`, and movable scene props belong in staging `items` (`propId` when curated), never in `decor`.
 +- Prefer concrete short noun phrases; dress exteriors with matching specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).
+diff --git a/b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1202eca18
+--- /dev/null
++++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs
+@@ -0,0 +1,88 @@
++// Cast limit and heard-only voices (PAM 2026-12-08, renders of the test film the-last-ferry; gate logic copied from Script-Studio-2 profile2.mjs).
++//
++//   people      a segment attaches more than maxCharacters people (pin source/prompt-budget.json): Script-Studio-2 IDEA _05_12_01, a segment attaching 3+
++//               people broke in 13 of 31 clips against 5 of 90 with 1-2; the-last-ferry run 2: 5 of its 6 broken clips were mixed people in 3-4 person
++//               segments. A segment whose on-screen speakers are more than the limit keeps exactly its speakers (a line is never moved off screen to pass).
++//   faces       a medium or closer cut shows more than maxFacesPerCut faces (S2: a cut with 3+ faces broke in 6 of 10). A wide shot may keep a whole room:
++//               the establishing picture of a scene is storytelling, and the faces in it are small.
++//   heard-only  pin source/heard-only.json: the script gives a person's line as heard only (O.S., on phone, speakerphone) and the plan shows them in the cut
++//               that speaks it (the-last-ferry 004: FERRY WORKER (O.S.) was shown at the window, so his reference image was attached and his face went onto
++//               Noah). A person whose every line in the film is heard only and whom no action of the script names is never framed at all.
++
++import { claimedBeats, otsOwners, ownsBeats } from './planner.mjs';
++import { seenFromBehind } from './stagingchecks.mjs';
++import { channelOf, isAudibleChannel } from './protocol.mjs';
++
++const WIDE = /\b(?:wide|full|establishing|long)\b/i;
++const uniq = (xs) => [...new Set(xs)];
++
++/** the people of a cut seen with a face: listed, not the foreground shoulder of an over-the-shoulder shot, not marked partial */
++export function facesOf(cut) {
++  const owners = otsOwners(cut);
++  return uniq(cut?.characters ?? []).filter((w) => !seenFromBehind(cut, w, owners) && !(cut?.performance ?? []).some((e) => e?.who === w && e?.partial === true));
++}
++
++/**
++ * @param {{maxCharacters?: number, maxFacesPerCut?: number}} B input.promptBudget
++ * @param {object} seg the plan segment
++ * @param {object} compiled the compiled segment (manifest)
++ * @param {(cut) => string[]} speakersOf the on-screen speakers of a cut (cutDialogue without heard voices)
++ * @returns {string[]} failure details "SEG: …" / "SEG#N: …"
++ */
++export function castLimitFailures(B, seg, compiled, speakersOf = () => []) {
++  if (!B || !seg) return [];
++  const out = [];
++  const id = seg.id ?? compiled?.segmentId ?? '?';
++  const speakers = uniq((seg.cuts ?? []).flatMap((c) => speakersOf(c)));
++  const cast = uniq((compiled?.manifest ?? []).filter((m) => m.kind === 'character').map((m) => m.characterId ?? m.id));
++  const cap = Math.max(Number(B.maxCharacters) || 0, speakers.length);
++  if (B.maxCharacters > 0 && cast.length > cap) {
++    out.push(`${id}: ${cast.length} people are attached (${cast.join(', ')}), at most ${cap}${speakers.length ? ` (its on-screen speakers: ${speakers.join(', ')})` : ''}: the video model mixes the faces and clothes of more people. Keep the people who do not speak in this segment out of every cut (off frame, not in characters); a reaction of theirs that the story needs goes in a segment of its own`);
++  }
++  if (B.maxFacesPerCut > 0) (seg.cuts ?? []).forEach((cut, i) => {
++    if (WIDE.test(String(cut?.size ?? ''))) return;
++    const faces = facesOf(cut);
++    const capCut = Math.max(B.maxFacesPerCut, uniq(speakersOf(cut)).length);
++    if (faces.length > capCut) out.push(`${id}#${i + 1}: ${faces.length} faces in a ${cut?.size ?? 'medium'} shot (${faces.join(', ')}), at most ${capCut}: keep the person who speaks or acts and the one they face; the others out of this cut, seen from behind, or in a wide shot`);
++  });
++  return out;
++}
++
++/** people whose every line in the film is heard only (off screen, phone, speakerphone) and whom no action beat names: never framed */
++export function heardOnlyPeople(input) {
++  const lines = new Map();
++  const actions = [];
++  for (const sc of input?.scenes ?? []) for (const b of sc?.beats ?? []) {
++    if (b?.kind === 'line' && b.speaker) { const l = lines.get(b.speaker) ?? []; l.push(b); lines.set(b.speaker, l); }
++    else if (b?.kind === 'action') actions.push(String(b.text ?? ''));
++  }
++  const text = actions.join('\n').toLowerCase();
++  const names = (id) => {
++    const ch = (input?.characters ?? []).find((c) => c.id === id);
++    // every name and alias counts (an alias that is a common word, "Ferry" of "Ferry Worker", only makes the check more careful: the person may be framed)
++    return uniq([ch?.name, ...(ch?.aliases ?? [])].map((n) => String(n ?? '').trim().toLowerCase()).filter((n) => n.length >= 3));
++  };
++  const out = [];
++  for (const [who, bs] of lines) {
++    if (!bs.every((b) => isAudibleChannel(channelOf(b)))) continue;
++    if (names(who).some((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text))) continue;
++    out.push(who);
++  }
++  return out;
++}
++
++/** a heard-only line whose speaker the plan frames in the cut that speaks it, or a heard-only person framed anywhere */
++export function heardOnlyFailures(input, seg, scene, onlyHeard = heardOnlyPeople(input)) {
++  if (!seg) return [];
++  const out = [];
++  const id = seg.id ?? '?';
++  (seg.cuts ?? []).forEach((cut, i) => {
++    const listed = new Set(cut?.characters ?? []);
++    if (ownsBeats(cut)) for (const b of claimedBeats(scene, cut) ?? []) {
++      if (b?.kind !== 'line' || !b.speaker || !isAudibleChannel(channelOf(b)) || !listed.has(b.speaker)) continue;
++      out.push(`${id}#${i + 1}: the script gives ${b.speaker}'s line (beat ${b.n}) as heard only (${channelOf(b).replace('_', ' ')}), but this cut frames ${b.speaker}: keep ${b.speaker} out of the cut's characters and film the people who hear the voice`);
++    }
++    for (const w of onlyHeard) if (listed.has(w) && !out.some((x) => x.startsWith(`${id}#${i + 1}:`) && x.includes(w))) out.push(`${id}#${i + 1}: ${w} is only heard in the whole script (no action shows them), but this cut frames ${w}: keep ${w} out of every cut's characters; their reference image is never attached`);
++  });
++  return out;
++}
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a2e01fc4f 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c16982160ea1835 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 @@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
@@ -4773,8 +4868,24 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-@@ -87,9 +88,34 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -85,11 +86,50 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+   return declaredOn(input) ? sortedManifest(items) : items; // declared references (declared.mjs): the attachment order is the alphabetical order of the ids
+ }
  
++/**
++ * Time of day of a medium or wider cut (pin source/time-of-day.json; PAM test the-last-ferry 005, 2026-12-08: the night deck came back in daylight in the third
++ * cut, a wide shot, in both runs — "night" was said once, in SCENE STATE, and the short prompt drops the Lighting lines after the first cut). The hour of the
++ * scene heading, short, on the size line of every medium or wider cut; '' for a day scene (the model's default).
++ */
++export function timeOfDayPhrase(scene) {
++  const t = String(scene?.time ?? '').toUpperCase();
++  const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
++  if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
++  if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
++  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : 'evening, lamps on';
++  return '';
++}
++
  /** The text that is delivered for a compiled segment: the canonical prompt, or (declared references pinned) the same prompt with its references declared once and called by name. */
  /** The delivered form of a prompt, or the reason it cannot be written: gates.mjs reports that reason as a failure of this one segment (no delivered text exists for it). */
 -function declaredForm(canonical, manifest, input) {
@@ -4810,7 +4921,14 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -348,12 +374,18 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -344,16 +384,24 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+     out.push(`[${fmtSeconds(t)}-${fmtSeconds(t + len)}s]`);
+     t += len;
+     if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
+-    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? capital(SHOT_SIZES[cut.size].phrase) : '');
++    // pin source/time-of-day.json: a medium or wider cut of a night / dawn / dusk scene says the hour on its size line ("Wide shot — night, dark sky")
++    const tod = input?.timeOfDay && !/close/.test(String(cut?.size ?? '')) ? timeOfDayPhrase(scene) : '';
++    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? `${capital(SHOT_SIZES[cut.size].phrase)}${tod ? ` — ${tod}` : ''}` : '');
      line('Lens', cut?.lens);
      line('Camera position', cut?.cameraPosition);
      line('Composition', cut?.composition);
@@ -4831,7 +4949,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +462,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +478,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
@@ -4841,7 +4959,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a
  }
  
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
-index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298848d2d34 100644
+index 872874c9972abfaeec988c9fa868f2cd3975525c..bee77534c4c4898596d883e50e6c3a0f29a354f3 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 @@ -14,6 +14,7 @@
@@ -4852,7 +4970,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
  
  export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
  
-@@ -28,6 +29,115 @@ export const sortedManifest = (items) => {
+@@ -28,6 +29,124 @@ export const sortedManifest = (items) => {
    return [...refs, ...items.filter((m) => m.kind === 'keyframe')].map((m, i) => ({ ...m, attachment: i + 1 }));
  };
  
@@ -4901,6 +5019,13 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +  return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
 +}
 +
++/** The hair in a few words, up to the word "hair" ("short white hair" of "short white hair in loose soft curls"): the prompt has 5,000 characters. '' when none. */
++export const hairCore = (h) => {
++  const x = clean(h).split(/,\s*|;\s*/)[0];
++  const m = x.match(/^(.{0,40}?\bhair)\b/i);
++  return m ? m[1] : x.split(/\s+/).slice(0, 5).join(' ');
++};
++
 +/**
 + * "Clothes in this shot: @A in <outfit>; @B in <outfit>; each keeps their own clothes …" for a medium or wider cut that lists two or more people of one gender
 + * (identity lines pin). PAM test the-spare-key 005 (2026-12-08): a wide shot of two women, one running in past the lens, was drawn with the seated landlady in the
@@ -4920,11 +5045,13 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +    // footwear only, never the base outfit's (her pumps do not go with the hospital gown)
 +    const foot = clean(m.outfit ? outfit.footwear : ch.look?.footwear);
 +    const wear = main && foot && !main.toLowerCase().includes(foot.toLowerCase()) ? `${main}, ${foot}` : main;
-+    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
++    // and the hair in a few words (PAM test the-last-ferry 016, both runs: the aunt took the young woman's curly bob in a shot of both women)
++    const hair = hairCore(outfit.hair ?? ch.look?.hair);
++    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear: hair ? `with ${hair}, in ${wear}` : `in ${wear}` } : null;
 +  }).filter(Boolean);
 +  const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
 +  if (shared.length < 2) return '';
-+  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot.`;
++  return `Clothes in this shot: ${shared.map((p) => `${p.tag} ${p.wear}`).join('; ')}; each keeps their own hair and clothes for the whole shot.`;
 +}
 +
 +/**
@@ -4968,7 +5095,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
  /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
  export function declarations(input, manifest) {
    const ix = indexInput(input);
-@@ -43,7 +153,8 @@ export function declarations(input, manifest) {
+@@ -43,7 +162,8 @@ export function declarations(input, manifest) {
        const gender = clean(look.gender);
        const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
        const bits = [gender, age && `${age} years old`].filter(Boolean);
@@ -4978,7 +5105,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
      }
      const ent = (m.kind === 'location' ? ix.locs : ix.props).get(m.id);
      const phrase = lowerThe(clean(ent?.profile?.declare?.phrase ?? ent?.name ?? m.id));
-@@ -52,10 +163,124 @@ export function declarations(input, manifest) {
+@@ -52,10 +172,124 @@ export function declarations(input, manifest) {
  }
  
  /** Replace every occurrence of every tag in `text` by its assigned name (capitalised at the start of a sentence or a line). */
@@ -5105,7 +5232,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
    }
    return out;
  }
-@@ -64,7 +289,378 @@ function nameTags(text, decls) {
+@@ -64,7 +298,399 @@ function nameTags(text, decls) {
   * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
   * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
   */
@@ -5215,7 +5342,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +    if (section === 'SCENE STATE' && /^Inner state of /.test(l)) continue;
 +    if (section === 'TIMELINE') {
 +      const size = l.match(/^Shot size: (.+)$/);
-+      if (size) lastSize = size[1].trim();
++      if (size) lastSize = size[1].split(' — ')[0].trim(); // the hour after ' — ' (pin time-of-day) is not part of the size
 +      if (l === '[final hold]') { inHold = true; out.push(l); continue; }
 +      if (inHold) {
 +        // app patch 2026-12-07 (IDEA _05_12_01: 29 clips widened the hold to a two-shot or cut away — 055, 070, 078, 081, 197): the hold names the size of the last shot
@@ -5252,7 +5379,27 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +  const levels = opts?.v2 ? [3, 5, 6, 7, 8] : [2, 3, 4, 5, 6, 7, 8];
 +  for (const level of levels) { if (flatLength(t) <= max) break; t = compressLevel(t, level); }
 +  if (flatLength(t) > max) t = compactPamLines(t);
++  if (flatLength(t) > max) t = compactClothes(t);
 +  return t;
++}
++
++/**
++ * PAM level 10 (2026-12-08): the "Clothes in this shot" line with each main garment to its core ("dark green waxed cotton field jacket" of "… with a corduroy
++ * collar over a grey wool crew-neck sweater"), hair and footwear kept. Only for a prompt still over the ceiling after level 9: the hair and the hour added for
++ * the-last-ferry 005 / 016 put seven of its eighteen prompts 6-150 characters over, and the full outfit is in REFERENCE BINDING already.
++ */
++export function compactClothes(text) {
++  return String(text).split('\n').map((l) => {
++    const m = l.match(/^Clothes in this shot: (.+?)(; each keeps their own (?:hair and )?clothes for the whole shot\.|\.)$/);
++    if (!m) return l;
++    const items = m[1].split('; ').map((it) => {
++      const k = it.lastIndexOf(' in ');
++      if (k < 0) return it;
++      const [main, ...rest] = it.slice(k + 4).split(', ');
++      return [`${it.slice(0, k + 4)}${main.split(/ (?:with|over|under) /)[0]}`, ...rest].join(', ');
++    });
++    return `Clothes in this shot: ${items.join('; ')}${m[2]}`;
++  }).join('\n');
 +}
 +
 +/**
@@ -5278,7 +5425,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +    if (m) return `Foreground figure: the shoulder and back of the head${m[1] ? ` at the ${m[1]} edge` : ''} are ${m[2]}'s (same person and outfit as the reference), seen only from behind; nobody else in the foreground${m[3] ? `; the ${m[3]} side is open room` : ''}.`;
 +    m = l.match(/^(.*)One person, once: (.+?) appears? in this shot only as described here; .*$/);
 +    if (m) return `${m[1]}${m[2]} appear${/ and /.test(m[2]) ? '' : 's'} once only, as described here; the foreground of the shot before is gone.`;
-+    return l.replace(/; each keeps their own clothes for the whole shot\.$/, '.');
++    return l.replace(/; each keeps their own (?:hair and )?clothes for the whole shot\.$/, '.');
 +  }).join('\n');
 +}
 +
@@ -5473,7 +5620,8 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
 +      if (section === 'SCENE STATE' && l.trim()) l = `${firstWords(l.replace(/\.$/, ''), 30)}.`;
 +      if (section === 'CAMERA' && /^Grounded cinematic framing/.test(l)) l = 'Use only the cuts, actions and speech written here; each block is a hard cut.';
 +      if (section === 'TIMELINE' && l === FINAL_HOLD_SLIM) l = 'Hold this shot to the end: no new cut, action, speech or camera move.';
-+      if (section === 'TIMELINE') { const sj = l.match(/^Subject: (.+?), the same person as declared: /); if (sj) l = `Subject: ${sj[1]}, the same person as declared.`; }
++      // the hair stays (PAM test the-last-ferry 016, both runs: the aunt in a close-up took the curly bob of the young woman of the shot before)
++      if (section === 'TIMELINE') { const sj = l.match(/^Subject: (.+?), the same person as declared: ([^;]*)/); if (sj) { const hair = hairCore(sj[2].split(/,\s*/).find((c) => /\bhair\b/i.test(c))); l = `Subject: ${sj[1]}, the same person as declared${hair ? `, ${hair.replace(/[.\s]+$/, '')}` : ''}.`; } }
 +    }
 +    sink.push(l);
 +  }
@@ -5485,7 +5633,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3906f0af2ed69ee7ed79dcca01e8d298
    const decls = declarations(input, manifest);
    const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
    if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
-@@ -80,10 +676,20 @@ export function declareReferences(prompt, manifest, input) {
+@@ -80,10 +706,20 @@ export function declareReferences(prompt, manifest, input) {
      const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
      rest.push(`${lead}${text.join(' ')}`);
    }
@@ -6103,6 +6251,16 @@ index 0000000000000000000000000000000000000000..528d8fbf2a977379adce7007ea2d6359
 +  "framePeople": 1,
 +  "reason": "App patch 2026-12-02: every cut with a camera of the space prints where each listed person stands in that picture (side of the frame, the fixed thing they stand by, facing), computed by tools/space.mjs cutPeopleText from the staging sheets. Remove this file (or set 0) to compile a film exactly as before."
 +}
+diff --git a/b/engines/omni-flash-b/production-template/source/heard-only.json b/engines/omni-flash-b/production-template/source/heard-only.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..d99f24d9679e0f88c18f16b5020eaa910334952a
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/heard-only.json
+@@ -0,0 +1,4 @@
++{
++  "heardOnly": 1,
++  "reason": "PAM 2026-12-08, test film the-last-ferry 004: the script gives FERRY WORKER (O.S.) — only his voice — but the plan showed him at the ticket window; his reference image was attached and the model put his face in Noah's place. With this pin a cut that speaks a line the script gives as heard only (off screen, on phone, speakerphone) may not frame its speaker, and a person whose every line is heard only and whom no action names is never framed (gate heard-only, skill castlimit.mjs). Remove this file to build a film as before."
++}
 diff --git a/b/engines/omni-flash-b/production-template/source/identity-lines.json b/engines/omni-flash-b/production-template/source/identity-lines.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..7e2b170a8e65c0052e222d1c66fd86a082cd01a0
@@ -6115,14 +6273,16 @@ index 0000000000000000000000000000000000000000..7e2b170a8e65c0052e222d1c66fd86a0
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/prompt-budget.json b/engines/omni-flash-b/production-template/source/prompt-budget.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8072e6955efc105d5e747b56cc3551ef432a44d
+index 0000000000000000000000000000000000000000..82c13c0679da2b987680ace97e1939b9e5b5b0a4
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/source/prompt-budget.json
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,7 @@
 +{
 +  "promptBudget": 1,
 +  "maxChars": 5000,
-+  "reason": "PAM Studio 2026-12-08: the delivered prompts of the test films the-spare-key and the-recipe-box ran 9,300-17,000 characters; Seedance refuses a prompt over 5,000 characters and drops the details of a long one (Script-Studio-2 2026-12-04, film IDEA_03_12_01: the details lost were who sits where and who is out of the frame — the same kind of errors as the PAM test renders). With this pin the delivered prompt drops what repeats or cannot be shown, then shortens step by step until it fits maxChars, dialogue words untouched (skill declared.mjs slimPrompt / compressLevel, copied from Script-Studio-2); a prompt still over maxChars fails the gate prompt-budget. Remove this file to build a film as before, byte for byte."
++  "maxCharacters": 3,
++  "maxFacesPerCut": 2,
++  "reason": "PAM Studio 2026-12-08: the delivered prompts of the test films the-spare-key and the-recipe-box ran 9,300-17,000 characters; Seedance refuses a prompt over 5,000 characters and drops the details of a long one (Script-Studio-2 2026-12-04, film IDEA_03_12_01: the details lost were who sits where and who is out of the frame — the same kind of errors as the PAM test renders). With this pin the delivered prompt drops what repeats or cannot be shown, then shortens step by step until it fits maxChars, dialogue words untouched (skill declared.mjs slimPrompt / compressLevel, copied from Script-Studio-2); a prompt still over maxChars fails the gate prompt-budget. Remove this file to build a film as before, byte for byte. maxCharacters / maxFacesPerCut (PAM 2026-12-08, the-last-ferry run 2 with prompts under 5,000: 5 of its 6 broken clips mixed the people of a 3-4 person segment; Script-Studio-2 IDEA _05_12_01: a segment attaching 3+ people broke in 13 of 31 clips against 5 of 90 with 1-2, a cut with 3+ faces in 6 of 10): a segment attaching more than maxCharacters people, or a medium or closer cut showing more than maxFacesPerCut faces, fails the gate prompt-budget (skill castlimit.mjs). A segment always keeps its on-screen speakers; a wide shot keeps the whole room. 0 = no limit."
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/scripted-voices.json b/engines/omni-flash-b/production-template/source/scripted-voices.json
 new file mode 100644
@@ -6143,6 +6303,16 @@ index 0000000000000000000000000000000000000000..86e129520b783edb44681e0a89a59d34
 +{
 +  "stagingChecks": 1,
 +  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01, 58 clips reviewed): a phone described by its app and its steps came out as a sharp, garbled interface (016, 017, 019, 055); a walk across the room in a 2.5 s cut was drawn as two people (039); two cuts in a row from one set-up were merged and an off-frame person came back (050-052). With this pin the gate refuses those three (skill stagingchecks.mjs) and the performance line of a person seen only from behind says the face stays turned away (005, 010, 012). Remove this file to build and gate a film as before, byte for byte."
++}
+diff --git a/b/engines/omni-flash-b/production-template/source/time-of-day.json b/engines/omni-flash-b/production-template/source/time-of-day.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..34abc3ffde72369235e37d4ae0e6a055f3d79896
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/time-of-day.json
+@@ -0,0 +1,4 @@
++{
++  "timeOfDay": 1,
++  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before."
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/who-moves.json b/engines/omni-flash-b/production-template/source/who-moves.json
 new file mode 100644
@@ -6460,10 +6630,10 @@ index 01129a8f394a7969d051884f6650411330d0f7e2..e4fa2754d4f430a02f5c05d58e44321e
  if (failures.length) { console.log(`AUTHOR BRIEF TEST FAILED — ${failures.length} of ${checks}`); for (const f of failures) console.log(`  FAIL ${f}`); process.exit(1); }
  console.log(`AUTHOR BRIEF TEST PASSED — ${checks} assertions (${size} bytes, ${Math.round(100 - (100 * size) / BEFORE)} percent shorter)`);
 diff --git a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a97a3cc1b 100644
+index a14b129f6e51f169655309e0f18ae84283eb7f81..c8077219aa44b772405baf408e396054c07690a2 100644
 --- a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-@@ -42,7 +42,7 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
+@@ -42,10 +42,11 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
  const nn = (n, w = 2) => String(n).padStart(w, '0');
  
  const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
@@ -6471,8 +6641,13 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
 +const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, sceneAxisIssues, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
  const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
  const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
- const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
-@@ -163,8 +163,13 @@ const planAuthored = {
+-const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
++const { compilePlan, cutDialogue, finalPrompt } = await imp(SKILL, 'compiler.mjs');
++const { castLimitFailures, heardOnlyFailures, heardOnlyPeople } = await imp(SKILL, 'castlimit.mjs');
+ const { beatSeconds, contentSeconds } = await imp(SKILL, 'planner.mjs');
+ const { paramsOf } = await imp(SKILL, 'protocol.mjs');
+ const { lockContinuity, castTags, positionLockSummary } = await imp(SKILL, 'continuity.mjs');
+@@ -163,8 +164,13 @@ const planAuthored = {
  // cameraPosition from the space, the same way a set-up does; then every cut is checked against the space (who is behind the lens, which side of the frame each
  // person really falls on). The failures belong to the segment (like the locked skeleton); a camera that crosses the line between two people is only a warning.
  const spaces = spatialSpaces();
@@ -6486,7 +6661,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
  if (spaces) {
    const st = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), input.scenes, { props: (input.props ?? []).map((p) => p.id), spaces });
    const ids = input.characters.map((c) => c.id);
-@@ -187,21 +192,47 @@ if (spaces) {
+@@ -187,21 +193,47 @@ if (spaces) {
        const res = segmentSpaceIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene });
        fails.push(...res.fails.filter((f) => !/view /.test(f) || !fails.some((x) => x === f)));
        spatialWarns.push(...res.warns);
@@ -6537,7 +6712,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
  
  // position lock (skill continuity.mjs): a segment that continues the one before it opens on that segment's closing image; the staging sheets
  // (source/scene-staging.json) anchor the segment that opens a scene. A run without the pin (source/position-lock.json) gets its plan back unchanged.
-@@ -218,6 +249,15 @@ const staging = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), in
+@@ -218,6 +250,15 @@ const staging = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), in
  if (staging.errors.length) { console.log(['BLOCKERS:', ...staging.errors.map((e) => `scene-staging: ${e}`)].join('\n  ')); process.exit(2); }
  const lockRun = writePositionLockReport(input, TRIAL, { lock: lock.report, entries: staging.entries, checks: stagingChecks(input, plan, staging.entries, { openingOf, castTags }), errors: staging.errors }, writeFileSync, (d) => mkdirSync(d, { recursive: true }));
  for (const line of [...positionLockSummary(lock.report), ...stagingSummary(lockRun)]) console.log(line);
@@ -6553,7 +6728,13 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
  // frame progression (tools/frame-progression.mjs, pin source/frame-progression.json): each cut's size beside the intensity of the people in it, and warnings
  // where the design's closest beat or a detail is played wider than asked. Never a gate. No pin: nothing is computed or written.
  const frames = input.frameProgression ? frameProgression(plan, (id) => designOf(staging.entries, id)) : null;
-@@ -257,9 +297,27 @@ const verdict = compiled.map((c) => {
+@@ -252,14 +293,43 @@ for (const g of contentFails) {
+     for (const s of hit) perSeg.get(s.seedId).push({ gate: g.id, detail: item });
+   }
+ }
++const heardOnly = input.heardOnly ? heardOnlyPeople(input) : [];
+ const verdict = compiled.map((c) => {
+   const failedGates = [...perSeg.get(c.segmentId)];
    if (noPlan.has(c.segmentId)) failedGates.unshift({ gate: 'no-creative-plan', detail: `${c.segmentId}: no creative plan entry` });
    for (const e of lockErrors.get(c.segmentId) ?? []) failedGates.unshift({ gate: 'locked-skeleton', detail: `${c.segmentId}: ${e}` });
    for (const e of spatialFails.get(c.segmentId) ?? []) failedGates.push({ gate: 'spatial-model', detail: e }); // tools/space.mjs (pin source/spatial-model.json)
@@ -6564,6 +6745,16 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
 +    const chars = String(finalPrompt(c) ?? '').replace(/\s+/g, ' ').trim().length;
 +    if (chars > B.maxChars) failedGates.push({ gate: 'prompt-budget', detail: `${c.segmentId}: the prompt is ${chars} characters after every shortening, the limit is ${B.maxChars} (the video generator refuses a longer prompt): write shorter camera positions, compositions, actions and reactions, fewer cuts, or fewer people` });
 +  }
++  // cast limit (pin source/prompt-budget.json maxCharacters / maxFacesPerCut; PAM 2026-12-08, the-last-ferry run 2: 5 of 6 broken clips mixed the people of a
++  // 3-4 person segment; skill castlimit.mjs, copied from Script-Studio-2). A segment always keeps its on-screen speakers.
++  const ps = (B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) || input.heardOnly ? plan.segments.find((s) => s.id === c.segmentId) : null;
++  const sc = ps ? (input.scenes ?? []).find((s) => s.id === ps.scene) : null;
++  if (ps && B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) {
++    const speakersOf = (cut) => [...new Set(cutDialogue(input, ps, cut, sc).filter((d) => !d.heard).map((d) => d.who))];
++    for (const d of castLimitFailures(B, ps, c, speakersOf)) failedGates.push({ gate: 'prompt-budget', detail: d });
++  }
++  // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
++  if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });
    return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
  });
  
@@ -6582,7 +6773,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..9e594ef09c7926ace4d502734426c70a
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..8f39ff539007c91d0ff421c66878b5d752defa93 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..81f2bdbac8865f2167af9ddcd900755ea26bd38c 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -6663,7 +6854,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..8f39ff539007c91d0ff421c66878b5d7
    const audioOf = (s, b) => (audioDecl.has(`${s.key}#${b.n}`) ? { audio: audioDecl.get(`${s.key}#${b.n}`) } : {});
    const toBeat = (s, b) => {
      if (b.kind === 'line' && b.incidental && b.visible) return { incidental: true, visible: true, speakerLabel: b.speakerLabel, descriptor: b.descriptor, line: b.text, delivery: '', voiceover: false };
-@@ -367,6 +397,23 @@ export async function buildInput({ references = {} } = {}) {
+@@ -367,6 +397,30 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -6682,12 +6873,19 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..8f39ff539007c91d0ff421c66878b5d7
 +  const pbFile = join(TRIAL, 'source', 'prompt-budget.json');
 +  if (existsSync(pbFile)) {
 +    const pb = readJson(pbFile);
-+    if (Number(pb.promptBudget) >= 1) input.promptBudget = { maxChars: Math.max(0, Number(pb.maxChars) || 0) };
++    // maxCharacters / maxFacesPerCut (PAM 2026-12-08, skill castlimit.mjs): people attached per segment, faces per medium or closer cut; 0 or absent = no limit
++    if (Number(pb.promptBudget) >= 1) input.promptBudget = { maxChars: Math.max(0, Number(pb.maxChars) || 0), maxCharacters: Math.max(0, Number(pb.maxCharacters) || 0), maxFacesPerCut: Math.max(0, Number(pb.maxFacesPerCut) || 0) };
 +  }
++  // heard-only voices (PAM 2026-12-08, skill castlimit.mjs heardOnlyFailures): source/heard-only.json { "heardOnly": 1 }; absent = as before
++  const hoFile = join(TRIAL, 'source', 'heard-only.json');
++  if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
++  // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
++  const todFile = join(TRIAL, 'source', 'time-of-day.json');
++  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = 1;
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +462,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +469,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -6697,7 +6895,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..8f39ff539007c91d0ff421c66878b5d7
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +507,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +514,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -6707,6 +6905,127 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..8f39ff539007c91d0ff421c66878b5d7
      contents.push(content);
      dist[content < 5 ? '<5' : content <= 7 ? '5-7' : !longer || content <= 9 ? '>7-9' : content <= 12 ? '>9-12' : '>12'] += 1;
      maxContent = Math.max(maxContent, content);
+diff --git a/b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb900176d240dc73025ddef1e686d2aa273785b2
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs
+@@ -0,0 +1,115 @@
++#!/usr/bin/env node
++// Giảm lỗi video PAM 08/12/2026 (phim test the-last-ferry lần 2), đợt 2:
++//   C1 giới hạn người mỗi segment / mặt mỗi cut trung-cận          skill castlimit.mjs castLimitFailures (ghim prompt-budget.json maxCharacters / maxFacesPerCut)
++//   C2 người chỉ nghe tiếng (O.S. / điện thoại) không lộ mặt (004)  skill castlimit.mjs heardOnlyFailures (ghim heard-only.json)
++//   C3 giờ trong ngày ở mọi cut trung / rộng (005 đêm thành ngày)   skill compiler.mjs timeOfDayPhrase (ghim time-of-day.json)
++//   C4 tóc trong dòng trang phục và dòng Subject rút gọn (016)      skill declared.mjs castLine / compressLevel 8
++//   node tools/cast-limit-test.mjs
++
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const TOOLS = dirname(fileURLToPath(import.meta.url));
++const ROOT = resolve(TOOLS, '..', '..');
++const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
++const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
++const { castLimitFailures, facesOf, heardOnlyFailures, heardOnlyPeople } = await imp('castlimit.mjs');
++const { timeOfDayPhrase } = await imp('compiler.mjs');
++const { castLine, compressLevel, compactClothes } = await imp('declared.mjs');
++
++let checks = 0;
++const failures = [];
++const eq = (a, b, msg) => { checks += 1; if (JSON.stringify(a) !== JSON.stringify(b)) failures.push(`${msg}\n    got:      ${JSON.stringify(a)}\n    expected: ${JSON.stringify(b)}`); };
++const ok = (c, msg) => { checks += 1; if (!c) failures.push(msg); };
++
++/* C1 */
++const B = { maxChars: 5000, maxCharacters: 3, maxFacesPerCut: 2 };
++const man = (...ids) => ({ manifest: [...ids.map((id) => ({ kind: 'character', id, characterId: id })), { kind: 'location', id: 'LOC-A' }] });
++const seg4 = { id: 'E01-016', cuts: [
++  { size: 'wide', characters: ['A', 'B', 'C', 'D'] },
++  { size: 'close', characters: ['A'] },
++] };
++const speaks = (map) => (cut) => map.get(cut) ?? [];
++{
++  const f = castLimitFailures(B, seg4, man('A', 'B', 'C', 'D'), speaks(new Map([[seg4.cuts[1], ['A']]])));
++  eq(f.length, 1, 'C1 four people, one speaker: one failure');
++  ok(/^E01-016: 4 people are attached .* at most 3 .*on-screen speakers: A/.test(f[0] ?? ''), `C1 the failure names the count, the cap and the speakers: ${f[0]}`);
++  eq(castLimitFailures(B, seg4, man('A', 'B', 'C', 'D'), () => ['A', 'B', 'C', 'D']), [], 'C1 four on-screen speakers: the segment keeps all four (a line is never moved off screen)');
++  eq(castLimitFailures(B, { id: 'S', cuts: [{ size: 'wide', characters: ['A', 'B', 'C'] }] }, man('A', 'B', 'C')), [], 'C1 three people: within the limit');
++  eq(castLimitFailures(B, { id: 'S', cuts: [{ size: 'wide', characters: ['A', 'B', 'C'] }] }, { manifest: [{ kind: 'character', id: 'A-1', characterId: 'A' }, { kind: 'character', id: 'A-2', characterId: 'A' }, { kind: 'character', id: 'B', characterId: 'B' }, { kind: 'character', id: 'C', characterId: 'C' }] }), [], 'C1 two outfits of one person count once');
++  eq(castLimitFailures({ maxChars: 5000 }, seg4, man('A', 'B', 'C', 'D')), [], 'C1 no maxCharacters in the pin: as before');
++}
++{
++  const medium3 = { id: 'S', cuts: [{ size: 'medium', characters: ['A', 'B', 'C'] }] };
++  const f = castLimitFailures(B, medium3, man('A', 'B', 'C'));
++  ok(f.length === 1 && /^S#1: 3 faces in a medium shot/.test(f[0]), `C1 three faces in a medium shot: refused: ${f}`);
++  eq(castLimitFailures(B, { id: 'S', cuts: [{ size: 'wide', characters: ['A', 'B', 'C'] }] }, man('A', 'B', 'C')), [], 'C1 a wide shot keeps the whole room');
++  const ots = { size: 'medium', cameraPosition: "over @A's right shoulder", composition: "@B and @C facing the camera", characters: ['A', 'B', 'C'], performance: [{ who: 'A', partial: true }] };
++  eq(facesOf(ots), ['B', 'C'], 'C1 the foreground shoulder is not a face');
++  eq(castLimitFailures(B, { id: 'S', cuts: [ots] }, man('A', 'B', 'C')), [], 'C1 over-the-shoulder with two faces: passes');
++  eq(castLimitFailures(B, medium3, man('A', 'B', 'C'), () => ['A', 'B', 'C']), [], 'C1 three speakers in one cut: their faces stay');
++}
++
++/* C2 */
++const input = {
++  characters: [{ id: 'CHAR-MILES', name: 'Miles Carter', aliases: ['Miles'] }, { id: 'CHAR-WORKER', name: 'Ferry Worker', aliases: [] }, { id: 'CHAR-MOM', name: 'Mom', aliases: [] }],
++  scenes: [{ id: 'S1', beats: [
++    { n: 1, kind: 'action', text: 'A ticket window with its shutter down. Miles waits.' },
++    { n: 2, kind: 'line', speaker: 'CHAR-WORKER', text: 'Last ferry!', channel: 'off_screen' },
++    { n: 3, kind: 'line', speaker: 'CHAR-MILES', text: 'Come on.' },
++    { n: 4, kind: 'line', speaker: 'CHAR-MOM', text: 'I am home!', channel: 'off_screen' },
++    { n: 5, kind: 'action', text: 'Mom comes in with the shopping.' },
++  ] }],
++};
++const scene = input.scenes[0];
++eq(heardOnlyPeople(input), ['CHAR-WORKER'], 'C2 only heard and never named in an action: the worker; Mom walks in later, so she may be framed');
++{
++  const seg = { id: 'E01-004', cuts: [
++    { beats: [1, 1], characters: ['CHAR-MILES'] },
++    { beats: [2, 2], characters: ['CHAR-WORKER'] },
++    { beats: [3, 4], characters: ['CHAR-MILES', 'CHAR-MOM'] },
++  ] };
++  const f = heardOnlyFailures(input, seg, scene);
++  ok(f.some((x) => /^E01-004#2: the script gives CHAR-WORKER's line \(beat 2\) as heard only \(off screen\)/.test(x)), `C2 the cut that speaks the O.S. line frames its speaker: refused: ${f.join(' | ')}`);
++  ok(f.some((x) => /^E01-004#3: the script gives CHAR-MOM's line \(beat 4\)/.test(x)), 'C2 Mom framed in the cut of her O.S. line: refused');
++  eq(f.filter((x) => x.startsWith('E01-004#2')).length, 1, 'C2 one failure per person and cut');
++  const g = heardOnlyFailures(input, { id: 'E01-005', cuts: [{ beats: [5, 5], characters: ['CHAR-MOM', 'CHAR-WORKER'] }] }, scene);
++  ok(g.length === 1 && /CHAR-WORKER is only heard in the whole script/.test(g[0]), `C2 the worker framed in a later cut: refused; Mom walking in: allowed: ${g}`);
++  eq(heardOnlyFailures(input, { id: 'E01-004', cuts: [{ beats: [2, 2], characters: ['CHAR-MILES'] }] }, scene), [], 'C2 the voice heard over the listener: passes');
++}
++
++/* C3 */
++eq(timeOfDayPhrase({ time: 'NIGHT', heading: 'EXT. FERRY DECK — NIGHT' }), 'night, dark sky', 'C3 exterior night');
++eq(timeOfDayPhrase({ time: 'NIGHT', heading: 'INT. FERRY TERMINAL — NIGHT' }), 'night, dark windows', 'C3 interior night');
++ok(/^dawn/.test(timeOfDayPhrase({ time: 'DAWN', heading: 'EXT. DECK — DAWN' })), 'C3 dawn');
++eq(timeOfDayPhrase({ time: 'MORNING', heading: 'INT. KITCHEN — MORNING' }), '', 'C3 a day scene: nothing (the model draws day by default)');
++eq(timeOfDayPhrase({ time: 'DAY' }), '', 'C3 day: nothing');
++
++/* C4 */
++{
++  const chars = [
++    { id: 'CHAR-HANNAH', name: 'Hannah', look: { gender: 'woman', hair: 'short white hair in loose soft curls', outfit: 'lilac knit cardigan over a house dress', footwear: 'soft slippers' } },
++    { id: 'CHAR-JUNE', name: 'June', look: { gender: 'woman', hair: 'short auburn hair in a loose curly bob, stops at the jaw', outfit: 'mustard-yellow belted raincoat', footwear: 'black ankle boots' } },
++  ];
++  const inp = { declaredReferences: 1, identityLines: 1, characters: chars, locations: [], props: [], scenes: [] };
++  const m = [{ tag: '@CHAR-HANNAH', kind: 'character', id: 'CHAR-HANNAH', characterId: 'CHAR-HANNAH' }, { tag: '@CHAR-JUNE', kind: 'character', id: 'CHAR-JUNE', characterId: 'CHAR-JUNE' }];
++  eq(castLine(inp, m, { size: 'wide', characters: ['CHAR-HANNAH', 'CHAR-JUNE'] }),
++    'Clothes in this shot: @CHAR-HANNAH with short white hair, in lilac knit cardigan over a house dress, soft slippers; @CHAR-JUNE with short auburn hair, in mustard-yellow belted raincoat, black ankle boots; each keeps their own hair and clothes for the whole shot.',
++    'C4 two women: each with her hair (first clause) and clothes');
++  const text = 'TIMELINE\n[0-2s]\nSubject: Hannah, the same person as declared: pale freckled skin, short white hair in loose soft curls.\n';
++  ok(compressLevel(text, 8).includes('Subject: Hannah, the same person as declared, short white hair.'), `C4 the shortest subject line keeps the hair: ${compressLevel(text, 8)}`);
++  ok(compressLevel('TIMELINE\n[0-2s]\nSubject: Bob, the same person as declared: tanned skin.\n', 8).includes('Subject: Bob, the same person as declared.'), 'C4 no hair clause: as before');
++}
++
++/* C5 level 10: the clothes line with each main garment to its core, hair and footwear kept */
++eq(compactClothes('Clothes in this shot: Miles with short dark brown hair, in dark green waxed cotton field jacket with a corduroy collar over a grey wool crew-neck sweater, brown leather lace-up work boots; Noah in black hooded nylon rain jacket with a front zip, white canvas sneakers.'),
++  'Clothes in this shot: Miles with short dark brown hair, in dark green waxed cotton field jacket, brown leather lace-up work boots; Noah in black hooded nylon rain jacket, white canvas sneakers.',
++  'C5 garments to their core');
++eq(compactClothes('Action: Miles in a jacket with a hood.'), 'Action: Miles in a jacket with a hood.', 'C5 other lines untouched');
++
++if (failures.length) {
++  console.log(`CAST LIMIT TEST FAILED — ${failures.length} of ${checks}`);
++  for (const f of failures) console.log(`  FAIL ${f}`);
++  process.exit(1);
++}
++console.log(`CAST LIMIT TEST PASSED — ${checks} assertions`);
 diff --git a/engines/omni-flash-b/production-template/tools/check-specs.mjs b/engines/omni-flash-b/production-template/tools/check-specs.mjs
 index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d095513259a1b 100644
 --- a/engines/omni-flash-b/production-template/tools/check-specs.mjs
@@ -7872,7 +8191,7 @@ index 39982a433f345098aa2850da6e41a800ddeb019b..2dfe3a425a7d69297c60043c62da5383
  };
 diff --git a/b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..7d8c29cdf413e22898344f67cc3191d02f2209cb
+index 0000000000000000000000000000000000000000..2e089b84078fcfa941ef26bbcdf5f3017013a628
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
 @@ -0,0 +1,246 @@
@@ -7977,7 +8296,7 @@ index 0000000000000000000000000000000000000000..7d8c29cdf413e22898344f67cc3191d0
 +eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
 +/* B6 PAM test the-spare-key 005 (2026-12-08): a wide shot of two women drew the landlady in the tenant's scrubs — a shot of several people of one gender says who wears what */
 +eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER', 'CHAR-FRANK'] }),
-+  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot.",
++  "Clothes in this shot: @CHAR-GRACE with black curly hair, in navy cleaner's polo shirt; @CHAR-COWORKER with straight black hair, in navy cleaner's uniform shirt; each keeps their own hair and clothes for the whole shot.",
 +  'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
 +eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
 +eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');

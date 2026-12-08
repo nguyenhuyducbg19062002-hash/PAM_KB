@@ -1,0 +1,4 @@
+{
+  "timeOfDay": 1,
+  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before."
+}

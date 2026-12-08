@@ -412,8 +412,15 @@ export async function buildInput({ references = {} } = {}) {
   const pbFile = join(TRIAL, 'source', 'prompt-budget.json');
   if (existsSync(pbFile)) {
     const pb = readJson(pbFile);
-    if (Number(pb.promptBudget) >= 1) input.promptBudget = { maxChars: Math.max(0, Number(pb.maxChars) || 0) };
+    // maxCharacters / maxFacesPerCut (PAM 2026-12-08, skill castlimit.mjs): people attached per segment, faces per medium or closer cut; 0 or absent = no limit
+    if (Number(pb.promptBudget) >= 1) input.promptBudget = { maxChars: Math.max(0, Number(pb.maxChars) || 0), maxCharacters: Math.max(0, Number(pb.maxCharacters) || 0), maxFacesPerCut: Math.max(0, Number(pb.maxFacesPerCut) || 0) };
   }
+  // heard-only voices (PAM 2026-12-08, skill castlimit.mjs heardOnlyFailures): source/heard-only.json { "heardOnly": 1 }; absent = as before
+  const hoFile = join(TRIAL, 'source', 'heard-only.json');
+  if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
+  // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
+  const todFile = join(TRIAL, 'source', 'time-of-day.json');
+  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = 1;
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

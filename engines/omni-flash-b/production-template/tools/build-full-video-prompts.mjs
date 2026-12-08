@@ -45,7 +45,8 @@ const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await 
 const { cutCraftNotes, cutHandsText, cutItemsText, cutPeopleText, cutShot, itemsAt, peopleAt, sceneAxisIssues, segmentSpaceIssues } = await imp(TOOLS, 'space.mjs'); // the spatial model: one geometry for the printed position and the checks of a cut
 const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
 const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
-const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
+const { compilePlan, cutDialogue, finalPrompt } = await imp(SKILL, 'compiler.mjs');
+const { castLimitFailures, heardOnlyFailures, heardOnlyPeople } = await imp(SKILL, 'castlimit.mjs');
 const { beatSeconds, contentSeconds } = await imp(SKILL, 'planner.mjs');
 const { paramsOf } = await imp(SKILL, 'protocol.mjs');
 const { lockContinuity, castTags, positionLockSummary } = await imp(SKILL, 'continuity.mjs');
@@ -292,6 +293,7 @@ for (const g of contentFails) {
     for (const s of hit) perSeg.get(s.seedId).push({ gate: g.id, detail: item });
   }
 }
+const heardOnly = input.heardOnly ? heardOnlyPeople(input) : [];
 const verdict = compiled.map((c) => {
   const failedGates = [...perSeg.get(c.segmentId)];
   if (noPlan.has(c.segmentId)) failedGates.unshift({ gate: 'no-creative-plan', detail: `${c.segmentId}: no creative plan entry` });
@@ -304,6 +306,16 @@ const verdict = compiled.map((c) => {
     const chars = String(finalPrompt(c) ?? '').replace(/\s+/g, ' ').trim().length;
     if (chars > B.maxChars) failedGates.push({ gate: 'prompt-budget', detail: `${c.segmentId}: the prompt is ${chars} characters after every shortening, the limit is ${B.maxChars} (the video generator refuses a longer prompt): write shorter camera positions, compositions, actions and reactions, fewer cuts, or fewer people` });
   }
+  // cast limit (pin source/prompt-budget.json maxCharacters / maxFacesPerCut; PAM 2026-12-08, the-last-ferry run 2: 5 of 6 broken clips mixed the people of a
+  // 3-4 person segment; skill castlimit.mjs, copied from Script-Studio-2). A segment always keeps its on-screen speakers.
+  const ps = (B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) || input.heardOnly ? plan.segments.find((s) => s.id === c.segmentId) : null;
+  const sc = ps ? (input.scenes ?? []).find((s) => s.id === ps.scene) : null;
+  if (ps && B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) {
+    const speakersOf = (cut) => [...new Set(cutDialogue(input, ps, cut, sc).filter((d) => !d.heard).map((d) => d.who))];
+    for (const d of castLimitFailures(B, ps, c, speakersOf)) failedGates.push({ gate: 'prompt-budget', detail: d });
+  }
+  // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
+  if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });
   return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
 });
 
