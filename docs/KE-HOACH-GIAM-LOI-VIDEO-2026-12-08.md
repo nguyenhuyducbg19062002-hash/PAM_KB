@@ -63,7 +63,26 @@ Chi tiết từng video lần 2:
 | "Who moves" in chữ thay mã (`FRONT-DOOR` → "the front door") | `stagingchecks.mjs travelLines` | — |
 | Giới hạn prompt 5.000 ký tự: chép `slimPrompt`/`compressLevel` của S2 + mức 9 `compactPamLines` + gate `prompt-budget` | `declared.mjs`, `build-full-video-prompts.mjs`, ghim `source/prompt-budget.json` | B10 |
 
-## 4. Việc tiếp theo (theo thứ tự tác động)
+## 3b. Đợt 2 (08/12, commit `f5dbaa5` + sau) — đã làm mục 4.1–4.6
+
+| Việc | Chỗ | Test / kết quả |
+|---|---|---|
+| 4.1 Tối đa **3 người / segment** (luôn giữ đủ người nói trên hình) và **2 mặt / cut trung-cận** (cut rộng giữ cả phòng) | skill `castlimit.mjs castLimitFailures`, gate `prompt-budget`; ghim `prompt-budget.json` `maxCharacters: 3`, `maxFacesPerCut: 2`; 1 dòng brief | C1. Thử bản sao the-last-ferry: bắt 004, 015, 016, 017, 018 (4 người) + 012#1, 017#3 (3 mặt) — trùng các segment hỏng nặng 004, 015, 016 |
+| 4.2 Người chỉ nghe tiếng (O.S. / điện thoại) không lộ mặt ở cut nói câu đó; người cả phim chỉ có tiếng và không hành động nào nhắc tên thì không bao giờ vào khung | `castlimit.mjs heardOnlyFailures`, gate `heard-only`, ghim `source/heard-only.json`; 1 dòng brief | C2. Thử: bắt đúng 004#4 (FERRY WORKER) |
+| 4.3 Cut trung / rộng của cảnh đêm / bình minh / chạng vạng ghi giờ ngay dòng cỡ cảnh: `Shot size: Wide shot — night, dark sky` | `compiler.mjs timeOfDayPhrase`, ghim `source/time-of-day.json` | C3 |
+| 4.4 Dòng `Clothes in this shot` ghi thêm tóc ngắn gọn ("with short white hair, in …"); dòng `Subject` ở mức rút gọn 8 giữ tóc | `declared.mjs hairCore / castLine / compressLevel 8` | C4, B6 |
+| Mức rút gọn 10: tên trang phục trong dòng Clothes về phần lõi (bỏ "with a corduroy collar over …"), chỉ khi còn vượt 5.000 | `declared.mjs compactClothes` | C5. Thử: phần thêm 4.3 + 4.4 làm 7/18 prompt vượt 6–150 ký tự → còn 1 (01, dư 25) cho FIX |
+| 4.5 / 4.6 Đo nhịp nói thật | `docs/qa/speech-timing.py` | xem dưới |
+
+**Đo thoại 3 phim test (92 câu, whisper mốc từng từ):**
+- Đủ 78 · mất chữ 7 · mất câu 6 · cắt cuối clip 1 (recipe-box 001, câu 12 từ ở cut cuối 5 s — `SpeechFit` của app đã báo END cho câu này).
+- Câu đủ: nhịp **2,75–3,18 từ/giây** (trung vị từng phim), trễ đầu câu **0,6–0,77 s** (p75 ≈ 1 s).
+- Công thức app `SpeechFit` (2,5 từ/s + 0,5 s + 0,25 s/chỗ ngắt) đoán thiếu giờ 6/78 câu (p90 sai +0,26 s) → **giữ nguyên**. Công thức engine (2,6 từ/s + 0,3 s) đoán thiếu 14/78; không đổi vì đổi là đổi số giây khung xương của mọi phim, mà cắt cuối clip chỉ 1/92.
+- Câu bị mất **không** do thiếu giờ: câu đủ giờ theo công thức mất 9/50, câu thiếu giờ mất 5/42; cũng không thấy liên quan cỡ cảnh / thấy mặt. 3 câu mất chữ / mất câu của recipe-box (002, 005, 006) rơi vào cut có người đang đi tới ("arriving"); 013 mất gần hết thoại cả clip (lỗi render, nên render lại). Chưa đủ mẫu để thêm gate — **không sửa engine**, render lại clip mất câu.
+
+**Đã cài:** engine vào `D:\Dev\app test\PAM-Studio` (bản cũ ở `backup-20261208-1016`); phim `production-the-last-ferry` đã chép `build-input.mjs`, `build-full-video-prompts.mjs` + 3 file ghim (bản cũ ở `backup-truoc-gioi-han-nguoi/`). Bước tiếp: trong app bấm "▶ Chạy lại để kiểm / xuất lại" cho the-last-ferry → FIX sửa 7 segment bị gate → render → chấm theo mục 2.
+
+## 4. Việc tiếp theo (theo thứ tự tác động) — *đợt 2 đã làm, xem 3b*
 
 ### 4.1 Giới hạn số người mỗi segment / mỗi cut (đòn bẩy lớn nhất — lỗi lẫn người)
 - **Nguồn:** S2 `engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs` (gate `prompt-budget` phần `maxCharacters`, dùng `cutDialogue` để không đẩy người đang nói ra khỏi khung) và `production-template/source/profile2.json` (`maxCharacters`, `maxFacesPerCut`).

@@ -37,3 +37,14 @@ Phần chữ đã cắt chỉ coi là xong khi chấm mù (`README.md`) cho th�
 | 006, 010: "Who moves" in mã `FRONT-DOOR`, `NIGHTSTAND-SIDE` | BIẾN THÀNH CODE | Mã chỗ trong không gian in thành chữ ("the front door") (`stagingchecks.mjs travelLines`); người đang đi không bị in hướng đứng cố định |
 | 010: câu cuối "…won't make itself" bị cắt khi hết clip | CHƯA SỬA | Model nói chậm hơn engine tính; báo cáo thoại không bắt được câu này — cần đo thêm nhịp nói thật |
 | Prompt giao dài 9.300–17.000 ký tự (cả hai phim test), Seedance chỉ chạy tối đa 5.000 và bỏ chi tiết của prompt dài | BIẾN THÀNH CODE | Chép bộ rút gọn của Script-Studio-2 (`declared.mjs slimPrompt / compressLevel`, giữ nguyên chữ thoại, mốc giây, ai có mặt) + mức 9 riêng cho dòng PAM (`compactPamLines`, test B10) + gate `prompt-budget` (ghim `source/prompt-budget.json`, 5.000). Thử: còn 4.600–7.000 → gate bắt Claude viết plan ngắn lại; brief thêm con số cho composition / action / reaction |
+
+## Rà phim test the-last-ferry lần 2 (08/12/2026, 17 video, prompt ≤ 5.000) — đợt 2
+
+| Lỗi trong video | Hành động | Lý do / chốt chặn |
+|---|---|---|
+| 003, 010, 015, 016: lẫn mặt / tóc / áo, nhân đôi ở segment 3–4 người (5/6 lỗi nặng) | BIẾN THÀNH LINT-TYPE-TEST | Gate `prompt-budget`: tối đa 3 người / segment (giữ đủ người nói), 2 mặt / cut trung-cận (`castlimit.mjs`, ghim `prompt-budget.json`, test C1). Số liệu Script-Studio-2: ≥ 3 người hỏng 13/31, 1–2 người 5/90. Brief chỉ thêm 1 câu |
+| 004: FERRY WORKER (O.S.) bị lộ mặt rồi thay chỗ Noah | BIẾN THÀNH LINT-TYPE-TEST | Gate `heard-only` (ghim `heard-only.json`, test C2) |
+| 005: cảnh đêm thành ngày ở cut rộng (cả 2 lần) | BIẾN THÀNH CODE | Giờ in ngay dòng cỡ cảnh của cut trung/rộng (`compiler.mjs timeOfDayPhrase`, ghim `time-of-day.json`, test C3) |
+| 016: Hannah mang tóc của June (cả 2 lần) | BIẾN THÀNH CODE | Tóc ngắn gọn trong `Clothes in this shot` và trong `Subject` rút gọn (`declared.mjs hairCore`, test C4) |
+| 003, 013: mất câu thoại | CHƯA SỬA — có số liệu | `docs/qa/speech-timing.py` trên 92 câu của 3 phim: mất câu không do thiếu giờ (đủ giờ mất 9/50, thiếu giờ 5/42); render lại clip |
+| recipe-box 010 "…won't make itself" bị cắt | KHÔNG CẦN SỬA | Đo bằng mốc từng từ: câu nói đủ, kết thúc 0,5 s trước cuối cut. Câu bị cắt thật là recipe-box 001 (1/92), `SpeechFit` đã báo END |

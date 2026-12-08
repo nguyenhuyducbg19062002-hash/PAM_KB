@@ -9,6 +9,7 @@ Dùng để chấm một bộ video render: xem hình, nghe thoại, đối chi�
 | `sections.mjs` | Đo số ký tự theo mục và theo loại dòng của một prompt (tìm phần làm prompt dài) | `node docs/qa/sections.mjs <prompt.txt>` |
 | `show-cuts.mjs` | In các cut của một segment trong plan (người, partial, view, composition) | `node docs/qa/show-cuts.mjs <sc-XXX.mjs> E01-05` |
 | `sync-install.mjs` | Đồng bộ bản cài từ `dist/PAM-Studio`: chỉ chép file khác, cất bản cũ vào `backup-<giờ>/`, không đụng `data/`, `tools/`, `app/` và thư mục phim | `node docs/qa/sync-install.mjs dist/PAM-Studio "D:/Dev/app test/PAM-Studio" [--apply]` |
+| `speech-timing.py` | Đo nhịp nói thật: mỗi câu thoại của prompt tìm trong lời nghe được (mốc từng từ) → trễ đầu câu, từ/giây, tràn cut, mất chữ / mất câu / cắt cuối clip | `python -I docs/qa/speech-timing.py "<thư mục KET QUA PAM - ...>" [--json out.json]` |
 | `budget-trial.sh` | Dựng lại prompt của một phim đã chạy trên BẢN SAO tạm với engine repo; in độ dài + dòng quan trọng còn/mất | `bash docs/qa/budget-trial.sh <slug-phim>` |
 
 Trích khung hình để xem (12 khung / video, 1 khung mỗi 1,25 s):
