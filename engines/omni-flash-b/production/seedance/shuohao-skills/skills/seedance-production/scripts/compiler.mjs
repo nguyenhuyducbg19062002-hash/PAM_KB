@@ -92,7 +92,19 @@ function declaredForm(canonical, manifest, input, seg = null) {
   try {
     // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
     // and a medium or wider shot of two or more people of one gender says who wears what (PAM test the-spare-key 005: the landlady drawn in the tenant's scrubs)
-    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : castLine(input, manifest, cut))) : [];
+    // the clothes line is printed on the first shot of the segment that has it, and again only where somebody comes into the picture (the-spare-key 005: the
+    // landlady took the clothes of the tenant who ran in): printed on every cut it alone cost 950 characters of the 5,000 (the-last-ferry 001, 2026-12-08)
+    let clothesSaid = false;
+    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut, i) => {
+      if (/close/.test(String(cut?.size ?? ''))) return subjectLine(input, manifest, cut);
+      const line = castLine(input, manifest, cut);
+      if (!line) return '';
+      const before = new Set(i > 0 ? (seg.cuts[i - 1]?.characters ?? []) : []);
+      const someoneNew = i > 0 && (cut?.characters ?? []).some((w) => !before.has(w));
+      if (clothesSaid && !someoneNew) return '';
+      clothesSaid = true;
+      return line;
+    }) : [];
     // one person, once (PAM test the-recipe-box 005, 2026-12-08): a shot over Marta's shoulder, then a shot of Marta's face — the model kept her back in the
     // foreground and drew two Martas. A cut that shows the face of the person whose shoulder filled the foreground of the cut before says the foreground is gone.
     if (identityLinesOn(input)) (seg?.cuts ?? []).forEach((cut, i) => {

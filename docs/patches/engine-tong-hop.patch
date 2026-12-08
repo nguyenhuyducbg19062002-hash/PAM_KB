@@ -4760,7 +4760,7 @@ index 0000000000000000000000000000000000000000..89cefb4b2c07bcc322fef84f9dd12160
 +- No compass or `left`/`right` words in `decor`, and movable scene props belong in staging `items` (`propId` when curated), never in `decor`.
 +- Prefer concrete short noun phrases; dress exteriors with matching specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..370cff3d16d52cb90d07ec28344072e0aa306c8b 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..1a23a30ff4bed1d4d579e1ba0539b77a2e01fc4f 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 @@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
@@ -4773,7 +4773,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..370cff3d16d52cb90d07ec28344072e0
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-@@ -87,9 +88,22 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -87,9 +88,34 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
  
  /** The text that is delivered for a compiled segment: the canonical prompt, or (declared references pinned) the same prompt with its references declared once and called by name. */
  /** The delivered form of a prompt, or the reason it cannot be written: gates.mjs reports that reason as a failure of this one segment (no delivered text exists for it). */
@@ -4783,7 +4783,19 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..370cff3d16d52cb90d07ec28344072e0
 -    return { final: declareReferences(canonical, manifest, input) };
 +    // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
 +    // and a medium or wider shot of two or more people of one gender says who wears what (PAM test the-spare-key 005: the landlady drawn in the tenant's scrubs)
-+    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : castLine(input, manifest, cut))) : [];
++    // the clothes line is printed on the first shot of the segment that has it, and again only where somebody comes into the picture (the-spare-key 005: the
++    // landlady took the clothes of the tenant who ran in): printed on every cut it alone cost 950 characters of the 5,000 (the-last-ferry 001, 2026-12-08)
++    let clothesSaid = false;
++    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut, i) => {
++      if (/close/.test(String(cut?.size ?? ''))) return subjectLine(input, manifest, cut);
++      const line = castLine(input, manifest, cut);
++      if (!line) return '';
++      const before = new Set(i > 0 ? (seg.cuts[i - 1]?.characters ?? []) : []);
++      const someoneNew = i > 0 && (cut?.characters ?? []).some((w) => !before.has(w));
++      if (clothesSaid && !someoneNew) return '';
++      clothesSaid = true;
++      return line;
++    }) : [];
 +    // one person, once (PAM test the-recipe-box 005, 2026-12-08): a shot over Marta's shoulder, then a shot of Marta's face — the model kept her back in the
 +    // foreground and drew two Martas. A cut that shows the face of the person whose shoulder filled the foreground of the cut before says the foreground is gone.
 +    if (identityLinesOn(input)) (seg?.cuts ?? []).forEach((cut, i) => {
@@ -4798,7 +4810,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..370cff3d16d52cb90d07ec28344072e0
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -348,12 +362,18 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -348,12 +374,18 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      line('Lens', cut?.lens);
      line('Camera position', cut?.cameraPosition);
      line('Composition', cut?.composition);
@@ -4819,7 +4831,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..370cff3d16d52cb90d07ec28344072e0
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +450,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +462,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
