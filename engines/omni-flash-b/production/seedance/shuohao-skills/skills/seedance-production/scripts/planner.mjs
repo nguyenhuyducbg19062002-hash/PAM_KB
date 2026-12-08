@@ -161,10 +161,14 @@ export const otsOwners = (cut) => {
   const named = owners.filter((w) => new RegExp(`@${String(w).replace(/^@/, '').replace(/[-]/g, '\-')}(?:-\d+)?['’]s\s+(?:[a-z]+\s+){0,2}(?:shoulder|head|back)\b`, 'i').test(text));
   return named.length ? named : owners.slice(0, 1);
 };
-export const otsForegroundLine = (tags) => {
+// side: 'left' | 'right' — the edge of the frame the foreground shoulder is on, read from the generated camera sentence ("Grace in the right foreground").
+// PAM test the-spare-key 003 (2026-12-08): the side was said only in the camera sentence; the same over-the-shoulder set-up rendered right in 001 and flipped to the
+// left in 003, putting the two women on swapped sides. The foreground line now says the side too.
+export const otsForegroundLine = (tags, side = null) => {
   const who = tags.length === 1 ? tags[0] : `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}`;
+  const edge = side === 'left' || side === 'right' ? `, at the ${side} edge of the frame (never the ${side === 'left' ? 'right' : 'left'}),` : '';
   return tags.length === 1
-    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
+    ? `Foreground figure: the shoulder and back of the head in the foreground${edge} are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
     : `Foreground figures: the shoulders and backs of the heads in the foreground are ${who}'s, each the same person as their own reference in that reference's outfit; they are not new people and nobody else stands in the foreground.`;
 };
 

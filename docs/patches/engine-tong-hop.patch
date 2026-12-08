@@ -4759,7 +4759,7 @@ index 0000000000000000000000000000000000000000..89cefb4b2c07bcc322fef84f9dd12160
 +- No compass or `left`/`right` words in `decor`, and movable scene props belong in staging `items` (`propId` when curated), never in `decor`.
 +- Prefer concrete short noun phrases; dress exteriors with matching specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d0722060d 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..43896c553f2b18a4a2edbae6a8a877193ba279c0 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 @@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
@@ -4767,12 +4767,12 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d
  import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
  import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
 -import { declareReferences, declaredOn, sortedManifest } from './declared.mjs';
-+import { declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
++import { castLine, declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
 +import { PARTIAL_PERFORMANCE, seenFromBehind, stagingChecksOn, travelLines, whoMovesOn } from './stagingchecks.mjs';
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-@@ -87,9 +88,15 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -87,9 +88,16 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
  
  /** The text that is delivered for a compiled segment: the canonical prompt, or (declared references pinned) the same prompt with its references declared once and called by name. */
  /** The delivered form of a prompt, or the reason it cannot be written: gates.mjs reports that reason as a failure of this one segment (no delivered text exists for it). */
@@ -4781,7 +4781,8 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d
    try {
 -    return { final: declareReferences(canonical, manifest, input) };
 +    // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
-+    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : '')) : [];
++    // and a medium or wider shot of two or more people of one gender says who wears what (PAM test the-spare-key 005: the landlady drawn in the tenant's scrubs)
++    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : castLine(input, manifest, cut))) : [];
 +    // staging checks: a cut where some people walk or run and others stay says who moves (IDEA01 037, 038, 047: the walk went to the person the shot looked at)
 +    // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
 +    const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
@@ -4790,7 +4791,18 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -353,7 +360,8 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -348,12 +356,18 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+     line('Lens', cut?.lens);
+     line('Camera position', cut?.cameraPosition);
+     line('Composition', cut?.composition);
+-    if (otsIdentityOn(input)) { const owners = otsOwners(cut); if (owners.length) out.push(otsForegroundLine(owners.map((id) => tagIn(id)))); } // pin source/ots-identity.json: the foreground shoulder / head is said to be that character
++    if (otsIdentityOn(input)) { // pin source/ots-identity.json: the foreground shoulder / head is said to be that character, and on which edge of the frame it is
++      const owners = otsOwners(cut);
++      const esc = (id) => String(id).replace(/^@/, '').replace(/-/g, '\\-');
++      const side = owners.length === 1 ? String(cut?.cameraPosition ?? '').match(new RegExp(`@${esc(owners[0])}(?:-\\d+)? in the (left|right) foreground`))?.[1] ?? null : null;
++      if (owners.length) out.push(otsForegroundLine(owners.map((id) => tagIn(id)), side));
++    }
+     line('Camera movement', capital(cameraPhrase(input, cut?.camera)) + (cameraMotionOn(input) && cameraMoveText(cut) ? ` — ${cameraMoveText(cut).replace(/[.;]+$/, '')}` : '')); // source/camera-motion.json: what the move holds at the start and where it ends
      if (!(lean && cut?.stability === 'stable')) line('Stability', capital(STABILITY[cut?.stability] ?? '')); // lean: "Stable" is the constant of every cut, only a different stability is said
      line('Action', cut?.action);
      const perf = (cut?.performance ?? []).filter((p) => p?.who);
@@ -4800,7 +4812,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +438,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +444,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
@@ -4810,7 +4822,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..734567f20509cf2fa44d6c1c247c403d
  }
  
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
-index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9e204b878 100644
+index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace91814342 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 @@ -14,6 +14,7 @@
@@ -4821,7 +4833,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
  
  export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
  
-@@ -28,6 +29,73 @@ export const sortedManifest = (items) => {
+@@ -28,6 +29,95 @@ export const sortedManifest = (items) => {
    return [...refs, ...items.filter((m) => m.kind === 'keyframe')].map((m, i) => ({ ...m, attachment: i + 1 }));
  };
  
@@ -4870,6 +4882,28 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
 +  return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
 +}
 +
++/**
++ * "Clothes in this shot: @A in <outfit>; @B in <outfit>; each keeps their own clothes …" for a medium or wider cut that lists two or more people of one gender
++ * (identity lines pin). PAM test the-spare-key 005 (2026-12-08): a wide shot of two women, one running in past the lens, was drawn with the seated landlady in the
++ * tenant's blue scrubs and white sneakers — only a close shot of ONE person restated who wears what (subjectLine), a shot of several restated nothing.
++ */
++export function castLine(input, manifest, cut) {
++  if (!identityLinesOn(input)) return '';
++  const ix = indexInput(input);
++  const people = [...new Set(cut?.characters ?? [])].map((id) => {
++    const m = manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id);
++    const ch = ix.chars.get(id);
++    if (!m || !ch) return null;
++    const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
++    // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
++    const wear = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
++    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
++  }).filter(Boolean);
++  const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
++  if (shared.length < 2) return '';
++  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.`;
++}
++
 +/** "Who moves: only @A moves across the floor in this shot (…); @B and @C stay on their own spots …" for a cut whose action sends some of its people walking or
 + * running while others stay (stagingchecks.mjs moversOf; IDEA01 037, 038, 047), '' otherwise. */
 +export function moverLine(input, manifest, cut) {
@@ -4895,7 +4929,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
  /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
  export function declarations(input, manifest) {
    const ix = indexInput(input);
-@@ -43,7 +111,8 @@ export function declarations(input, manifest) {
+@@ -43,7 +133,8 @@ export function declarations(input, manifest) {
        const gender = clean(look.gender);
        const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
        const bits = [gender, age && `${age} years old`].filter(Boolean);
@@ -4905,7 +4939,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
      }
      const ent = (m.kind === 'location' ? ix.locs : ix.props).get(m.id);
      const phrase = lowerThe(clean(ent?.profile?.declare?.phrase ?? ent?.name ?? m.id));
-@@ -52,10 +121,124 @@ export function declarations(input, manifest) {
+@@ -52,10 +143,124 @@ export function declarations(input, manifest) {
  }
  
  /** Replace every occurrence of every tag in `text` by its assigned name (capitalised at the start of a sentence or a line). */
@@ -5032,7 +5066,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
    }
    return out;
  }
-@@ -64,7 +247,62 @@ function nameTags(text, decls) {
+@@ -64,7 +269,62 @@ function nameTags(text, decls) {
   * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
   * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
   */
@@ -5096,7 +5130,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..48227bcbc658b3f4e3db0ccc164cbad9
    const decls = declarations(input, manifest);
    const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
    if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
-@@ -80,10 +318,17 @@ export function declareReferences(prompt, manifest, input) {
+@@ -80,10 +340,17 @@ export function declareReferences(prompt, manifest, input) {
      const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
      rest.push(`${lead}${text.join(' ')}`);
    }
@@ -5240,7 +5274,7 @@ index ff334499077435658f6a4c375edb7a115ec5aab2..9d36c43f068e08be0e84046c59df055f
      /* omni-prompt/3 — segment-level performance contract */
      if (v3) {
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
-index 0f365d7c5df25e36dafdfa1089670e13964e7b67..eec357aecb473bc7136aee69dacb71a034454783 100644
+index 0f365d7c5df25e36dafdfa1089670e13964e7b67..53aded33ef30d7cc17d64b9e10c1b543ec4a5dea 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/planner.mjs
 @@ -7,7 +7,7 @@
@@ -5252,11 +5286,12 @@ index 0f365d7c5df25e36dafdfa1089670e13964e7b67..eec357aecb473bc7136aee69dacb71a0
  
  export const r1 = (n) => Math.round(n * 10) / 10;
  const wordCount = (s) => (String(s).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
-@@ -152,11 +152,19 @@ export const isOtsFraming = (cut) => {
+@@ -152,11 +152,23 @@ export const isOtsFraming = (cut) => {
    return OTS_WORDS_RE.test(text) || SHOULDER_OF_TAG_RE.test(['cameraPosition', 'composition'].map((f) => String(cut?.[f] ?? '')).join(' . '));
  };
  /** characters listed in the cut as only partly seen (the foreground shoulder / back of head belongs to one of them) */
 -export const otsOwners = (cut) => (isOtsFraming(cut) ? (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who) : []);
+-export const otsForegroundLine = (tags) => {
 +export const otsOwners = (cut) => {
 +  if (!isOtsFraming(cut)) return [];
 +  const owners = (cut?.performance ?? []).filter((e) => e?.partial === true && (cut?.characters ?? []).includes(e?.who)).map((e) => e.who);
@@ -5266,15 +5301,19 @@ index 0f365d7c5df25e36dafdfa1089670e13964e7b67..eec357aecb473bc7136aee69dacb71a0
 +  const named = owners.filter((w) => new RegExp(`@${String(w).replace(/^@/, '').replace(/[-]/g, '\-')}(?:-\d+)?['’]s\s+(?:[a-z]+\s+){0,2}(?:shoulder|head|back)\b`, 'i').test(text));
 +  return named.length ? named : owners.slice(0, 1);
 +};
- export const otsForegroundLine = (tags) => {
++// side: 'left' | 'right' — the edge of the frame the foreground shoulder is on, read from the generated camera sentence ("Grace in the right foreground").
++// PAM test the-spare-key 003 (2026-12-08): the side was said only in the camera sentence; the same over-the-shoulder set-up rendered right in 001 and flipped to the
++// left in 003, putting the two women on swapped sides. The foreground line now says the side too.
++export const otsForegroundLine = (tags, side = null) => {
    const who = tags.length === 1 ? tags[0] : `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}`;
++  const edge = side === 'left' || side === 'right' ? `, at the ${side} edge of the frame (never the ${side === 'left' ? 'right' : 'left'}),` : '';
    return tags.length === 1
 -    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground.`
-+    ? `Foreground figure: the shoulder and back of the head in the foreground are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
++    ? `Foreground figure: the shoulder and back of the head in the foreground${edge} are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
      : `Foreground figures: the shoulders and backs of the heads in the foreground are ${who}'s, each the same person as their own reference in that reference's outfit; they are not new people and nobody else stands in the foreground.`;
  };
  
-@@ -333,8 +341,9 @@ export function seedPlan(input, params = {}) {
+@@ -333,8 +345,9 @@ export function seedPlan(input, params = {}) {
        const odd = [...seg.cuts].reverse().find((c) => !Number.isInteger(c.seconds));
        if (odd) odd.seconds = r1(odd.seconds + 0.5);
      }
@@ -6349,7 +6388,7 @@ index 79bc64634f2ce30d161818bd3f3f3cfb4cc566ce..da52815be7404dcdaa826f768f4e890e
  {
    const tmp = mkdtempSync(join(tmpdir(), 'segment-length-test-'));
 diff --git a/engines/omni-flash-b/production-template/tools/space-test.mjs b/engines/omni-flash-b/production-template/tools/space-test.mjs
-index 6a39c2ab65afe7161c46779790bb503600661163..7e7fc67b8d14166b1ece1fc144dc2326e5549e9a 100644
+index 6a39c2ab65afe7161c46779790bb503600661163..9da9da3182a4628c86bb09db0d44b66b58fe3a4a 100644
 --- a/engines/omni-flash-b/production-template/tools/space-test.mjs
 +++ b/engines/omni-flash-b/production-template/tools/space-test.mjs
 @@ -116,7 +116,7 @@ const wEst = panel(wardPrompt, 'ESTABLISHING');
@@ -6404,7 +6443,7 @@ index 6a39c2ab65afe7161c46779790bb503600661163..7e7fc67b8d14166b1ece1fc144dc2326
  ok(!issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-ANNA at the left, @CHAR-BEN at the right' })]).fails.length && !issues(ROOM, [pairSheet], [cut({ ...arc, composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length, 'E6 words true at either end of the move are valid');
  ok(issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'C', height: 'h', to: { at: 'SE', looks: 'C' } }, lens: '35mm', composition: '@CHAR-BEN at the left, @CHAR-ANNA at the right' })]).fails.length > 0, 'E6 words true at neither end of a short move are refused');
  ok(S.stagingSpaceProblems({ ...talkSheet, design: { ...talkSheet.design, setups: [{ id: 'M', shows: 's', at: 'S', looks: 'C', height: 'h', to: { at: 'N', looks: 'C' } }] } }, sc2, ROOM).some((m) => /to \(a moving camera\) belongs to the view of one cut/.test(m)), 'E6 a set-up cannot move (it is one place the scene returns to); a cut\'s view can');
-@@ -484,5 +487,131 @@ const bt = S.stagingSpaceProblems(badThings, sc9, TABLED);
+@@ -484,5 +487,156 @@ const bt = S.stagingSpaceProblems(badThings, sc9, TABLED);
  ok(bt.some((m) => /items\[1\]\.moves\[1\]: beat must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[1\]: to must be/.test(m)) && bt.some((m) => /items\[1\]\.moves\[2\]: unknown field "how"/.test(m)) && bt.some((m) => /items\[2\]\.moves\[1\]: an object of the space is moved by its at/.test(m)) && bt.some((m) => /items\[3\]: unknown field "colour"/.test(m)) && bt.some((m) => /items\[3\]\.what says "left"/.test(m)), `G4 a bad beat or target, unknown fields, moves on an object of the space and left / right in what are refused (${bt.join(' | ')})`);
  ok(ST.describeStaging({ ...thingsSheet, positions: thingsSheet.positions.map((p) => ({ ...p, place: '' })) }).includes('| scene objects: a mug of tea at CHAR-ANNA, beat 3: to COFFEE-TABLE; a ring of house keys at COFFEE-TABLE, beat 5: to CHAR-BEN'), 'G5 the author sheet shows where each scene object goes');
  
@@ -6516,6 +6555,31 @@ index 6a39c2ab65afe7161c46779790bb503600661163..7e7fc67b8d14166b1ece1fc144dc2326
 +S.sceneAxisIssues({ id: 'E01-36', cuts: [axCut('OA')] }, axCtx2, axState2);
 +ok(S.sceneAxisIssues({ id: 'E01-37', cuts: [axCut('OBL', { eyeline: 'looks down at the floor' })] }, axCtx2, axState2).fails.length === 1, 'AX7 crossing the established 180-degree line fails even when eyeline omits the pair');
 +
++// SO  screen order across a segment boundary (PAM test the-spare-key 010 → 011, 2026-12-08: Daniel left of Grace at the end of 010, right of her at the start of 011)
++// two people who do not look at each other (no 180-degree pair), seen from the south and then from the north: their order across the frame flips
++// cameras pulled back against the south / north walls, a 24mm lens: from the south Anna is left of Ben, from the north she is right of him
++const SOUTH = [2.5, 0.2];
++const NORTH = [2.5, 4.8];
++const soCut = (at, looks, o = {}) => ({ beats: [1, 1], setup: 'new', view: { at, looks, height: 'at eye level' }, size: 'medium', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [], eyeline: 'they look down at the floor', ...o });
++const soRun = (second, firstOfNext = true) => {
++  const st = new Map();
++  S.sceneAxisIssues({ id: 'E01-50', cuts: [soCut(SOUTH, 'north')] }, axCtx, st);
++  return firstOfNext ? S.sceneAxisIssues({ id: 'E01-51', cuts: [second] }, axCtx, st).fails : S.sceneAxisIssues({ id: 'E01-50', cuts: [soCut(SOUTH, 'north'), second] }, axCtx, new Map()).fails;
++};
++const so1 = soRun(soCut(NORTH, 'south'));
++ok(so1.some((m) => /E01-51#1: @CHAR-ANNA and @CHAR-BEN swap sides of the frame from E01-50#1, the last shot of the segment before/.test(m)), `SO1 two still people swapping sides at the first cut of the next segment are refused (${so1.join(' | ')})`);
++ok(!soRun(soCut(NORTH, 'south', { size: 'wide' })).length, 'SO2 a wide shot at the start of the next segment shows the room again: valid');
++ok(!soRun(soCut(NORTH, 'south', { note: 'we cross the line on purpose: the camera goes behind them' })).length, 'SO3 a crossing said in the note is valid');
++ok(!soRun(soCut(NORTH, 'south'), false).some((m) => /swap sides of the frame from/.test(m)), 'SO4 inside one segment the swap stays a warning of segmentSpaceIssues, not this refusal');
++ok(!soRun(soCut(SOUTH, 'north')).length, 'SO5 the same side at the next segment is valid');
++// SO6 the-spare-key 010: two people both "on the left of the frame" were told apart only by distance, the model drew them in the other left-to-right order
++{
++  const sheetSide = { scene: 'S2', beat: 1, origin: 'ai', why: 'w', positions: [{ who: 'CHAR-ANNA', at: [2.9, 1.8], facing: 'north' }, { who: 'CHAR-BEN', at: [2.4, 3.8], facing: 'south' }], design: { setups: [] } };
++  const PS = S.peopleAt(ROOM, [sheetSide], 'S2', 1).people;
++  const t = S.cutPeopleText(ROOM, { at: [3.6, 0.2], looks: 'north', height: 'h' }, { size: 'wide', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [] }, { P0: PS, P1: PS, ids: ['CHAR-ANNA', 'CHAR-BEN'] }).text;
++  ok(/@CHAR-ANNA on the left of the frame[^;]*nearest the camera; @CHAR-BEN on the left of the frame[^;]*further back, smaller in the frame, to the right of @CHAR-ANNA$/.test(t), `SO6 two people on one side are also told apart left to right (${t})`);
++}
++
 +// G2b / G6 / G7: item frame placement & prop visibility checks
 +const PROP_ROOM = clone(TABLED);
 +const propSheet = {
@@ -6537,7 +6601,7 @@ index 6a39c2ab65afe7161c46779790bb503600661163..7e7fc67b8d14166b1ece1fc144dc2326
  console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
  process.exitCode = failures.length ? 1 : 0;
 diff --git a/engines/omni-flash-b/production-template/tools/space.mjs b/engines/omni-flash-b/production-template/tools/space.mjs
-index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885f0547e2a 100644
+index 186cf908ff120f07eb2e04f8d77927023e1aed2f..574ccc79117334a089e4bd552fc3e0021d70cae0 100644
 --- a/engines/omni-flash-b/production-template/tools/space.mjs
 +++ b/engines/omni-flash-b/production-template/tools/space.mjs
 @@ -39,6 +39,7 @@
@@ -6715,7 +6779,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      if (x && y && x.text !== y.text) parts.push({ bearing: x.bearing, text: `${w}, ${x.state} when the shot starts and ${y.state} when it ends` });
      else if (moved && x && !y) parts.push({ bearing: x.bearing, text: `${w}, ${x.state} when the shot starts` }); // where it goes is out of this picture
      else if (moved && y && !x) parts.push({ bearing: y.bearing, text: `${w}, ${y.state} when the shot ends` });
-@@ -628,6 +685,273 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
+@@ -628,6 +685,278 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
    return parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ');
  }
  
@@ -6848,10 +6912,15 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
 +  }).filter(Boolean);
 +  // IDEA_03_12_01 (2026-12-04, segments 002, 004): three people were all "on the left of the frame, in profile, facing frame right" and the model merged two of them
 +  // into one and doubled another. People who share a side of the frame are told apart by their distance from the camera.
++  // PAM test the-spare-key 010 (2026-12-08): Grace "on the left, nearest the camera" and Daniel "on the left, further back" — the order between them was never said,
++  // the model put Daniel further left, and the next segment (Grace left of Daniel, as the geometry has it) looked like the two swapping places. People who share a
++  // side are also told apart left-to-right: "to the right of @A" for each one after the leftmost of that side.
 +  for (const side of new Set(parts.map((x) => x.side).filter(Boolean))) {
 +    const same = parts.filter((x) => x.side === side && Number.isFinite(x.depth)).sort((x, y) => x.depth - y.depth);
-+    if (same.length < 2 || same.at(-1).depth - same[0].depth < 0.8) continue;
-+    same.forEach((x, k) => { x.text += k === 0 ? ', nearest the camera' : k === same.length - 1 ? ', further back, smaller in the frame' : ', in the middle distance'; });
++    if (same.length < 2) continue;
++    if (same.at(-1).depth - same[0].depth >= 0.8) same.forEach((x, k) => { x.text += k === 0 ? ', nearest the camera' : k === same.length - 1 ? ', further back, smaller in the frame' : ', in the middle distance'; });
++    const byBearing = [...same].filter((x) => Number.isFinite(x.bearing)).sort((x, y) => x.bearing - y.bearing);
++    for (let k = 1; k < byBearing.length; k += 1) if (byBearing[k].bearing - byBearing[k - 1].bearing > 2) byBearing[k].text += `, to the right of @${byBearing[k - 1].w}`;
 +  }
 +  const placed = parts.length ? `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}` : soloSeated;
 +  return { text: [placed, ...awayText].filter(Boolean).join('; '), warns };
@@ -6989,7 +7058,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
  /** a scene object that the image of the place also shows: the clause of its dressing that names it (two of its words, or its only word), else null */
  function dressingClause(sp, what) {
    const own = words(what);
-@@ -723,7 +1047,7 @@ export function cameraShot(sp, spec, people = {}, { lens = null } = {}) {
+@@ -723,7 +1052,7 @@ export function cameraShot(sp, spec, people = {}, { lens = null } = {}) {
    } else {
      place = placeWords(sp, spec, cam);
      const t = isPoint(spec.looks) ? null : noTag(spec.looks);
@@ -6998,7 +7067,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      const e = edgesOf(sp, cam, frame.fov);
      const lr = [e.left ? `${wallWords(sp, e.left)} on the left of the frame` : null, e.right ? `${wallWords(sp, e.right)} on the right` : null].filter(Boolean);
      rest = `, ${toward}`;
-@@ -890,7 +1214,8 @@ export function stagingSpaceProblems(e, scene, sp, entries = [e]) {
+@@ -890,7 +1219,8 @@ export function stagingSpaceProblems(e, scene, sp, entries = [e]) {
        else if (o.fixed) bad(`${w}: ${it.id} (${o.what}) is fixed in the location design: a scene cannot move it. If the place really changed, change tools/spec-locations.mjs (and every scene that uses it)`);
      } else if (!filled(it?.what)) bad(`${w}: what is required (the scene object: "a glass of water")`);
      if (it?.at == null || !AT_OK(sp, it.at, cast)) bad(`${w}: at must be a cell, a point, an id of the space or a character`);
@@ -7008,7 +7077,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      if (it?.side != null && !DIRS.includes(it.side)) bad(`${w}: side must be a direction (north … north-west)`);
      if (it?.id == null && filled(it?.what)) {
        for (const m of printedWordProblems(`${w}.what`, it.what)) bad(m);
-@@ -975,6 +1300,59 @@ export function claimsOf(cut) {
+@@ -975,6 +1305,59 @@ export function claimsOf(cut) {
    return new Map([...seenBy].map(([t, m]) => [t, Object.fromEntries(Object.entries(m).filter(([, s]) => s.size === 1).map(([k, s]) => [k, [...s][0]]))]));
  }
  
@@ -7068,7 +7137,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
  /** the frame sides the words give each person (tag → 'left' | 'right'), from claimsOf */
  export function claimedSides(cut) {
    return new Map([...claimsOf(cut)].filter(([, c]) => c.side).map(([t, c]) => [t, c.side]));
-@@ -1032,6 +1410,7 @@ export function segmentSpaceIssues(seg, ctx) {
+@@ -1032,6 +1415,7 @@ export function segmentSpaceIssues(seg, ctx) {
      }
      const listed = new Set((c.characters ?? []).map((x) => personOfTag(x, ids)));
      const partial = new Set((c.performance ?? []).filter((p) => p?.partial).map((p) => personOfTag(p.who, ids)));
@@ -7076,7 +7145,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      // the author's words only: the camera position of a set-up or a view is generated from this same geometry (reading it too would let a contradiction cancel out)
      const claims = new Map([...claimsOf({ composition: c.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
      const frames = [shot.start.frame, shot.end.frame];
-@@ -1047,7 +1426,9 @@ export function segmentSpaceIssues(seg, ctx) {
+@@ -1047,7 +1431,9 @@ export function segmentSpaceIssues(seg, ctx) {
          warns.push(`${cid}: @${who} is about ${pct(h.amount)} behind ${h.by} ${where} (widths only, heights unknown): move the camera a little sideways if their face must read`);
        }
        const cl = claims.get(who) ?? {};
@@ -7087,7 +7156,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      }
      for (const [who, cl] of claims) {
        if (!cl.side) continue;
-@@ -1075,6 +1456,31 @@ export function segmentSpaceIssues(seg, ctx) {
+@@ -1075,6 +1461,31 @@ export function segmentSpaceIssues(seg, ctx) {
      for (const [when, s] of [['', shot.start], [' (where the move ends)', shot.end]]) {
        if (s.squeezed > 0.15) { warns.push(`${cid}: the camera${when} would stand ${m1(s.squeezed)} m beyond a wall of ${scene.location}; it is kept at the wall, so the picture is tighter than asked${s.kind === 'ots' ? ' and the shoulder may not sit at the side of the frame' : ''} (give the person room behind them, or another camera)`); break; }
      }
@@ -7119,7 +7188,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
      // screen direction: two people listed in consecutive cuts whose order across the picture flips (bearings, so it holds near the centre too)
      const bearings = new Map(Object.values(shot.start.frame.subjects).filter((s) => s.depth > 0.1 && s.side !== 'outside' && listed.has(s.who)).map((s) => [s.who, s.bearing]));
      if (prev && !/\b(?:cross|crosses|crossed|crossing)\b/i.test(String(c.note ?? ''))) {
-@@ -1091,6 +1497,103 @@ export function segmentSpaceIssues(seg, ctx) {
+@@ -1091,6 +1502,146 @@ export function segmentSpaceIssues(seg, ctx) {
    return { fails, warns };
  }
  
@@ -7173,6 +7242,8 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
 +  const sides = new Map();
 +  const { sp, entries, scene, ids } = ctx;
 +  if (!sp) return { fails, sides: [] };
++  if (!SCREEN_ORDER.has(state)) SCREEN_ORDER.set(state, new Map());
++  const order = SCREEN_ORDER.get(state);
 +  (seg?.cuts ?? []).forEach((c, i) => {
 +    const cid = `${seg.id}#${i + 1}`;
 +    let spec = null;
@@ -7183,6 +7254,7 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
 +    const b1 = c.beats?.[1] ?? b0;
 +    const P0 = peopleAt(sp, entries, scene.id, b0).people;
 +    const P1 = peopleAt(sp, entries, scene.id, b1 + 1).people;
++    const axisFailsBefore = fails.length;
 +    const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
 +    if (shot.error) return;
 +    const pairsToCheck = new Map();
@@ -7216,8 +7288,48 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..c4d757784536842fc1ed6e8737000885
 +      const fb = shot.start.frame.subjects[b];
 +      if (!sides.has(key) && fa && fb && fa.depth > 0.1 && fb.depth > 0.1 && Math.abs(fa.bearing - fb.bearing) > 2) sides.set(key, fa.bearing < fb.bearing ? { left: a, right: b } : { left: b, right: a });
 +    }
++    // after the 180-degree check: a pair it already refused in this cut is not reported a second time
++    const axisPairs = fails.slice(axisFailsBefore).map((f) => f.match(/between @(\S+) and @(\S+) \(180/)).filter(Boolean).map((m) => [m[1], m[2]].sort().join('|'));
++    screenOrderAcrossSegments(sp, spec, c, i, cid, P0, P1, ids, order, fails, new Set(axisPairs));
 +  });
 +  return { fails, sides: [...sides.values()] };
++}
++
++/*
++ * Screen order across a segment boundary (PAM test the-spare-key 010 → 011, 2026-12-08). Two people who stand still and are both in the picture keep their
++ * left-to-right order from the last cut of a segment to the first cut of the next one: each segment is rendered on its own, so a swap there is not read as a
++ * new angle but as the two jumping places (Daniel left of Grace at the end of 010, right of her at the start of 011, same camera spot). Inside a segment a swap
++ * stays a warning (segmentSpaceIssues: the cut before is in the same video). Valid: a wide shot (it shows the room again), either person moving since, a swap
++ * said in the note ("we cross …"). Kept per scene, beside the axis state (WeakMap so the axis state's own pair keys are untouched).
++ */
++const SCREEN_ORDER = new WeakMap();
++function screenOrderAcrossSegments(sp, spec, c, i, cid, P0, P1, ids, order, fails, reported = new Set()) {
++  const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
++  if (shot.error) return;
++  const listed = new Set((c.characters ?? []).map((x) => personOfTag(x, ids)));
++  const seen = (frame) => new Map(Object.values(frame.subjects).filter((s) => listed.has(s.who) && s.depth > 0.1 && s.side !== 'outside' && s.side !== 'behind').map((s) => [s.who, s.bearing]));
++  if (i === 0 && !AXIS_RESET_SIZE.test(String(c.size ?? '')) && !/\b(?:cross|crosses|crossed|crossing)\b/i.test(String(c.note ?? ''))) {
++    const now = seen(shot.start.frame);
++    const ws = [...now.keys()].sort();
++    for (let x = 0; x < ws.length; x += 1) for (let y = x + 1; y < ws.length; y += 1) {
++      const [a, b] = [ws[x], ws[y]];
++      const was = order.get(`${a}|${b}`);
++      if (!was || reported.has(`${a}|${b}`) || !P0[a]?.p || !P0[b]?.p) continue;
++      if (len(sub(was.pa, P0[a].p)) > SAME_SPOT || len(sub(was.pb, P0[b].p)) > SAME_SPOT) continue; // somebody moved since: the order may change
++      const d = now.get(a) - now.get(b);
++      if (Math.abs(was.d) > 2 && Math.abs(d) > 2 && Math.sign(was.d) !== Math.sign(d)) {
++        const leftNow = d < 0 ? a : b;
++        fails.push(`${cid}: @${a} and @${b} swap sides of the frame from ${was.cid}, the last shot of the segment before (there @${leftNow === a ? b : a} was on the left, here @${leftNow}); each segment is drawn on its own, so the swap reads as the two jumping places. Keep this camera on the side of ${was.cid} (another set-up or a view on that side), open on a wide shot, or say the crossing in the note`);
++      }
++    }
++  }
++  const end = seen(shot.end.frame);
++  const ws = [...end.keys()].sort();
++  for (let x = 0; x < ws.length; x += 1) for (let y = x + 1; y < ws.length; y += 1) {
++    const [a, b] = [ws[x], ws[y]];
++    if (!P1[a]?.p || !P1[b]?.p) continue;
++    order.set(`${a}|${b}`, { d: end.get(a) - end.get(b), pa: P1[a].p, pb: P1[b].p, cid });
++  }
 +}
 +
  /* ---------------------------------------------------------------- derived views for the other tools ---------------------------------------------------------------- */
@@ -7257,10 +7369,10 @@ index 39982a433f345098aa2850da6e41a800ddeb019b..2dfe3a425a7d69297c60043c62da5383
  };
 diff --git a/b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..6c269ac4b809c6eefed908258d11c00e66e76c48
+index 0000000000000000000000000000000000000000..22972fcf6e0d7f2fa70f4c6a92df430cd54834bb
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,206 @@
 +#!/usr/bin/env node
 +// Tối ưu Omni sau phim IDEA_03_12_01 (04/12/2026), đợt 1: lỗi code chắc chắn, ví dụ thật từ 328 prompt của phim.
 +//   A1 tên đạo cụ lặp ("the food container the food container")      declared.mjs nameTags
@@ -7276,7 +7388,8 @@ index 0000000000000000000000000000000000000000..6c269ac4b809c6eefed908258d11c00e
 +const ROOT = resolve(TOOLS, '..', '..');
 +const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
 +const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
-+const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
++const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, declareReferences } = await imp('declared.mjs');
++const { otsForegroundLine } = await imp('planner.mjs');
 +const { heldComposition } = await imp('direction.mjs');
 +const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
 +const { stagingIssues, ADVICE, GATED, moversOf, mayMove, travelIssues, travelLines } = await imp('stagingchecks.mjs');
@@ -7359,6 +7472,15 @@ index 0000000000000000000000000000000000000000..6c269ac4b809c6eefed908258d11c00e
 +eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE'] }), "Subject: @CHAR-GRACE, the same person as declared: deep warm brown skin, black curly hair gathered in a low bun; wearing navy cleaner's polo shirt, black trousers, a grey apron tied at the waist.", 'B4 a close shot of one person restates who it is');
 +eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: '@CHAR-FRANK', partial: true }] }).slice(0, 21), 'Subject: @CHAR-GRACE,', 'B4 a shoulder in the foreground is not the subject');
 +eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
++/* B6 PAM test the-spare-key 005 (2026-12-08): a wide shot of two women drew the landlady in the tenant's scrubs — a shot of several people of one gender says who wears what */
++eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER', 'CHAR-FRANK'] }),
++  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.",
++  'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
++eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
++eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');
++/* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
++ok(/in the foreground, at the right edge of the frame \(never the left\), are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
++ok(!/edge of the frame/.test(otsForegroundLine(['@CHAR-GRACE'])), 'B7 without a side: as before');
 +const canon = 'GENERATION GOAL\nx\n\n\nREFERENCE BINDING\n@CHAR-GRACE\n\n\nSCENE STATE\ny\n\n\nTIMELINE\n[0-2s]\nComposition: @CHAR-GRACE at the sink\nAction: a\n[2-4s]\nComposition: the cup\n[final hold]\nHeld composition: z.';
 +const fin = declareReferences(canon, [man[1]], inp(true), ['', 'Subject: @CHAR-GRACE, the same person as declared: q.']);
 +ok(/\[2-4s\]\nComposition: the cup\nSubject: Grace, the same person as declared: q\./.test(fin) && !/\[0-2s\]\nComposition: Grace at the sink\nSubject/.test(fin), `B4 the subject goes after the Composition of its own cut, named: ${fin}`);

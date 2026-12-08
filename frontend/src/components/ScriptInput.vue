@@ -4,6 +4,7 @@
       <div class="row"><b>📄 Nhập kịch bản Drama có sẵn — 1 file gộp (hoặc thư mục)</b></div>
       <div class="ok-box" style="margin-top: 6px">
         🔒 <b>Giữ nguyên 100% câu thoại gốc:</b> kịch bản có thoại nào thì giữ và chạy đúng nguyên văn thoại đó (không sửa, không viết lại lời thoại).
+        App kiểm bằng máy trước khi giao: câu nào khác kịch bản thì không giao và báo trong <code>Kiểm tra/KIEM-TRA-KHOA-THOAI.md</code>.
         Chạy xong xuất bộ 6 file để tạo ảnh tham chiếu và render video trực tiếp trên <b>Google Flow</b>.
       </div>
       <div class="muted" style="margin-top: 4px">

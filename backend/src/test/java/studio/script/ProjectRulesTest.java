@@ -468,4 +468,23 @@ class ProjectRulesTest {
         if (proj.contains("\"KB \"") || proj.contains("\"KET QUA - \"")) v.add("Project.deliverDest dùng tên thư mục giao của Script-Studio-2 (\"KB …\" / \"KET QUA - …\")");
         report("R-DEV-10 chạy song song với Script-Studio-2", v);
     }
+
+    /**
+     * R-DIR-8 KHÓA THOẠI (08/12/2026): câu thoại giao đi đúng nguyên văn kịch bản, mọi chế độ. deliver() kiểm DialogueLock (mode deliver) TRƯỚC khi chép
+     * 6 file và dừng khi sai; vòng pipeline kiểm bản sao sau mỗi lượt Claude; lời dặn DIALOGUE LOCK bật ở mọi chế độ. Phần chạy thật: DialogueLockTest.
+     */
+    @Test
+    void rDir8_dialogueIsLockedToTheScript() throws Exception {
+        String ps = code(javaFiles().get("PipelineService.java"));
+        List<String> v = new ArrayList<>();
+        int d = ps.indexOf("private void deliver(");
+        String body = d >= 0 ? ps.substring(d) : "";
+        int lock = body.indexOf("DialogueLock.scan(root, p.film, true");
+        int copy = body.indexOf("for (String f : SIX)");
+        if (lock < 0 || copy < lock) v.add("deliver() phải chạy DialogueLock.scan(..., true, ...) TRƯỚC khi chép 6 file");
+        else if (!body.substring(lock, copy).contains("throw new IllegalStateException")) v.add("khóa thoại không đạt thì deliver() phải dừng, không giao");
+        if (!ps.contains("DialogueLock.scan(root, p.film, false")) v.add("vòng pipeline phải kiểm bản sao kịch bản sau mỗi lượt Claude");
+        if (!ps.contains("boolean keepDialogue = true;")) v.add("lời dặn DIALOGUE LOCK phải bật ở mọi chế độ (keepDialogue = true)");
+        report("R-DIR-8 khóa thoại", v);
+    }
 }

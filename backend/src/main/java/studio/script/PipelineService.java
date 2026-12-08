@@ -152,16 +152,42 @@ public class PipelineService {
         // bộ giữ bối cảnh / vị trí đồ vật / hướng nhìn luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS)
         String ruleBlock = rules.omniBlock(p.rules());
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
-        boolean keepDialogue = "SCRIPT".equals(p.mode);
+        // KHÓA THOẠI mọi chế độ (08/12/2026): kịch bản nhập hay bản Writer đã duyệt đều là chữ bên kịch bản duyệt; app còn kiểm bằng máy (DialogueLock)
+        boolean keepDialogue = true;
         String system = systemPrompt(claudeMd, claude.useCli(), keepDialogue)
                 + "\n\n===== CONTENT COMPLIANCE (applies to every prompt, plan, description and reference you write) =====\n" + ruleBlock;
         String lastStageText = null;
         int sameStage = 0;
+        int lockFixes = 0;
 
         for (int round = 1; round <= MAX_ROUNDS; round++) {
             checkCancel(job);
             checkBudget(job, s);
             if (!p.film.isBlank()) { applyPromptStyle(job, root, p); applySegmentLength(job, root, p); }
+            // KHÓA THOẠI: bản sao kịch bản mà Claude làm việc phải còn đúng từng câu thoại của kịch bản gốc (kiểm sau mỗi lượt Claude)
+            if (DialogueLock.available(root, p.film)) {
+                DialogueLock.Report dl;
+                try {
+                    dl = DialogueLock.scan(root, p.film, false, job);
+                } catch (Exception e) {
+                    dl = null;
+                    job.log("error", "🔒 Không kiểm được khóa thoại của bản sao kịch bản: " + e.getMessage() + " (bước giao vẫn kiểm lại và chặn nếu sai)");
+                }
+                if (dl != null && !dl.changedInCopy().isEmpty()) {
+                    job.log("error", "🔒 Khóa thoại: " + dl.changedInCopy().size() + " câu thoại trong bản sao input-" + p.film
+                            + "/ khác kịch bản gốc — yêu cầu Claude trả về nguyên văn (lần " + (lockFixes + 1) + "/2).");
+                    if (++lockFixes > 2) {
+                        job.status = Job.Status.PAUSED;
+                        job.message = "Khóa thoại: Claude không trả được " + dl.changedInCopy().size() + " câu thoại về nguyên văn kịch bản sau 2 lần. "
+                                + "Xem production-" + p.film + "/" + DialogueLock.MD + ", sửa tay hoặc sửa câu đó trong kịch bản của bạn.";
+                        DialogueLock.write(dl, root.resolve("production-" + p.film));
+                        job.log("error", job.message);
+                        return;
+                    }
+                    runAgent(job, root, node, system, DialogueLock.restoreTask(p.film, dl), s, "khóa thoại", null, p.film, "FIX");
+                    continue;
+                }
+            }
             // giữ mã ảnh của biên kịch: ghim số ảnh outfit ngay khi SPECS đã viết outfit, trước bản build/giao đầu tiên
             if (kb && !p.film.isBlank()) KbCodes.pin(job, root.resolve("production-" + p.film), store.inputDir(projectId), !p.deliveredTo.isBlank());
             List<String> cmd = new ArrayList<>(List.of(node, "run-pipeline.mjs"));
@@ -1007,7 +1033,7 @@ public class PipelineService {
 
                 ===== CLAUDE.md =====
                 """ + (keepDialogue
-                ? "DIALOGUE LOCK (Kịch bản có sẵn — MANDATORY): This project uses an imported script. NEVER rewrite, shorten, expand, paraphrase, censor, or delete ANY spoken dialogue line (neither in input-<film>/ nor inside plans/prompts). Every spoken line must stay WORD FOR WORD as written in the imported script.\n\n"
+                ? "DIALOGUE LOCK (MANDATORY, checked by the app after every turn and before delivery): NEVER rewrite, shorten, expand, paraphrase, censor, merge, split into new words or delete ANY spoken line — dialogue, phone / off-screen lines, internal voice, narration — neither in input-<film>/ nor inside plans, voice tags or summaries. Every spoken line stays WORD FOR WORD as in the user's script (input-<film>/original/), capitals and punctuation included; only the style of quote marks may change (\"x\" inside a line → ‘x’). You may fix structure (a misread cue, a slugline, an action line), assign speakers and add directions. If the pipeline cannot pass without changing a spoken line, do not change it: ask the user to change it in their own script.\n\n"
                 : "") + claudeMd;
     }
 
@@ -1105,6 +1131,17 @@ public class PipelineService {
         Settings s = settings.get();
         Path dest = p.deliverDest(s.deliverRoot);
         Files.createDirectories(dest);
+        // KHÓA THOẠI: không chép bộ giao nào có câu thoại khác kịch bản gốc (bên kịch bản phải duyệt đúng chữ đã viết)
+        if (DialogueLock.available(root, p.film)) {
+            DialogueLock.Report dl = DialogueLock.scan(root, p.film, true, job);
+            Path report = DialogueLock.write(dl, extraDir(dest).resolve(CHECKS_DIR));
+            if (!dl.ok()) {
+                job.log("error", "🔒 Khóa thoại KHÔNG ĐẠT: " + dl.summary() + " → " + report);
+                throw new IllegalStateException("Khóa thoại: câu thoại trong bộ giao khác kịch bản gốc — KHÔNG giao 6 file. Xem " + report
+                        + ". Sửa bản sao input-" + p.film + "/ cho đúng nguyên văn (hoặc sửa câu trong kịch bản của bạn) rồi chạy lại.");
+            }
+            job.log("info", "🔒 Khóa thoại: " + dl.summary() + " → " + CHECKS_DIR + "/" + DialogueLock.MD);
+        } else job.log("error", "🔒 Không khóa được thoại: phim không có input-" + p.film + "/original (kịch bản gốc) để so.");
         for (String sub : List.of("phim", "Ảnh tham chiếu", "Ảnh chờ duyệt/lỗi")) Files.createDirectories(dest.resolve(sub));
         tidyDelivery(dest);
         Path extra = extraDir(dest);

@@ -13,7 +13,8 @@ const TOOLS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TOOLS, '..', '..');
 const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
 const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
-const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, declareReferences } = await imp('declared.mjs');
+const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, declareReferences } = await imp('declared.mjs');
+const { otsForegroundLine } = await imp('planner.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
 const { stagingIssues, ADVICE, GATED, moversOf, mayMove, travelIssues, travelLines } = await imp('stagingchecks.mjs');
@@ -96,6 +97,15 @@ ok(/^Coworker and Grace are two different women \(Coworker: light brown skin, st
 eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE'] }), "Subject: @CHAR-GRACE, the same person as declared: deep warm brown skin, black curly hair gathered in a low bun; wearing navy cleaner's polo shirt, black trousers, a grey apron tied at the waist.", 'B4 a close shot of one person restates who it is');
 eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: '@CHAR-FRANK', partial: true }] }).slice(0, 21), 'Subject: @CHAR-GRACE,', 'B4 a shoulder in the foreground is not the subject');
 eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
+/* B6 PAM test the-spare-key 005 (2026-12-08): a wide shot of two women drew the landlady in the tenant's scrubs — a shot of several people of one gender says who wears what */
+eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER', 'CHAR-FRANK'] }),
+  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.",
+  'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
+eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
+eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');
+/* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
+ok(/in the foreground, at the right edge of the frame \(never the left\), are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
+ok(!/edge of the frame/.test(otsForegroundLine(['@CHAR-GRACE'])), 'B7 without a side: as before');
 const canon = 'GENERATION GOAL\nx\n\n\nREFERENCE BINDING\n@CHAR-GRACE\n\n\nSCENE STATE\ny\n\n\nTIMELINE\n[0-2s]\nComposition: @CHAR-GRACE at the sink\nAction: a\n[2-4s]\nComposition: the cup\n[final hold]\nHeld composition: z.';
 const fin = declareReferences(canon, [man[1]], inp(true), ['', 'Subject: @CHAR-GRACE, the same person as declared: q.']);
 ok(/\[2-4s\]\nComposition: the cup\nSubject: Grace, the same person as declared: q\./.test(fin) && !/\[0-2s\]\nComposition: Grace at the sink\nSubject/.test(fin), `B4 the subject goes after the Composition of its own cut, named: ${fin}`);

@@ -74,6 +74,28 @@ export function subjectLine(input, manifest, cut) {
   return text ? `Subject: ${m.tag}, the same person as declared: ${text}.` : '';
 }
 
+/**
+ * "Clothes in this shot: @A in <outfit>; @B in <outfit>; each keeps their own clothes …" for a medium or wider cut that lists two or more people of one gender
+ * (identity lines pin). PAM test the-spare-key 005 (2026-12-08): a wide shot of two women, one running in past the lens, was drawn with the seated landlady in the
+ * tenant's blue scrubs and white sneakers — only a close shot of ONE person restated who wears what (subjectLine), a shot of several restated nothing.
+ */
+export function castLine(input, manifest, cut) {
+  if (!identityLinesOn(input)) return '';
+  const ix = indexInput(input);
+  const people = [...new Set(cut?.characters ?? [])].map((id) => {
+    const m = manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id);
+    const ch = ix.chars.get(id);
+    if (!m || !ch) return null;
+    const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
+    // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
+    const wear = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
+    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
+  }).filter(Boolean);
+  const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
+  if (shared.length < 2) return '';
+  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.`;
+}
+
 /** "Who moves: only @A moves across the floor in this shot (…); @B and @C stay on their own spots …" for a cut whose action sends some of its people walking or
  * running while others stay (stagingchecks.mjs moversOf; IDEA01 037, 038, 047), '' otherwise. */
 export function moverLine(input, manifest, cut) {

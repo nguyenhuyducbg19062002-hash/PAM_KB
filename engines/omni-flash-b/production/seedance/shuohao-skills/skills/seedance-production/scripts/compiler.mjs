@@ -26,7 +26,7 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
 import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
-import { declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
+import { castLine, declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
 import { PARTIAL_PERFORMANCE, seenFromBehind, stagingChecksOn, travelLines, whoMovesOn } from './stagingchecks.mjs';
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
@@ -91,7 +91,8 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
 function declaredForm(canonical, manifest, input, seg = null) {
   try {
     // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
-    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : '')) : [];
+    // and a medium or wider shot of two or more people of one gender says who wears what (PAM test the-spare-key 005: the landlady drawn in the tenant's scrubs)
+    const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : castLine(input, manifest, cut))) : [];
     // staging checks: a cut where some people walk or run and others stay says who moves (IDEA01 037, 038, 047: the walk went to the person the shot looked at)
     // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
     const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
@@ -355,7 +356,12 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
     line('Lens', cut?.lens);
     line('Camera position', cut?.cameraPosition);
     line('Composition', cut?.composition);
-    if (otsIdentityOn(input)) { const owners = otsOwners(cut); if (owners.length) out.push(otsForegroundLine(owners.map((id) => tagIn(id)))); } // pin source/ots-identity.json: the foreground shoulder / head is said to be that character
+    if (otsIdentityOn(input)) { // pin source/ots-identity.json: the foreground shoulder / head is said to be that character, and on which edge of the frame it is
+      const owners = otsOwners(cut);
+      const esc = (id) => String(id).replace(/^@/, '').replace(/-/g, '\\-');
+      const side = owners.length === 1 ? String(cut?.cameraPosition ?? '').match(new RegExp(`@${esc(owners[0])}(?:-\\d+)? in the (left|right) foreground`))?.[1] ?? null : null;
+      if (owners.length) out.push(otsForegroundLine(owners.map((id) => tagIn(id)), side));
+    }
     line('Camera movement', capital(cameraPhrase(input, cut?.camera)) + (cameraMotionOn(input) && cameraMoveText(cut) ? ` — ${cameraMoveText(cut).replace(/[.;]+$/, '')}` : '')); // source/camera-motion.json: what the move holds at the start and where it ends
     if (!(lean && cut?.stability === 'stable')) line('Stability', capital(STABILITY[cut?.stability] ?? '')); // lean: "Stable" is the constant of every cut, only a different stability is said
     line('Action', cut?.action);

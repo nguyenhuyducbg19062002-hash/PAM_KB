@@ -15,3 +15,12 @@ Phần chữ đã cắt chỉ coi là xong khi chấm mù (`README.md`) cho th�
 | Plan mẫu `sc-EP01-S3.mjs` E01-20#2 (qua vai phải Liam → qua vai phải Clara) | SỬA DỮ LIỆU MẪU | Vượt trục thật; sửa thành vai trái, như patch trục 180° ngày 04/12 đã làm với S1 |
 | Quy định "mọi sửa engine phải có patch" | BIẾN THÀNH LINT-TYPE-TEST | R-DEV-9 + `docs/patches/make-engine-patch.mjs`. Trước đó 28/42 file vá không có trong `.patch` nào |
 | Quy định "PAM chạy song song Script-Studio-2" | BIẾN THÀNH LINT-TYPE-TEST | R-DEV-10 |
+
+## Rà phim test the-spare-key (08/12/2026, 9 video render)
+
+| Lỗi trong video | Hành động | Lý do / chốt chặn |
+|---|---|---|
+| 005: cảnh rộng hai phụ nữ, Helen bị vẽ mặc đồ y tế của Grace | BIẾN THÀNH CODE | Chỉ cận một người mới nhắc ai mặc gì. Nay cut trung/rộng có ≥ 2 người cùng giới in dòng `Clothes in this shot` (`declared.mjs castLine`, test B6) |
+| 003: cùng góc qua vai Grace như 001 nhưng vai bị vẽ sang trái | BIẾN THÀNH CODE | Phía của vai chỉ có ở dòng camera; nay dòng `Foreground figure` ghi mép khung (`planner.mjs otsForegroundLine`, test B7) |
+| 010→011: Daniel và Grace đổi bên | BIẾN THÀNH CODE | Hai người cùng "bên trái" chỉ phân biệt gần/xa; nay ghi thêm thứ tự trái-phải (`space.mjs cutPeopleText`, test SO6) + gate chặn đổi bên ở chỗ nối hai segment (`sceneAxisIssues`, test SO1–SO5) |
+| Claude đổi `"by Friday"` → `‘by Friday’` trong bản sao | BIẾN THÀNH CODE | Khóa thoại (R-DIR-8): đổi chữ là chặn; riêng kiểu ngoặc coi là như nhau vì prompt bao câu thoại bằng `"…"` |

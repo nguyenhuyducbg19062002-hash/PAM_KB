@@ -595,6 +595,31 @@ const axState2 = new Map();
 S.sceneAxisIssues({ id: 'E01-36', cuts: [axCut('OA')] }, axCtx2, axState2);
 ok(S.sceneAxisIssues({ id: 'E01-37', cuts: [axCut('OBL', { eyeline: 'looks down at the floor' })] }, axCtx2, axState2).fails.length === 1, 'AX7 crossing the established 180-degree line fails even when eyeline omits the pair');
 
+// SO  screen order across a segment boundary (PAM test the-spare-key 010 → 011, 2026-12-08: Daniel left of Grace at the end of 010, right of her at the start of 011)
+// two people who do not look at each other (no 180-degree pair), seen from the south and then from the north: their order across the frame flips
+// cameras pulled back against the south / north walls, a 24mm lens: from the south Anna is left of Ben, from the north she is right of him
+const SOUTH = [2.5, 0.2];
+const NORTH = [2.5, 4.8];
+const soCut = (at, looks, o = {}) => ({ beats: [1, 1], setup: 'new', view: { at, looks, height: 'at eye level' }, size: 'medium', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [], eyeline: 'they look down at the floor', ...o });
+const soRun = (second, firstOfNext = true) => {
+  const st = new Map();
+  S.sceneAxisIssues({ id: 'E01-50', cuts: [soCut(SOUTH, 'north')] }, axCtx, st);
+  return firstOfNext ? S.sceneAxisIssues({ id: 'E01-51', cuts: [second] }, axCtx, st).fails : S.sceneAxisIssues({ id: 'E01-50', cuts: [soCut(SOUTH, 'north'), second] }, axCtx, new Map()).fails;
+};
+const so1 = soRun(soCut(NORTH, 'south'));
+ok(so1.some((m) => /E01-51#1: @CHAR-ANNA and @CHAR-BEN swap sides of the frame from E01-50#1, the last shot of the segment before/.test(m)), `SO1 two still people swapping sides at the first cut of the next segment are refused (${so1.join(' | ')})`);
+ok(!soRun(soCut(NORTH, 'south', { size: 'wide' })).length, 'SO2 a wide shot at the start of the next segment shows the room again: valid');
+ok(!soRun(soCut(NORTH, 'south', { note: 'we cross the line on purpose: the camera goes behind them' })).length, 'SO3 a crossing said in the note is valid');
+ok(!soRun(soCut(NORTH, 'south'), false).some((m) => /swap sides of the frame from/.test(m)), 'SO4 inside one segment the swap stays a warning of segmentSpaceIssues, not this refusal');
+ok(!soRun(soCut(SOUTH, 'north')).length, 'SO5 the same side at the next segment is valid');
+// SO6 the-spare-key 010: two people both "on the left of the frame" were told apart only by distance, the model drew them in the other left-to-right order
+{
+  const sheetSide = { scene: 'S2', beat: 1, origin: 'ai', why: 'w', positions: [{ who: 'CHAR-ANNA', at: [2.9, 1.8], facing: 'north' }, { who: 'CHAR-BEN', at: [2.4, 3.8], facing: 'south' }], design: { setups: [] } };
+  const PS = S.peopleAt(ROOM, [sheetSide], 'S2', 1).people;
+  const t = S.cutPeopleText(ROOM, { at: [3.6, 0.2], looks: 'north', height: 'h' }, { size: 'wide', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [] }, { P0: PS, P1: PS, ids: ['CHAR-ANNA', 'CHAR-BEN'] }).text;
+  ok(/@CHAR-ANNA on the left of the frame[^;]*nearest the camera; @CHAR-BEN on the left of the frame[^;]*further back, smaller in the frame, to the right of @CHAR-ANNA$/.test(t), `SO6 two people on one side are also told apart left to right (${t})`);
+}
+
 // G2b / G6 / G7: item frame placement & prop visibility checks
 const PROP_ROOM = clone(TABLED);
 const propSheet = {

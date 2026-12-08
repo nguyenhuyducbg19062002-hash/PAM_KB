@@ -814,10 +814,15 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
   }).filter(Boolean);
   // IDEA_03_12_01 (2026-12-04, segments 002, 004): three people were all "on the left of the frame, in profile, facing frame right" and the model merged two of them
   // into one and doubled another. People who share a side of the frame are told apart by their distance from the camera.
+  // PAM test the-spare-key 010 (2026-12-08): Grace "on the left, nearest the camera" and Daniel "on the left, further back" — the order between them was never said,
+  // the model put Daniel further left, and the next segment (Grace left of Daniel, as the geometry has it) looked like the two swapping places. People who share a
+  // side are also told apart left-to-right: "to the right of @A" for each one after the leftmost of that side.
   for (const side of new Set(parts.map((x) => x.side).filter(Boolean))) {
     const same = parts.filter((x) => x.side === side && Number.isFinite(x.depth)).sort((x, y) => x.depth - y.depth);
-    if (same.length < 2 || same.at(-1).depth - same[0].depth < 0.8) continue;
-    same.forEach((x, k) => { x.text += k === 0 ? ', nearest the camera' : k === same.length - 1 ? ', further back, smaller in the frame' : ', in the middle distance'; });
+    if (same.length < 2) continue;
+    if (same.at(-1).depth - same[0].depth >= 0.8) same.forEach((x, k) => { x.text += k === 0 ? ', nearest the camera' : k === same.length - 1 ? ', further back, smaller in the frame' : ', in the middle distance'; });
+    const byBearing = [...same].filter((x) => Number.isFinite(x.bearing)).sort((x, y) => x.bearing - y.bearing);
+    for (let k = 1; k < byBearing.length; k += 1) if (byBearing[k].bearing - byBearing[k - 1].bearing > 2) byBearing[k].text += `, to the right of @${byBearing[k - 1].w}`;
   }
   const placed = parts.length ? `positions in this shot: ${parts.sort((p, q) => p.bearing - q.bearing).map((p) => p.text).join('; ')}` : soloSeated;
   return { text: [placed, ...awayText].filter(Boolean).join('; '), warns };
@@ -1547,6 +1552,8 @@ export function sceneAxisIssues(seg, ctx, state) {
   const sides = new Map();
   const { sp, entries, scene, ids } = ctx;
   if (!sp) return { fails, sides: [] };
+  if (!SCREEN_ORDER.has(state)) SCREEN_ORDER.set(state, new Map());
+  const order = SCREEN_ORDER.get(state);
   (seg?.cuts ?? []).forEach((c, i) => {
     const cid = `${seg.id}#${i + 1}`;
     let spec = null;
@@ -1557,6 +1564,7 @@ export function sceneAxisIssues(seg, ctx, state) {
     const b1 = c.beats?.[1] ?? b0;
     const P0 = peopleAt(sp, entries, scene.id, b0).people;
     const P1 = peopleAt(sp, entries, scene.id, b1 + 1).people;
+    const axisFailsBefore = fails.length;
     const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
     if (shot.error) return;
     const pairsToCheck = new Map();
@@ -1590,8 +1598,48 @@ export function sceneAxisIssues(seg, ctx, state) {
       const fb = shot.start.frame.subjects[b];
       if (!sides.has(key) && fa && fb && fa.depth > 0.1 && fb.depth > 0.1 && Math.abs(fa.bearing - fb.bearing) > 2) sides.set(key, fa.bearing < fb.bearing ? { left: a, right: b } : { left: b, right: a });
     }
+    // after the 180-degree check: a pair it already refused in this cut is not reported a second time
+    const axisPairs = fails.slice(axisFailsBefore).map((f) => f.match(/between @(\S+) and @(\S+) \(180/)).filter(Boolean).map((m) => [m[1], m[2]].sort().join('|'));
+    screenOrderAcrossSegments(sp, spec, c, i, cid, P0, P1, ids, order, fails, new Set(axisPairs));
   });
   return { fails, sides: [...sides.values()] };
+}
+
+/*
+ * Screen order across a segment boundary (PAM test the-spare-key 010 → 011, 2026-12-08). Two people who stand still and are both in the picture keep their
+ * left-to-right order from the last cut of a segment to the first cut of the next one: each segment is rendered on its own, so a swap there is not read as a
+ * new angle but as the two jumping places (Daniel left of Grace at the end of 010, right of her at the start of 011, same camera spot). Inside a segment a swap
+ * stays a warning (segmentSpaceIssues: the cut before is in the same video). Valid: a wide shot (it shows the room again), either person moving since, a swap
+ * said in the note ("we cross …"). Kept per scene, beside the axis state (WeakMap so the axis state's own pair keys are untouched).
+ */
+const SCREEN_ORDER = new WeakMap();
+function screenOrderAcrossSegments(sp, spec, c, i, cid, P0, P1, ids, order, fails, reported = new Set()) {
+  const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
+  if (shot.error) return;
+  const listed = new Set((c.characters ?? []).map((x) => personOfTag(x, ids)));
+  const seen = (frame) => new Map(Object.values(frame.subjects).filter((s) => listed.has(s.who) && s.depth > 0.1 && s.side !== 'outside' && s.side !== 'behind').map((s) => [s.who, s.bearing]));
+  if (i === 0 && !AXIS_RESET_SIZE.test(String(c.size ?? '')) && !/\b(?:cross|crosses|crossed|crossing)\b/i.test(String(c.note ?? ''))) {
+    const now = seen(shot.start.frame);
+    const ws = [...now.keys()].sort();
+    for (let x = 0; x < ws.length; x += 1) for (let y = x + 1; y < ws.length; y += 1) {
+      const [a, b] = [ws[x], ws[y]];
+      const was = order.get(`${a}|${b}`);
+      if (!was || reported.has(`${a}|${b}`) || !P0[a]?.p || !P0[b]?.p) continue;
+      if (len(sub(was.pa, P0[a].p)) > SAME_SPOT || len(sub(was.pb, P0[b].p)) > SAME_SPOT) continue; // somebody moved since: the order may change
+      const d = now.get(a) - now.get(b);
+      if (Math.abs(was.d) > 2 && Math.abs(d) > 2 && Math.sign(was.d) !== Math.sign(d)) {
+        const leftNow = d < 0 ? a : b;
+        fails.push(`${cid}: @${a} and @${b} swap sides of the frame from ${was.cid}, the last shot of the segment before (there @${leftNow === a ? b : a} was on the left, here @${leftNow}); each segment is drawn on its own, so the swap reads as the two jumping places. Keep this camera on the side of ${was.cid} (another set-up or a view on that side), open on a wide shot, or say the crossing in the note`);
+      }
+    }
+  }
+  const end = seen(shot.end.frame);
+  const ws = [...end.keys()].sort();
+  for (let x = 0; x < ws.length; x += 1) for (let y = x + 1; y < ws.length; y += 1) {
+    const [a, b] = [ws[x], ws[y]];
+    if (!P1[a]?.p || !P1[b]?.p) continue;
+    order.set(`${a}|${b}`, { d: end.get(a) - end.get(b), pa: P1[a].p, pb: P1[b].p, cid });
+  }
 }
 
 /* ---------------------------------------------------------------- derived views for the other tools ---------------------------------------------------------------- */

@@ -17,6 +17,7 @@
 | Y-DIR-4 | **draft-1 bất biến** sau khi đóng băng | RUN_PROMPT §7: draft-1 là mẫu đánh giá khả năng viết |
 | Y-DIR-5 | Nội dung phát hành lấy từ kịch bản (thumbnail, End Hook) phải **trích đúng nguyên văn** | Không để model bịa khoảnh khắc không có trong phim |
 | Y-DIR-6 | Hook / tiêu đề / cắt bản ngắn chỉ nằm ở **lớp phát hành, sau bước Duyệt** | Tách nghệ thuật viết khỏi đóng gói phân phối |
+| Y-DIR-7 | **Khóa thoại (mọi chế độ):** mọi câu thoại trong bộ giao (prompt video + voice-overlay) đúng **nguyên văn** kịch bản gốc, kể cả chữ hoa / dấu câu (chỉ kiểu ngoặc ' " được đổi); sai là không giao | Chủ dự án 08/12/2026: bên kịch bản duyệt đúng chữ mình viết. Đã gặp ở phim test the-spare-key: Claude đổi `"by Friday"` trong bản sao |
 
 ### Giám đốc sản xuất / CTO
 
@@ -62,6 +63,7 @@
 | R-DIR-3 | ĐD | `WriterPipelineService` lấy phương pháp bằng `between(read(rp)…)`; không có chữ "3 giây / 3 seconds / hook 3s / cliffhanger bắt buộc" | Hook / nhịp cố định chỉ đặt ở lớp phát hành (`EpisodeMetaService`) |
 | R-DIR-4 | ĐD | Ngoài `WriterPipelineService` không dòng nào vừa nhắc `draft-1` vừa ghi / copy / move / delete | Đọc draft-1 thôi; bản sửa vào draft-2 |
 | R-DIR-5 | ĐD | `EpisodeMetaService` bỏ thumbnail không trích đúng nguyên văn | Giữ phép kiểm `text.contains(...)` |
+| R-DIR-8 | ĐD | Khóa thoại (Y-DIR-7): `deliver()` chạy `DialogueLock.scan(..., true, …)` trước khi chép 6 file và dừng khi không đạt; vòng pipeline kiểm bản sao `input-<phim>/` sau mỗi lượt Claude (sai thì bắt trả nguyên văn, 2 lần rồi tạm dừng); `keepDialogue = true` mọi chế độ. Chạy thật: `DialogueLockTest` | Không gỡ bước kiểm; câu nào cần đổi thì người dùng sửa trong kịch bản của mình |
 
 **Đổi luật:** sửa bảng này trước (lý do, ai duyệt), rồi mới sửa `ProjectRulesTest`. Không tắt luật để build qua.
 Đã thử: cố ý sửa 1 file engine và thêm 1 file lạ thì R-DEV-1 báo đúng cả hai và build hỏng.
