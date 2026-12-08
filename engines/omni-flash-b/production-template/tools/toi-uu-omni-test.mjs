@@ -103,6 +103,20 @@ eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COW
   'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
 eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
 eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');
+/* B8 PAM test the-spare-key 009: the landlady in her hospital bed wore the tenant's sneakers — the clothes line says the footwear; an outfit never borrows the base outfit's */
+{
+  const shod = [
+    { id: 'CHAR-GRACE', name: 'Grace', look: { gender: 'woman', outfit: 'plain blue scrub top, blue scrub trousers', footwear: 'plain white sneakers' } },
+    { id: 'CHAR-HELEN', name: 'Helen', look: { gender: 'woman', outfit: 'long camel wool coat', footwear: 'low-heeled black leather pumps' },
+      outfits: [{ code: 'WARD', look: { outfit: 'pale blue hospital gown', footwear: 'barefoot' } }, { code: 'NIGHT', look: { outfit: 'grey flannel nightdress' } }] },
+  ];
+  const shodIn = { declaredReferences: 1, identityLines: 1, characters: shod, locations: [], props: [], scenes: [] };
+  const mk = (helenOutfit) => [{ tag: '@CHAR-GRACE', kind: 'character', id: 'CHAR-GRACE', characterId: 'CHAR-GRACE' }, { tag: '@CHAR-HELEN', kind: 'character', id: helenOutfit ? `CHAR-HELEN-${helenOutfit}` : 'CHAR-HELEN', characterId: 'CHAR-HELEN', ...(helenOutfit ? { outfit: helenOutfit } : {}) }];
+  const two = { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-HELEN'] };
+  ok(/@CHAR-GRACE in plain blue scrub top, plain white sneakers; @CHAR-HELEN in pale blue hospital gown, barefoot;/.test(castLine(shodIn, mk('WARD'), two)), `B8 footwear with the main garment, the hospital outfit barefoot: ${castLine(shodIn, mk('WARD'), two)}`);
+  ok(/@CHAR-HELEN in grey flannel nightdress;/.test(castLine(shodIn, mk('NIGHT'), two)) && !/pumps/.test(castLine(shodIn, mk('NIGHT'), two)), 'B8 an outfit with no footwear of its own never borrows the base outfit\'s pumps');
+  ok(/@CHAR-HELEN in long camel wool coat, low-heeled black leather pumps;/.test(castLine(shodIn, mk(null), two)), 'B8 the base outfit with its own footwear');
+}
 /* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
 ok(/in the foreground, at the right edge of the frame \(never the left\), are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
 ok(!/edge of the frame/.test(otsForegroundLine(['@CHAR-GRACE'])), 'B7 without a side: as before');

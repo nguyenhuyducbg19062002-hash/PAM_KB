@@ -1,0 +1,4 @@
+{
+  "footwear": 1,
+  "reason": "PAM Studio 2026-12-08 (test film the-spare-key, segment 009): the landlady lay in her hospital bed wearing the tenant's white lace-up sneakers. Her hospital outfit said nothing about her feet (the reference image was barefoot), the only footwear in the prompt was the tenant's, and the video model gave it to her. With this pin every wardrobe of a character spec (design.wardrobe and each outfit) names the footwear or says barefoot (tools/check-specs.mjs), and a shot of two or more people of one gender says each one's footwear with the main garment (skill declared.mjs castLine). Remove this file to check specs as before."
+}

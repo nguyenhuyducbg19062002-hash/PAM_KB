@@ -4,7 +4,7 @@
 //   node tools/check-specs.mjs [characters] [locations] [props]      (no argument = all three)
 // Mirrors the verification inside `pipeline.mjs prepare-assets` so an author can iterate quickly.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { markProblems } from './look.mjs';
@@ -29,9 +29,16 @@ const problems = [];
 if (on('characters')) {
   const sheets = await import(pathToFileURL(join(TOOLS, 'asset-sheets.mjs')).href);
   const need = ['role', 'status', 'temperament', 'ageMarks', 'build', 'bearing', 'face', 'hairGrooming', 'wardrobeCategory', 'wardrobe', 'silhouette'];
+  // footwear pin (source/footwear.json; PAM 2026-12-08, the-spare-key 009: a hospital gown with no word about the feet was drawn with another woman's sneakers)
+  const footFile = join(TRIAL, 'source', 'footwear.json');
+  const footwearOn = existsSync(footFile) && Number(readJson(footFile).footwear) >= 1;
+  const FOOT_RE = /\b(?:barefoot|bare[- ]foot(?:ed)?|bare feet|shoes?|sneakers?|trainers?|boots?|pumps|heels|sandals?|slippers?|loafers?|flats|clogs|socks?|flip[- ]flops?|mules|oxfords|brogues|moccasins|espadrilles)\b/i;
   for (const c of src.characters) {
     const sp = sheets.CHARACTER_SPEC[c.id];
     if (!sp) { problems.push(`${c.id}: no CHARACTER_SPEC entry`); continue; }
+    if (footwearOn) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
+      if (String(v ?? '').trim() && !FOOT_RE.test(String(v))) problems.push(`${c.id}: ${k} does not say what is on the feet: name the footwear ("black leather pumps", "worn flat sneakers") or write "barefoot" (a hospital bed, a bath, a beach) — with no word, the video model gives this person the shoes of someone else in the shot (source/footwear.json)`);
+    }
     if (!sp.canon?.length) problems.push(`${c.id}: canon is empty`);
     // an id in a design text reaches the image prompt and stops the delivery (reference-aliases.mjs); a writer's wardrobe code belongs only in a canon quote, which drops it when printed
     for (const [k, v] of [...Object.entries(sp.design ?? {}), ...(sp.outfits ?? []).flatMap((o) => [[`outfit ${o.code} wardrobe`, o.wardrobe], [`outfit ${o.code} appearance`, o.appearance]])]) { const m = typeof v === 'string' && v.match(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9][A-Z0-9-]*/); if (m) problems.push(`${c.id}: ${k} contains the code ${m[0]}: describe the look in words, ids do not belong in an image prompt`); }

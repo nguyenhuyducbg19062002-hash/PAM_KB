@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 42 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 44 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -4822,7 +4822,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..43896c553f2b18a4a2edbae6a8a87719
  }
  
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
-index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace91814342 100644
+index 872874c9972abfaeec988c9fa868f2cd3975525c..aa8ce9de515cf4c052fb279f61f20af3db3aa697 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 @@ -14,6 +14,7 @@
@@ -4833,7 +4833,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
  
  export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
  
-@@ -28,6 +29,95 @@ export const sortedManifest = (items) => {
+@@ -28,6 +29,99 @@ export const sortedManifest = (items) => {
    return [...refs, ...items.filter((m) => m.kind === 'keyframe')].map((m, i) => ({ ...m, attachment: i + 1 }));
  };
  
@@ -4896,7 +4896,11 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
 +    if (!m || !ch) return null;
 +    const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
 +    // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
-+    const wear = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
++    const main = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
++    // footwear too (PAM test the-spare-key 009: the landlady in her hospital bed wore the tenant's white sneakers): an outfit reference takes the outfit's own
++    // footwear only, never the base outfit's (her pumps do not go with the hospital gown)
++    const foot = clean(m.outfit ? outfit.footwear : ch.look?.footwear);
++    const wear = main && foot && !main.toLowerCase().includes(foot.toLowerCase()) ? `${main}, ${foot}` : main;
 +    return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
 +  }).filter(Boolean);
 +  const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
@@ -4929,7 +4933,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
  /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
  export function declarations(input, manifest) {
    const ix = indexInput(input);
-@@ -43,7 +133,8 @@ export function declarations(input, manifest) {
+@@ -43,7 +137,8 @@ export function declarations(input, manifest) {
        const gender = clean(look.gender);
        const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
        const bits = [gender, age && `${age} years old`].filter(Boolean);
@@ -4939,7 +4943,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
      }
      const ent = (m.kind === 'location' ? ix.locs : ix.props).get(m.id);
      const phrase = lowerThe(clean(ent?.profile?.declare?.phrase ?? ent?.name ?? m.id));
-@@ -52,10 +143,124 @@ export function declarations(input, manifest) {
+@@ -52,10 +147,124 @@ export function declarations(input, manifest) {
  }
  
  /** Replace every occurrence of every tag in `text` by its assigned name (capitalised at the start of a sentence or a line). */
@@ -5066,7 +5070,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
    }
    return out;
  }
-@@ -64,7 +269,62 @@ function nameTags(text, decls) {
+@@ -64,7 +273,62 @@ function nameTags(text, decls) {
   * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
   * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
   */
@@ -5130,7 +5134,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..186e9e29ec81068d8681552c969bdace
    const decls = declarations(input, manifest);
    const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
    if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
-@@ -80,10 +340,17 @@ export function declareReferences(prompt, manifest, input) {
+@@ -80,10 +344,17 @@ export function declareReferences(prompt, manifest, input) {
      const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
      rest.push(`${lead}${text.join(' ')}`);
    }
@@ -5694,6 +5698,16 @@ index 0000000000000000000000000000000000000000..33a3841e69ccf07799df4da9a397f448
 +  "axisRule": 1,
 +  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01: 70 of 328 segments filmed two people who look at each other from both sides of the line between them, so they swapped sides of the frame between cuts). With this pin the builder refuses a cut that crosses that line inside a scene (a wide shot may set a new side; tools/space.mjs sceneAxisIssues), the delivered prompt says who stays on the left (CAMERA: Screen direction), and the delivered text drops what it repeats (a background the camera position already gives, a person already said to be out of the frame, one silence sentence for several people). Remove this file to build and gate a film as before, byte for byte."
 +}
+diff --git a/b/engines/omni-flash-b/production-template/source/footwear.json b/engines/omni-flash-b/production-template/source/footwear.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..524b2c638639e990d6d6f552b8a51fe8be85d39d
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/source/footwear.json
+@@ -0,0 +1,4 @@
++{
++  "footwear": 1,
++  "reason": "PAM Studio 2026-12-08 (test film the-spare-key, segment 009): the landlady lay in her hospital bed wearing the tenant's white lace-up sneakers. Her hospital outfit said nothing about her feet (the reference image was barefoot), the only footwear in the prompt was the tenant's, and the video model gave it to her. With this pin every wardrobe of a character spec (design.wardrobe and each outfit) names the footwear or says barefoot (tools/check-specs.mjs), and a shot of two or more people of one gender says each one's footwear with the main garment (skill declared.mjs castLine). Remove this file to check specs as before."
++}
 diff --git a/b/engines/omni-flash-b/production-template/source/frame-people.json b/engines/omni-flash-b/production-template/source/frame-people.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..528d8fbf2a977379adce7007ea2d63594e597e41
@@ -6152,7 +6166,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..cb1590c56ab1f5fd2c3841ea81a515f6
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4981856d8 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..db0e05fd2890ad1e672d5d142caf9f4b47796cc3 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -6180,7 +6194,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4
    if (segmentLength && segmentLengthIssues(segmentLength).length) throw new Error(`source/segment-length.json: ${segmentLengthIssues(segmentLength).join('; ')}`);
    const src = readJson(join(TRIAL, 'source', 'normalized-input.json'));
    const locAuto = readJson(join(TRIAL, 'source', 'locations.auto.json'));
-@@ -259,11 +259,33 @@ export async function buildInput({ references = {} } = {}) {
+@@ -259,11 +259,38 @@ export async function buildInput({ references = {} } = {}) {
    const declFile = join(TRIAL, 'source', 'reference-declaration.json');
    const declaredReferences = existsSync(declFile) ? readJson(declFile).declaredReferences : undefined;
    const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
@@ -6199,24 +6213,29 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4
 +    for (let i = max; i >= 4; i -= 1) if (/,$/.test(w[i - 1]) || /^(?:with|and|over|under)$/i.test(w[i] ?? '')) { cut = i; break; }
 +    return w.slice(0, cut).join(' ').replace(/[,\s]+$/, '');
 +  };
++  // the footwear clause of a wardrobe, read from the WHOLE text (firstPart stops at 24 words and the shoes are usually last): PAM 2026-12-08, the-spare-key 009
++  // (a hospital gown drawn with another woman's sneakers); "" when the text names none
++  const FOOT_RE = /\b(?:barefoot|bare[- ]foot(?:ed)?|bare feet|shoes?|sneakers?|trainers?|boots?|pumps|heels|sandals?|slippers?|loafers?|flats|clogs|socks?|flip[- ]flops?|mules|oxfords|brogues|moccasins|espadrilles)\b/i;
++  const footOf = (text) => String(text ?? '').replace(/\([^)]*\)/g, ' ').split(/\s*[,;.]\s*/).map((s) => s.trim().replace(/^(?:and|with|in)\s+/i, '')).find((s) => FOOT_RE.test(s)) ?? '';
 +  const identityOf = (specOf) => {
 +    const d = specOf?.design ?? {};
 +    const hair = specOf?.minor === true ? '' : firstPart(d.hairGrooming, 20);
 +    const outfit = firstPart(d.wardrobe, 24);
-+    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}) };
++    const footwear = footOf(d.wardrobe);
++    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}) };
 +  };
    const characters = src.characters.map((c) => {
      const { id, name, aliases, ...rest } = c;
      const specOf = CHARACTER_SPEC[id];
 -    const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}) })).filter((o) => o.scenes.length);
 -    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: declaredGender(specOf) } : {}), ...(outfits.length ? { outfits } : {}) };
-+    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(hair ? { hair } : {}) } }; };
++    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const footwear = footOf(o.wardrobe); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}), ...(hair ? { hair } : {}) } }; };
 +    const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}), ...outfitLook(o.code) })).filter((o) => o.scenes.length);
 +    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
    });
    const locations = locAuto.locations.map((l) => ({ id: l.id, name: l.name, aliases: l.aliases, ...(references[l.id] ? { reference: references[l.id] } : {}), ...(declaredReferences ? { declare: { phrase: String(LOCATION_SPEC.find((x) => x.id === l.id)?.name ?? l.name) } } : {}) }));
    const propList = props.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, ...(references[p.id] ? { reference: references[p.id] } : {}) }));
-@@ -367,6 +389,16 @@ export async function buildInput({ references = {} } = {}) {
+@@ -367,6 +394,16 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -6233,7 +6252,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +447,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +452,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -6243,7 +6262,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +492,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +497,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -6253,6 +6272,36 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0f381d46913d74a823556923937e30c4
      contents.push(content);
      dist[content < 5 ? '<5' : content <= 7 ? '5-7' : !longer || content <= 9 ? '>7-9' : content <= 12 ? '>9-12' : '>12'] += 1;
      maxContent = Math.max(maxContent, content);
+diff --git a/engines/omni-flash-b/production-template/tools/check-specs.mjs b/engines/omni-flash-b/production-template/tools/check-specs.mjs
+index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d095513259a1b 100644
+--- a/engines/omni-flash-b/production-template/tools/check-specs.mjs
++++ b/engines/omni-flash-b/production-template/tools/check-specs.mjs
+@@ -4,7 +4,7 @@
+ //   node tools/check-specs.mjs [characters] [locations] [props]      (no argument = all three)
+ // Mirrors the verification inside `pipeline.mjs prepare-assets` so an author can iterate quickly.
+ 
+-import { readFileSync } from 'node:fs';
++import { existsSync, readFileSync } from 'node:fs';
+ import { dirname, join, resolve } from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { markProblems } from './look.mjs';
+@@ -29,9 +29,16 @@ const problems = [];
+ if (on('characters')) {
+   const sheets = await import(pathToFileURL(join(TOOLS, 'asset-sheets.mjs')).href);
+   const need = ['role', 'status', 'temperament', 'ageMarks', 'build', 'bearing', 'face', 'hairGrooming', 'wardrobeCategory', 'wardrobe', 'silhouette'];
++  // footwear pin (source/footwear.json; PAM 2026-12-08, the-spare-key 009: a hospital gown with no word about the feet was drawn with another woman's sneakers)
++  const footFile = join(TRIAL, 'source', 'footwear.json');
++  const footwearOn = existsSync(footFile) && Number(readJson(footFile).footwear) >= 1;
++  const FOOT_RE = /\b(?:barefoot|bare[- ]foot(?:ed)?|bare feet|shoes?|sneakers?|trainers?|boots?|pumps|heels|sandals?|slippers?|loafers?|flats|clogs|socks?|flip[- ]flops?|mules|oxfords|brogues|moccasins|espadrilles)\b/i;
+   for (const c of src.characters) {
+     const sp = sheets.CHARACTER_SPEC[c.id];
+     if (!sp) { problems.push(`${c.id}: no CHARACTER_SPEC entry`); continue; }
++    if (footwearOn) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
++      if (String(v ?? '').trim() && !FOOT_RE.test(String(v))) problems.push(`${c.id}: ${k} does not say what is on the feet: name the footwear ("black leather pumps", "worn flat sneakers") or write "barefoot" (a hospital bed, a bath, a beach) — with no word, the video model gives this person the shoes of someone else in the shot (source/footwear.json)`);
++    }
+     if (!sp.canon?.length) problems.push(`${c.id}: canon is empty`);
+     // an id in a design text reaches the image prompt and stops the delivery (reference-aliases.mjs); a writer's wardrobe code belongs only in a canon quote, which drops it when printed
+     for (const [k, v] of [...Object.entries(sp.design ?? {}), ...(sp.outfits ?? []).flatMap((o) => [[`outfit ${o.code} wardrobe`, o.wardrobe], [`outfit ${o.code} appearance`, o.appearance]])]) { const m = typeof v === 'string' && v.match(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9][A-Z0-9-]*/); if (m) problems.push(`${c.id}: ${k} contains the code ${m[0]}: describe the look in words, ids do not belong in an image prompt`); }
 diff --git a/engines/omni-flash-b/production-template/tools/location-use.mjs b/engines/omni-flash-b/production-template/tools/location-use.mjs
 index d1bd55b9b88e2a46436132513f4b89091978cbf2..978ed139155d91bdae6ad0c600639c1f544265ce 100644
 --- a/engines/omni-flash-b/production-template/tools/location-use.mjs
@@ -7369,10 +7418,10 @@ index 39982a433f345098aa2850da6e41a800ddeb019b..2dfe3a425a7d69297c60043c62da5383
  };
 diff --git a/b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..22972fcf6e0d7f2fa70f4c6a92df430cd54834bb
+index 0000000000000000000000000000000000000000..103bdbc3069c00322153d4d095caf5d7d70d251e
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/tools/toi-uu-omni-test.mjs
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,220 @@
 +#!/usr/bin/env node
 +// Tối ưu Omni sau phim IDEA_03_12_01 (04/12/2026), đợt 1: lỗi code chắc chắn, ví dụ thật từ 328 prompt của phim.
 +//   A1 tên đạo cụ lặp ("the food container the food container")      declared.mjs nameTags
@@ -7478,6 +7527,20 @@ index 0000000000000000000000000000000000000000..22972fcf6e0d7f2fa70f4c6a92df430c
 +  'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
 +eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
 +eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');
++/* B8 PAM test the-spare-key 009: the landlady in her hospital bed wore the tenant's sneakers — the clothes line says the footwear; an outfit never borrows the base outfit's */
++{
++  const shod = [
++    { id: 'CHAR-GRACE', name: 'Grace', look: { gender: 'woman', outfit: 'plain blue scrub top, blue scrub trousers', footwear: 'plain white sneakers' } },
++    { id: 'CHAR-HELEN', name: 'Helen', look: { gender: 'woman', outfit: 'long camel wool coat', footwear: 'low-heeled black leather pumps' },
++      outfits: [{ code: 'WARD', look: { outfit: 'pale blue hospital gown', footwear: 'barefoot' } }, { code: 'NIGHT', look: { outfit: 'grey flannel nightdress' } }] },
++  ];
++  const shodIn = { declaredReferences: 1, identityLines: 1, characters: shod, locations: [], props: [], scenes: [] };
++  const mk = (helenOutfit) => [{ tag: '@CHAR-GRACE', kind: 'character', id: 'CHAR-GRACE', characterId: 'CHAR-GRACE' }, { tag: '@CHAR-HELEN', kind: 'character', id: helenOutfit ? `CHAR-HELEN-${helenOutfit}` : 'CHAR-HELEN', characterId: 'CHAR-HELEN', ...(helenOutfit ? { outfit: helenOutfit } : {}) }];
++  const two = { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-HELEN'] };
++  ok(/@CHAR-GRACE in plain blue scrub top, plain white sneakers; @CHAR-HELEN in pale blue hospital gown, barefoot;/.test(castLine(shodIn, mk('WARD'), two)), `B8 footwear with the main garment, the hospital outfit barefoot: ${castLine(shodIn, mk('WARD'), two)}`);
++  ok(/@CHAR-HELEN in grey flannel nightdress;/.test(castLine(shodIn, mk('NIGHT'), two)) && !/pumps/.test(castLine(shodIn, mk('NIGHT'), two)), 'B8 an outfit with no footwear of its own never borrows the base outfit\'s pumps');
++  ok(/@CHAR-HELEN in long camel wool coat, low-heeled black leather pumps;/.test(castLine(shodIn, mk(null), two)), 'B8 the base outfit with its own footwear');
++}
 +/* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
 +ok(/in the foreground, at the right edge of the frame \(never the left\), are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
 +ok(!/edge of the frame/.test(otsForegroundLine(['@CHAR-GRACE'])), 'B7 without a side: as before');

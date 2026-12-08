@@ -88,7 +88,11 @@ export function castLine(input, manifest, cut) {
     if (!m || !ch) return null;
     const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
     // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
-    const wear = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
+    const main = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
+    // footwear too (PAM test the-spare-key 009: the landlady in her hospital bed wore the tenant's white sneakers): an outfit reference takes the outfit's own
+    // footwear only, never the base outfit's (her pumps do not go with the hospital gown)
+    const foot = clean(m.outfit ? outfit.footwear : ch.look?.footwear);
+    const wear = main && foot && !main.toLowerCase().includes(foot.toLowerCase()) ? `${main}, ${foot}` : main;
     return wear ? { tag: m.tag, gender: clean(ch.look?.gender), wear } : null;
   }).filter(Boolean);
   const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);

@@ -274,16 +274,21 @@ export async function buildInput({ references = {} } = {}) {
     for (let i = max; i >= 4; i -= 1) if (/,$/.test(w[i - 1]) || /^(?:with|and|over|under)$/i.test(w[i] ?? '')) { cut = i; break; }
     return w.slice(0, cut).join(' ').replace(/[,\s]+$/, '');
   };
+  // the footwear clause of a wardrobe, read from the WHOLE text (firstPart stops at 24 words and the shoes are usually last): PAM 2026-12-08, the-spare-key 009
+  // (a hospital gown drawn with another woman's sneakers); "" when the text names none
+  const FOOT_RE = /\b(?:barefoot|bare[- ]foot(?:ed)?|bare feet|shoes?|sneakers?|trainers?|boots?|pumps|heels|sandals?|slippers?|loafers?|flats|clogs|socks?|flip[- ]flops?|mules|oxfords|brogues|moccasins|espadrilles)\b/i;
+  const footOf = (text) => String(text ?? '').replace(/\([^)]*\)/g, ' ').split(/\s*[,;.]\s*/).map((s) => s.trim().replace(/^(?:and|with|in)\s+/i, '')).find((s) => FOOT_RE.test(s)) ?? '';
   const identityOf = (specOf) => {
     const d = specOf?.design ?? {};
     const hair = specOf?.minor === true ? '' : firstPart(d.hairGrooming, 20);
     const outfit = firstPart(d.wardrobe, 24);
-    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}) };
+    const footwear = footOf(d.wardrobe);
+    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}) };
   };
   const characters = src.characters.map((c) => {
     const { id, name, aliases, ...rest } = c;
     const specOf = CHARACTER_SPEC[id];
-    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(hair ? { hair } : {}) } }; };
+    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const footwear = footOf(o.wardrobe); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}), ...(hair ? { hair } : {}) } }; };
     const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}), ...outfitLook(o.code) })).filter((o) => o.scenes.length);
     return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
   });
