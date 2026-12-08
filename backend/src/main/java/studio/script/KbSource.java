@@ -144,6 +144,7 @@ public final class KbSource {
         DataFormatter fmt = new DataFormatter();
         try (InputStream in = Files.newInputStream(xlsx); Workbook wb = new XSSFWorkbook(in)) {
             if (wb.getSheet("CHAR_MASTER") != null && wb.getSheet("LOC_MASTER") != null) return readForm3(wb, xlsx);
+            if (wb.getSheet("TONG_QUAN") != null && wb.getSheet("SCENE_MAP") != null) return readForm3Register(wb, xlsx);
             for (Sheet sh : wb) {
                 // dòng tiêu đề cột = dòng đầu tiên có ít nhất 3 ô chữ và chứa "mã" / "tập"
                 int head = -1;
@@ -356,6 +357,105 @@ public final class KbSource {
         return new Catalog(people, wears, locs, extras, eps);
     }
 
+    /** các dòng của một sheet mà dòng tiêu đề cột không phải dòng đầu (có dòng tên bảng / ghi chú phía trên): tiêu đề = dòng đầu trong 12 dòng có đủ các cột cần (đã norm) */
+    private static List<Map<String, String>> rowsUnder(Sheet sh, DataFormatter fmt, String... need) {
+        List<Map<String, String>> out = new ArrayList<>();
+        if (sh == null) return out;
+        Map<Integer, String> col = null;
+        int head = -1;
+        for (int r = sh.getFirstRowNum(); r <= Math.min(sh.getLastRowNum(), sh.getFirstRowNum() + 12) && col == null; r++) {
+            Row row = sh.getRow(r);
+            if (row == null) continue;
+            Map<Integer, String> c = new LinkedHashMap<>();
+            for (Cell cell : row) { String t = norm(fmt.formatCellValue(cell)); if (!t.isEmpty()) c.put(cell.getColumnIndex(), t); }
+            if (java.util.Arrays.stream(need).allMatch(c::containsValue)) { col = c; head = r; }
+        }
+        if (col == null) return out;
+        for (int r = head + 1; r <= sh.getLastRowNum(); r++) {
+            Row row = sh.getRow(r);
+            if (row == null) continue;
+            Map<String, String> m = new LinkedHashMap<>();
+            for (var e : col.entrySet()) { Cell c = row.getCell(e.getKey()); m.put(e.getValue(), c == null ? "" : fmt.formatCellValue(c).strip()); }
+            if (m.values().stream().anyMatch(x -> !x.isEmpty())) out.add(m);
+        }
+        return out;
+    }
+
+    private static final Pattern REG_WHO = Pattern.compile("^(nam|nữ)\\s+(\\d{1,3})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REG_HEIGHT = Pattern.compile("^\\d\\s*m\\s*\\d{2}$|^\\d[.,]\\d{2}\\s*m$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Mẫu 5 "FORM 3 / register" (THE PRICE OF A FREE LUNCH, 07/12/2026): sheet TONG_QUAN (danh mục mọi mã, tiêu đề cột ở dòng 4: ID, Loại CHAR|EXTRAS|LOC|PROP|VIDEO,
+     * "Tên / nhãn gốc" = "Loretta Washington, nữ 52, 1m65" hoặc vai không tên "nữ 40, 1m65, tóc nâu búi", "Mô tả / quy định" = nhận diện, xuống dòng, trang phục
+     * (biến thể: "Giữ nhận diện @CHAR-LORETTA-1" rồi trang phục), "Cảnh theo metadata") và SCENE_MAP (Episode, Scene ID, CHAR, LOC… theo cảnh → phân bổ theo tập).
+     * PROP / VIDEO không phải người hay địa điểm: bỏ qua như mẫu 4.
+     */
+    static Catalog readForm3Register(Workbook wb, Path xlsx) {
+        DataFormatter fmt = new DataFormatter();
+        List<Person> people = new ArrayList<>();
+        List<Wear> wears = new ArrayList<>();
+        List<Loc> locs = new ArrayList<>();
+        List<Extra> extras = new ArrayList<>();
+        List<EpAlloc> eps = new ArrayList<>();
+        for (Map<String, String> r : rowsUnder(wb.getSheet("TONG_QUAN"), fmt, "ID", "LOAI")) {
+            String raw = col(r, "ID").replace("@", "").strip();
+            String kind = norm(col(r, "LOAI"));
+            String label = col(r, "TEN"), desc = col(r, "MO TA"), range = col(r, "CANH THEO"), status = col(r, "TRANG THAI");
+            if (kind.equals("EXTRAS")) {
+                if (!label.isBlank()) extras.add(new Extra(label, raw.toUpperCase(Locale.ROOT), range, desc.replaceAll("\\s*\\n\\s*", " — "), ""));
+                continue;
+            }
+            if (kind.equals("LOC")) {
+                String code = code1(raw);
+                if (code.isEmpty() || locs.stream().anyMatch(x -> x.code().equals(code))) continue;
+                String name = label.replaceFirst("\\s*/\\s*(?:INT|EXT|INT/EXT|EXT/INT)\\.?\\s*$", "").strip();
+                locs.add(new Loc(code, name, "", desc.replaceAll("\\s*\\n\\s*", " — "), "", range, status));
+                continue;
+            }
+            if (!kind.equals("CHAR")) continue;
+            String code = code1(raw);
+            if (code.isEmpty() || people.stream().anyMatch(x -> x.code().equals(code))) continue;
+            // "Loretta Washington, nữ 52, 1m65": tên, giới + tuổi, chiều cao; vai không tên bắt đầu ngay bằng "nam 45" / "nữ 40"
+            String name = "", age = "", gender = "", height = "";
+            List<String> rest = new ArrayList<>();
+            for (String part : label.split("\\s*,\\s*")) {
+                String p = part.strip();
+                Matcher w = REG_WHO.matcher(p);
+                if (w.matches() && age.isEmpty()) { gender = w.group(1).equalsIgnoreCase("nam") ? "nam" : "nữ"; age = w.group(2); }
+                else if (REG_HEIGHT.matcher(p).matches() && height.isEmpty()) height = p;
+                else if (name.isEmpty() && age.isEmpty() && rest.isEmpty()) name = p;
+                else if (!p.isEmpty()) rest.add(p);
+            }
+            // mô tả: dòng đầu = nhận diện (hoặc "Giữ nhận diện @mã gốc"), phần sau = trang phục; vai không tên: dòng cuối là vai trò ("dược sĩ.")
+            String[] seg = desc.split("\\s*\\n\\s*");
+            String look = seg[0].strip(), wear = seg.length > 1 ? String.join(" ", java.util.Arrays.copyOfRange(seg, 1, seg.length)).strip() : "";
+            String root = look.matches("(?i)^Giữ nhận diện\\b.*") && !code1(look).isEmpty() ? code1(look) : code;
+            if (!root.equals(code)) look = "";
+            String role = "";
+            if (name.isEmpty()) {
+                String last = seg[seg.length - 1].replaceFirst("\\.\\s*$", "").strip();
+                role = seg.length > 1 && !last.matches("(?i)^Theo mô tả gốc$") ? last : "";
+                String token = code.replaceFirst("^CHAR-", "").replaceFirst("-\\d+$", "").replace('-', ' ');
+                name = role.isEmpty() ? token.charAt(0) + token.substring(1).toLowerCase(Locale.ROOT) : role;
+                look = join(String.join(", ", rest), look);
+            }
+            people.add(new Person(name, code, age, gender, join(look, height.isEmpty() ? "" : "Chiều cao: " + height), wear, role, range, status));
+            wears.add(new Wear(name, code, root, wear, range, root.equals(code) ? "Mã gốc" : "Biến thể của " + root));
+        }
+        Map<Integer, LinkedHashSet<String>> epChars = new java.util.TreeMap<>(), epLocs = new java.util.TreeMap<>();
+        for (Map<String, String> r : rowsUnder(wb.getSheet("SCENE_MAP"), fmt, "EPISODE", "SCENE ID")) {
+            String t = col(r, "EPISODE").replaceAll("(?i)^\\s*(?:TẬP|TAP|EPISODE|EP)\\s*", "").strip();
+            if (!t.matches("\\d+")) continue;
+            int n = Integer.parseInt(t);
+            epChars.computeIfAbsent(n, k -> new LinkedHashSet<>()).addAll(codes(col(r, "CHAR")));
+            epLocs.computeIfAbsent(n, k -> new LinkedHashSet<>()).addAll(codes(col(r, "LOC")));
+        }
+        for (var e : epChars.entrySet()) eps.add(new EpAlloc(e.getKey(), "", "", new ArrayList<>(e.getValue()), new ArrayList<>(epLocs.getOrDefault(e.getKey(), new LinkedHashSet<>())), ""));
+        if (people.isEmpty()) throw new IllegalArgumentException(xlsx.getFileName() + ": sheet TONG_QUAN không có dòng nhân vật (cột “ID”, Loại CHAR).");
+        if (locs.isEmpty()) throw new IllegalArgumentException(xlsx.getFileName() + ": sheet TONG_QUAN không có dòng địa điểm (Loại LOC).");
+        return new Catalog(people, wears, locs, extras, eps);
+    }
+
     // ------------------------------------------------------------------ Word kịch bản
 
     public enum Kind { ACTION, CUE, MSG, SCREEN, TRANS, END }
@@ -466,6 +566,7 @@ public final class KbSource {
     // mẫu 4 (FORM 3, THE SECOND FACE 07/12/2026)
     static final Pattern SC3 = Pattern.compile("^EP(\\d+)-SC(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
     private static final Pattern HEAD3 = Pattern.compile("^(TIMECODE / DURATION|STORY TIME|LOCATION|CHARACTERS|PROPS|VIDEO REFERENCE|OPENING STATE)\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SIMUL = Pattern.compile("^CÙNG LÚC\\s*(?:\\([^)]*\\))?\\s*:\\s*(.+)$");
     private static final Pattern BEAT3 = Pattern.compile("^BEAT\\s+\\d+\\s*[—–-].*$");
     private static final Pattern PAGE3 = Pattern.compile("^FORM \\d+\\s*/\\s*\\d+$");
     private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng mục tiêu:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(\\d{1,2}:\\d{2})");
@@ -476,10 +577,10 @@ public final class KbSource {
     private static final Pattern BARE = Pattern.compile("^([\\p{Lu}][\\p{Lu}\\p{M}\\p{N} .'’&/\\-]{0,40}?)\\s*:\\s*(.*)$");
     private static final Pattern FLASH = Pattern.compile("^(FLASHBACK|HỒI TƯỞNG)\\b.*");
     private static final Pattern BACK = Pattern.compile("^(CẮT (MẠNH |NHANH )?VỀ HIỆN TẠI|KẾT THÚC HỒI TƯỞNG|TRỞ VỀ HIỆN TẠI|QUAY VỀ HIỆN TẠI|BACK TO PRESENT).*");
-    private static final Pattern META = Pattern.compile("^(Nhân vật|Bối cảnh|Đạo cụ[^:]*|Tập|Thể loại|Mạch drama|Tiếp nối[^:]*|Trạng thái đầu tập|Characters|Location)\\s*:.*");
+    private static final Pattern META = Pattern.compile("^(Nhân vật|Bối cảnh|Đạo cụ[^:]*|Tập|Thể loại|Mạch drama|Tiếp nối[^:]*|Trạng thái đầu tập|Characters|Location|Continuity|Duration check|Địa điểm beat)\\s*:.*");
     /** Nhãn cấu trúc của mẫu 2 (không phải chữ trên màn hình). */
     private static final Pattern MARK = Pattern.compile("^(HOOK|CLIFFHANGER|CONTINUE SCENE)[.:!]?$");
-    private static final Pattern TRANS_LINE = Pattern.compile("^(?:CẮT\\b|(?:SMASH |MATCH |JUMP )?CUT TO\\b|FADE (?:OUT|IN|TO)\\b|DISSOLVE TO\\b).*");
+    private static final Pattern TRANS_LINE = Pattern.compile("^(?:CẮT\\b|(?:SMASH |MATCH |JUMP )?CUT TO\\b|FADE (?:OUT|IN|TO)\\b|DISSOLVE TO\\b|CUT\\.$).*");
     private static final Pattern PHONE = Pattern.compile("(?i)(qua điện thoại|vào điện thoại|đầu dây|qua loa ngoài|gọi điện|VOICE FROM PHONE)");
 
     /** Kênh của câu thoại theo ghi chú (mẫu 2 ghi bằng tiếng Anh): độc thoại nội tâm, tiếng từ video/TV, ngoài hình, điện thoại. */
@@ -537,8 +638,9 @@ public final class KbSource {
                 continue;
             }
             // mẫu 4: dòng Title là tên khuôn ("MASTER AI DRAMA SCREENPLAY"), tên phim là Heading 1 đầu tiên ("THE SECOND FACE – GƯƠNG MẶT THỨ HAI" → phần tiếng Anh)
-            if (ep == null && lv == 1 && !titleFixed[0] && sc.title.matches("(?i)^MASTER\\b.*\\bSCREENPLAY\\b.*")) {
-                sc.title = t.split("\\s+[–—]\\s+")[0].strip();
+            // mẫu 5: không có dòng Title, Heading 1 đầu tiên là "THE PRICE OF A FREE LUNCH / CÁI GIÁ CỦA LÒNG TỐT"
+            if (ep == null && lv == 1 && !titleFixed[0] && (sc.title.isBlank() || sc.title.matches("(?i)^MASTER\\b.*\\bSCREENPLAY\\b.*"))) {
+                sc.title = t.split("\\s+[–—/]\\s+")[0].strip();
                 titleFixed[0] = true;
             }
             if (ep == null) { sc.preface.add((lv <= 3 ? "### " : "") + t); continue; }
@@ -590,7 +692,8 @@ public final class KbSource {
                 if (!t.matches("^Tập:\\s*\\d+\\s*/\\s*\\d+.*") && !t.startsWith("II. KỊCH BẢN")) ep.notes.add((lv <= 3 ? "### " : "") + t);
                 continue;
             }
-            if (lv == 3) {
+            // mẫu 5: "KỊCH BẢN CHI TIẾT" / "CLOSING STATE & HANDOFF" / "QC & PRODUCTION HANDOFF" là Heading 2 (mẫu 4: Heading 3)
+            if (lv == 3 || lv == 2 && t.matches("^(KỊCH BẢN CHI TIẾT|CLOSING STATE|QC\\b).*")) {
                 if (PART.matcher(t).matches()) {
                     block = new Block("B" + (++blockNo[0]), "PART", t);
                     scene.blocks.add(block);
@@ -602,6 +705,8 @@ public final class KbSource {
             if (metaMode) { block.meta.add(t); continue; }
             if (META.matcher(t).matches()) { block.meta.add(t); continue; }
             if (BEAT3.matcher(t).matches()) { block.meta.add(t); continue; } // mẫu 4: "BEAT 02 — TIN NHẮN PHẢN BỘI | 00:28–00:44 (16s dự kiến)"
+            // mẫu 5: "CÙNG LÚC (diễn xuất): Vanessa giữ vai thả lỏng…" = diễn xuất đồng thời của những người khác trong beat → hành động (được dịch), không phải người nói "CÙNG LÚC"
+            if ((m = SIMUL.matcher(t)).matches()) { block.lines.add(new Line("L" + (++lineNo[0]), Kind.ACTION, "Cùng lúc: " + m.group(1).strip(), "", "", false)); continue; }
             if (FLASH.matcher(t).matches()) {
                 if (!"FLASHBACK".equals(block.kind)) beforeFlash = block;
                 block = new Block("B" + (++blockNo[0]), "FLASHBACK", t);
@@ -698,7 +803,7 @@ public final class KbSource {
             if ((m = BARE.matcher(t)).matches() && upper(m.group(1).strip())) {
                 String label = m.group(1).strip(), rest = m.group(2).strip();
                 // "NỘI DUNG HIỂN THỊ TRÊN MÀN HÌNH …:" (nhãn tiếng Việt) và "SFX:" là mô tả → hành động (được dịch)
-                if (!speakerKnown.test(label) && (vietnamese(label) || label.matches("SFX|SOUND|NOTE"))) { block.lines.add(new Line(id, Kind.ACTION, t, "", "", false)); continue; }
+                if (!speakerKnown.test(label) && (vietnamese(label) || label.matches("SFX|SOUND|NOTE|INSERT"))) { block.lines.add(new Line(id, Kind.ACTION, t, "", "", false)); continue; }
                 if (label.equals("TEXT") && !rest.isEmpty()) { block.lines.add(new Line(id, Kind.SCREEN, "TEXT ON SCREEN: " + unquote(rest), label, "", false)); continue; }
                 if (speakerKnown.test(label)) { // tin nhắn: "ZOLA: "…"" hoặc "DEREK COLE:" rồi dòng "…"
                     if (rest.isEmpty() && i + 1 < lines.size() && quoted(lines.get(i + 1))) rest = lines.get(++i);

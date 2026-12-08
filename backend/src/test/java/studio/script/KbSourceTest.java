@@ -410,6 +410,64 @@ class KbSourceTest {
         assertTrue(s.warnings.isEmpty(), s.warnings.toString());
     }
 
+    /** Mẫu 5 (THE PRICE OF A FREE LUNCH): Excel TONG_QUAN (tiêu đề cột ở dòng 4) + SCENE_MAP; Word FORM 3 có "CÙNG LÚC (diễn xuất):", "KỊCH BẢN CHI TIẾT" / "CLOSING STATE" là Heading 2. */
+    @Test
+    void form3RegisterLayout() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "TONG_QUAN", new String[]{"DANH MỤC TẤT CẢ 98 MÃ TÀI NGUYÊN"}, new String[]{"Mô tả lấy từ Master Reference"}, new String[]{""},
+                new String[]{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                new String[]{"@CHAR-LORETTA-1", "CHAR", "Loretta Washington, nữ 52, 1m65", "Black American, tóc xoăn đen búi thấp\n polo xanh teal, tạp dề xám", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-LORETTA-2", "CHAR", "Loretta Washington, nữ 52, 1m65", "Giữ nhận diện @CHAR-LORETTA-1\n cardigan xanh olive, áo kem", "NEW", "EP04-SC02", "1"},
+                new String[]{"@CHAR-PHARM-1", "CHAR", "nữ 40, 1m65, tóc nâu búi", "áo blouse trắng, áo xanh nhạt\n dược sĩ.", "NEW", "EP05-SC01", "1"},
+                new String[]{"@CHAR-SECURITY-1", "CHAR", "nam 45, 1m82, Black American", "tóc cắt ngắn, đồng phục an ninh navy\n Theo mô tả gốc", "NEW", "EP08-SC03", "1"},
+                new String[]{"@EXTRAS-01", "EXTRAS", "học sinh 11–14 tuổi", "học sinh, cặp cũ.\n không trùng nhân vật có mã riêng.", "NEW", "EP01-SC02", "1"},
+                new String[]{"@LOC-01", "LOC", "bếp căng tin / INT", "bếp căng tin, quầy inox", "NEW", "EP01-SC01", "1"},
+                new String[]{"@PROP-01", "PROP", "khay mì", "khay nhựa", "NEW", "EP01-SC01", "1"});
+        rows(wb, "SCENE_MAP", new String[]{"MAPPING 45 CẢNH"}, new String[]{""}, new String[]{""},
+                new String[]{"Episode", "Scene ID", "Tên cảnh", "Timecode / duration", "Story time", "CHAR", "EXTRAS", "LOC", "PROP", "VIDEO", "Lưu ý"},
+                new String[]{"EP01", "EP01-SC01", "VẾT SỐT", "00:00–00:42", "Mar 2", "@CHAR-LORETTA-1", "", "@LOC-01", "@PROP-01", "NONE", ""});
+        Path x = tmp.resolve("FORM5.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals(List.of("CHAR-LORETTA-1", "CHAR-LORETTA-2", "CHAR-PHARM-1", "CHAR-SECURITY-1"), cat.people().stream().map(KbSource.Person::code).toList(), "PROP / EXTRAS / LOC không thành người");
+        assertEquals("CHAR-LORETTA-1", cat.rootCode("CHAR-LORETTA-2"));
+        assertEquals("Loretta Washington", cat.person("CHAR-LORETTA-1").name());
+        assertEquals("52", cat.person("CHAR-LORETTA-1").age());
+        assertEquals("nữ", cat.person("CHAR-LORETTA-1").gender());
+        assertTrue(cat.person("CHAR-LORETTA-1").look().contains("Chiều cao: 1m65"), cat.person("CHAR-LORETTA-1").look());
+        assertEquals("cardigan xanh olive, áo kem", cat.person("CHAR-LORETTA-2").wear());
+        assertEquals("dược sĩ", cat.person("CHAR-PHARM-1").name(), "vai không tên: lấy vai trò ở dòng cuối mô tả");
+        assertEquals("Security", cat.person("CHAR-SECURITY-1").name(), "không có vai trò: lấy từ mã");
+        assertEquals(List.of("EXTRAS-01"), cat.extras().stream().map(KbSource.Extra::code).toList());
+        assertEquals(List.of("LOC-01"), cat.locs().stream().map(KbSource.Loc::code).toList());
+        assertEquals("bếp căng tin", cat.locs().get(0).name());
+        assertEquals(List.of("CHAR-LORETTA-1"), cat.ep(1).chars());
+
+        List<KbSource.Para> ps = List.of(
+                new KbSource.Para("Heading 1", "THE PRICE OF A FREE LUNCH / CÁI GIÁ CỦA LÒNG TỐT"),
+                new KbSource.Para("Heading 1", "EPISODE 01 – ON YOUR KNEES"),
+                new KbSource.Para("Heading 2", "EP01-SC01 – VẾT SỐT TRÊN SÀN"),
+                new KbSource.Para("normal", "TIMECODE / DURATION:  00:00–00:42 | 42s mục tiêu"),
+                new KbSource.Para("normal", "INT. BẾP CĂNG TIN — SÁNG"),
+                new KbSource.Para("Heading 2", "KỊCH BẢN CHI TIẾT — Nội dung nhìn thấy / nghe thấy"),
+                new KbSource.Para("normal", "BEAT 01 — HOOK / ACTION | 12s dự kiến"),
+                new KbSource.Para("normal", "Vanessa cố tình nghiêng khay mì."),
+                new KbSource.Para("normal", "CÙNG LÚC (diễn xuất):  Vanessa giữ vai thả lỏng; Tamika ngửa mặt bật cười."),
+                new KbSource.Para("normal", "LORETTA (giọng nén bực): “Vanessa, I just cleaned that.”"),
+                new KbSource.Para("normal", "INSERT: “INSUFFICIENT FUNDS” trên màn hình POS."),
+                new KbSource.Para("normal", "Địa điểm beat: @LOC-02 → @LOC-03"),
+                new KbSource.Para("normal", "CUT."),
+                new KbSource.Para("Heading 2", "CLOSING STATE & HANDOFF — Nội bộ"),
+                new KbSource.Para("normal", "Continuity:  Loretta quỳ một gối."),
+                new KbSource.Para("normal", "Duration check:  47 từ thoại EN."));
+        KbSource.Script s = KbSource.parse(ps, l -> KbImportService.known(cat, l));
+        assertEquals("THE PRICE OF A FREE LUNCH", s.title);
+        KbSource.Block b = s.episodes.get(0).scenes.get(0).blocks.get(0);
+        assertEquals(List.of(KbSource.Kind.ACTION, KbSource.Kind.ACTION, KbSource.Kind.CUE, KbSource.Kind.ACTION, KbSource.Kind.TRANS), b.lines.stream().map(l -> l.kind).toList(), b.lines.toString());
+        assertEquals("Cùng lúc: Vanessa giữ vai thả lỏng; Tamika ngửa mặt bật cười.", b.lines.get(1).text);
+        assertTrue(b.meta.stream().anyMatch(m -> m.startsWith("Duration check")) && b.meta.stream().anyMatch(m -> m.startsWith("Địa điểm beat")), b.meta.toString());
+    }
+
     /** In bản đọc của một bộ thật (không bắt buộc): KB_DUMP = thư mục Word + Excel, KB_DUMP_OUT = file kết quả. */
     @Test
     void dumpRealSample() throws Exception {
