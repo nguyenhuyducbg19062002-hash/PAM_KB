@@ -1,0 +1,109 @@
+# Kế hoạch giảm lỗi video — PAM Studio (bàn giao 08/12/2026)
+
+Tài liệu để làm tiếp ở phiên / app khác. Đọc mục 1–3 để nắm tình hình, làm theo mục 4, kiểm theo mục 5, chú ý mục 6.
+
+## 1. Tình hình
+
+- Repo: `D:\Dev\PAM_KB` (GitHub `nguyenhuyducbg19062002-hash/PAM_KB`, nhánh `main`). Người viết git: `nguyenhuyduc`, **không** thêm dòng đồng tác giả Claude (`.claude/settings.json`).
+- App anh em: `D:\Dev\Script-Studio-2` (cổng 8096). PAM dùng cổng **8097**; hai app chạy song song được (luật R-DEV-10).
+- Bản cài để test: `D:\Dev\app test\PAM-Studio` (và `D:\Dev\app test\Script-Studio-2`). Dữ liệu dự án: `...\PAM-Studio\data\projects\`. Phim trong engine: `...\engines\omni-flash-b\production-<phim>`, `input-<phim>`, `output\<phim>`.
+- Kịch bản test: `D:\Dev\kich-ban-test\` — `the-spare-key` (3 người), `the-recipe-box` (3 người), `the-last-ferry` (4 người + 1 vai phụ, ~18 prompt). Kết quả mỗi lần chạy: `KET QUA PAM - <tên dự án>\phim\*.mp4`.
+- Video render bằng Ark Studio (Seedance, qua API888).
+
+## 2. Kết quả đo (chấm theo video)
+
+**Cách chấm:** mỗi video (segment 15 s) là một mẫu, tính một lần theo lỗi nặng nhất. Xem 12 khung / video + nghe thoại (whisper) + đối chiếu prompt của đúng cut (`docs/qa/`).
+- **Đạt:** không thấy lỗi.
+- **Nhẹ:** người đúng nhưng sai chỗ / chi tiết — sai phía khung, lật vai, đổi thứ tự qua 2 segment, lẫn 1 món đồ, thiếu người phụ, đi sai hướng, câu cuối bị cắt, mất / nói không rõ 1 câu thoại.
+- **Nặng:** sai người hoặc sai nội dung — nhân đôi, người lạ, mất người, ghép đầu người này thân người kia, mặc trọn đồ người khác, thoại bịa, nhảy ngày / đêm, mã nội bộ hiện thành chữ.
+
+| Lần | Prompt | Video | Đạt | Nhẹ | Nặng |
+|---|---|---|---|---|---|
+| Test 1 the-spare-key | 12–15k ký tự | 9 | 5 (56%) | 3 (33%) | 1 (11%) |
+| Test 2 the-recipe-box | 9–17k | 10 | 2 (20%) | 4 (40%) | 4 (40%) |
+| Test 3 the-last-ferry, lần 1 | 10,8–19,3k | 18 | 7 (39%) | 5 (28%) | 6 (33%) |
+| Test 3 the-last-ferry, lần 2 | **≤ 5.000** | 17 (thiếu 007) | 7 (41%) | 4 (24%) | 6 (35%) |
+
+**Kết luận đến nay**
+1. Rút prompt về ≤ 5.000 ký tự **không giảm lỗi nặng** (mẫu nhỏ); sửa được "LOC-1" trên tường, hết nhân đôi 001/017, hết lặp câu; sinh lỗi mới 003/004/015 và mất 2 câu thoại (003 "It's lighter than I thought.", 013 "He wanted you to have this.").
+2. **5/6 lỗi nặng lần 2 là lẫn người**, đều ở segment có 3–4 nhân vật (giới hạn của model). Số liệu S2: segment ≥ 3 người hỏng ~42% (13/31), 1–2 người ~6% (5/90).
+3. **Lỗi lặp lại ở cùng segment cả 2 lần** (có hệ thống): 005 cảnh đêm thành ban ngày ở cut rộng; 016 dì Hannah mang tóc của June, Miles mặc áo của Noah.
+
+Chi tiết từng video lần 2:
+
+| Video | Kết quả | Lỗi |
+|---|---|---|
+| 002, 006, 008, 009, 011, 014, 018 | Đạt | — |
+| 001 | Nhẹ | bảng giờ đổi chữ ("LAST DEPARTURE 1:43") |
+| 012 | Nhẹ | "You don't have to." nói không rõ |
+| 013 | Nhẹ | mất "He wanted you to have this." |
+| 017 | Nhẹ | Miles vẫn đeo đồng hồ sau khi trao; Miles đứng thay vì ngồi |
+| 003 | Nặng | Noah mang mặt Miles; mất "It's lighter than I thought." |
+| 004 | Nặng | người bán vé (kịch bản: O.S., chỉ nghe tiếng) lộ mặt rồi thay chỗ Noah |
+| 005 | Nặng | đêm → ngày ở cut rộng |
+| 010 | Nặng | hai anh em tráo mặt |
+| 015 | Nặng | thoáng có hai Noah |
+| 016 | Nặng | Hannah tóc của June; Miles áo của Noah |
+
+## 3. Đã làm hôm nay (đã push)
+
+| Việc | Chỗ | Test |
+|---|---|---|
+| Chạy song song Script-Studio-2 (cổng 8097, kiểm mã app, thư mục giao "PAM …") | `ScriptStudioApplication`, `Project.deliverDest` | R-DEV-10 |
+| Patch tổng hợp engine (mọi sửa so với bản gốc sếp), sinh lại có selftest chốt | `docs/patches/make-engine-patch.mjs`, `engine-tong-hop.patch` | R-DEV-9 |
+| Khóa thoại: câu giao đúng nguyên văn kịch bản, kiểm sau mỗi lượt Claude + trước khi giao; kiểu ngoặc ' " coi là một | `DialogueLock.java`, `resources/dialogue-lock.mjs` | R-DIR-8, `DialogueLockTest` |
+| Sửa kịch bản rồi "chạy lại để xuất lại" → dừng, chỉ "Chạy lại từ đầu" | `PipelineService.changedSinceFilm` | `ScriptChangedSinceFilmTest` |
+| Trục 180° chỉ xét khi cả hai người cùng trong cut; chặn đổi bên ở chỗ nối 2 segment | `space.mjs sceneAxisIssues` | space-test AX7, SO1–SO5 |
+| Dòng vị trí: thứ tự trái-phải cho người cùng phía; người ngồi xuống được đặt chỗ cuối cut; ≥ 2 người thì ai cũng có phía khung | `space.mjs cutPeopleText` | SO6, SO7 |
+| Dòng trang phục cho cut ≥ 2 người cùng giới (cut đầu + cut có người mới vào), kèm giày dép | `declared.mjs castLine` | B6, B8 |
+| Gate SPECS: trang phục phải ghi giày dép hoặc "barefoot" | `check-specs.mjs`, ghim `source/footwear.json` | thử trên spec the-spare-key |
+| Vai tiền cảnh ghi mép khung, phía kia "open room" (không câu phủ định) | `planner.mjs otsForegroundLine` | B7, B7b |
+| "One person, once" khi cut trước thấy người đó một phần | `declared.mjs onceLine` | B9 |
+| Câu thoại kịch bản của giọng ngoài hình phải `clear` (không `indistinct` → hết thoại bịa) | `offscreen-audio.mjs`, ghim `source/scripted-voices.json` | thử trên the-recipe-box |
+| "Who moves" in chữ thay mã (`FRONT-DOOR` → "the front door") | `stagingchecks.mjs travelLines` | — |
+| Giới hạn prompt 5.000 ký tự: chép `slimPrompt`/`compressLevel` của S2 + mức 9 `compactPamLines` + gate `prompt-budget` | `declared.mjs`, `build-full-video-prompts.mjs`, ghim `source/prompt-budget.json` | B10 |
+
+## 4. Việc tiếp theo (theo thứ tự tác động)
+
+### 4.1 Giới hạn số người mỗi segment / mỗi cut (đòn bẩy lớn nhất — lỗi lẫn người)
+- **Nguồn:** S2 `engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs` (gate `prompt-budget` phần `maxCharacters`, dùng `cutDialogue` để không đẩy người đang nói ra khỏi khung) và `production-template/source/profile2.json` (`maxCharacters`, `maxFacesPerCut`).
+- **Làm:** chép `cutDialogue` (hoặc viết tương đương từ `cutSpeech` của PAM) + gate `maxCharacters` (S2 dùng 4; đề xuất thử **3**) + `maxFacesPerCut` (S2 dùng 3; đề xuất **2** cho cut trung / cận). Người không nói trong segment để ngoài khung (gate trả Claude: "keep the people who do not speak … out of every cut").
+- Thêm một dòng brief (ngắn) nói giới hạn; test mới trong `toi-uu-omni-test.mjs` hoặc file test riêng.
+- **Đo:** dựng lại the-last-ferry (mục 5), đếm segment bị gate, render lại, chấm.
+
+### 4.2 Người "chỉ nghe tiếng" (O.S. / phone) không được lộ mặt
+- Lỗi 004: kịch bản `FERRY WORKER (O.S.)` nhưng plan cho lộ mặt ở quầy → có ảnh tham chiếu `@CHAR-FERRYWORKER-1` → model đưa mặt ông ta vào chỗ Noah.
+- **Làm:** gate trong plan check (gates.mjs, nhóm `frame-cast` / `performance`): một beat có kênh `off_screen` / `on_phone` / `speakerphone` thì người nói **không** được có trong `characters` của cut chứa beat đó, và không được có ảnh tham chiếu nếu cả phim họ chỉ có tiếng. Kiểm bằng `channelOf` (build-input) + danh sách incidental heard-only.
+
+### 4.3 Thời điểm trong ngày ở từng cut (lỗi 005 lặp lại)
+- Cảnh EP01-S2 "NIGHT": cut rộng thứ 3 thành ban ngày cả 2 lần. Prompt chỉ nói "night" ở SCENE STATE; `slimPrompt` giữ Lighting ở cut đầu, bỏ ở các cut sau.
+- **Làm:** từ slugline (`time` của scene: NIGHT / DAWN / MORNING) in một cụm ngắn ở mỗi cut rộng / trung, ví dụ "night, dark sky" — hoặc giữ chữ chỉ giờ trong dòng Lighting của mọi cut khi slim (sửa `slimPrompt`: không bỏ Lighting nếu có từ chỉ thời điểm). Test: prompt của mọi cut cảnh đêm có "night".
+
+### 4.4 Segment 016 (tóc June dính sang Hannah — lặp cả 2 lần)
+- Mở `production-the-last-ferry/video-full/16/prompt.txt` + plan cut 4 (`docs/qa/show-cuts.mjs`), xem: Hannah và June cùng cut? dòng `Clothes`/`Subject` có nói tóc? ảnh tham chiếu Hannah (`Ảnh tham chiếu/CHAR-HANNAH-1.jpg`).
+- Giả thuyết: dòng trang phục chỉ có áo, không có **tóc** → model lấy tóc của người kia. Nếu đúng: `castLine` thêm tóc (`look.hair`) khi hai người cùng giới cùng cut.
+
+### 4.5 Mất câu thoại (003, 013 lần 2)
+- Khóa thoại đạt (câu có trong prompt) → model bỏ câu. Kiểm: câu bị mất có nằm ở cut ngắn / cut có nhiều chỉ dẫn không; so số từ / giây (`KIEM-TRA-THOAI.md`).
+- Có thể cần: câu thoại không được nằm ở cut < 2,5 s, hoặc một cut một câu.
+
+### 4.6 Câu cuối bị cắt khi hết clip (recipe-box 010) — chưa sửa
+- Báo cáo thoại không bắt được. Cần đo nhịp nói thật từ whisper (giây bắt đầu / kết thúc câu so với mốc shot) trên các video đã có → chỉnh `SpeechFit.WORDS_PER_SECOND` / LEAD hoặc gate dialogue-fit của engine.
+
+## 5. Cách kiểm một thay đổi engine
+
+1. Test engine (trong `engines/omni-flash-b`): `space-test`, `toi-uu-omni-test`, `ots-prop-test`, `agent-context-lint`, `author-brief-test`, `segment-length-test`; rồi `node run-pipeline.mjs --selftest` phải **SELFTEST PASSED**.
+2. Thử trên phim thật (bản sao, không đụng bản cài): `bash docs/qa/budget-trial.sh the-last-ferry`. Phim cần có trong bản cài.
+3. Cập nhật hash file engine đã sửa trong `engines/PATCH-DAO-DIEN.sha256` (sha256 sau CRLF→LF; file mới thì thêm dòng), rồi `tools\node\node.exe docs\patches\make-engine-patch.mjs`.
+4. `build.bat` (chạy cả luật R-DEV / R-BIZ / R-DIR). Ghi chú: `LogicTest.deleteTreeOnlyUnlinksJunctionsAndNeverEntersTheEngine` có lúc hỏng vì Windows chặn `mklink /J` ("Access is denied"), chạy riêng thì qua — lúc đó build bằng `mvnw -q package "-Dtest=!LogicTest#deleteTreeOnlyUnlinksJunctionsAndNeverEntersTheEngine" -Dsurefire.failIfNoSpecifiedTests=false` và ghi rõ.
+5. `build-package.bat` → `dist\PAM-Studio`. Lần đầu có thể báo "Access denied" khi ghi `dist`: chạy lại.
+6. Cài vào bản test (mục 6), commit + push.
+
+## 6. Lưu ý vận hành
+
+- **Không cài engine khi PAM đang chạy pipeline.** Kiểm: không có `node.exe` với `omni-flash-b` trong dòng lệnh, không có `claude.exe` con của `javaw.exe` (PowerShell `Get-CimInstance Win32_Process`).
+- Cài engine: `node docs/qa/sync-install.mjs dist/PAM-Studio "D:/Dev/app test/PAM-Studio" --apply` (không đụng `app/`). Jar mới: đặt `app\pam-studio.jar.new`, người dùng đóng app, **chờ ~3 phút** cho server tự tắt, chạy `Cap-nhat-app.bat`. Đừng gọi `/api/ping` lúc chờ (làm server chờ lại từ đầu).
+- **Mỗi phim giữ bản `tools/` riêng** (chép từ template lúc tạo phim). Sửa `production-template/tools/*` chỉ áp cho phim mới; phim cũ muốn dùng thì chép `build-input.mjs`, `build-full-video-prompts.mjs`, `space.mjs` … vào `production-<phim>/tools/` và file ghim vào `production-<phim>/source/` (cất bản cũ). Sửa `production/seedance/.../scripts/*` thì áp cho mọi phim.
+- Chạy lại một phim đã có: "▶ Chạy lại để kiểm / xuất lại" (giữ plan) — chỉ khi kịch bản không đổi; đã sửa kịch bản thì "Chạy lại từ đầu".
+- Dự án bật quy chuẩn **Thị trường Mỹ** (`market-us`) sẽ đổi tạo hình nhân vật thành người Mỹ da trắng ("(proposed)") — có chủ đích, không phải lỗi.
+- Engine của sếp: mọi sửa đổi phải nằm trong `PATCH-DAO-DIEN.sha256` + patch tổng hợp (R-DEV-1, R-DEV-9). Sếp gửi engine mới → `patch -p1 < docs/patches/engine-tong-hop.patch` rồi `--selftest`.
