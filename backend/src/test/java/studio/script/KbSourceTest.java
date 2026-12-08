@@ -315,6 +315,101 @@ class KbSourceTest {
         assertTrue(s.warnings.isEmpty(), s.warnings.toString());
     }
 
+    /**
+     * Mẫu 4 "FORM 3" (THE SECOND FACE, 07/12/2026): Word "EPxx-SCyy – TÊN" + dòng đầu cảnh, Excel CHAR_MASTER / LOC_MASTER / EPISODE_MAP.
+     * Bản cũ đọc ra 0 cảnh và lấy người từ TRANG_PHUC / ASSET_USE (địa điểm thành người "LOC", "LOC-B"), bước dịch danh mục hỏng 3 lượt.
+     */
+    @Test
+    void form3LayoutWordAndExcel() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "TONG_QUAN", new String[]{"THE SECOND FACE — V3 FORM 3", "GIÁ TRỊ"});
+        String[] head = {"Mã nhân vật / extras", "Mã gốc nhận diện", "Loại", "Tên / tuổi / chiều cao", "Nhận diện cố định", "Trang phục / phụ kiện master", "Xuất hiện (FORM 3)"};
+        rows(wb, "CHAR_MASTER", head,
+                new String[]{"@CHAR-ELENA-1", "@CHAR-ELENA-1", "CHAR", "Elena / 43\nChiều cao: 1m68", "tóc đen ngang vai", "váy lụa trắng kem", "EP01-SC01"},
+                new String[]{"@CHAR-ELENA-2", "@CHAR-ELENA-1", "CHAR", "Elena / 43\nChiều cao: 1m68", "tóc đen ngang vai", "áo bệnh nhân", "EP02-SC01"},
+                new String[]{"@CHAR-EVELYN-1", "@CHAR-ELENA-1", "CHAR", "Evelyn / 43\nChiều cao: 1m68", "cùng gương mặt Elena", "váy đen", "EP02-SC01"},
+                new String[]{"@CHAR-MARCUS-1", "@CHAR-MARCUS-1", "CHAR", "Marcus / 46\nChiều cao: 1m90", "cao", "vest đen", "EP01-SC01"},
+                new String[]{"@CHAR-OFFICER-1", "@CHAR-OFFICER-1", "CHAR", "Cảnh sát / 35\nChiều cao: chưa khóa", "nam", "đồng phục", "EP02-SC01"},
+                new String[]{"@CHAR-OFFICER-2", "@CHAR-OFFICER-2", "CHAR", "Cảnh sát / 32\nChiều cao: chưa khóa", "nữ", "đồng phục", "EP02-SC01"},
+                new String[]{"@EXTRAS-01", "@EXTRAS-01", "EXTRAS", "Cứu hộ", "Số lượng chưa khóa", "áo cam", "EP02-SC01"});
+        rows(wb, "TRANG_PHUC", new String[]{"Mã cảnh", "Tập", "Mã nhân vật", "Mã gốc nhận diện", "Tên / tuổi / chiều cao", "Trang phục & phụ kiện master"},
+                new String[]{"EP01-SC01", "EP01", "@LOC-01", "@LOC-01", "x", "y"});
+        rows(wb, "LOC_MASTER", new String[]{"Mã", "Tên / INT–EXT", "Kiến trúc / bố cục", "Biến thể / thời điểm", "Xuất hiện (FORM 3)"},
+                new String[]{"@LOC-01", "Boong du thuyền / EXT", "sàn gỗ", "NIGHT – DAY 0", "EP01-SC01"},
+                new String[]{"@LOC-02", "Phòng bệnh / INT", "giường bệnh", "FLASHBACK / DAY 2", "EP02-SC01"});
+        rows(wb, "EPISODE_MAP", new String[]{"Tập", "Tên tập EN", "Story time", "Thời lượng mục tiêu", "Số cảnh", "Số BEAT", "Mã CHAR/EXTRAS", "Mã LOC"},
+                new String[]{"EP01", "THE BETRAYAL", "DAY 0", "02:15", "1", "1", "@CHAR-ELENA-1; @CHAR-MARCUS-1", "@LOC-01"});
+        Path x = tmp.resolve("REGISTER.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals(List.of("CHAR-ELENA", "CHAR-ELENA", "CHAR-EVELYN", "CHAR-MARCUS", "CHAR-OFFICER", "CHAR-OFFICER-B"),
+                cat.wears().stream().map(w -> cat.engineId(w.code())).toList(), "Evelyn là người riêng dù mã gốc nhận diện là Elena; không có người LOC");
+        assertEquals("CHAR-ELENA-1", cat.rootCode("CHAR-ELENA-2"));
+        assertEquals("Elena", cat.person("CHAR-ELENA-1").name());
+        assertEquals("43", cat.person("CHAR-ELENA-1").age());
+        assertTrue(cat.person("CHAR-EVELYN-1").look().contains("CHAR-ELENA-1"), cat.person("CHAR-EVELYN-1").look());
+        assertEquals(List.of("EXTRAS-01"), cat.extras().stream().map(KbSource.Extra::code).toList());
+        assertEquals(List.of("LOC-01", "LOC-02"), cat.locs().stream().map(KbSource.Loc::code).toList());
+        assertEquals("02:15", cat.ep(1).duration());
+
+        List<KbSource.Para> ps = List.of(
+                new KbSource.Para("normal", "FORM 3 / 01"),
+                new KbSource.Para("Title", "MASTER AI DRAMA SCREENPLAY"),
+                new KbSource.Para("Heading 1", "THE SECOND FACE – GƯƠNG MẶT THỨ HAI"),
+                new KbSource.Para("Heading 1", "MASTER REFERENCE 01"),
+                new KbSource.Para("Heading 1", "EPISODE 01 – THE BETRAYAL"),
+                new KbSource.Para("normal", "Tập / thời lượng mục tiêu: 01/15 | 02:15 • Dự kiến sau rà thoại: chưa đọc thử."),
+                new KbSource.Para("Heading 2", "I. EPISODE OVERVIEW — Tổng quan tập"),
+                new KbSource.Para("normal", "@CHAR-ELENA-1: Elena, 43 tuổi."),
+                new KbSource.Para("normal", "FORM 3 / 05"),
+                new KbSource.Para("Heading 2", "EP01-SC01 – NGUY HIỂM GIỮA BIỂN ĐÊM"),
+                new KbSource.Para("normal", "TIMECODE / DURATION: 00:00–00:08 | 8s mục tiêu"),
+                new KbSource.Para("normal", "EXT. PRIVATE YACHT – DECK – NIGHT – DAY 0"),
+                new KbSource.Para("normal", "STORY TIME: NIGHT – DAY 0"),
+                new KbSource.Para("normal", "LOCATION: @LOC-01"),
+                new KbSource.Para("normal", "CHARACTERS: @CHAR-ELENA-1, @CHAR-MARCUS-1"),
+                new KbSource.Para("normal", "OPENING STATE: Elena đứng bên lan can."),
+                new KbSource.Para("Heading 3", "KỊCH BẢN CHI TIẾT — Nội dung nhìn thấy / nghe thấy"),
+                new KbSource.Para("normal", "BEAT 01 — MỞ CẢNH / HOOK | 00:00–00:08 (8s dự kiến)"),
+                new KbSource.Para("normal", "Elena đứng bên lan can."),
+                new KbSource.Para("normal", "ELENA (hoảng hốt, nhìn và nói với Marcus cùng lúc): “Marcus... WHAT ARE YOU DOING?!”"),
+                new KbSource.Para("normal", "MARCUS (V.O., nói với Zola qua điện thoại): “She found out.”"),
+                new KbSource.Para("normal", "CUT TO BLACK."),
+                new KbSource.Para("normal", "TEXT ON SCREEN"),
+                new KbSource.Para("normal", "“He wanted her fortune.”"),
+                new KbSource.Para("normal", "Hắn muốn chiếm đoạt tài sản của cô."),
+                new KbSource.Para("normal", "END OF EPISODE 1."),
+                new KbSource.Para("Heading 3", "CLOSING STATE & HANDOFF — Nội bộ, không lên hình"),
+                new KbSource.Para("normal", "Continuity: Elena lùi lại."),
+                new KbSource.Para("normal", "FORM 3 / 05"),
+                new KbSource.Para("Heading 2", "EP01-SC02 – HỒI TƯỞNG — BỆNH VIỆN"),
+                new KbSource.Para("normal", "TIMECODE / DURATION: 00:08–00:20 | 12s mục tiêu"),
+                new KbSource.Para("normal", "INT. HOSPITAL – PRIVATE ROOM – AFTERNOON – DAY 2"),
+                new KbSource.Para("normal", "STORY TIME: FLASHBACK / AFTERNOON – DAY 2"),
+                new KbSource.Para("Heading 3", "KỊCH BẢN CHI TIẾT — Nội dung nhìn thấy / nghe thấy"),
+                new KbSource.Para("normal", "Elena nằm trên giường bệnh."));
+        KbSource.Script s = KbSource.parse(ps, l -> KbImportService.known(cat, l));
+        assertEquals("THE SECOND FACE", s.title);
+        assertEquals(1, s.episodes.size());
+        KbSource.Episode e = s.episodes.get(0);
+        assertEquals("02:15", e.target);
+        assertEquals(2, e.scenes.size());
+        KbSource.Block b1 = e.scenes.get(0).blocks.get(0), b2 = e.scenes.get(1).blocks.get(0);
+        assertEquals("EXT. PRIVATE YACHT – DECK – NIGHT – DAY 0", b1.place);
+        assertEquals("00:00–00:08", b1.timing);
+        assertTrue(b1.meta.contains("LOCATION: @LOC-01") && b1.meta.contains("Continuity: Elena lùi lại."), b1.meta.toString());
+        assertTrue(b1.meta.stream().anyMatch(m -> m.startsWith("BEAT 01")), b1.meta.toString());
+        assertEquals(List.of(KbSource.Kind.ACTION, KbSource.Kind.CUE, KbSource.Kind.CUE, KbSource.Kind.TRANS, KbSource.Kind.SCREEN, KbSource.Kind.END),
+                b1.lines.stream().map(l -> l.kind).toList(), "dấu trang FORM 3, dòng đầu cảnh, BEAT, bản dịch chữ màn hình và phần CLOSING STATE không thành beat");
+        assertEquals("Marcus... WHAT ARE YOU DOING?!", b1.lines.get(1).text);
+        assertEquals("V.O.", b1.lines.get(2).channel);
+        assertEquals("TEXT ON SCREEN: He wanted her fortune.", b1.lines.get(4).text);
+        assertEquals("FLASHBACK", b2.kind);
+        assertEquals("INT. HOSPITAL – PRIVATE ROOM – AFTERNOON – DAY 2", b2.place);
+        assertEquals(1, b2.lines.size());
+        assertTrue(s.warnings.isEmpty(), s.warnings.toString());
+    }
+
     /** In bản đọc của một bộ thật (không bắt buộc): KB_DUMP = thư mục Word + Excel, KB_DUMP_OUT = file kết quả. */
     @Test
     void dumpRealSample() throws Exception {
