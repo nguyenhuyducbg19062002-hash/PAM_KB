@@ -618,6 +618,10 @@ ok(!soRun(soCut(SOUTH, 'north')).length, 'SO5 the same side at the next segment 
   const PS = S.peopleAt(ROOM, [sheetSide], 'S2', 1).people;
   const t = S.cutPeopleText(ROOM, { at: [3.6, 0.2], looks: 'north', height: 'h' }, { size: 'wide', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [] }, { P0: PS, P1: PS, ids: ['CHAR-ANNA', 'CHAR-BEN'] }).text;
   ok(/@CHAR-ANNA on the left of the frame[^;]*nearest the camera; @CHAR-BEN on the left of the frame[^;]*further back, smaller in the frame, to the right of @CHAR-ANNA$/.test(t), `SO6 two people on one side are also told apart left to right (${t})`);
+  // SO7 the-recipe-box 008, 009: the author's composition gave Lena a side, the sentence then said "Lena seated" with no side next to "Rosa seated, on the left"
+  // and the model sat them on both sides of the bed: with two or more people everyone's side is said
+  const t2 = S.cutPeopleText(ROOM, { at: [3.6, 0.2], looks: 'north', height: 'h' }, { size: 'wide', lens: '24mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], performance: [], composition: '@CHAR-ANNA on the left of the frame by the window' }, { P0: PS, P1: PS, ids: ['CHAR-ANNA', 'CHAR-BEN'] }).text;
+  ok(/@CHAR-ANNA [^;]*on the left of the frame/.test(t2) && /to the right of @CHAR-ANNA/.test(t2), `SO7 a side the author gave is still said when two people share the shot (${t2})`);
 }
 
 // G2b / G6 / G7: item frame placement & prop visibility checks

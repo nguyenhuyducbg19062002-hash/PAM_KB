@@ -1,0 +1,4 @@
+{
+  "scriptedVoicesClear": 1,
+  "reason": "PAM Studio 2026-12-08 (test film the-recipe-box, segment 004): the mother's phone line \"Girls. Come home. Both of you. Now.\" was declared indistinct in source/offscreen-audio.json; the prompt asked for an audible phone voice whose words are indistinct, and the video model spoke words of its own (\"Rosa, please. You need to come home right now. Something's wrong with mom.\"). With this pin a line the script writes out in words, said by a character of the cast, must be declared clear (heard with its words in the video); indistinct stays for a voice the script gives no words. Remove this file to declare voices as before."
+}

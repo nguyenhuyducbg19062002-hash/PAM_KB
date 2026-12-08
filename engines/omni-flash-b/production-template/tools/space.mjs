@@ -761,16 +761,21 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
     const stagedMove = Boolean(a && b && len(sub(a.p, b.p)) > 0.3);
     // the staging walks them and the author's words, which speak of them, keep them still ("stays where she is", "seated"): the author's composition places them
     const keptStill = (actAbout && !authorMoves) || /\b(?:seated|sitting|sits|lying|lies|stays where|stays put|remains)\b/i.test(compAbout);
-    if (stagedMove && keptStill) return null;
-    const moved = stagedMove;
+    // PAM test the-recipe-box 007 (2026-12-08): "Rosa and Lena sitting down side by side on the edge of the bed" — the staging moves them from the rug to the
+    // bed, the author's words sit them: they were dropped from this sentence altogether and the model put the sisters in the other order. Now they are placed
+    // where the shot ends (still, no walk words): the author keeps them still, the picture still needs their side of the frame.
+    const settle = stagedMove && keptStill;
+    if (settle && !inPic(b)) return null;
+    const moved = stagedMove && !settle;
     const upright = /\b(?:on (?:his|her|their) feet|standing|stands|stood|rises|risen|gets up|getting up|upright)\b/i.test(`${compAbout} ${actAbout}`);
     const profile = /\bin profile\b|\bside-on\b|\bprofile\b/i.test(compAbout);
     const looksAtSomeone = new RegExp(`@${w}(?![A-Z0-9-])[^;.]{0,25}\\blooks? (?:at|across at|up at|down at|into) [^;.]{0,30}@CHAR-`).test(eyelineText);
     // the centre is a side too (app patch 2026-12-04, prompt length: "Chloe at the centre of the frame" was followed by "Chloe in the centre of the frame by the table")
     const authorSide = Boolean(claims.get(w)?.side) || tight && /\b(?:at|in) the cent(?:re|er)(?: of the (?:frame|picture|shot))?\b/i.test(compAbout);
     const authorDest = moved && /\b(?:toward|towards|to the|into|out of|through|up to|over to)\b/i.test(actAbout);
-    let where = sideWords(s.side);
-    let by = nearWords(sp, s.p);
+    const s2 = settle ? b : s;
+    let where = sideWords(s2.side);
+    let by = nearWords(sp, s2.p);
     // the thing they are by, when the author's words about them already name it, is not named again (app patch 2026-12-04, prompt length)
     const core = by.replace(/^(?:by|near|at|on|beside|next to) (?:the |a |an )?/i, '').split(/\s+(?:by|with|under|beside|on|at|near|in)\s+/i)[0].toLowerCase();
     if (tight && by && core.length > 3 && compAbout.toLowerCase().includes(core)) by = '';
@@ -796,7 +801,12 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
       else if (!inPic(a)) where = `comes into the frame ${edgeOf(a)}${fromWords}, walks${toWords} and ends ${sideWords(b.side)}${way}${shut}`;
       else where = `starts ${sideWords(a.side)}${fromWords} and walks${toWords}, leaving the frame ${exitOf(b)}${way}${shut}`;
       by = '';
-    } else if (authorSide) { where = ''; by = ''; } // the composition already places them on a side of the frame
+    } else if (settle) { /* placed where the shot ends (s2 = b) */ }
+    // the composition already places them on a side of the frame: with one person the sentence would only repeat it; with two or more the side is said for
+    // everyone (PAM test the-recipe-box 008, 009: "Lena seated" with no side next to "Rosa seated, on the left of the frame" — the model sat them on both
+    // sides of the bed)
+    else if (authorSide && shown.length < 2) { where = ''; by = ''; }
+    else if (authorSide) by = '';
     else if (!inPic(a)) where = `${sideWords(b.side)} when the shot ends`;
     else if (!inPic(b)) where = `${sideWords(a.side)} when the shot starts`;
     const own = claims.get(w)?.relation;
@@ -805,12 +815,17 @@ export function cutPeopleText(sp, spec, cut, { P0, P1, ids = [], cid = '', absen
     // a person the author's words turn during the shot ("turning from it to face the camera") gets no fixed facing either: "with their back to the camera
     // for the whole shot" next to it was a contradiction the model drew as two people (KB Tes 3, segments 024, 025)
     // nor for a person the author shows in profile, nor "facing the camera" for a person whose eyeline goes to someone in the picture (IDEA01 255, 265, 159)
-    const rel = !own && !moved && !turning.has(w) && !profile && !(looksAtSomeone && s.relation === 'faces the camera') && s.relation ? REL[s.relation] : null;
+    // nor a fixed facing for a person the plan declares travelling in this cut (the-recipe-box 010: "Rosa in profile, facing frame left" while she walks into the diner)
+    const rel = !own && !moved && !settle && !declaredTravel.has(w) && !turning.has(w) && !profile && !(looksAtSomeone && s2.relation === 'faces the camera') && s2.relation ? REL[s2.relation] : null;
     if (performers.has(w) && !own && [a, b].every((x) => inPic(x) && x.relation === 'back to the camera')) warns.push(`${cid}: @${w} has a performance entry, but the staged facing turns their back to this camera, so the face cannot read: turn them in the staging sheet or use the camera on their other side`);
-    const body = [!moved && !upright && seatedOf(w) ? 'seated' : '', [where, by].filter(Boolean).join(' '), rel ?? ''].filter(Boolean).join(', ');
+    // seated: the staging seats them at both ends, or (settle) the author's words sit them down where the shot ends
+    const sitsDown = settle && /\b(?:seated|sitting|sits|sit down|sat)\b/i.test(`${compAbout} ${actAbout}`);
+    const seated = !moved && !upright && (settle ? sitsDown : seatedOf(w));
+    const body = [seated ? 'seated' : '', [where, by].filter(Boolean).join(' '), rel ?? ''].filter(Boolean).join(', ');
     if (!body) return null; // the author's words say it all
-    const placedByAuthor = authorSide || Boolean(claims.get(w)?.layer);
-    return { w, bearing: s.bearing, side: moved || placedByAuthor ? null : s.side, depth: s.depth, text: `@${w} ${body}` };
+    // a side said by the author alone (one person) is left out of the side-sharing words below; with two or more people every side counts (the-recipe-box 008)
+    const placedByAuthor = (authorSide && shown.length < 2) || Boolean(claims.get(w)?.layer);
+    return { w, bearing: s2.bearing, side: moved || placedByAuthor ? null : s2.side, depth: s2.depth, text: `@${w} ${body}` };
   }).filter(Boolean);
   // IDEA_03_12_01 (2026-12-04, segments 002, 004): three people were all "on the left of the frame, in profile, facing frame right" and the model merged two of them
   // into one and doubled another. People who share a side of the frame are told apart by their distance from the camera.

@@ -166,9 +166,13 @@ export const otsOwners = (cut) => {
 // left in 003, putting the two women on swapped sides. The foreground line now says the side too.
 export const otsForegroundLine = (tags, side = null) => {
   const who = tags.length === 1 ? tags[0] : `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}`;
-  const edge = side === 'left' || side === 'right' ? `, at the ${side} edge of the frame (never the ${side === 'left' ? 'right' : 'left'}),` : '';
+  // PAM test the-recipe-box 002, 003 (2026-12-08): with "(never the left)" two medium over-the-shoulder shots grew a second, strange back of a head on the left
+  // edge — a negation names what it forbids. The other edge is now described as what it is: open room.
+  const other = side === 'left' ? 'right' : 'left';
+  const edge = side === 'left' || side === 'right' ? `, at the ${side} edge of the frame,` : '';
+  const open = side === 'left' || side === 'right' ? ` The ${other} side of the frame is open: it shows only the room behind the person the shot looks at.` : '';
   return tags.length === 1
-    ? `Foreground figure: the shoulder and back of the head in the foreground${edge} are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.`
+    ? `Foreground figure: the shoulder and back of the head in the foreground${edge} are ${who}'s, the same person as the ${who} reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; ${who} is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame.${open}`
     : `Foreground figures: the shoulders and backs of the heads in the foreground are ${who}'s, each the same person as their own reference in that reference's outfit; they are not new people and nobody else stands in the foreground.`;
 };
 

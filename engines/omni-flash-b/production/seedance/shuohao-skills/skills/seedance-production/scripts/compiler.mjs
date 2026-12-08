@@ -26,7 +26,7 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
 import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
 import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
 import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
-import { castLine, declareReferences, declaredOn, identityLinesOn, moverLine, sortedManifest, subjectLine } from './declared.mjs';
+import { castLine, declareReferences, declaredOn, identityLinesOn, moverLine, onceLine, sortedManifest, subjectLine } from './declared.mjs';
 import { PARTIAL_PERFORMANCE, seenFromBehind, stagingChecksOn, travelLines, whoMovesOn } from './stagingchecks.mjs';
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
@@ -93,6 +93,12 @@ function declaredForm(canonical, manifest, input, seg = null) {
     // identity lines: a close shot of one person restates who it is (IDEA01 025, 026), in the delivered text only (the identity gates read the canonical prompt)
     // and a medium or wider shot of two or more people of one gender says who wears what (PAM test the-spare-key 005: the landlady drawn in the tenant's scrubs)
     const subjects = identityLinesOn(input) ? (seg?.cuts ?? []).map((cut) => (/close/.test(String(cut?.size ?? '')) ? subjectLine(input, manifest, cut) : castLine(input, manifest, cut))) : [];
+    // one person, once (PAM test the-recipe-box 005, 2026-12-08): a shot over Marta's shoulder, then a shot of Marta's face — the model kept her back in the
+    // foreground and drew two Martas. A cut that shows the face of the person whose shoulder filled the foreground of the cut before says the foreground is gone.
+    if (identityLinesOn(input)) (seg?.cuts ?? []).forEach((cut, i) => {
+      const line = i > 0 ? onceLine(manifest, seg.cuts[i - 1], cut) : '';
+      if (line) subjects[i] = [subjects[i], line].filter(Boolean).join(' ');
+    });
     // staging checks: a cut where some people walk or run and others stay says who moves (IDEA01 037, 038, 047: the walk went to the person the shot looked at)
     // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
     const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;

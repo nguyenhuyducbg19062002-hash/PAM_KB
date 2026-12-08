@@ -30,7 +30,10 @@ export function loadPromptBuilder(file) {
  * @param scenes    source scenes ({ key, beats: [{ kind, speaker, text, voiceover, ... }] })
  * @param channelOf (scene, beat) → the beat's channel as the pipeline will route it (script cue, dialogue-channels.json …) or null
  */
-export function loadOffscreenAudio(scenes, channelOf, file) {
+// scriptedClear (pin source/scripted-voices.json; PAM test the-recipe-box 004, 2026-12-08): a line the script writes out in words, said by a character of the
+// cast, is heard in the video with its words (mode clear). Declared "indistinct", the video model was asked for an audible phone voice with no words and
+// invented its own ("Rosa, please. You need to come home right now…" for "Girls. Come home. Both of you. Now.") — dialogue the script never had.
+export function loadOffscreenAudio(scenes, channelOf, file, { scriptedClear = false } = {}) {
   const out = new Map();
   if (!existsSync(file)) return out;
   const doc = readJson(file);
@@ -46,6 +49,8 @@ export function loadOffscreenAudio(scenes, channelOf, file) {
     const fromSpeaker = beat.speaker ? doc.speakers?.[beat.speaker] : null;
     const audio = { mode: e.mode, ...(e.voice ?? fromSpeaker?.voice ? { voice: e.voice ?? fromSpeaker.voice } : {}), ...(e.trait ? { trait: e.trait } : {}), ...(e.basis ?? fromSpeaker?.basis ? { basis: e.basis ?? fromSpeaker.basis } : {}) };
     const bad = audioProblems(audio);
+    if (scriptedClear && audio.mode !== 'clear' && beat.speaker && /\p{L}/u.test(String(beat.text ?? '')))
+      bad.push(`the script writes this line out in words ("${String(beat.text).slice(0, 40)}…") and ${beat.speaker} says it: it must be heard with its words, mode "clear" (an "indistinct" voice is drawn by the video model with words it invents; "indistinct" is only for a voice the script gives no words)`);
     if (bad.length) throw new Error(`${tag}: ${bad.join('; ')}`);
     if (out.has(`${e.scene}#${e.beat}`)) throw new Error(`${tag}: declared twice`);
     out.set(`${e.scene}#${e.beat}`, audio);

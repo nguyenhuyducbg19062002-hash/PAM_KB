@@ -304,7 +304,10 @@ export async function buildInput({ references = {} } = {}) {
   const channelOf = (s, b) => { const c = channels.get(`${s.key}#${b.n}`) ?? b.channel ?? (b.voiceover ? 'off_screen' : null); return c ? { channel: c } : {}; };
   // omni-prompt/2 (NEW scripts only, opt-in): source/prompt-builder.json pins the builder; source/offscreen-audio.json says how each unseen voice is heard.
   // Without source/prompt-builder.json nothing below changes: the input carries no promptBuilder and compiles as omni-prompt/1.
-  const audioDecl = promptBuilder ? loadOffscreenAudio(src.scenes, (s, b) => channelOf(s, b).channel ?? null, join(TRIAL, 'source', 'offscreen-audio.json')) : new Map();
+  // scripted voices (pin source/scripted-voices.json; PAM 2026-12-08, the-recipe-box 004): a cast line written out in words is heard clearly, never "indistinct"
+  const scriptedFile = join(TRIAL, 'source', 'scripted-voices.json');
+  const scriptedClear = existsSync(scriptedFile) && Number(readJson(scriptedFile).scriptedVoicesClear) >= 1;
+  const audioDecl = promptBuilder ? loadOffscreenAudio(src.scenes, (s, b) => channelOf(s, b).channel ?? null, join(TRIAL, 'source', 'offscreen-audio.json'), { scriptedClear }) : new Map();
   const audioOf = (s, b) => (audioDecl.has(`${s.key}#${b.n}`) ? { audio: audioDecl.get(`${s.key}#${b.n}`) } : {});
   const toBeat = (s, b) => {
     if (b.kind === 'line' && b.incidental && b.visible) return { incidental: true, visible: true, speakerLabel: b.speakerLabel, descriptor: b.descriptor, line: b.text, delivery: '', voiceover: false };

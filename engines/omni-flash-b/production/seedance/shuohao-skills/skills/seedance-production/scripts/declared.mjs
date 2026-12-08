@@ -97,7 +97,23 @@ export function castLine(input, manifest, cut) {
   }).filter(Boolean);
   const shared = people.filter((p) => p.gender && people.filter((q) => q.gender === p.gender).length >= 2);
   if (shared.length < 2) return '';
-  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.`;
+  return `Clothes in this shot: ${shared.map((p) => `${p.tag} in ${p.wear}`).join('; ')}; each keeps their own clothes for the whole shot.`;
+}
+
+/**
+ * "One person, once: @X appears in this shot only as described here; the back and shoulder … are gone …" for a cut that shows whole a person who was seen
+ * only in part (performance partial: a back, a shoulder in the foreground) in the cut before. PAM test the-recipe-box 005 (2026-12-08): a shot past Marta's
+ * back toward her daughters, then a shot of Marta's face — the model kept her back in the foreground and drew two Martas. '' when nobody is in that case.
+ */
+export function onceLine(manifest, prev, cut) {
+  const partialOf = (c) => new Set((c?.performance ?? []).filter((p) => p?.partial).map((p) => String(p.who ?? '').replace(/^@/, '')));
+  const partialNow = partialOf(cut);
+  const faced = [...partialOf(prev)].filter((w) => (cut?.characters ?? []).includes(w) && !partialNow.has(w));
+  if (!faced.length) return '';
+  const tagW = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
+  const who = faced.map(tagW).join(' and ');
+  const clear = partialNow.size ? '' : `, and nobody stands between the camera and ${faced.length > 1 ? 'them' : who}`;
+  return `One person, once: ${who} ${faced.length > 1 ? 'appear' : 'appears'} in this shot only as described here; the back and shoulder that were in the foreground of the shot before are gone${clear}.`;
 }
 
 /** "Who moves: only @A moves across the floor in this shot (…); @B and @C stay on their own spots …" for a cut whose action sends some of its people walking or

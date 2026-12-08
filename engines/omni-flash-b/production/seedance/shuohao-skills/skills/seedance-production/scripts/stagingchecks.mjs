@@ -259,7 +259,9 @@ export function travelLines(seg, tagOf = (w) => `@${w}`) {
       const goes = t.map((e) => {
         const who = charId(e?.who);
         const to = String(e?.to ?? '').trim();
-        const dest = /^@?CHAR-/.test(to) ? tagOf(charId(to)) : to;
+        // a place given as an id of the space ("FRONT-DOOR", "NIGHTSTAND-SIDE") is printed in words: PAM test the-recipe-box 006, 010 (2026-12-08) delivered
+        // "Rosa goes to FRONT-DOOR and reaches FRONT-DOOR", a code the video model cannot read
+        const dest = /^@?CHAR-/.test(to) ? tagOf(charId(to)) : /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(to) ? `the ${to.toLowerCase().replace(/-/g, ' ')}` : to;
         const start = onWay.has(who) ? `${tagOf(who)} is still on the way from the shot before and goes on to ${dest}` : `${tagOf(who)} goes to ${dest}`;
         return `${start}${e?.arrives ? ` and reaches ${dest} before the shot ends` : ', still on the way when the shot ends'}`;
       });

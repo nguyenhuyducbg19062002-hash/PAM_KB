@@ -13,7 +13,7 @@ const TOOLS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TOOLS, '..', '..');
 const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
 const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
-const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, declareReferences } = await imp('declared.mjs');
+const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, onceLine, declareReferences } = await imp('declared.mjs');
 const { otsForegroundLine } = await imp('planner.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
@@ -99,7 +99,7 @@ eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR
 eq(subjectLine(inp(true), man, { size: 'close', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B4 two people in a close shot: no subject line');
 /* B6 PAM test the-spare-key 005 (2026-12-08): a wide shot of two women drew the landlady in the tenant's scrubs — a shot of several people of one gender says who wears what */
 eq(castLine(inp(true), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER', 'CHAR-FRANK'] }),
-  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot, nobody wears another person's clothes, also when someone comes into the frame.",
+  "Clothes in this shot: @CHAR-GRACE in navy cleaner's polo shirt; @CHAR-COWORKER in navy cleaner's uniform shirt; each keeps their own clothes for the whole shot.",
   'B6 two women in one wide shot: each with her main garment (the man, alone of his gender, is not listed)');
 eq(castLine(inp(true), man, { size: 'medium', characters: ['CHAR-GRACE', 'CHAR-FRANK'] }), '', 'B6 a woman and a man: no clothes line');
 eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-COWORKER'] }), '', 'B6 no identity-lines pin: as before');
@@ -117,8 +117,18 @@ eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-CO
   ok(/@CHAR-HELEN in grey flannel nightdress;/.test(castLine(shodIn, mk('NIGHT'), two)) && !/pumps/.test(castLine(shodIn, mk('NIGHT'), two)), 'B8 an outfit with no footwear of its own never borrows the base outfit\'s pumps');
   ok(/@CHAR-HELEN in long camel wool coat, low-heeled black leather pumps;/.test(castLine(shodIn, mk(null), two)), 'B8 the base outfit with its own footwear');
 }
+/* B9 PAM test the-recipe-box 005: Marta's back in the foreground, then Marta's face — two Martas; the cut that shows her whole says she appears once */
+{
+  const backShot = { characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: 'CHAR-GRACE', partial: true }, { who: 'CHAR-FRANK' }] };
+  ok(/^One person, once: @CHAR-GRACE appears in this shot only as described here; .* gone, and nobody stands between the camera and @CHAR-GRACE\.$/.test(onceLine(man, backShot, { characters: ['CHAR-GRACE'], performance: [] })), 'B9 back in the cut before, face now: said once, foreground clear');
+  eq(onceLine(man, backShot, { characters: ['CHAR-FRANK'], performance: [] }), '', 'B9 the partial person is not in this cut: nothing');
+  eq(onceLine(man, backShot, { characters: ['CHAR-GRACE'], performance: [{ who: 'CHAR-GRACE', partial: true }] }), '', 'B9 still seen in part: nothing');
+  ok(!/nobody stands between/.test(onceLine(man, backShot, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: 'CHAR-FRANK', partial: true }] })), 'B9 another person in the foreground now: the "nobody between" words are left out');
+}
 /* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
-ok(/in the foreground, at the right edge of the frame \(never the left\), are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
+ok(/in the foreground, at the right edge of the frame, are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');
+// B7b the-recipe-box 002, 003: "(never the left)" grew a strange back of a head on the left edge — no negation, the other side is said to be open room
+ok(/The left side of the frame is open: it shows only the room/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')) && !/never the/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7b the other edge is described as open room, without a negation');
 ok(!/edge of the frame/.test(otsForegroundLine(['@CHAR-GRACE'])), 'B7 without a side: as before');
 const canon = 'GENERATION GOAL\nx\n\n\nREFERENCE BINDING\n@CHAR-GRACE\n\n\nSCENE STATE\ny\n\n\nTIMELINE\n[0-2s]\nComposition: @CHAR-GRACE at the sink\nAction: a\n[2-4s]\nComposition: the cup\n[final hold]\nHeld composition: z.';
 const fin = declareReferences(canon, [man[1]], inp(true), ['', 'Subject: @CHAR-GRACE, the same person as declared: q.']);

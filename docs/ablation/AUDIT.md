@@ -25,3 +25,14 @@ Phần chữ đã cắt chỉ coi là xong khi chấm mù (`README.md`) cho th�
 | 010→011: Daniel và Grace đổi bên | BIẾN THÀNH CODE | Hai người cùng "bên trái" chỉ phân biệt gần/xa; nay ghi thêm thứ tự trái-phải (`space.mjs cutPeopleText`, test SO6) + gate chặn đổi bên ở chỗ nối hai segment (`sceneAxisIssues`, test SO1–SO5) |
 | Claude đổi `"by Friday"` → `‘by Friday’` trong bản sao | BIẾN THÀNH CODE | Khóa thoại (R-DIR-8): đổi chữ là chặn; riêng kiểu ngoặc coi là như nhau vì prompt bao câu thoại bằng `"…"` |
 | 009: Helen nằm trên giường bệnh mang giày thể thao trắng của Grace | BIẾN THÀNH CODE | Bộ đồ bệnh viện không nói gì về chân (ảnh tham chiếu chân trần), đôi giày duy nhất trong prompt là của Grace. Gate SPECS (`check-specs.mjs`, ghim `source/footwear.json`): mỗi trang phục phải ghi giày dép hoặc "barefoot"; dòng `Clothes in this shot` ghi thêm giày dép, bộ đồ riêng không mượn giày bộ thường (test B8) |
+
+## Rà phim test the-recipe-box (08/12/2026, 10 video render + nghe thoại)
+
+| Lỗi trong video | Hành động | Lý do / chốt chặn |
+|---|---|---|
+| 004: video tự bịa câu điện thoại ("Rosa, please… Something's wrong with mom") | BIẾN THÀNH CODE | Claude khai câu "Girls. Come home…" là `indistinct`; prompt đòi giọng nghe rõ mà không có chữ → model tự nói. Ghim `source/scripted-voices.json`: câu kịch bản có chữ của nhân vật phải là `clear` (`offscreen-audio.mjs`; thử trên phim: bắt đúng beat 15) |
+| 002, 003: thêm một người lạ quay lưng ở mép trái | BIẾN THÀNH CODE | Câu phủ định "(never the left)" gợi ra cái nó cấm. Nay tả phía kia là phòng trống (`otsForegroundLine`, test B7b); bỏ "also when someone comes into the frame" khỏi dòng trang phục |
+| 005: hai Marta (lưng ở tiền cảnh + mặt trên giường) | BIẾN THÀNH CODE | Cut trước thấy Marta một phần (partial), cut này thấy cả người: in "One person, once…" (`declared.mjs onceLine`, test B9) |
+| 007–009: hai chị em đổi chỗ, ngồi hai bên giường | BIẾN THÀNH CODE | (a) người di chuyển mà chữ tác giả giữ yên ("sitting down") bị bỏ khỏi dòng vị trí → nay đặt ở chỗ cuối cut; (b) có ≥ 2 người thì ai cũng được ghi phía khung, kể cả khi tác giả đã ghi (`space.mjs cutPeopleText`, test SO7) |
+| 006, 010: "Who moves" in mã `FRONT-DOOR`, `NIGHTSTAND-SIDE` | BIẾN THÀNH CODE | Mã chỗ trong không gian in thành chữ ("the front door") (`stagingchecks.mjs travelLines`); người đang đi không bị in hướng đứng cố định |
+| 010: câu cuối "…won't make itself" bị cắt khi hết clip | CHƯA SỬA | Model nói chậm hơn engine tính; báo cáo thoại không bắt được câu này — cần đo thêm nhịp nói thật |
