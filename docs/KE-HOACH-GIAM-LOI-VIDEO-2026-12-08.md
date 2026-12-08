@@ -82,6 +82,21 @@ Chi tiết từng video lần 2:
 
 **Đã cài:** engine vào `D:\Dev\app test\PAM-Studio` (bản cũ ở `backup-20261208-1016`); phim `production-the-last-ferry` đã chép `build-input.mjs`, `build-full-video-prompts.mjs` + 3 file ghim (bản cũ ở `backup-truoc-gioi-han-nguoi/`). Bước tiếp: trong app bấm "▶ Chạy lại để kiểm / xuất lại" cho the-last-ferry → FIX sửa 7 segment bị gate → render → chấm theo mục 2.
 
+### 3c. THE SECOND FACE kẹt FIX (08/12 tối, commit `586445d`)
+
+FIX lặp 11 vòng, khoảng $360, ở EP08-S1 (E01-160/161/162).
+
+- **Nguyên nhân**: Elena và Carter bị tính là có mặt trong cảnh, dù họ không có ở đó.
+  - Elena chỉ được nhắc trong "picks up Elena's mother's necklace".
+  - Carter chỉ được nhắc trong câu thoại "Save your excuses for Carter.".
+  - Vì vậy khung tính 9 reference và tách beat 10–15 thành 3 segment. Plan đúng chỉ cần 7 reference, nên gate `segment-packing` đòi gộp. Nhưng khung đã khóa, không gộp được, nên vòng lặp không có lối ra.
+- **Sửa 1, gỡ kẹt (ghim `source/frame-lock-packing.json`)**: `segment-packing` không đòi gộp hai segment mà chính khung khóa đã không gộp được (`gates.mjs` ctx.frameLock). Đã chép ghim này vào phim the-second-face trong bản cài; `--check sc-EP08-S1` qua 4/4.
+- **Sửa 2, lỗi gốc cho phim mới (ghim `source/mention-cast.json`)**:
+  - Một người chỉ được nhắc trong thoại, hoặc chỉ là chủ sở hữu kiểu "X's mother/father/…", không còn được tính vào cast của cảnh (`namematch.presenceText`, `adapter.finishScene`).
+  - Những người bị bỏ ra được liệt kê ở `planning/MENTION-CAST-REPORT.md`.
+  - Ghim này **không** chép vào phim the-second-face, vì nó đổi khung và sẽ đánh lại số các segment.
+- **Kiểm**: `tools/mention-cast-test.mjs` qua 17/17. `omni-smoke-test` lỗi 1/538 (mục "brief"), lỗi này có từ trước, không do lần sửa này.
+
 ## 4. Việc tiếp theo (theo thứ tự tác động) — *đợt 2 đã làm, xem 3b*
 
 ### 4.1 Giới hạn số người mỗi segment / mỗi cut (đòn bẩy lớn nhất — lỗi lẫn người)
