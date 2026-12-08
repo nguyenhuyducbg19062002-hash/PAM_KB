@@ -69,14 +69,15 @@ public class Project {
     public String sourceDir = "";
 
     /**
-     * Thư mục giao 6 file: đã chọn → dùng đúng thư mục đó; trống + có thư mục IDEA đã nhập → <IDEA>\KET QUA - <tên dự án>;
-     * không có cả hai → <Cài đặt: thư mục giao>\KB <tên dự án>.
+     * Thư mục giao 6 file: đã chọn → dùng đúng thư mục đó; trống + có thư mục IDEA đã nhập → <IDEA>\KET QUA PAM - <tên dự án>;
+     * không có cả hai → <Cài đặt: thư mục giao>\PAM <tên dự án>.
+     * Tên mặc định có chữ PAM để không trùng thư mục giao của Script-Studio-2 ("KET QUA - …", "KB …") khi hai app chạy cùng một IDEA (R-DEV-10).
      */
     public java.nio.file.Path deliverDest(String deliverRoot) {
         String safe = name == null ? "du-an" : name.replaceAll("[\\\\/:*?\"<>|]", "-").trim();
         if (deliverDir != null && !deliverDir.isBlank()) return java.nio.file.Path.of(deliverDir.trim());
-        if (sourceDir != null && !sourceDir.isBlank()) return java.nio.file.Path.of(sourceDir.trim()).resolve("KET QUA - " + safe);
-        return java.nio.file.Path.of(deliverRoot).resolve("KB " + safe);
+        if (sourceDir != null && !sourceDir.isBlank()) return java.nio.file.Path.of(sourceDir.trim()).resolve("KET QUA PAM - " + safe);
+        return java.nio.file.Path.of(deliverRoot).resolve("PAM " + safe);
     }
     /** người dùng đã xác nhận dự báo khối lượng trước khi chạy Omni (số segment ước tính lúc xác nhận) */
     public int forecastAcceptedSegments = 0;

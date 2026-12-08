@@ -24,7 +24,7 @@ public class Settings {
     public String pipelineDir = "";
     /** Writer Pipeline v0.1; trống hoặc không hợp lệ = bản gốc tích hợp sẵn engines/writer-pipeline */
     public String writerDir = "";
-    /** Thư mục mặc định để giao 6 file (mỗi dự án một thư mục con "KB <tên>") */
+    /** Thư mục mặc định để giao 6 file (mỗi dự án một thư mục con "PAM <tên>") */
     public String deliverRoot = System.getProperty("user.home") + "/Desktop";
     /** Giới hạn chi phí (USD quy đổi) cho MỘT lần chạy; 0 = không giới hạn */
     public double maxCostPerRun = 50;

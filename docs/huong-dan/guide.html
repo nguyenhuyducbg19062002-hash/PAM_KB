@@ -145,7 +145,7 @@
   <table>
     <tr><th style="width:34%">Mục</th><th>Ý nghĩa / nên để</th></tr>
     <tr><td>Bộ viết kịch bản, bộ làm prompt video</td><td>Để trống = dùng bản gốc tích hợp sẵn. Phải có 2 dấu ✅ và dòng Node / Python có đường dẫn.</td></tr>
-    <tr><td>Nơi giao 6 file</td><td>Thư mục chung để lưu kết quả (mỗi dự án một thư mục con <code>KB &lt;tên dự án&gt;</code>). Nhập từ thư mục IDEA thì kết quả nằm ngay trong thư mục đó (xem mục 4).</td></tr>
+    <tr><td>Nơi giao 6 file</td><td>Thư mục chung để lưu kết quả (mỗi dự án một thư mục con <code>PAM &lt;tên dự án&gt;</code>). Nhập từ thư mục IDEA thì kết quả nằm ngay trong thư mục đó (xem mục 4).</td></tr>
     <tr><td>Giới hạn chi phí mỗi lần chạy</td><td>USD quy đổi; 0 = không giới hạn. Chạm giới hạn thì app <b>tạm dừng</b>, giữ tiến độ.</td></tr>
     <tr><td>Số Claude song song ở PLANS</td><td>Mặc định 8. Nhiều hơn thì nhanh hơn nhưng chạm hạn mức gói Claude sớm hơn.</td></tr>
     <tr><td>Giá 1 credit render (USD)</td><td>Để tính chi phí render / phút phim ở tab Chi phí. Không bắt buộc.</td></tr>
@@ -240,7 +240,7 @@ Voice: Mid-range female voice, clipped and precise…</div>
   <ol class="steps">
     <li>Bấm <b class="ui">📄 Chọn file gộp…</b> hoặc <b class="ui">📁 Chọn thư mục…</b> (hoặc dán đường dẫn vào ô rồi Enter).</li>
     <li>Ô xanh <b>“Nhận được: …”</b> cho biết app đã nhận ra phần IDEA / kịch bản / nhân vật (bao nhiêu ký tự; với Word + Excel là số tập, cảnh, câu thoại và các lỗi gõ). Bước này <b>không tốn token</b>. Đọc kỹ các cảnh báo nếu có.</li>
-    <li>Kiểm dòng <b>💾 Thư mục lưu kết quả</b>: nơi sẽ chứa 6 file. Để trống = mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA - &lt;tên dự án&gt;</code> ngay trong thư mục đó.</li>
+    <li>Kiểm dòng <b>💾 Thư mục lưu kết quả</b>: nơi sẽ chứa 6 file. Để trống = mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA PAM - &lt;tên dự án&gt;</code> ngay trong thư mục đó.</li>
     <li>Bấm <b class="ui">⬇ Nhập + chuyển sang dạng Omni</b> → xác nhận. Claude viết lại hồ sơ nhân vật (thường 2–5 phút; bộ Word + Excel lâu hơn). Chờ xong rồi mới bấm tiếp.</li>
   </ol>
   <figure><img src="img/07-script-scanned.jpg"><figcaption>Đã chọn file gộp: app nhận được IDEA, kịch bản và nhân vật; hiện sẵn nơi sẽ lưu 6 file.</figcaption></figure>
@@ -342,7 +342,7 @@ Voice: Mid-range female voice, clipped and precise…</div>
     <tr><td><code>voice-overlay.xlsx</code></td><td>Thoại ngoài hình (nội tâm, V.O.) để tạo giọng riêng. Thoại trên hình nằm sẵn trong prompt video.</td></tr>
   </table>
   <h3>Thư mục giao</h3>
-  <div class="tree"><span class="k">KET QUA - THE RECEIPT\</span>          <span class="c">(hoặc KB &lt;tên dự án&gt; trong "Nơi giao 6 file")</span>
+  <div class="tree"><span class="k">KET QUA PAM - THE RECEIPT\</span>      <span class="c">(hoặc PAM &lt;tên dự án&gt; trong "Nơi giao 6 file")</span>
 ├─ FINAL_VIDEO_PROMPTS.txt, all-video-prompts.xlsx, … <span class="c">(6 file)</span>
 ├─ <span class="k">Ảnh tham chiếu\</span>   <span class="c">← ảnh đã duyệt, TÊN FILE = ID: CHAR-NORA-1.jpg, LOC-2.png</span>
 ├─ <span class="k">Ảnh chờ duyệt\</span>    <span class="c">← ảnh đang xem xét (lỗi\, từ bible\)</span>

@@ -1,0 +1,17 @@
+# Bảng kiểm toán ngữ cảnh agent (bước 1–3 của quy chuẩn)
+
+Ghi lại các quyết định Xóa / Biến thành lint-type-test / Giữ gọn của đợt cắt chữ `02c2a07` (07/12/2026) và đợt rà lại ngày 08/12/2026.
+Phần chữ đã cắt chỉ coi là xong khi chấm mù (`README.md`) cho thấy nhóm A không hơn nhóm B từ +2 điểm trở lên.
+
+| File / mục | Hành động | Lý do |
+|---|---|---|
+| `author-brief.template.md` — "Who is in the picture" (frame cast, OTS, everyone in room, scene-presence, prop-persistence) | BIẾN THÀNH LINT-TYPE-TEST | Đã có gate `--check` (`frame-cast`, `cast-continuity`, `scene-presence`, `prop-persistence`); brief chỉ còn 1 dòng liệt kê các bất biến này |
+| `author-brief.template.md` — "Where people are" (continuity, self-contained cuts, held image) | GIỮ THẬT GỌN | Gộp thành 2 gạch đầu dòng; phần vị trí do `space.mjs` tính |
+| `author-brief.template.md` — "Sides, behind and reverse" | GIỮ THẬT GỌN — **khôi phục 08/12** | Luật đạo diễn mà gate không tự nói ra được (phía máy, sau lưng, đi qua vật ngăn đổi trái/phải). Cắt đi làm `--selftest` của engine hỏng (engine bắt brief phải có luật này). Thêm câu "cặp qua vai dùng hai vai ngược nhau" (luật engine đã dùng trong lời FIX) |
+| `performance.md` — đoạn lặp quy tắc vị trí / trái-phải | XÓA LUÔN | Trùng `space.mjs` và `contract.md` |
+| `set-dressing.md` — vị trí đồ vật theo trái/phải khung | BIẾN THÀNH LINT-TYPE-TEST | Gate mới trong `space.mjs`: đồ vật ghi sai phía khung (G6), đạo cụ được liệt kê nhưng ở ngoài khung (G7), `decor` ghi trái/phải (D-3b) |
+| Chữ ghi hướng mặt sai so với dàn cảnh | BIẾN THÀNH LINT-TYPE-TEST | Trước chỉ cảnh báo, nay chặn hẳn; vẫn cho qua nếu cut ghi rõ có quay người (test E2) |
+| Trục 180° cho cặp không có câu eyeline | BIẾN THÀNH LINT-TYPE-TEST — **thu hẹp 08/12** | Bản `02c2a07` xét cả khi cut chỉ có MỘT người của cặp. Việc đó chặn 4 cut của plan mẫu và để lọt tag `@CHAR-…` chưa khai vào prompt (`reference-tags`). Nay chỉ xét khi CẢ HAI người cùng có trong cut, tức đúng trường hợp hai người đổi bên trong khung (test AX7). Cận mặt một người do đạo diễn chọn |
+| Plan mẫu `sc-EP01-S3.mjs` E01-20#2 (qua vai phải Liam → qua vai phải Clara) | SỬA DỮ LIỆU MẪU | Vượt trục thật; sửa thành vai trái, như patch trục 180° ngày 04/12 đã làm với S1 |
+| Quy định "mọi sửa engine phải có patch" | BIẾN THÀNH LINT-TYPE-TEST | R-DEV-9 + `docs/patches/make-engine-patch.mjs`. Trước đó 28/42 file vá không có trong `.patch` nào |
+| Quy định "PAM chạy song song Script-Studio-2" | BIẾN THÀNH LINT-TYPE-TEST | R-DEV-10 |

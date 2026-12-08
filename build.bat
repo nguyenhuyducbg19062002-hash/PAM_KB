@@ -1,6 +1,6 @@
 @echo off
 rem Build PAM Studio: giao dien (Vue) -> backend\src\main\resources\static, roi dong goi jar (chay ca test).
-rem Tat app (cong 8096) truoc khi build.
+rem Tat app (cong 8097) truoc khi build.
 setlocal
 cd /d "%~dp0frontend"
 call npm run build || goto :err

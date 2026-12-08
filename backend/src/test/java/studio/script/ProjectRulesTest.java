@@ -412,4 +412,60 @@ class ProjectRulesTest {
             v.add("PipelineService.java vẫn nhắc file đã xóa performance-direction.md");
         report("R-DEV-8 ngữ cảnh agent gọn & đồng bộ", v);
     }
+
+    /**
+     * R-DEV-9: mọi sửa đổi engine (PATCH-DAO-DIEN.sha256 + PATCH-CONTEXT-REMOVED.txt) nằm trong docs/patches/engine-tong-hop.patch,
+     * và patch được sinh lại sau lần đổi engine gần nhất — sếp gửi engine mới thì áp lại một file là đủ, không mất bản vá nào.
+     */
+    @Test
+    void rDev9_everyEngineChangeIsInTheCumulativePatch() throws Exception {
+        Path engines = ROOT.resolve("engines");
+        Path patch = ROOT.resolve("docs/patches/engine-tong-hop.patch");
+        Path stampFile = ROOT.resolve("docs/patches/engine-tong-hop.stamp");
+        List<String> v = new ArrayList<>();
+        if (!Files.isRegularFile(patch) || !Files.isRegularFile(stampFile)) {
+            report("R-DEV-9 patch tổng hợp engine", List.of("thiếu docs/patches/engine-tong-hop.patch/.stamp — chạy tools\\node\\node.exe docs\\patches\\make-engine-patch.mjs"));
+            return;
+        }
+        String dao = Files.readString(engines.resolve("PATCH-DAO-DIEN.sha256"), StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
+        String rem = Files.readString(engines.resolve("PATCH-CONTEXT-REMOVED.txt"), StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
+        String want = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest((dao + "\n--\n" + rem).getBytes(StandardCharsets.UTF_8)));
+        if (!Files.readString(stampFile, StandardCharsets.UTF_8).strip().equals(want))
+            v.add("engine đã đổi (PATCH-DAO-DIEN.sha256 / PATCH-CONTEXT-REMOVED.txt) sau lần sinh patch — chạy lại docs/patches/make-engine-patch.mjs");
+        String p = Files.readString(patch, StandardCharsets.UTF_8).replace("\r\n", "\n");
+        for (String l : dao.split("\n")) {
+            if (l.isBlank()) continue;
+            String rel = l.substring(l.indexOf("  ") + 2);
+            if (!p.contains("\n+++ b/engines/" + rel + "\n")) v.add("patch tổng hợp thiếu file sửa/thêm: " + rel);
+        }
+        for (String rel : rem.split("\n")) {
+            if (!rel.isBlank() && !p.contains("\n--- a/engines/" + rel.strip() + "\n")) v.add("patch tổng hợp thiếu file xóa: " + rel.strip());
+        }
+        report("R-DEV-9 patch tổng hợp engine", v);
+    }
+
+    /**
+     * R-DEV-10: PAM Studio chạy song song được với Script-Studio-2 (cổng 8096, thư mục giao "KB …" / "KET QUA - …"):
+     * cổng riêng và đồng bộ ở mọi nơi, /api/ping trả mã app để không mở nhầm cửa sổ vào app khác, tên thư mục giao mặc định riêng.
+     */
+    @Test
+    void rDev10_runsSideBySideWithScriptStudio2() throws Exception {
+        final int scriptStudio2Port = 8096;
+        List<String> v = new ArrayList<>();
+        Map<String, String> java = javaFiles();
+        String props = Files.readString(ROOT.resolve("backend/src/main/resources/application.properties"), StandardCharsets.UTF_8);
+        Matcher pm = Pattern.compile("(?m)^server\\.port=(\\d+)\\s*$").matcher(props);
+        int port = pm.find() ? Integer.parseInt(pm.group(1)) : -1;
+        if (port < 0) v.add("application.properties thiếu server.port");
+        if (port == scriptStudio2Port) v.add("server.port trùng cổng Script-Studio-2 (" + scriptStudio2Port + ")");
+        if (port != ScriptStudioApplication.PORT) v.add("ScriptStudioApplication.PORT (" + ScriptStudioApplication.PORT + ") khác server.port (" + port + ")");
+        String vite = Files.readString(ROOT.resolve("frontend/vite.config.js"), StandardCharsets.UTF_8);
+        if (!vite.contains("127.0.0.1:" + port + "'")) v.add("frontend/vite.config.js proxy không trỏ cổng " + port);
+        String app = code(java.get("ScriptStudioApplication.java"));
+        if (!app.contains("isPamRunning()")) v.add("ScriptStudioApplication mở cửa sổ khi cổng bận mà không kiểm mã app (isPamRunning)");
+        if (!code(java.get("ApiController.java")).contains("\"app\", ScriptStudioApplication.APP_ID")) v.add("/api/ping không trả mã app");
+        String proj = code(java.get("Project.java"));
+        if (proj.contains("\"KB \"") || proj.contains("\"KET QUA - \"")) v.add("Project.deliverDest dùng tên thư mục giao của Script-Studio-2 (\"KB …\" / \"KET QUA - …\")");
+        report("R-DEV-10 chạy song song với Script-Studio-2", v);
+    }
 }

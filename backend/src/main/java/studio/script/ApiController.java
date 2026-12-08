@@ -676,7 +676,7 @@ public class ApiController {
         BridgeService.Sources src = sourcesOf(b);
         String label = labelOf(b);
         if (!(b.get("files") instanceof List<?> l && !l.isEmpty()) && !f.isEmpty()) {
-            // nhớ thư mục IDEA → mặc định lưu kết quả ngay trong đó (KET QUA - <tên dự án>)
+            // nhớ thư mục IDEA → mặc định lưu kết quả ngay trong đó (KET QUA PAM - <tên dự án>)
             Path src0 = Path.of(f).toAbsolutePath().normalize();
             Path dir = Files.isRegularFile(src0) ? src0.getParent() : src0;
             if (dir != null) {
@@ -1025,7 +1025,7 @@ public class ApiController {
     @GetMapping("/ping")
     public Map<String, Object> ping() {
         ScriptStudioApplication.lastPing = System.currentTimeMillis();
-        return Map.of("ok", true, "build", BUILD);
+        return Map.of("ok", true, "build", BUILD, "app", ScriptStudioApplication.APP_ID);
     }
 
     @GetMapping("/jobs/{id}")

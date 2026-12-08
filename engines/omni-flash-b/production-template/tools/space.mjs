@@ -1568,7 +1568,9 @@ export function sceneAxisIssues(seg, ctx, state) {
     for (const [key] of state) {
       if (pairsToCheck.has(key)) continue;
       const [a, b] = key.split('|');
-      if (cutListed.has(a) || cutListed.has(b)) pairsToCheck.set(key, [a, b, false]);
+      // both of the pair in this cut (they would swap sides of the frame); a single close of one of them stays the director's choice,
+      // and naming who is left of whom for someone not listed would leave an undeclared tag in the prompt
+      if (cutListed.has(a) && cutListed.has(b)) pairsToCheck.set(key, [a, b, false]);
     }
     for (const [key, [a, b, fromEyeline]] of pairsToCheck) {
       if (!P0[a]?.p || !P0[b]?.p) continue;

@@ -43,7 +43,7 @@ fs.cpSync(path.join(ROOT, 'engines'), path.join(OUT, 'engines'), {
 log('5/5 data mẫu + file chạy + hướng dẫn');
 fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'data', 'rules.json'), path.join(OUT, 'data', 'rules.json'));
-for (const f of ['PAM Studio.bat', 'Dang-nhap-Claude.bat', 'HUONG-DAN-DONG-NGHIEP.md'])
+for (const f of ['PAM Studio.bat', 'Dang-nhap-Claude.bat', 'Cap-nhat-app.bat', 'HUONG-DAN-DONG-NGHIEP.md'])
   fs.copyFileSync(path.join(ROOT, 'packaging', 'files', f), path.join(OUT, f));
 // hướng dẫn đầy đủ (PDF có ảnh giao diện) — dựng lại bằng docs/huong-dan/pdf.js khi giao diện đổi
 const GUIDE = path.join(ROOT, 'docs', 'HuongDan-PAMStudio.pdf');

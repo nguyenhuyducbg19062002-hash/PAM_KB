@@ -14,7 +14,10 @@ import java.util.List;
 
 @SpringBootApplication
 public class ScriptStudioApplication {
-    static final int PORT = 8096;
+    /** 8097: Script-Studio-2 giữ 8096, hai app chạy song song được (luật R-DEV-10). Phải khớp server.port trong application.properties. */
+    static final int PORT = 8097;
+    /** /api/ping trả về mã này — để phân biệt PAM với app khác đang chiếm cổng */
+    static final String APP_ID = "pam-studio";
     static final String URL = "http://localhost:" + PORT + "/";
     /** lần cuối một cửa sổ app báo còn mở (giao diện gọi /api/ping mỗi 5 giây) */
     static volatile long lastPing = System.currentTimeMillis();
@@ -31,7 +34,9 @@ public class ScriptStudioApplication {
             System.setProperty("logging.file.name", Paths2.data().resolve("logs").resolve("app.log").toString());
         boolean desktop = Arrays.asList(args).contains("--desktop");
         if (desktop && portInUse()) {
-            openWindow();
+            // chỉ mở thêm cửa sổ khi chính PAM đang chạy; app khác chiếm cổng thì báo, không mở nhầm cửa sổ vào app đó
+            if (isPamRunning()) openWindow();
+            else portTakenDialog();
             return;
         }
         ConfigurableApplicationContext ctx = SpringApplication.run(ScriptStudioApplication.class,
@@ -56,6 +61,30 @@ public class ScriptStudioApplication {
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Tiến trình đang giữ cổng có phải PAM Studio không (hỏi /api/ping, xem mã app). */
+    static boolean isPamRunning() {
+        try {
+            var c = (java.net.HttpURLConnection) java.net.URI.create("http://127.0.0.1:" + PORT + "/api/ping").toURL().openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(3000);
+            try (var in = c.getInputStream()) {
+                return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("\"app\":\"" + APP_ID + "\"");
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void portTakenDialog() {
+        String msg = "Cổng " + PORT + " đang bị một chương trình khác (không phải PAM Studio) dùng, nên PAM Studio không mở được.\n"
+                + "Tắt chương trình đó rồi mở lại PAM Studio.";
+        try {
+            javax.swing.JOptionPane.showMessageDialog(null, msg, "PAM Studio", javax.swing.JOptionPane.WARNING_MESSAGE);
+        } catch (Throwable t) {
+            System.err.println(msg);
         }
     }
 

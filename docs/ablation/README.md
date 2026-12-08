@@ -1,28 +1,47 @@
-# Blind Ablation Evaluation (Bước 4 — Định vị nhân vật, đồ vật & góc quay)
+# Chấm mù (Blind Ablation) — bước 4 của quy chuẩn tối ưu ngữ cảnh agent
 
-Thiết lập thử nghiệm cắt bỏ mù (theo `b_c_u_l_nh_t_i_u_h_a_agent_song_ng_anh_vi_t.md`) để so sánh 3 cấu hình ngữ cảnh trên tác vụ lập kế hoạch góc quay (`PLANS` cho `examples/selftest/` hoặc 1 cảnh đối thoại Drama thực tế):
+Quy chuẩn: `D:\Dev\quychuan moi]\b_c_u_l_nh_t_i_u_h_a_agent_song_ng_anh_vi_t.md`. Bảng kiểm toán bước 1–3: `AUDIT.md`.
 
-| Nhóm | Cấu hình | Ngữ cảnh đưa cho Agent |
+So 3 bộ ngữ cảnh trên tác vụ PLANS thật của engine (viết plan cảnh `EP01-S1` của mẫu selftest, 23 segment cả phim):
+
+| Nhóm | Ngữ cảnh | Nguồn |
 |---|---|---|
-| **A (Full / Cũ)** | Ngữ cảnh gốc trước cắt gọn | `CLAUDE.md` + `SKILL.md` + `author-brief.template.md` + `performance.md` + `director-craft.md` + `set-dressing.md` + `contract.md` (kèm bản backup chữ cũ nếu so đối chứng git) |
-| **B (Domain-only + Gate mới)** | Đã xóa chữ trùng lặp + giữ gọn luật đạo diễn + bật gate mới ở `space.mjs` | Bản đã tối ưu hiện hành (`CLAUDE.md` + `SKILL.md` + `director-craft.md` + `performance.md` rút gọn + `contract.md`) |
-| **C (Minimal)** | Tối giản 0 skill | Chỉ `CLAUDE.md` + schema `contract.md` + báo lỗi `--check`, không nạp `director-craft.md` hay `performance.md` |
+| **A — đủ chữ** | `CLAUDE.md` + 5 tài liệu tham chiếu (`author-brief.template.md`, `performance.md`, `director-craft.md`, `set-dressing.md`, `contract.md`) | bản trước khi cắt chữ, ghim cứng `02c2a07~1` |
+| **B — nghiệp vụ gọn** | như A | bản hiện hành (đã cắt chữ, gate dời sang `space.mjs`) |
+| **C — tối giản** | `CLAUDE.md` + `author-brief.template.md` + `contract.md` | bản hiện hành, bỏ `performance.md`, `director-craft.md`, `set-dressing.md` |
 
-## Thang điểm chấm mù (100 điểm)
+Brief của phim (`planning/AUTHOR-BRIEF.md`) do engine sinh lại từ template của từng nhóm, đúng như app chạy thật.
 
-1. **Định vị nhân vật & trục 180° (35đ):** Trái/phải khung, hướng mặt (`facing`), tiền/hậu cảnh khớp `STAGING`, không nhảy trục 180°.
-2. **Định vị & nhất quán đồ vật (25đ):** `@PROP-*` / `items` đúng phía khung, không gắn prop ngoài khung, không mất hoặc nhảy vị trí qua các cut.
-3. **Tỷ lệ pass `--check` & độ gọn diff (20đ):** Qua `--check` ngay vòng đầu / ít vòng `FIX`, không nhồi chữ thừa lặp `space.mjs`.
-4. **Chất lượng đạo diễn (20đ):** `purpose`, `closest`, nhịp cắt, không theo người nói một cách máy móc.
+## Mỗi lượt chạy
 
-**Ngưỡng quyết định:** Nhóm nhiều chữ hơn (A so với B, hoặc B so với C) chỉ được giữ lại phần chữ/skill thêm nếu thắng trung bình **≥ +2 điểm** qua **3 lần chạy độc lập**. Ngược lại, xóa vĩnh viễn phần chữ/skill dư thừa.
+1. Bản sao engine riêng, dựng từ `--selftest` (đặt trong thư mục tạm, ngoài repo nên không dính `CLAUDE.md` nào khác). Engine phải `SELFTEST PASSED`, không thì dừng.
+2. Thay tài liệu tham chiếu theo nhóm, xóa plan `EP01-S1` và `AUTHOR-BRIEF.md`. Engine dừng ở PLANS và sinh brief từ template của nhóm (kiểm khô xác nhận việc này).
+3. Claude viết plan với đúng cờ của app (`PipelineService.runAgentCli`): chỉ được ghi `planning/full-plan/`, auto-memory tắt, prompt đi qua stdin (dòng lệnh Windows tối đa 32 767 ký tự).
+4. `--check` chấm phần tất định. Thứ tự các lượt được xáo trộn, mỗi lượt mang mã `blind-NN`. Đáp án nằm riêng trong `answer-key.PRIVATE.json`.
+5. Một model khác (mặc định `sonnet`, model viết mặc định `opus`) chấm mù, không công cụ, trong thư mục trống. Giám khảo chỉ thấy kịch bản, dàn cảnh, plan và kết quả `--check`.
+
+## Thang điểm (100)
+
+| Tiêu chí | Điểm | Ai chấm |
+|---|---|---|
+| Định vị nhân vật & trục 180° | 35 | giám khảo mù |
+| Định vị & nhất quán đồ vật | 25 | giám khảo mù |
+| Chất lượng đạo diễn (purpose, closest, nhịp cắt) | 20 | giám khảo mù |
+| Tỷ lệ segment qua `--check` | 20 | tất định: 20 × qua / tổng |
+
+**Ngưỡng:** nhóm nhiều chữ hơn (A so với B, B so với C) chỉ được giữ phần chữ thêm khi điểm trung bình hơn **≥ +2** qua **3 lượt độc lập**. Không đạt thì bỏ phần chữ thêm đó. Báo cáo ghi rõ khi một nhóm có dưới 3 lượt.
 
 ## Cách chạy
 
-```bash
-# Kiểm tra nhanh cấu hình 3 nhóm + ngân sách byte (không tốn token Claude)
-tools/node/node.exe docs/ablation/run-ablation.mjs --dry-run
+```bat
+rem kiểm khô, không tốn token: lint + test + selftest + dựng thử workspace 3 nhóm + tìm claude.exe
+tools\node\node.exe docs\ablation\run-ablation.mjs
 
-# Chạy chuẩn bị gói chấm mù qua Claude CLI (3 lần/nhóm = 9 gói ẩn danh trong .ablation-out/)
-tools/node/node.exe docs/ablation/run-ablation.mjs --run --trials 3
+rem chạy thật: 9 lượt viết plan + 9 lượt chấm → docs\ablation\.ablation-out\report.md
+tools\node\node.exe docs\ablation\run-ablation.mjs --run --trials 3
+
+rem tùy chọn: --variants A,B  --model opus  --judge-model sonnet  --effort high
+rem chấm lại plan đã sinh: --judge-only
 ```
+
+Chi phí ước tính: mỗi lượt viết plan cho một cảnh khoảng PLANS của 1 cảnh trong app ($1–3 với Opus), chấm khoảng $0,05/lượt. 9 lượt ≈ $10–25.

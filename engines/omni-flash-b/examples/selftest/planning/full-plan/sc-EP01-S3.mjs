@@ -130,7 +130,7 @@ export default [
       },
       {
         beats: [9, 10], seconds: 5, size: 'medium', camera: 'tilt-up', stability: 'slight-shake', cameraMove: 'starts low behind her on his shoes and tilts up from her own view to his face above her',
-        lens: '35mm', setup: 'new', view: { over: `CHAR-CLARA`, shoulder: `right`, toward: `CHAR-LIAM`, height: `low`, framing: `from her own eyeline` }, purpose: `her eyes travel up him, his face comes last`, turn: 10, composition: `designer shoes planted among the papers at the bottom of frame, the back of @CHAR-CLARA's head and shoulder in the foreground edge, out of focus, this foreground figure is @CHAR-CLARA and no one else, the rising line of a tailored uniform and a luxury watch toward his face`,
+        lens: '35mm', setup: 'new', view: { over: `CHAR-CLARA`, shoulder: `left`, toward: `CHAR-LIAM`, height: `low`, framing: `from her own eyeline` }, purpose: `her eyes travel up him, his face comes last`, turn: 10, composition: `designer shoes planted among the papers at the bottom of frame, the back of @CHAR-CLARA's head and shoulder in the foreground edge, out of focus, this foreground figure is @CHAR-CLARA and no one else, the rising line of a tailored uniform and a luxury watch toward his face`,
         characters: ['CHAR-CLARA', 'CHAR-LIAM'], incidentals: [],
         endHold: { seconds: 1, state: `@CHAR-LIAM's handsome face held in the window light, @CHAR-CLARA gazing up at him` }, props: [],
         action: `@CHAR-CLARA stammers out an apology as the camera, from her own low view, tilts up from a pair of designer shoes past a tailored uniform and an expensive watch on his wrist, finally stopping on @CHAR-LIAM's handsome face as window light falls across his hair and eyes.`,

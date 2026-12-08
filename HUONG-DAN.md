@@ -1,7 +1,7 @@
 # PAM Studio — Kịch Bản Drama & Video Google Flow
 
 App mới, làm lại từ bộ gốc trong `D:\Dev\Tai nguyen` (Writer Pipeline v0.1 + Omni-Flash-Pipeline Nhánh B 15s).
-App cũ `D:\Dev\Script-Studio` không bị đụng tới; hai app chạy độc lập (app mới dùng cổng **8096**, dữ liệu riêng ở `data/`).
+App cũ `D:\Dev\Script-Studio` không bị đụng tới. PAM Studio chạy song song được với Script-Studio-2: PAM dùng cổng **8097** (Script-Studio-2 giữ 8096), dữ liệu riêng ở `data/`, cửa sổ riêng (`%LOCALAPPDATA%\PAMStudio`), thư mục giao mặc định riêng (`PAM <tên>` / `KET QUA PAM - <tên>`). Luật R-DEV-10 giữ việc tách này.
 
 ## Chạy
 
@@ -24,7 +24,9 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 
 **Engine: dùng bản gốc, không sửa.** `engines/writer-pipeline` chép nguyên từ `D:\Dev\Tai nguyen`. Từ 23/11/2026 `engines/omni-flash-b` là bản chép nguyên `C:\Users\admin\Desktop\New folder\Omni-Flash-Pipeline-15s` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED). Bản này bỏ bước TIMING và kiểu prompt văn xuôi (chỉ còn prompt theo shot, omni-prompt/4 lean). Bản Omni cũ cất ở `D:\Dev\Script-Studio-2-engine-backup-20261123`.
 
-**Bản vá đạo diễn 25/11/2026 (sửa có chủ đích, có ghi lại).** Engine = bản gốc của sếp + đúng 4 file chữ trong `engines/PATCH-DAO-DIEN.sha256` (test R-DEV-1 khóa cả hai; không đụng code gate/planner, chọn góc máy vẫn theo cơ chế gốc setups + purpose + closest). Patch: `docs/patches/engine-dao-dien-2026-11-25.patch`; bản gốc của các file đó: `docs/patches/goc-20261123/`. Sếp gửi engine mới → áp lại patch (`patch -p1 < …`) rồi `--selftest`. Chi tiết: `docs/NANG-CAP-DAO-DIEN-2026-11-25.md`.
+**Bản vá đạo diễn 25/11/2026 (sửa có chủ đích, có ghi lại).** Engine = bản gốc của sếp + đúng 4 file chữ trong `engines/PATCH-DAO-DIEN.sha256` (test R-DEV-1 khóa cả hai; không đụng code gate/planner, chọn góc máy vẫn theo cơ chế gốc setups + purpose + closest). Patch: `docs/patches/engine-dao-dien-2026-11-25.patch`; bản gốc của các file đó: `docs/patches/goc-20261123/`. Chi tiết: `docs/NANG-CAP-DAO-DIEN-2026-11-25.md`.
+
+**Sếp gửi engine mới → áp MỘT file:** `docs/patches/engine-tong-hop.patch` chứa mọi sửa đổi engine so với bản gốc (hiện 42 file sửa/thêm, 22 file xóa; các patch theo đợt trong `docs/patches/` chỉ còn làm lịch sử, không đủ). Chép engine mới vào `engines/`, ở thư mục gốc repo chạy `patch -p1 < docs/patches/engine-tong-hop.patch`, rồi `--selftest`. Sửa thêm engine → cập nhật `PATCH-DAO-DIEN.sha256` rồi chạy `tools\node\node.exe docs\patches\make-engine-patch.mjs` (luật R-DEV-9 làm build hỏng nếu quên).
 
 **Chi phí và độ ổn định**
 

@@ -41,7 +41,7 @@
       </div>
       <div class="muted" style="margin-top: 4px">
         6 file kết quả sẽ lưu vào: <code>{{ deliverDest || '…' }}</code>
-        <template v-if="!deliverDir"> — mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA - &lt;tên dự án&gt;</code> ngay trong thư mục đó; không thì theo ⚙ Cài đặt.</template>
+        <template v-if="!deliverDir"> — mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA PAM - &lt;tên dự án&gt;</code> ngay trong thư mục đó; không thì theo ⚙ Cài đặt.</template>
       </div>
       <div class="muted" style="margin-top: 4px">
         Thoại <code>**TÊN** (ghi chú) "lời"</code> được đổi bằng code (không đổi chữ); hồ sơ nhân vật được viết lại thành <code>## TÊN — TUỔI</code> + Id/Aliases/Visual/Voice; kiểm bằng bộ đọc của Omni.

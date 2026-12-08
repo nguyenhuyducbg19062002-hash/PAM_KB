@@ -1,0 +1,413 @@
+{
+  "schema": "scene-staging/1",
+  "scenes": [
+    {
+      "scene": "EP01-S1",
+      "beat": 1,
+      "origin": "ai",
+      "why": "the script puts Lucas in the middle of the hallway between two teammates and has Clara hurry to him through the crowd and Sophie watch from the far end; it does not say from where Clara comes or where Sophie stands: the lead chose Clara coming from the far end near the lockers, behind him, and Sophie by the water fountain at the far end",
+      "positions": [
+        {
+          "who": "CHAR-LUCAS",
+          "place": "in the middle of the hallway, walking between two teammates toward the entrance",
+          "at": "C",
+          "facing": "south"
+        },
+        {
+          "who": "CHAR-CLARA",
+          "place": "hurrying through the crowd from the far end of the hallway",
+          "at": "NE",
+          "side": "south-west",
+          "facing": "CHAR-LUCAS",
+          "holding": "a stack of books"
+        },
+        {
+          "who": "CHAR-SOPHIE",
+          "place": "at the far end by the water fountain",
+          "at": "FAR-END",
+          "side": "west",
+          "facing": "CHAR-LUCAS"
+        }
+      ],
+      "design": {
+        "audience": "The school worships @CHAR-LUCAS; the audience should feel the hallway turn on @CHAR-CLARA the moment she claims him, and wait for what he does with her claim. @CHAR-SOPHIE watching and smiling at the end tells the audience this was not an accident.",
+        "reveal": "His friends hear the word babe before he reacts; his slow look over her comes before the slap. After the slap the glasses and books on the floor are seen before her face. @CHAR-SOPHIE is shown last, small at the far end, so her smile lands as a reveal.",
+        "space": "@CHAR-LUCAS owns the middle of the hallway with his teammates around him; @CHAR-CLARA comes in from the side against the flow. When he steps up to her the gap closes to arm length, and after the slap she drops to the floor while the crowd closes a ring around them: she is lower and smaller than everyone. @CHAR-SOPHIE stays far away by the lockers, apart from the ring.",
+        "light": "Morning daylight through the windows along one wall, the fluorescent fill even overhead: the faces toward the windows are lit, the lockers side is darker. @CHAR-CLARA on the floor falls into the shadow of the ring of students.",
+        "setting": "The hallway at the morning rush: students at open lockers, a basketball being bounced near the far end.",
+        "turns": [
+          {
+            "beat": 7,
+            "change": "relationship",
+            "what": "She calls him babe in front of everyone: a secret becomes a public claim."
+          },
+          {
+            "beat": 16,
+            "change": "power",
+            "what": "The slap answers the claim: she has nothing left in this hallway."
+          },
+          {
+            "beat": 29,
+            "change": "information",
+            "what": "@CHAR-SOPHIE smiles at the far end: this was not an accident."
+          },
+          {
+            "beat": 31,
+            "change": "information",
+            "what": "The voice in the dark: he really was her boyfriend."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole hallway and who owns its middle",
+            "at": "MAIN-DOOR",
+            "looks": "north",
+            "height": "raised above the heads"
+          },
+          {
+            "id": "B",
+            "shows": "the group walking and laughing with him at its centre",
+            "at": "CHAR-LUCAS",
+            "side": "south",
+            "looks": "north",
+            "height": "at chest height"
+          },
+          {
+            "id": "C",
+            "shows": "her on the floor, lower than everyone",
+            "at": "CHAR-CLARA",
+            "side": "north-east",
+            "looks": "south-west",
+            "height": "low, at the level of her kneeling shoulders"
+          },
+          {
+            "id": "D",
+            "shows": "the gap between the two of them",
+            "at": "LOCKER-BANK",
+            "side": "west",
+            "looks": "west",
+            "height": "low"
+          },
+          {
+            "id": "E",
+            "shows": "the friend whose reaction voices the crowd",
+            "at": "C",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at eye level"
+          },
+          {
+            "id": "F",
+            "shows": "her face alone",
+            "at": "CHAR-CLARA",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at face height"
+          },
+          {
+            "id": "G",
+            "shows": "him towering over her",
+            "over": "CHAR-CLARA",
+            "shoulder": "right",
+            "toward": "CHAR-LUCAS",
+            "height": "low",
+            "framing": "looking up",
+            "beat": 13
+          }
+        ],
+        "strategy": "The crowd is the weapon, so the wide frames come first and return when the crowd acts. Faces come in only when they cost something: the word, the slap, the apology. Her low frames and his from below hold the power line once the slap has fixed it.",
+        "end": "Her face alone in the dark, with the voice over it.",
+        "closest": {
+          "beat": 16,
+          "size": "close",
+          "why": "the slap answers her public claim, and her face is where the hallway sees what it costs"
+        }
+      },
+      "moves": [
+        {
+          "beat": 6,
+          "who": "CHAR-CLARA",
+          "to": "CHAR-LUCAS",
+          "side": "north-east",
+          "facing": "CHAR-LUCAS"
+        },
+        {
+          "beat": 12,
+          "who": "CHAR-LUCAS",
+          "to": "C",
+          "facing": "CHAR-CLARA"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Clara sits curled up in the last stall",
+      "positions": [
+        {
+          "who": "CHAR-CLARA",
+          "place": "sits curled up in the last stall of the restroom",
+          "at": "LAST-STALL",
+          "facing": "west",
+          "holding": "a wet paper towel against her cheek and her phone"
+        }
+      ],
+      "design": {
+        "audience": "Alone after the slap, @CHAR-CLARA cannot hide even here: the audience feels the humiliation follow her through the phone, then waits on the message that calls her out.",
+        "reveal": "The red mark on her cheek is first seen in the mirror; the message on the screen is the last thing seen, and it turns the scene from hiding to going out.",
+        "space": "She is folded into the smallest space in the room, the last stall; she only stands and faces herself at the mirror once the voices stop. The door out is behind her the whole time.",
+        "light": "Cold overhead fluorescent light from above, with the bar of morning sun from the high frosted window falling on the tiled floor outside the stall; her face is lit hard and flat from above in the mirror, the sun stays out of her reach.",
+        "turns": [
+          {
+            "beat": 12,
+            "change": "information",
+            "what": "The message from @CHAR-LUCAS calls her out: hiding becomes obeying."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the empty room and how far the last stall is from the door",
+            "at": "ENTRANCE-DOOR",
+            "side": "north",
+            "looks": "north",
+            "height": "at eye level"
+          },
+          {
+            "id": "B",
+            "shows": "her folded into the stall",
+            "at": "LAST-STALL",
+            "side": "west",
+            "looks": "CHAR-CLARA",
+            "height": "at knee height"
+          },
+          {
+            "id": "C",
+            "shows": "what she sees on the phone",
+            "over": "CHAR-CLARA",
+            "shoulder": "right",
+            "toward": "west",
+            "height": "at shoulder height"
+          },
+          {
+            "id": "D",
+            "shows": "her face under the voices",
+            "at": "CHAR-CLARA",
+            "side": "west",
+            "looks": "east",
+            "height": "at face height"
+          },
+          {
+            "id": "E",
+            "shows": "her face and its reflection",
+            "at": "CHAR-CLARA",
+            "side": "east",
+            "looks": "west",
+            "height": "at shoulder height",
+            "framing": "framing @CHAR-CLARA's reflection in the mirror"
+          }
+        ],
+        "strategy": "She is trapped, so the scene lives in her face and the phone and does not leave them until the mirror. The wide comes once, to say how alone she is.",
+        "end": "She leaves the room with her face hidden, the door behind her.",
+        "closest": {
+          "beat": 12,
+          "size": "extreme-close",
+          "why": "the message on the screen turns hiding into obeying, so the phone fills the frame"
+        }
+      },
+      "moves": [
+        {
+          "beat": 10,
+          "who": "CHAR-CLARA",
+          "to": "SINKS",
+          "side": "east",
+          "facing": "west",
+          "via": "N"
+        },
+        {
+          "beat": 13,
+          "who": "CHAR-CLARA",
+          "to": "ENTRANCE-DOOR",
+          "side": "north",
+          "facing": "south"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S3",
+      "beat": 1,
+      "origin": "ai",
+      "why": "the script has Clara rush out of the restroom and bump into someone walking the opposite way, without saying on which side of the hallway each of them is",
+      "positions": [
+        {
+          "who": "CHAR-CLARA",
+          "place": "at the girls' restroom door, just stepping out",
+          "at": "RESTROOM-DOOR",
+          "side": "west",
+          "facing": "south",
+          "holding": "her backpack in one arm and her phone in the other hand"
+        },
+        {
+          "who": "CHAR-LIAM",
+          "place": "in the middle of the hallway, walking toward the far end",
+          "at": "C",
+          "facing": "north"
+        }
+      ],
+      "design": {
+        "audience": "Running to obey @CHAR-LUCAS, @CHAR-CLARA collides with the one boy richer and higher than him; the audience waits for his face and for whether he is kinder.",
+        "reveal": "His back and his height first, as the script says; the papers flying; his face last, at the end of the tilt from his shoes up.",
+        "space": "The hallway is nearly empty now, so the two of them are the only bodies in it; after the bump she is below him and has to look up.",
+        "light": "The same morning light through the windows, now with the hallway empty: a long band of sun falls across the floor and reaches his hair at the top of the tilt.",
+        "turns": [
+          {
+            "beat": 10,
+            "change": "information",
+            "what": "His face at last, from her low point of view: it is the heir."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the empty hallway",
+            "at": "N",
+            "looks": "south",
+            "height": "raised above the heads"
+          },
+          {
+            "id": "B",
+            "shows": "his back and her coming at him",
+            "over": "CHAR-LIAM",
+            "shoulder": "right",
+            "toward": "CHAR-CLARA",
+            "height": "low",
+            "beat": 3
+          },
+          {
+            "id": "C",
+            "shows": "her recognition",
+            "at": "CHAR-CLARA",
+            "side": "south",
+            "looks": "north",
+            "height": "at face height"
+          }
+        ],
+        "strategy": "The scene is a reveal, so the camera refuses his face as long as the script does and spends the only long move on the tilt. The other cuts stay as simple as the bump allows.",
+        "end": "Her face, knowing who he is.",
+        "closest": {
+          "beat": 10,
+          "size": "medium",
+          "why": "his face is revealed at the end of a tilt from her low point of view, kept at medium so his height reads over her"
+        }
+      },
+      "moves": [
+        {
+          "beat": 2,
+          "who": "CHAR-CLARA",
+          "to": "NE",
+          "side": "south-west",
+          "facing": "south"
+        },
+        {
+          "beat": 4,
+          "who": "CHAR-LIAM",
+          "to": "CHAR-CLARA",
+          "side": "south-west",
+          "facing": "CHAR-CLARA"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S4",
+      "beat": 1,
+      "origin": "ai",
+      "why": "the script opens on a memory of the school gate and does not say where Clara stands in the present while she remembers",
+      "positions": [
+        {
+          "who": "CHAR-CLARA",
+          "place": "on the wide entrance stair of the school",
+          "at": "STAIR",
+          "side": "south",
+          "facing": "south",
+          "holding": "her phone"
+        },
+        {
+          "who": "CHAR-LIAM",
+          "place": "beside the open car door at the drop-off curb",
+          "at": "CURB",
+          "side": "north",
+          "facing": "north"
+        }
+      ],
+      "design": {
+        "audience": "A memory that tells the audience who @CHAR-LIAM is: money and power arriving at the gate, seen through her eyes.",
+        "reveal": "The car first, then the door opening, then @CHAR-LIAM stepping out; the watch last, as the detail that says what he is.",
+        "space": "@CHAR-LIAM at the curb in the open, the school behind him; @CHAR-CLARA far off on the steps, apart from him.",
+        "light": "Clear morning daylight with soft shadows from the trees; the car and the watch catch the sun.",
+        "turns": [
+          {
+            "beat": 5,
+            "change": "information",
+            "what": "The watch says what he is."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "her waiting at the gate",
+            "at": "GATE",
+            "side": "west",
+            "looks": "CHAR-CLARA",
+            "height": "at chest height"
+          },
+          {
+            "id": "B",
+            "shows": "her face in the memory",
+            "at": "CHAR-CLARA",
+            "side": "south",
+            "looks": "north",
+            "height": "at face height"
+          },
+          {
+            "id": "C",
+            "shows": "the car arriving",
+            "at": "GATE",
+            "looks": "south",
+            "height": "very low on the asphalt"
+          },
+          {
+            "id": "D",
+            "shows": "the door and the man who comes out of it",
+            "at": "CHAR-LIAM",
+            "side": "east",
+            "looks": "west",
+            "height": "at chest height"
+          }
+        ],
+        "strategy": "A memory told by things: the car, the door, the watch. Her face only as the eyes that see them.",
+        "end": "The watch on his wrist.",
+        "closest": {
+          "beat": 5,
+          "size": "extreme-close",
+          "why": "the watch says what he is, and the memory is told by things"
+        },
+        "details": [
+          {
+            "beat": 5,
+            "what": "the watch on his wrist",
+            "why": "the price of the watch tells who he is before anyone says it"
+          }
+        ]
+      },
+      "items": [
+        {
+          "what": "the luxury supercar",
+          "at": "GATE",
+          "side": "south"
+        }
+      ]
+    }
+  ]
+}
