@@ -1,0 +1,5 @@
+{
+  "promptBudget": 1,
+  "maxChars": 5000,
+  "reason": "PAM Studio 2026-12-08: the delivered prompts of the test films the-spare-key and the-recipe-box ran 9,300-17,000 characters; Seedance refuses a prompt over 5,000 characters and drops the details of a long one (Script-Studio-2 2026-12-04, film IDEA_03_12_01: the details lost were who sits where and who is out of the frame — the same kind of errors as the PAM test renders). With this pin the delivered prompt drops what repeats or cannot be shown, then shortens step by step until it fits maxChars, dialogue words untouched (skill declared.mjs slimPrompt / compressLevel, copied from Script-Studio-2); a prompt still over maxChars fails the gate prompt-budget. Remove this file to build a film as before, byte for byte."
+}

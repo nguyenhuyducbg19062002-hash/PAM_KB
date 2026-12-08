@@ -297,6 +297,13 @@ const verdict = compiled.map((c) => {
   if (noPlan.has(c.segmentId)) failedGates.unshift({ gate: 'no-creative-plan', detail: `${c.segmentId}: no creative plan entry` });
   for (const e of lockErrors.get(c.segmentId) ?? []) failedGates.unshift({ gate: 'locked-skeleton', detail: `${c.segmentId}: ${e}` });
   for (const e of spatialFails.get(c.segmentId) ?? []) failedGates.push({ gate: 'spatial-model', detail: e }); // tools/space.mjs (pin source/spatial-model.json)
+  // prompt budget (pin source/prompt-budget.json; copied from Script-Studio-2, PAM 2026-12-08): Seedance refuses a prompt over 5,000 characters and drops the
+  // details of a long one (who sits where, who is out of the frame). The delivered line (spaces for line breaks) after every shortening must fit.
+  const B = input.promptBudget;
+  if (B && B.maxChars > 0) {
+    const chars = String(finalPrompt(c) ?? '').replace(/\s+/g, ' ').trim().length;
+    if (chars > B.maxChars) failedGates.push({ gate: 'prompt-budget', detail: `${c.segmentId}: the prompt is ${chars} characters after every shortening, the limit is ${B.maxChars} (the video generator refuses a longer prompt): write shorter camera positions, compositions, actions and reactions, fewer cuts, or fewer people` });
+  }
   return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
 });
 

@@ -60,6 +60,7 @@ Nothing here counts angles, sizes or moves (`source/scene-direction.json`).
 - **Formatting & banned words (`no-static-words`):** No quotes (`"`, `'`, curly doubles), except `‘word’` in `dialogueDelivery` on real line words; No digits, `{ } < >`, shot numbers, timings, or music. Banned: `flat`, `still`, `unchanged`, `frozen`, `motionless`, `does not blink` (use locked/held/fixed/level/remains/rigid); refused in `performance` unless scripted: `small/thin/slight/faint/tiny/polite smile`, `slight glance`, `slight brow movement`, `quietly says/watches`, `calmly watches`, `almost gentle/bored`, `barely reacts`, `mild unease/concern`.
 - **Text on screens, signs and props:** Describe physically without names, digits, or quotes, except verbatim beat lettering in its exact case (including a lettering-only beat after `reads:` / `labeled:` under `source/lettering-intro.json`).
 - **Flash beats (`source/flash-beats.json`):** Not a jump — depict the flash in its cut and let `endState` return to the present moment.
+- **Prompt length (`source/prompt-budget.json`, gate `prompt-budget`):** A segment's delivered prompt must fit 5,000 characters (the video model refuses longer and drops details of long ones). Write each `composition` as one sentence (about 25 words), each `action` in about 30 words, each `reaction` / `response` in about 12; spoken lines are never shortened.
 
 **Skeleton & Rhythm**
 - **No padding (`no-padding`):** Cut length ≤ beat need + 1.5s; segment attaches at most 7 images (`maxRefs`: 1 location + distinct characters + props; incidentals uncounted).

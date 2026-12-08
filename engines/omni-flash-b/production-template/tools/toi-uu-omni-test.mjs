@@ -13,7 +13,7 @@ const TOOLS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(TOOLS, '..', '..');
 const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
 const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
-const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, onceLine, declareReferences } = await imp('declared.mjs');
+const { nameTags, dropOffFrameThings, declarations, apartLines, subjectLine, castLine, onceLine, compactPamLines, declareReferences } = await imp('declared.mjs');
 const { otsForegroundLine } = await imp('planner.mjs');
 const { heldComposition } = await imp('direction.mjs');
 const { cutHandsText, placePeople } = await import(pathToFileURL(join(TOOLS, 'space.mjs')).href);
@@ -124,6 +124,22 @@ eq(castLine(inp(false), man, { size: 'wide', characters: ['CHAR-GRACE', 'CHAR-CO
   eq(onceLine(man, backShot, { characters: ['CHAR-FRANK'], performance: [] }), '', 'B9 the partial person is not in this cut: nothing');
   eq(onceLine(man, backShot, { characters: ['CHAR-GRACE'], performance: [{ who: 'CHAR-GRACE', partial: true }] }), '', 'B9 still seen in part: nothing');
   ok(!/nobody stands between/.test(onceLine(man, backShot, { characters: ['CHAR-GRACE', 'CHAR-FRANK'], performance: [{ who: 'CHAR-FRANK', partial: true }] })), 'B9 another person in the foreground now: the "nobody between" words are left out');
+}
+/* B10 prompt budget (PAM 2026-12-08: delivered prompts ran 9,300-17,000 characters, Seedance runs at most 5,000): the PAM lines in short form keep every fact */
+{
+  const long = [
+    'Who moves: only Grace moves in this shot: Grace goes to one step below Helen and reaches one step below Helen before the shot ends; Helen stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).',
+    "Foreground figure: the shoulder and back of the head in the foreground, at the right edge of the frame, are Rosa's, the same person as the Rosa reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; Rosa is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame. The left side of the frame is open: it shows only the room behind the person the shot looks at.",
+    'Clothes in this shot: Grace in blue scrubs, white sneakers; Helen in pale blue hospital gown, barefoot; each keeps their own clothes for the whole shot.',
+    'One person, once: Marta appears in this shot only as described here; the back and shoulder that were in the foreground of the shot before are gone, and nobody stands between the camera and Marta.',
+    '- Grace, voice soft: "I know. Please, come in."',
+  ].join('\n');
+  const short = compactPamLines(long).split('\n');
+  eq(short[0], 'Who moves: Grace goes to one step below Helen; Helen stays in place.', 'B10 who moves: who goes where, who stays');
+  ok(/^Foreground figure: the shoulder and back of the head at the right edge are Rosa's .*; the left side is open room\.$/.test(short[1]) && short[1].length < long.split('\n')[1].length / 2, `B10 foreground: owner, edge and open side kept, half the length: ${short[1]}`);
+  eq(short[2], 'Clothes in this shot: Grace in blue scrubs, white sneakers; Helen in pale blue hospital gown, barefoot.', 'B10 clothes: every garment and footwear kept');
+  eq(short[3], 'Marta appears once only, as described here; the foreground of the shot before is gone.', 'B10 one person once: short form');
+  eq(short[4], '- Grace, voice soft: "I know. Please, come in."', 'B10 a dialogue line is never touched');
 }
 /* B7 PAM test the-spare-key 003: the foreground shoulder rendered on the wrong side — the foreground line says the edge of the frame */
 ok(/in the foreground, at the right edge of the frame, are @CHAR-GRACE's/.test(otsForegroundLine(['@CHAR-GRACE'], 'right')), 'B7 the foreground line names the edge of the frame');

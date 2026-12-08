@@ -344,6 +344,322 @@ export function dropRepeatedBackground(text) {
   }, []).join('\n');
 }
 
+/* ---- prompt budget: copied from Script-Studio-2 (app patch 2026-12-04b + profile 2), PAM 2026-12-08: PAM prompts ran 9,300-17,000 characters, Seedance runs at most 5,000 ---- */
+/**
+ * Prompt budget (pin source/prompt-budget.json; app patch 2026-12-04b, renders of IDEA_03_12_01): the delivered prompts ran 1,765–3,718 words. Seedance asks for at
+ * most 1,000 English words ("the model may ignore details and only focus on key points"), and the details the renders lost were exactly the ones buried in the long
+ * text (who sits where, who has the back to the lens, who is out of the frame). This pass keeps every decision of the plan and drops what repeats or what the model
+ * cannot show:
+ *   - the "two different women (…descriptions…)" lines keep the warning, not a second copy of both descriptions (REFERENCE BINDING already has them)
+ *   - "Inner state of …" lines (wants, hides, intensity numbers: not visible; the renders turned them into crying faces)
+ *   - per-cut Performance keeps the visible reaction (or the response when no reaction is written), not stimulus / emotional shift
+ *   - "X is not in the shot, off frame" clauses (naming an absent person drew that person into close shots)
+ *   - Focus lines, and Lighting lines after the first cut
+ *   - the eight fixed final-hold lines become one sentence
+ *   - the global 180-degree sentence: it contradicted the per-shot positions (003, 004, 005, 006, 007, 027, 030); the side of every person is already written
+ *     per shot, from the same geometry that refused the crossing cuts
+ *   - a segment with no spoken line says so in AUDIO (030: a sobbed "I'm sorry" was invented)
+ * Dialogue lines, section titles, time ranges and the held composition are never touched.
+ */
+export const FINAL_HOLD_SLIM = 'Hold this last shot to the very end of the video: the same camera, framing, set and people; no new cut, action, dialogue or camera movement; only subtle breathing.';
+export const CLOSE_FRAMING = (size) => `Framing: stays a tight ${String(size).toLowerCase()} to the end, never wider.`;
+export const NO_SPEECH_SLIM ='No one speaks in this clip: no words, whispers or sobbed phrases.';
+export const NO_SPEECH_ON_SCREEN = 'Nobody in the picture speaks or moves their lips.';
+/**
+ * Profile 2: an indistinct voice is a sound, not a text. "A male voice is clearly audible through the speakerphone … His exact words are indistinct." came back
+ * as a voice saying "indistinct compressed tone from phone speaker" (test 3, 003): the model voiced the description. The line names the sound only.
+ */
+export function murmurLine(l) {
+  const m = String(l).match(/^(An? [^.]*?voice) is clearly audible ([^,.]+), [^.]*\.\s*(?:His|Her|The) exact words are indistinct\.(?: No additional intelligible dialogue\.)?$/);
+  return m ? `${m[1]} murmurs ${m[2]}, faint and muffled, too low to make out a single word.` : l;
+}
+export const wordCount = (s) => (String(s).match(/\S+/g) ?? []).length;
+export function slimPrompt(text, opts = {}) {
+  const lines = String(text).split('\n');
+  const out = [];
+  let section = '';
+  let inHold = false;
+  let firstLight = false;
+  let lastSize = '';
+  const hasDialogue = lines.some((l) => /^- [^\n]*: "[^"]+"/.test(l));
+  // a voice heard from a phone or from off-screen: "no one speaks" would contradict it (test 3, 003): only the people in the picture are silent
+  const heard = lines.some((l) => /\bis clearly audible\b|\bvoice murmurs\b/.test(l));
+  for (const raw of lines) {
+    let l = raw;
+    if (/^[A-Z][A-Z ]+$/.test(l)) { section = l; inHold = false; out.push(l); continue; }
+    if (section === 'REFERENCE BINDING') {
+      const m = l.match(/^(.+? and .+? are two different (?:women|men|people|girls|boys)) \(.*\); (never swap or blend their faces, hair or clothes\.)$/);
+      if (m) l = `${m[1]}; ${m[2]}`;
+    }
+    if (section === 'SCENE STATE' && /^Inner state of /.test(l)) continue;
+    if (section === 'TIMELINE') {
+      const size = l.match(/^Shot size: (.+)$/);
+      if (size) lastSize = size[1].trim();
+      if (l === '[final hold]') { inHold = true; out.push(l); continue; }
+      if (inHold) {
+        // app patch 2026-12-07 (IDEA _05_12_01: 29 clips widened the hold to a two-shot or cut away — 055, 070, 078, 081, 197): the hold names the size of the last shot
+        if (/^Held composition: /.test(l)) out.push(opts?.v2 && lastSize ? l.replace(/^Held composition: /, `Held composition: same ${lastSize.toLowerCase()}, no wider: `) : l, FINAL_HOLD_SLIM);
+        if (l === '') out.push(l);
+        if (/^\[[\d.]+-[\d.]+s\]$/.test(l)) inHold = false; else continue;
+      }
+      if (/^Focus: /.test(l)) continue;
+      if (/^Lighting: /.test(l)) { if (!firstLight) { firstLight = true; out.push(l); } continue; }
+      if (/^Composition: /.test(l)) {
+        const kept = l.slice('Composition: '.length).split(/;\s*/).filter((c) => !/\b(?:is|are) not in the shot, off frame\.?$/.test(c.trim()));
+        if (kept.length) l = `Composition: ${kept.join('; ')}`;
+        // app patch 2026-12-07 (IDEA _05_12_01: 32 close-ups came back as medium or over-the-shoulder shots — 104, 106, 122, 143, 145): a close shot says it stays tight
+        if (opts?.v2 && /^(?:extreme )?close-up$/i.test(lastSize)) { out.push(l, CLOSE_FRAMING(lastSize)); continue; }
+      }
+      const p = l.match(/^- (.+?) — (.*)$/);
+      if (p && !/"/.test(l)) {
+        const field = (k) => (p[2].match(new RegExp(`(?:^|; )${k}: (.*?)(?=; (?:stimulus|visible reaction|emotional shift|response): |\\s*\\(seen only from behind|$)`)) ?? [])[1];
+        const tail = (p[2].match(/(\s*\(seen only from behind[^)]*\))$/) ?? [])[1] ?? '';
+        const keep = field('visible reaction') || field('response');
+        if (keep) l = `- ${p[1]}: ${keep.trim()}${tail}`;
+      }
+    }
+    if (section === 'CAMERA' && /^Screen direction \(180-degree rule\):/.test(l)) continue;
+    out.push(l);
+    if (section === 'AUDIO' && !hasDialogue && /^Natural diegetic ambience/.test(l)) out.push(heard ? NO_SPEECH_ON_SCREEN : NO_SPEECH_SLIM);
+  }
+  const slim = out.join('\n');
+  const max = Number(opts?.maxChars) || 0;
+  // profile 2: the short form is the form, not a rescue (levels 2 and 4 and the v2 pass always run); only what is still over the ceiling is shortened further
+  let t = opts?.v2 ? compressLevel(compressLevel(compressLevel(slim, 2), 4), 'v2') : slim;
+  if (opts?.v2 && Array.isArray(opts.durations) && opts.durations.length) t = fitDuration(t, opts.durations);
+  if (!max) return t;
+  const levels = opts?.v2 ? [3, 5, 6, 7, 8] : [2, 3, 4, 5, 6, 7, 8];
+  for (const level of levels) { if (flatLength(t) <= max) break; t = compressLevel(t, level); }
+  if (flatLength(t) > max) t = compactPamLines(t);
+  return t;
+}
+
+/**
+ * PAM level 9 (2026-12-08): the lines PAM's engine writes itself (Who moves, Foreground figure, One person once, Clothes) in their short form, only for a prompt
+ * still over the ceiling after levels 2-8. Every fact stays — who walks where, who stays, whose shoulder is on which edge, who appears once, who wears what —
+ * only the explanations go. The test films ran 5,000-7,200 characters after levels 2-8, these lines alone 700-1,000 of them.
+ */
+export function compactPamLines(text) {
+  return String(text).split('\n').map((l) => {
+    let m = l.match(/^Who moves: only (.+?) moves? in this shot: (.+)\.$/);
+    if (m) {
+      const parts = m[2].split(/;\s*/).map((p) => p
+        .replace(/^(.+?) is still on the way from the shot before and goes on to (.+?)(?: and reaches \2 before the shot ends|, still on the way when the shot ends)$/, '$1 keeps going to $2')
+        .replace(/^(.+?) goes to (.+?) and reaches \2 before the shot ends$/, '$1 goes to $2')
+        .replace(/^(.+?) goes to (.+?), still on the way when the shot ends$/, '$1 heads for $2')
+        .replace(/ stays on that spot and does not walk, run or come toward anyone \(turning, rising or sitting in place is allowed\)$/, ' stays in place')
+        .replace(/ stay on their own spots and do not walk, run or come toward anyone \(turning, rising or sitting in place is allowed\)$/, ' stay in place'));
+      return `Who moves: ${parts.join('; ')}.`;
+    }
+    m = l.match(/^Who moves: nobody walks or runs in this shot; (.+?) (stays on that spot and does|stay on their own spots and do) not walk.*$/);
+    if (m) return `Who moves: nobody; ${m[1]} ${m[2].startsWith('stays') ? 'stays' : 'stay'} in place.`;
+    m = l.match(/^Foreground figure: the shoulder and back of the head in the foreground(?:, at the (left|right) edge of the frame,)? are (.+?)'s, .*?(?: The (left|right) side of the frame is open: .*)?$/);
+    if (m) return `Foreground figure: the shoulder and back of the head${m[1] ? ` at the ${m[1]} edge` : ''} are ${m[2]}'s (same person and outfit as the reference), seen only from behind; nobody else in the foreground${m[3] ? `; the ${m[3]} side is open room` : ''}.`;
+    m = l.match(/^(.*)One person, once: (.+?) appears? in this shot only as described here; .*$/);
+    if (m) return `${m[1]}${m[2]} appear${/ and /.test(m[2]) ? '' : 's'} once only, as described here; the foreground of the shot before is gone.`;
+    return l.replace(/; each keeps their own clothes for the whole shot\.$/, '.');
+  }).join('\n');
+}
+
+/**
+ * Character ceiling (pin source/prompt-budget.json maxChars; owner 2026-12-04: Seedance does not run a prompt over 5,000 characters). Each level runs only when
+ * the prompt is still over the ceiling, and each keeps the dialogue words, the time ranges, the section titles, the held composition and who is in each shot:
+ *   2  the fixed blocks in a few short sentences; the generic "Authoritative …" lines, Opening state (the first shot shows it), Lens, a static camera line,
+ *      Sound lines and vocal acoustics; the "two different people" warnings in one sentence
+ *   3  Eyeline lines; the camera position to its first clause; a reaction or a voice direction to its first clauses (about twelve words)
+ *   4  a person's description to the whole look (skin, hair) plus the first two garments (the attached image carries the rest); Lighting; scene ambience; the mouth rules in
+ *      one sentence (AUDIO already says nobody else speaks); the goal in one line
+ *   5  a composition to its first clause plus the "positions in this shot" clause (an action is never shortened: it is the story beat)
+ *   6  the per-person reactions of people who do not speak in the shot
+ *   7  the held composition to about thirty words
+ *   8  the scene description to about thirty words, no dramatic intent, the CAMERA paragraph and the final-hold sentence in their shortest form
+ * A prompt still over the ceiling fails the prompt-budget gate (build-full-video-prompts.mjs), so nothing over it is ever delivered.
+ */
+/**
+ * The video tool makes only some lengths (Omni 1.2 on Flow: 4/6/8/10/15 s). A 13 s prompt came back 15 s long and the model filled the two seconds with a shot
+ * of its own (test 003: the pour shown twice). The requested duration becomes the next length the tool makes, and the LAST SHOT runs into the extra seconds
+ * (its time range ends later), so the end is the same shot going on, never a gap. A prompt already at a made length, or longer than all of them, is unchanged.
+ */
+export function fitDuration(text, durations) {
+  const m = String(text).match(/Requested duration: (\d+(?:\.\d+)?) seconds\./);
+  if (!m) return text;
+  const want = Number(m[1]);
+  const to = durations.find((d) => d >= want - 1e-9);
+  if (!to || to === want) return text;
+  const lines = String(text).split('\n');
+  const hold = lines.indexOf('[final hold]');
+  let k = (hold > 0 ? hold : lines.length) - 1;
+  while (k >= 0 && !/^\[[\d.]+-[\d.]+s\]$/.test(lines[k])) k -= 1;
+  if (k < 0) return text;
+  const fmt = (x) => String(Math.round(x * 100) / 100);
+  lines[k] = lines[k].replace(/^\[([\d.]+)-([\d.]+)s\]$/, (_, a, b) => `[${a}-${fmt(Number(b) + (to - want))}s]`);
+  return lines.join('\n').replace(m[0], `Requested duration: ${to} seconds.`);
+}
+export const flatLength = (s) =>String(s).replace(/\s+/g, ' ').trim().length;
+/**
+ * The first clauses of a text up to about n words. Only whole clauses: a text is never cut inside a clause ("her whole face breaks open into a"), so a first
+ * clause longer than n is kept whole, and a clause that ends on "and" / "while" (the start of the next action) loses that word.
+ */
+const firstWords = (s, n) => {
+  const t = String(s).trim();
+  if (t.split(/\s+/).length <= n) return t;
+  const parts = t.split(/(?<=[,;])\s+/);
+  let acc = '';
+  for (const p of parts) { const next = acc ? `${acc} ${p}` : p; if (acc && next.split(/\s+/).length > n) break; acc = next; }
+  return acc.replace(/[,;:]+$/, '').replace(/\s+(?:and|while|as|then|but)$/i, '');
+};
+/** What a person carries on the body that the story depends on: never cut from a description (test 3, 2026-12-05: "a white plaster cast in a navy sling" was the 3rd item and was cut; the clip drew Marcus without it). */
+export const BODY_MARKS = /\b(?:cast|sling|bandages?|bandaged|gauze|brace|splint|crutch(?:es)?|cane|wheelchair|eye ?patch|glasses|spectacles|scar|stitches|bruis\w*|wound|plaster|hearing aid|pregnan\w*|tattoo)\b/i;
+/** "Name (woman, 22 years old): skin, hair…; wearing a, b, c, d." → the whole look (skin and hair tell two people apart), the first two garments and every body mark. */
+const shortDescription = (l) => {
+  const m = l.match(/^(@[A-Z0-9-]+ = [^:]+?): (.*)$/);
+  if (!m) return l;
+  const [look, wear] = m[2].split(/;\s*wearing\s+/);
+  const items = (wear ?? '').replace(/\.$/, '').split(/,\s*/);
+  const garments = items.filter((x, i) => i < 2 || BODY_MARKS.test(x)).join(', ');
+  return `${m[1]}: ${look.replace(/\.$/, '')}${garments ? `; wearing ${garments}` : ''}.`;
+};
+/** A composition's clauses (split on ";"): the first, and everything from "positions in this shot:" to the end (its items are ";"-separated too). */
+const compositionCore = (body) => {
+  const cl = body.split(/;\s*/);
+  const at = cl.findIndex((c) => /^positions in this shot:/.test(c));
+  return at > 0 ? [cl[0], ...cl.slice(at)] : at === 0 ? cl : [cl[0]];
+};
+/**
+ * A camera position's first clause, every clause that says where it looks (looking / toward / over a shoulder / facing) and the over-the-shoulder side
+ * ("Liam in the right foreground"); the background clauses go. Each kept clause keeps the separator that came before it.
+ */
+const cameraCore = (body) => {
+  const parts = String(body).split(/(,\s*|;\s*)/);
+  let out = parts[0];
+  for (let i = 1; i < parts.length; i += 2) {
+    const c = parts[i + 1] ?? '';
+    if (/\b(?:looking|toward|towards|over-the-shoulder|shoulder|facing)\b|\b(?:left|right) foreground\b/.test(c)) out += `${parts[i]}${c}`;
+  }
+  return out;
+};
+/** Words of an inner state, not of a face or a body: a reaction clause with one of them is not printed (profile 2). */
+export const INNER_WORDS = /\b(?:hides?|hiding|hidden|wants?|wanting|wish(?:es)?|feels?|feeling|secretly|inside|inwardly|pretends?|pretending|trying not to)\b/i;
+const STATIC_CAMERA_NOTE ='Every shot is a static locked-off camera unless its block names a camera movement.';
+export const FIXED_SHORT = {
+  PERFORMANCE: 'One readable expression per beat that agrees with the voice; speakers sound different; no comedy or mugging.',
+  AUDIO: 'Natural ambience only, no music or narration. Each written line is spoken once, by its speaker; the directions are never read aloud; nobody else speaks or mouths words.',
+};
+export function compressLevel(text, level) {
+  const lines = String(text).split('\n');
+  const out = [];
+  let section = '';
+  let cut = [];
+  const apart = [];
+  const flushCut = () => {
+    if (level === 6) {
+      const spoke = new Set(cut.filter((l) => /^- [^\n]*?: "/.test(l)).map((l) => l.match(/^- (.+?)(?:, |: ")/)?.[1]));
+      cut = cut.filter((l) => !(/^- [^"\n]+$/.test(l) && !spoke.has(l.match(/^- (.+?):/)?.[1])));
+    }
+    // a Performance: heading left with no person under it goes too
+    cut = cut.filter((l, i) => !(l === 'Performance:' && !/^- /.test(cut[i + 1] ?? '')));
+    out.push(...cut);
+    cut = [];
+  };
+  for (const raw of lines) {
+    let l = raw;
+    if (/^[A-Z][A-Z ]+$/.test(l)) {
+      flushCut();
+      if (section === 'REFERENCE BINDING' && apart.length) {
+        let k = out.length; while (k > 0 && out[k - 1] === '') k -= 1; // the merged warning goes before the blank lines that close the section
+        out.splice(k, 0, `${apart.join(', ')}: different people; never swap or blend their faces, hair or clothes.`);
+        apart.length = 0;
+      }
+      section = l; out.push(l);
+      if (level === 2 && section === 'CAMERA') out.push(STATIC_CAMERA_NOTE);
+      continue;
+    }
+    if (section === 'TIMELINE' && /^\[[\d.]+-[\d.]+s\]$|^\[final hold\]$/.test(l)) { flushCut(); out.push(l); continue; }
+    const sink = section === 'TIMELINE' ? cut : out;
+    if (level === 2) {
+      if (section === 'REFERENCE BINDING') {
+        if (/^\s*Authoritative /.test(l)) continue;
+        const a = l.match(/^(.+? and .+?) are two different (?:women|men|people|girls|boys); never swap or blend their faces, hair or clothes\.$/);
+        if (a) { apart.push(a[1]); continue; }
+      }
+      if (section === 'SCENE STATE' && /^Opening state: /.test(l)) continue;
+      if (section === 'TIMELINE' && (/^Lens: /.test(l) || /^Sound: /.test(l) || /^Camera movement: Static locked-off shot\.?$/.test(l))) continue;
+      if (section === 'AUDIO' && /^Vocal acoustics: /.test(l)) continue;
+      if (section === 'PERFORMANCE' && l.trim()) { if (!out.includes(FIXED_SHORT.PERFORMANCE)) out.push(FIXED_SHORT.PERFORMANCE); continue; }
+      if (section === 'AUDIO' && (/^Natural diegetic ambience/.test(l) || /^Each spoken line follows the voice direction/.test(l))) { if (!out.includes(FIXED_SHORT.AUDIO)) out.push(FIXED_SHORT.AUDIO); continue; }
+      if (section === 'CONSTRAINTS' && /^Maintain supplied prop identity\.?$/.test(l)) continue;
+      const fg = l.match(/^Foreground figure: the shoulder and back of the head in the foreground are (.+?)'s, /);
+      if (section === 'TIMELINE' && fg) l = `Foreground figure: ${fg[1]}'s shoulder and back of the head, seen from behind in ${fg[1]}'s own outfit; not a new person, and ${fg[1]} appears nowhere else in the frame.`;
+      const wm = l.match(/^Who moves: (.+?) moves? across the floor in this shot, exactly as the action says; (.+?) stays? on (?:their|his|her) own spots?\b/);
+      if (section === 'TIMELINE' && wm) l = `Who moves: only ${wm[1]} walks; ${wm[2]} stay in place.`;
+    }
+    if (level === 4 && section === 'TIMELINE') {
+      // the face and hair stay (they tell the person from the one in the foreground: test 001); the clothes are the attached image's
+      const sj = l.match(/^Subject: (.+?), the same person as declared: ([^;]*)/);
+      if (sj) l = `Subject: ${sj[1]}, the same person as declared: ${sj[2].replace(/[.\s]+$/, '')}.`;
+    }
+    if (level === 3 && section === 'TIMELINE') {
+      if (/^Eyeline: /.test(l)) continue;
+      if (/^Camera position: /.test(l)) l = `Camera position: ${cameraCore(l.slice('Camera position: '.length))}`;
+      const p = l.match(/^- ([^"\n]+?): ([^"\n]+)$/);
+      if (p) {
+        const behind = /\(seen only from behind[^)]*\)$/.test(p[2]) ? ' (seen from behind, face away from the lens)' : '';
+        l = `- ${p[1]}: ${firstWords(p[2].replace(/\s*\(seen only from behind[^)]*\)$/, ''), 12)}${behind}`;
+      }
+      const d = l.match(/^- (.+?), (.+?): (".*")$/);
+      if (d) l = `- ${d[1]}, ${firstWords(d[2].includes('; voice ') ? `voice ${d[2].split('; voice ')[1]}` : d[2], 12)}: ${d[3]}`;
+    }
+    if (level === 4) {
+      if (section === 'GENERATION GOAL' && l.trim()) {
+        if (/^Requested duration: /.test(l)) out.push('Cinematic live-action micro-drama, 16:9; the supplied images are the authoritative look of each person, place and object, not starting frames.', l);
+        continue;
+      }
+      if (section === 'REFERENCE BINDING' && /^@CHAR-/.test(l)) l = shortDescription(l);
+      if (section === 'TIMELINE' && /^Lighting: /.test(l)) continue;
+      if (section === 'AUDIO' && /^Scene ambience: /.test(l)) continue;
+      if (section === 'CONSTRAINTS' && (/does not add speech or silent mouthing\.$|do not add speech or silent mouthing\.$/.test(l) || / speak\. Do not lip-sync or silently mouth words\./.test(l))) continue;
+    }
+    if (level === 5 && section === 'TIMELINE') {
+      if (/^Composition: /.test(l)) l = `Composition: ${compositionCore(l.slice('Composition: '.length)).join('; ')}`;
+      // an action is never shortened: it is the story beat (the renders that lost a gesture or the spill lost the scene); a prompt still too long goes back to its author
+    }
+    if (level === 7 && section === 'TIMELINE') {
+      if (/^Held composition: /.test(l)) l = `Held composition: ${firstWords(l.slice('Held composition: '.length).replace(/\.$/, ''), 30)}.`;
+    }
+    // profile 2 (always): the scene line is the place and the hour only (who sits where belongs to each shot, from the space plan: "her back to the aisle" for
+    // the whole clip contradicted the shots, 001); a reaction is what the camera sees (no wants / hides / feels: they came back as crying, 002, 005, 021) and is
+    // left out for a person seen from behind (the face is not in the picture); a voice direction keeps its first clauses
+    if (level === 'v2') {
+      if (section === 'AUDIO') l = murmurLine(l);
+      if (section === 'SCENE STATE' && l.trim() && !/^[A-Z][A-Za-z ]+: /.test(l)) {
+        const place = l.match(/^((?:In|At|Inside|Outside|On|Under|By)\b[^,;.]*)/);
+        if (place) l = `${place[1]}.`;
+      }
+      if (section === 'TIMELINE') {
+        const p = l.match(/^- ([^"\n]+?): ([^"\n]+)$/);
+        if (p) {
+          if (/\(seen (?:only )?from behind/.test(p[2])) continue;
+          const kept = p[2].split(/(?<=[,;])\s+/).filter((c) => !INNER_WORDS.test(c)).join(' ').replace(/[,;]\s*$/, '');
+          if (!kept.trim()) continue;
+          l = `- ${p[1]}: ${firstWords(kept, 15)}`;
+        }
+        const d = l.match(/^- (.+?), (.+?): (".*")$/);
+        if (d) l = `- ${d[1]}, ${firstWords(d[2].includes('; voice ') ? `voice ${d[2].split('; voice ')[1]}` : d[2], 14)}: ${d[3]}`;
+      }
+    }
+    if (level === 8) {
+      if (section === 'SCENE STATE' && /^Dramatic intent: /.test(l)) continue;
+      if (section === 'SCENE STATE' && l.trim()) l = `${firstWords(l.replace(/\.$/, ''), 30)}.`;
+      if (section === 'CAMERA' && /^Grounded cinematic framing/.test(l)) l = 'Use only the cuts, actions and speech written here; each block is a hard cut.';
+      if (section === 'TIMELINE' && l === FINAL_HOLD_SLIM) l = 'Hold this shot to the end: no new cut, action, speech or camera move.';
+      if (section === 'TIMELINE') { const sj = l.match(/^Subject: (.+?), the same person as declared: /); if (sj) l = `Subject: ${sj[1]}, the same person as declared.`; }
+    }
+    sink.push(l);
+  }
+  flushCut();
+  return out.join('\n');
+}
+
 export function declareReferences(prompt, manifest, input, subjects = [], movers = [], axis = []) {
   const decls = declarations(input, manifest);
   const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
@@ -370,7 +686,10 @@ export function declareReferences(prompt, manifest, input, subjects = [], movers
   const after1 = tight ? dropRepeatedBackground(after) : after;
   const after2 = ax ? after1.replace(/(\nCAMERA\n\n[^\n]+(?:\n[^\n]+)*)/, `$1\n${ax}`) : after1;
   const named = nameTags(dropOffFrameThings((stagingChecksOn(input) ? plainWords(withSubjects(after2, subjects, movers)) : withSubjects(after2, subjects, movers))), decls);
-  const out = `${before}REFERENCE BINDING\n${binding}\n\n\n${tight ? mergeSilentLines(named) : named}`;
+  // pin source/prompt-budget.json (input.promptBudget): the slim pass, then shorter step by step until it fits maxChars (slimPrompt, copied from Script-Studio-2);
+  // absent = as before, byte for byte
+  const out0 = `${before}REFERENCE BINDING\n${binding}\n\n\n${tight ? mergeSilentLines(named) : named}`;
+  const out = input?.promptBudget ? slimPrompt(out0, { maxChars: input.promptBudget.maxChars }) : out0;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;
