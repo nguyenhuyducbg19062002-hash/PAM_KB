@@ -134,6 +134,14 @@ public class PipelineService {
         }
         Path script = store.inputDir(projectId).resolve(ProjectStore.SCRIPT);
         Path chars = store.inputDir(projectId).resolve(ProjectStore.CHARACTERS);
+        // Kịch bản / nhân vật đã sửa sau khi phim được tạo: "Chạy lại để kiểm / xuất lại" dùng tiếp bản sao cũ trong input-<phim>/, nên bản sửa sẽ bị bỏ qua
+        // mà không ai biết (và khóa thoại so với kịch bản gốc cũ nên cũng không bắt). Dừng và chỉ đường: Chạy lại từ đầu = phim mới từ kịch bản hiện tại.
+        if (!fresh && !p.film.isBlank()) {
+            String changed = changedSinceFilm(root, p.film, script, chars);
+            if (changed != null)
+                throw new IllegalStateException("Bạn đã sửa " + changed + " sau khi phim \"" + p.film + "\" được tạo, nên chạy tiếp sẽ vẫn dùng bản cũ. "
+                        + "Bấm \"Chạy lại từ đầu\" để tạo phim mới từ bản vừa sửa (làm lại các bước, chi phí như lần đầu).");
+        }
         if (p.film.isBlank() && (!Files.exists(script) || !Files.exists(chars) || Files.size(script) < 50 || Files.size(chars) < 20))
             throw new IllegalStateException("Chưa có kịch bản hoặc danh sách nhân vật trong input/ của dự án. Duyệt kịch bản Writer (cầu nối) hoặc dán kịch bản có sẵn trước.");
 
@@ -1124,6 +1132,24 @@ public class PipelineService {
         } catch (Exception e) {
             job.log("error", "Không đặt được kiểu prompt: " + e.getMessage());
         }
+    }
+
+    /** "kịch bản" / "danh sách nhân vật" / cả hai nếu bản của dự án khác bản gốc phim đã nhận (input-&lt;phim&gt;/original), null nếu giống hoặc không so được */
+    static String changedSinceFilm(Path root, String film, Path script, Path chars) throws java.io.IOException {
+        Path orig = root.resolve("input-" + film).resolve("original");
+        if (!Files.isDirectory(orig)) return null;
+        List<String> what = new ArrayList<>();
+        if (differs(script, orig.resolve(script.getFileName().toString()))) what.add("kịch bản");
+        if (differs(chars, orig.resolve(chars.getFileName().toString()))) what.add("danh sách nhân vật");
+        return what.isEmpty() ? null : String.join(" và ", what);
+    }
+
+    private static boolean differs(Path project, Path original) throws java.io.IOException {
+        if (!Files.isRegularFile(project) || !Files.isRegularFile(original)) return false;
+        java.util.function.Function<Path, String> norm = f -> {
+            try { return Files.readString(f, StandardCharsets.UTF_8).replace("\r\n", "\n").replace("﻿", "").strip(); } catch (Exception e) { return ""; }
+        };
+        return !norm.apply(project).equals(norm.apply(original));
     }
 
     private void deliver(Job job, Path root, Project p) throws Exception {
