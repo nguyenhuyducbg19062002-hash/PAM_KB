@@ -140,7 +140,7 @@ export function spaceProblems(l, { layout = null } = {}) {
   if (!sp || typeof sp !== 'object') return [`${l?.id}: space missing (source/spatial-model.json is pinned: every location carries its space plan; see tools/spec-locations.mjs)`];
   if (layout) out.push(`${l.id}: LOCATION_LAYOUT is written by hand, but under the spatial model it is computed from space (two sources of one fact): delete the LOCATION_LAYOUT entry`);
   if (Array.isArray(l.anchors) && l.anchors.length) out.push(`${l.id}: anchors are written by hand, but under the spatial model the landmarks are the openings and objects of space (with basis: script | inferred): delete anchors`);
-  for (const k of ['core']) {
+  for (const k of ['core', 'decor']) {
     if (COMPASS_RE.test(String(l[k] ?? ''))) out.push(`${l.id}: ${k} places things by the compass ("${String(l[k]).match(COMPASS_RE)[0]}"): placement lives in space only; core describes what the place is made of and what it is for`);
     if (/\b(?:on|along|to|at) the (?:left|right)\b|\b(?:left|right)(?:-hand)? (?:wall|side|corner)\b/i.test(String(l[k] ?? ''))) out.push(`${l.id}: ${k} places things left / right ("${String(l[k]).match(/\b(?:on|along|to|at) the (?:left|right)\b|\b(?:left|right)(?:-hand)? (?:wall|side|corner)\b/i)[0]}"): left from where? placement lives in space only`);
   }
@@ -586,16 +586,17 @@ const sceneItemsOf = (e) => (e?.items ?? []).filter((it) => it?.id == null && fi
 /** where a place of a scene object puts it: in someone's hands, on / by / in a thing of the space, or on the floor */
 // an object whose own words already place it ("gloves folded on the barrel lid", "the cruiser parked with its nose to the lane") gets no "on the floor" after them
 const OWN_PLACE_RE = /\b(?:on|onto|over|under|in|inside|against|across|beside|parked|hanging|hung|leaning|propped|laid|lying|standing)\s+(?:the|a|an|its|his|her|their|top)\b|\bparked\b/i;
-function locateItem(sp, name, at, people) {
+function locateItem(sp, name, at, people, propId = null) {
+  const pid = propId ?? (String(name ?? '').match(/@(PROP-[A-Z0-9-]+)/)?.[1] ?? null);
   const ref = isPoint(at?.at) ? null : noTag(at?.at);
-  if (ref && people[ref]) return { what: name, holder: ref, p: people[ref].p };
+  if (ref && people[ref]) return { what: name, ...(pid ? { propId: pid } : {}), holder: ref, p: people[ref].p };
   const p = placeOf(sp, at?.at, at?.side, people, { dist: at?.dist });
   if (!p) return null;
   const k = ref ? kindOf(sp, ref) : null;
   // a point inside an object's footprint is ON that object (the-name-on-the-boat: plates placed by [x, y] on the table were printed "on the floor")
   const under = !ref ? (sp?.objects ?? []).find((o) => inFootprint(sp, o, p, 0.05)) : null;
   const on = k === 'object' ? `${at.side ? 'by' : 'on'} ${what(sp, ref)}` : k === 'zone' ? `in ${what(sp, ref)}` : k === 'opening' ? `by ${what(sp, ref)}` : under ? `on ${what(sp, under.id)}` : OWN_PLACE_RE.test(name) ? '' : sp?.[OUTDOOR] ? 'on the ground' : 'on the floor';
-  return { what: name, on, p };
+  return { what: name, ...(pid ? { propId: pid } : {}), on, p };
 }
 
 /** every scene object of a scene when beat b starts (each item's moves finished before b), placed with the people of that moment */
@@ -606,7 +607,7 @@ export function itemsAt(sp, entries, scene, b, people) {
     for (const it of sceneItemsOf(e)) {
       let at = { at: it.at, side: it.side, dist: it.dist };
       for (const m of [...(it.moves ?? [])].sort((x, y) => x.beat - y.beat)) if (m.beat < b) at = { at: m.to, side: m.side, dist: m.dist };
-      const x = locateItem(sp, clean(it.what), at, people);
+      const x = locateItem(sp, clean(it.what), at, people, it.propId ?? null);
       if (x) out.push(x);
     }
   }
@@ -661,15 +662,21 @@ export function cutItemsText(sp, spec, cut, { P0, P1, I0, I1, ids = [] }) {
   const headOf = (w) => (String(heldName(w)).toLowerCase().replace(/@[a-z0-9-]+/g, ' ').match(/[a-z]+/g) ?? []).at(-1) ?? '';
   const offFrame = (w) => { const h = headOf(w); return Boolean(h) && compText.split(/;\s*|\.\s+/).some((c) => /\bout of (?:the )?frame\b|\bnot in the shot\b/i.test(c) && c.toLowerCase().includes(h)); };
   const namedHere = (w) => { const h = headOf(w).replace(/(?:es|s)$/, ''); return Boolean(h) && cutWords.includes(h); };
+  const itemHasSide = (w) => {
+    const h = headOf(w);
+    if (!h) return false;
+    return compText.split(/;\s*|\.\s+/).some((cl) => cl.toLowerCase().replace(/@[a-z0-9-]+/g, ' ').includes(h) && FRAME_CLAIM.test(cl));
+  };
   for (const w of new Set([...a.keys(), ...b.keys()])) {
     if (offFrame(w)) continue;
-    // the composition already places it ("the cleaning cart beside her"): the author's place stands, the staging's ("held by Grace") is not added (IDEA01 001, 004)
-    if (headOf(w) && compText.toLowerCase().replace(/@[a-z0-9-]+/g, ' ').includes(headOf(w))) continue;
-    const changes = placeOfItem(I0, w) !== placeOfItem(I1, w);
-    if (cutWords.trim() && !changes && [a.get(w), b.get(w)].some((z) => z?.state?.startsWith('held by')) && !namedHere(w)) continue; // an author who wrote the cut and did not name it
     const x = a.get(w);
     const y = b.get(w);
-    const moved = placeOfItem(I0, w) !== placeOfItem(I1, w); // taken or put down during the cut (not only a camera that turns toward it or away)
+    const changes = placeOfItem(I0, w) !== placeOfItem(I1, w);
+    const isHeld = [x, y].some((z) => z?.state?.startsWith('held by'));
+    // the composition already places it with a frame side (or holds it): the author's place stands; if the author only named it without a side while resting, keep its frame side
+    if (headOf(w) && compText.toLowerCase().replace(/@[a-z0-9-]+/g, ' ').includes(headOf(w)) && (isHeld || itemHasSide(w))) continue;
+    if (cutWords.trim() && !changes && isHeld && !namedHere(w)) continue; // an author who wrote the cut and did not name it
+    const moved = changes; // taken or put down during the cut (not only a camera that turns toward it or away)
     if (x && y && x.text !== y.text) parts.push({ bearing: x.bearing, text: `${w}, ${x.state} when the shot starts and ${y.state} when it ends` });
     else if (moved && x && !y) parts.push({ bearing: x.bearing, text: `${w}, ${x.state} when the shot starts` }); // where it goes is out of this picture
     else if (moved && y && !x) parts.push({ bearing: y.bearing, text: `${w}, ${y.state} when the shot ends` });
@@ -1207,7 +1214,8 @@ export function stagingSpaceProblems(e, scene, sp, entries = [e]) {
       else if (o.fixed) bad(`${w}: ${it.id} (${o.what}) is fixed in the location design: a scene cannot move it. If the place really changed, change tools/spec-locations.mjs (and every scene that uses it)`);
     } else if (!filled(it?.what)) bad(`${w}: what is required (the scene object: "a glass of water")`);
     if (it?.at == null || !AT_OK(sp, it.at, cast)) bad(`${w}: at must be a cell, a point, an id of the space or a character`);
-    for (const k of Object.keys(it ?? {})) if (!['what', 'at', 'side', 'dist', 'id', 'moves'].includes(k)) bad(`${w}: unknown field "${k}"`);
+    for (const k of Object.keys(it ?? {})) if (!['what', 'at', 'side', 'dist', 'id', 'moves', 'propId'].includes(k)) bad(`${w}: unknown field "${k}"`);
+    if (it?.propId != null && !/^PROP-[A-Z0-9-]+$/.test(String(it.propId))) bad(`${w}: propId "${it.propId}" must look like PROP-...`);
     if (it?.side != null && !DIRS.includes(it.side)) bad(`${w}: side must be a direction (north … north-west)`);
     if (it?.id == null && filled(it?.what)) {
       for (const m of printedWordProblems(`${w}.what`, it.what)) bad(m);
@@ -1308,6 +1316,43 @@ export function turnsOf(cut) {
   return out;
 }
 
+/** frame-side claims for staged items in cut.composition: keyed by item `what` -> { side, layer, label } */
+export function itemClaimsOf(cut, items = []) {
+  const out = new Map();
+  const comp = String(cut?.composition ?? '');
+  if (!comp || !items.length) return out;
+  const head = (w) => (String(heldName(w)).toLowerCase().replace(/@[a-z0-9-]+/g, ' ').match(/[a-z]+/g) ?? []).at(-1) ?? '';
+  const heads = new Map();
+  for (const it of items) {
+    const h = head(it.what);
+    if (h) heads.set(h, (heads.get(h) ?? 0) + 1);
+  }
+  const seen = new Map();
+  const put = (key, k, v, label) => { const m = seen.get(key) ?? { label }; (m[k] ??= new Set()).add(v); seen.set(key, m); };
+  for (const clause of comp.split(/[;.]|,(?!\d)/)) {
+    if (/\bout of (?:the )?(?:frame|shot)\b|\bnot in (?:the )?(?:frame|shot)\b/i.test(clause)) continue;
+    const low = clause.toLowerCase();
+    for (const it of items) {
+      const pid = it.propId ? `@${it.propId}` : null;
+      const h = head(it.what);
+      const byPid = pid && clause.includes(pid);
+      const byHead = !byPid && h && h.length > 2 && heads.get(h) === 1 && new RegExp(`\\b${h}\\b`).test(low);
+      if (!byPid && !byHead) continue;
+      const side = FRAME_CLAIM.exec(clause)?.slice(1).find(Boolean)?.toLowerCase();
+      if (side) put(it.what, 'side', side, pid ?? it.what);
+      const layer = LAYER_CLAIM.exec(clause)?.slice(1).find(Boolean)?.toLowerCase();
+      if (layer) put(it.what, 'layer', layer, pid ?? it.what);
+    }
+  }
+  for (const [k, m] of seen) {
+    const entry = { label: m.label };
+    if (m.side?.size === 1) entry.side = [...m.side][0];
+    if (m.layer?.size === 1) entry.layer = [...m.layer][0];
+    if (entry.side || entry.layer) out.set(k, entry);
+  }
+  return out;
+}
+
 /** the frame sides the words give each person (tag → 'left' | 'right'), from claimsOf */
 export function claimedSides(cut) {
   return new Map([...claimsOf(cut)].filter(([, c]) => c.side).map(([t, c]) => [t, c.side]));
@@ -1365,6 +1410,7 @@ export function segmentSpaceIssues(seg, ctx) {
     }
     const listed = new Set((c.characters ?? []).map((x) => personOfTag(x, ids)));
     const partial = new Set((c.performance ?? []).filter((p) => p?.partial).map((p) => personOfTag(p.who, ids)));
+    const turning = new Set([...turnsOf(c)].map((t) => personOfTag(t, ids)));
     // the author's words only: the camera position of a set-up or a view is generated from this same geometry (reading it too would let a contradiction cancel out)
     const claims = new Map([...claimsOf({ composition: c.composition })].map(([t, v]) => [personOfTag(t, ids), v]));
     const frames = [shot.start.frame, shot.end.frame];
@@ -1380,7 +1426,9 @@ export function segmentSpaceIssues(seg, ctx) {
         warns.push(`${cid}: @${who} is about ${pct(h.amount)} behind ${h.by} ${where} (widths only, heights unknown): move the camera a little sideways if their face must read`);
       }
       const cl = claims.get(who) ?? {};
-      if (cl.relation && S.every((s) => s?.relation && !s.relation.startsWith('profile') && s.relation !== cl.relation)) warns.push(`${cid}: the words have @${who} ${cl.relation === 'faces the camera' ? 'facing the lens' : 'with their back to the lens'}, but their staged facing makes it ${S[0].relation} here: check the facing in the staging sheet or the camera`);
+      if (cl.relation && !turning.has(who) && S.every((s) => s?.relation && !s.relation.startsWith('profile') && s.relation !== cl.relation)) {
+        fails.push(`${cid}: the words have @${who} ${cl.relation === 'faces the camera' ? 'facing the lens' : 'with their back to the lens'}, but their staged facing makes it ${S[0].relation} here: write ${S[0].relation}, add a turn in action/composition, or change the camera`);
+      }
     }
     for (const [who, cl] of claims) {
       if (!cl.side) continue;
@@ -1407,6 +1455,31 @@ export function segmentSpaceIssues(seg, ctx) {
     }
     for (const [when, s] of [['', shot.start], [' (where the move ends)', shot.end]]) {
       if (s.squeezed > 0.15) { warns.push(`${cid}: the camera${when} would stand ${m1(s.squeezed)} m beyond a wall of ${scene.location}; it is kept at the wall, so the picture is tighter than asked${s.kind === 'ots' ? ' and the shoulder may not sit at the side of the frame' : ''} (give the person room behind them, or another camera)`); break; }
+    }
+    if (!closeSize(c)) {
+      const I0 = itemsAt(sp, entries, scene.id, b0, P0);
+      const I1 = itemsAt(sp, entries, scene.id, b1 + 1, P1);
+      const nonPartial = new Set([...listed].filter((w) => !partial.has(w)));
+      const iv0 = itemsInView(sp, shot.start, shot.start.frame.fov, I0, shot.start.frame, nonPartial);
+      const iv1 = itemsInView(sp, shot.end, shot.end.frame.fov, I1, shot.end.frame, nonPartial);
+      const sideOfBearing = (b) => (Math.abs(b) < CENTRE_DEG ? 'centre' : b > 0 ? 'right' : 'left');
+      for (const [whatKey, ic] of itemClaimsOf(c, [...I0, ...I1])) {
+        if (!ic.side) continue;
+        const a = iv0.get(whatKey);
+        const b = iv1.get(whatKey);
+        const ends = [a, b].filter(Boolean);
+        if (ends.length && ends.every((e) => { const s = sideOfBearing(e.bearing); return (s === 'left' || s === 'right') && s !== ic.side; })) {
+          fails.push(`${cid}: the words put ${ic.label} on the ${ic.side} of the frame, but ${where} it sits on the ${sideOfBearing(ends[0].bearing)}: write ${sideOfBearing(ends[0].bearing)}, or choose the camera that shows it on the ${ic.side}`);
+        }
+      }
+      for (const pid of c.props ?? []) {
+        const staged = [...I0, ...I1].filter((it) => it.propId === pid);
+        if (!staged.length) continue;
+        const off = new RegExp(`@${pid}(?![A-Z0-9-])[^;.]{0,40}\\b(?:out of (?:the )?(?:frame|shot)|off[- ]frame)`, 'i').test(String(c.composition ?? ''));
+        if (!off && !staged.some((it) => iv0.has(it.what) || iv1.has(it.what))) {
+          fails.push(`${cid}: @${pid} is listed in props, but ${where} it is outside or behind the frame: move the camera, or take @${pid} out of this cut`);
+        }
+      }
     }
     // screen direction: two people listed in consecutive cuts whose order across the picture flips (bearings, so it holds near the centre too)
     const bearings = new Map(Object.values(shot.start.frame.subjects).filter((s) => s.depth > 0.1 && s.side !== 'outside' && listed.has(s.who)).map((s) => [s.who, s.bearing]));
@@ -1486,12 +1559,19 @@ export function sceneAxisIssues(seg, ctx, state) {
     const P1 = peopleAt(sp, entries, scene.id, b1 + 1).people;
     const shot = cutShot(sp, spec, P0, P1, { lens: c.lens });
     if (shot.error) return;
-    const seen0 = new Set();
+    const pairsToCheck = new Map();
     for (const [x, y] of eyelinePairs(c, ids)) {
       const [a, b] = x < y ? [x, y] : [y, x];
-      const key = `${a}|${b}`;
-      if (seen0.has(key) || !P0[a]?.p || !P0[b]?.p) continue;
-      seen0.add(key);
+      pairsToCheck.set(`${a}|${b}`, [a, b, true]);
+    }
+    const cutListed = new Set((c.characters ?? []).map((x) => personOfTag(x, ids)));
+    for (const [key] of state) {
+      if (pairsToCheck.has(key)) continue;
+      const [a, b] = key.split('|');
+      if (cutListed.has(a) || cutListed.has(b)) pairsToCheck.set(key, [a, b, false]);
+    }
+    for (const [key, [a, b, fromEyeline]] of pairsToCheck) {
+      if (!P0[a]?.p || !P0[b]?.p) continue;
       const s0 = lineSide(P0[a].p, P0[b].p, shot.start.frame.cam);
       const s1 = P1[a]?.p && P1[b]?.p ? lineSide(P1[a].p, P1[b].p, shot.end.frame.cam) : 0;
       const est = state.get(key);
@@ -1499,8 +1579,10 @@ export function sceneAxisIssues(seg, ctx, state) {
       if (est && !moved && s0 && s0 !== est.side && !AXIS_RESET_SIZE.test(String(c.size ?? ''))) {
         fails.push(`${cid}: the camera crosses the line between @${a} and @${b} (180-degree rule): ${est.cid} filmed them from one side, this cut from the other, so they swap sides of the frame and their looks flip, and the video model draws them changing places. Keep this camera on the side of ${est.cid} (another set-up of the scene, or a view on that side; an over-the-shoulder pair uses opposite shoulders: over A's right, then over B's left), or make this cut a wide shot that shows the room again`);
       }
-      const side = s1 || s0 || est?.side || 0;
-      if (side) state.set(key, { side, a: (P1[a] ?? P0[a]).p, b: (P1[b] ?? P0[b]).p, cid });
+      if (fromEyeline || (est && !moved)) {
+        const side = s1 || s0 || est?.side || 0;
+        if (side) state.set(key, { side, a: (P1[a] ?? P0[a]).p, b: (P1[b] ?? P0[b]).p, cid: est && !fromEyeline ? est.cid : cid });
+      }
       // who is left of whom from this camera (bearings, + right), when both stand in front of the lens
       const fa = shot.start.frame.subjects[a];
       const fb = shot.start.frame.subjects[b];

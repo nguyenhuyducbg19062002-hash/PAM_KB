@@ -66,18 +66,12 @@ Nothing here counts angles, sizes or moves (`source/scene-direction.json`).
 - **Split (`split: true`):** Divide ONE locked cut into parts keeping total `beats` and `seconds` (`continues: true` on same-beat continuation, or next speaker's beat). Each part ≥ 1.2s (+ line seconds if speaking); `endHold` stays on last part at ≤ 40% (≈ 2.5s max). Neighboring locked cuts may split; cuts run up to 9s (`source/cut-length.json`); cutaways stay in the same place/moment.
 - **`action-with-line`:** Fused `[a, a+1]` cuts play gesture and speech simultaneously in cut 1 `action` — never a silent gesture before speech.
 
-**Who is in the picture**
-- **Frame cast:** Anyone with a reference visible (even shoulder/back/blur/hand) is in `characters` + `performance` (`partial: true` + one visible body reaction if partial). Never name an absent person in `composition`/`cameraPosition`/`focus`/placement `action` unless the same sentence says `"off frame"` / `"out of the frame"`. Name each person's frame spot when 2+ appear; At most 3 people per cut without a `note`.
-- **Over-the-shoulder:** Write `"over-the-shoulder shot over @CHAR-X's left shoulder"` (or `right`) in `cameraPosition`, list `@CHAR-X` `partial: true`, and describe `"the back of @CHAR-X's head and shoulder in the ... foreground, out of focus"` (never dark/silhouette).
-- **Everyone in the room:** Wide/medium cuts showing some segment cast (`startState` + prior cuts) must list the rest in frame or state `"out of the frame"`; close faces/inserts/empty cuts exempt.
-- **People who stand together (`source/scene-presence.json`):** Segments with one pinned group member list all in some cut and in `startState`/`endState`; wide/medium cuts list all or state `"out of the frame"`. Never swap tags for role phrases.
-- **Props that stay in place (`source/prop-persistence.json`):** List in ≥ 1 room-framing cut per segment, every wide/medium or floor/rug cut, and `startState`/`endState` (or state `"out of the frame"`).
-
-**Where people are**
-- **Continuity (position lock):** Continuing segments copy the prior `endState` clause by clause over your `startState` — so `endState` must name EVERY character and prop still in frame (where, facing, holding). Segments marked OPENING write `startState` from STAGING and keep every staged character; `blocking` = opening positions/facing/distances; `soundscape` = diegetic ambience only.
-- **Self-contained cuts:** `cameraPosition` never names a seat (`"rear seat"`), only fixed camera placement. Fixed-place scenes repeat seat + frame side + fixed object per cut. Pointing/handing/looking has ONE target (matching `dialogueIntent`).
-- **Sides, behind and reverse:** Name camera by side + look target. Behind a face is the side NOT looking at; crossing a divider swaps Left / right and background. Left/right belong to cut frames only (`blocking`/`startState`/`endState` use `"beside"` or fixed objects, and `blocking`/`startState` describe the same moment).
-- **Held image (`endHold.state`):** Adjectives/participles only (≤ 1.5s); no change/speech/reaction/camera verbs (`open`, `close`, `turn`, `push`, `pull`, `reach`, `look up/down/away`, `then`, `says`, `walks`). `end-hold-match`: everyone held is in last cut and `endState`, facing the same target.
+**Space, cast & props (`space.mjs` + `--check` enforce geometry)**
+- **Single source of truth:** `STAGING` (`space.mjs`) computes room places, frame sides (`left`/`right`), facings, resting items, and the 180° axis. Use scene `setup` (or `setup: 'new'` + `view{}` / `over-shoulder-toward`; prose `cameraPosition` only on `close`) and omit manual `left`/`right` or facing prose unless matching that camera.
+- **Visible cast & props:** List everyone visible (even shoulder/back/hand) in `characters` + `performance` (`partial: true` with body reaction only when back/shoulder is shown; never dark/silhouette on OTS). List `props` (`@PROP-*`) only when in frame or held; max 3 people per cut without `note`.
+- **Continuity & held frame:** Continuing segments copy prior `endState` over `startState` — keep every staged character/prop in `endState` and match `OPENING` sheets (`blocking` = cut 1 opening; `soundscape` = diegetic ambience). Fixed-place scenes repeat seat + fixed anchor; gestures aim at ONE target.
+- **Held image (`endHold.state`):** Adjectives/participles only (≤ 1.5s, no change/speech/camera verbs); everyone held is in last cut and `endState` facing the same target (`end-hold-match`).
+- **Pinned invariants (`--check` reports exact violations):** `scene-presence` (standing groups), `prop-persistence` (stationary props), `cast-continuity` (everyone in room on wide/medium or `"out of the frame"`), `staging-checks` (`screen-words`, `short-travel`, `twin-cuts`).
 
 **Performance, Audio & Camera**
 - **Performance:** `stimulus → reaction → shift → response` (≥ 2 stages, readable expression, listeners included). Incidentals go in `action`, not `performance`.

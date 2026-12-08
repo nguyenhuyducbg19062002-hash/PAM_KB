@@ -213,7 +213,7 @@ export function describeStaging(e) {
   const w = (v) => (Array.isArray(v) ? `[${v.join(', ')}]` : v);
   const who = e.positions.map((p) => `${tagOf(p.who)} ${p.place ?? ''}${p.at != null ? ` [at ${w(p.at)}${p.side ? ` ${p.side} of it${p.dist != null ? ` ${p.dist} m` : ''}` : ''}]` : ''}${p.facing ? `, facing ${w(p.facing)}` : ''}${p.holding ? `, holding ${p.holding}` : ''}`.replace(/ {2,}/g, ' ')).join('; ');
   const moves = (e.moves ?? []).map((m) => `beat ${m.beat}: ${tagOf(m.who)} walks to ${w(m.to)}${m.side ? ` (${m.side} of it${m.dist != null ? ` ${m.dist} m` : ''})` : ''}${m.via ? ` via ${w(m.via)}` : ''}${m.facing ? `, then faces ${w(m.facing)}` : ''}`);
-  const items = (e.items ?? []).map((x) => `${x.id ?? x.what} at ${x.at}${(x.moves ?? []).map((m) => `, beat ${m.beat}: to ${m.to}`).join('')}`);
+  const items = (e.items ?? []).map((x) => `${x.id ?? x.what}${x.propId ? ` [@${x.propId}]` : ''} at ${x.at}${(x.moves ?? []).map((m) => `, beat ${m.beat}: to ${m.to}`).join('')}`);
   const doors = (e.doors ?? []).map((d) => `${d.id} ${d.state}${d.beat != null ? ` during beat ${d.beat}` : ''}`);
   const origin = e.origin === 'script' ? 'the script states it' : `AI-CHOSEN, the script is silent (${e.why})`;
   return `STAGING [${e.origin}] ${e.beat === 1 ? 'opening of the scene' : `from beat ${e.beat}`}: ${who}${moves.length ? ` | moves: ${moves.join('; ')}` : ''}${items.length ? ` | scene objects: ${items.join('; ')}` : ''}${doors.length ? ` | doors: ${doors.join('; ')}` : ''} | ${origin} | the segment that opens here starts from exactly this; every later segment opens on the closing image of the one before it`;

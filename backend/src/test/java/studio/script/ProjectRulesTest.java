@@ -389,11 +389,11 @@ class ProjectRulesTest {
         Map<String, Integer> budgets = Map.of(
                 "CLAUDE.md", 6500,
                 sk + "SKILL.md", 6500,
-                sk + "references/performance.md", 22000,
+                sk + "references/performance.md", 10000,
                 sk + "references/contract.md", 14000,
-                sk + "references/author-brief.template.md", 17000,
+                sk + "references/author-brief.template.md", 13000,
                 sk + "references/director-craft.md", 7500,
-                sk + "references/set-dressing.md", 3500,
+                sk + "references/set-dressing.md", 2800,
                 sk + "references/sensitive-scenes.md", 4500);
         for (var b : budgets.entrySet()) {
             Path p = e.resolve(b.getKey());

@@ -57,7 +57,8 @@ public class RulesStore {
     /** sha256 của bản mặc định cũ đã được thay (25/11/2026: technique-i2v-space-lock bản 23/11 — "beat dài thì tách cut 3–5s" trái khung cut khóa của engine) */
     private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad",
             "97a734ac53fe888b9ab0d9eba2de1f149162b703da1aad3ae5726d449431999c", // bản 25/11 sáng (theo bảng góc máy, đã bỏ)
-            "0cd52dc1e32221a559609485a8b12f867092a12e863ca1f008744090bfd4ee63"); // market-us bản 30/11 sáng (trước khi có đủ thị trường)
+            "0cd52dc1e32221a559609485a8b12f867092a12e863ca1f008744090bfd4ee63", // market-us bản 30/11 sáng (trước khi có đủ thị trường)
+            "438ca3f60643e6e684129c93b6e7b13029ce480f5165edfc819152ef3f045661"); // technique-i2v-space-lock bản cũ trước tối ưu ngữ cảnh & space.mjs
 
     static String sha(String s) {
         try {
@@ -191,7 +192,6 @@ public class RulesStore {
             - Delivery must fit the engine budget (`words / 2.6 + 0.3`s per line).
             - Before writing plans: read `references/director-craft.md` (§6 for character-specific acting from `Pressure/Countered/Falls/Mask`).
             - Before writing `spec-locations.mjs`: read `references/set-dressing.md` (dress places in layers; majority dressed state is default decor).
-            - Keep STAGING facings true to camera frame sides under `frame-people`.
             """;
 
     // ------------------------------------------------------------------ bộ mặc định
@@ -297,16 +297,10 @@ public class RulesStore {
         l.add(rs("technique-i2v-space-lock", "Giữ bối cảnh, vị trí đồ vật và hướng nhìn khi đối thoại (ảnh → video)", "technique",
                 "Chống lỗi bối cảnh / đồ vật bị loạn và hai người nói chuyện mà không nhìn nhau. Làm TRONG khuôn khổ gate của engine, không nới gate.",
                 """
-                - [Kinh nghiệm] Mỗi cut chỉ MỘT thay đổi lớn: hoặc nhân vật di chuyển, hoặc máy chuyển động, hoặc biểu cảm đổi. Không gộp đi lại + máy xoay + đổi nét mặt trong cùng một cut — AI sẽ tự vẽ lại phông nền và đồ vật.
-                - [Kinh nghiệm] Góc máy theo thiết kế cảnh của engine: cut chọn một set-up của cảnh (setups mà STAGING đã ghi), cỡ cảnh và cố định/chuyển động suy ra từ purpose và từ beat gần nhất (closest) của cảnh. Không đặt mặc định, không chỉ tiêu số góc hay số chuyển động.
-                - [Kinh nghiệm] Biên độ chuyển động nhỏ. Khi beat có thứ để máy đi theo (người băng qua, điều được hé lộ, khoảng cách khép lại): chọn cú êm nhất hợp nghĩa cảnh, trên cut đủ dài để thấy (khoảng 3 giây), đặt vào cut ít người di chuyển nhất; ghi cameraMove có điểm bắt đầu và điểm kết thúc. Tránh arc, pan nhanh, tracking quanh người khi trong khung có đồ vật quan trọng. Giữ máy cố định là lựa chọn hợp lệ khi diễn xuất hay bố trí đã mang beat.
-                - [Kinh nghiệm] Độ dài cut do engine khóa (beat dài là MỘT cut, tối đa 9s). Chỉ tách bằng split (mỗi phần từ 1,2s; phần phản ứng nên từ 2s) khi cảnh thật sự cần một hình khác — không tách chỉ để cut ngắn. Cut dài thì giữ bố cục bằng mốc cố định (mục dưới).
-                - [Kinh nghiệm] Neo đồ vật vào mốc cố định của địa điểm, có phía trái/phải của khung hình: "the glass of water stays where it is on the wooden table, frame-left of him" — không chỉ gọi tên đồ vật. Đồ vật không ai chạm thì ghi rõ nó đứng yên (trong composition / endState của cut), và giữ nguyên chỗ đó qua các cut, các segment của cùng cảnh.
-                - [Kinh nghiệm] Bối cảnh giữ nguyên: khi cảnh có đồ vật/phông dễ bị vẽ lại, ghi một lần trong composition của cut: "the room around them stays exactly as established, nothing appears or disappears". Không thêm mục mới vào prompt, không lặp câu này ở mọi cut (prompt lean bỏ dòng hằng số).
-                - [Kinh nghiệm] Hai người đối thoại: bảng vị trí (STAGING) đặt người A ở một bên khung, người B ở bên kia và đã nghiêng thân/đầu về phía nhau ngay từ khung đầu (blocking, startState). Không để hai người đứng thẳng nhìn vào máy rồi bắt AI tự quay mặt.
-                - [Kinh nghiệm] Ưu tiên shot / reverse shot bằng các set-up qua vai và cận mà STAGING đã đặt, thay vì bắt cả hai cùng xoay đầu và nói trong một cut rộng. Giữ đúng trục (axis) của cảnh: A luôn nhìn về một phía khung, B nhìn về phía ngược lại, qua mọi cut của cảnh; không tự đặt vị trí máy mới ngoài set-up.
-                - [Kinh nghiệm] Trường eyeline luôn ghi người được nhìn VÀ phía khung: "looks frame-right at Diane, holding eye contact" — không viết "talking" hay "looking" trống. Người nghe cũng có eyeline nhìn về người nói.
-                - [Kinh nghiệm] Ảnh reference địa điểm: bố cục rõ trái/phải, mốc cố định dễ nhận, đồ vật chính đặt ở chỗ rõ ràng — ảnh mơ hồ thì video khuếch đại lỗi đó.
+                - [Kinh nghiệm] Mỗi cut chỉ MỘT thay đổi lớn: hoặc nhân vật di chuyển, hoặc máy chuyển động, hoặc biểu cảm đổi — tránh gộp đi lại + xoay máy + đổi nét mặt cùng lúc khiến AI vẽ lại phông nền và đồ vật.
+                - [Kinh nghiệm] Biên độ chuyển động máy nhỏ: tránh arc, pan nhanh hoặc tracking quanh đồ vật quan trọng; giữ máy cố định khi diễn xuất hoặc bố cục đã mang beat.
+                - [Kinh nghiệm] Vị trí phòng, phía trái/phải khung hình, hướng mặt và trục 180° do STAGING + engine (`space.mjs`) tính và khóa: luôn chọn `setup` (hoặc `view{}`) khớp STAGING, không tự bịa trái/phải ngược tọa độ; trường `eyeline` ghi rõ người/vật được nhìn để giữ trục.
+                - [Kinh nghiệm] Ảnh reference địa điểm & đạo cụ: bố cục có mốc cố định rõ ràng, đồ vật chính tách bạch khỏi nền để khi ghép vào Google Flow không bị lẫn hoặc nhảy chỗ.
                 """));
         l.add(rs("genre-ads", "Quảng cáo / giới thiệu sản phẩm", "genre", "Video bán hàng, review.",
                 """

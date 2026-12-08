@@ -24,11 +24,11 @@ const ok = (cond, msg) => { checks += 1; if (!cond) failures.push(msg); };
 const BUDGETS = [
   ['CLAUDE.md', join(ROOT, 'CLAUDE.md'), 6500],
   ['seedance-production/SKILL.md', join(SKILL, 'SKILL.md'), 6500],
-  ['references/performance.md', join(SKILL, 'references', 'performance.md'), 22000],
+  ['references/performance.md', join(SKILL, 'references', 'performance.md'), 10000],
   ['references/contract.md', join(SKILL, 'references', 'contract.md'), 14000],
-  ['references/author-brief.template.md', join(SKILL, 'references', 'author-brief.template.md'), 17000],
+  ['references/author-brief.template.md', join(SKILL, 'references', 'author-brief.template.md'), 13000],
   ['references/director-craft.md', join(SKILL, 'references', 'director-craft.md'), 7500],
-  ['references/set-dressing.md', join(SKILL, 'references', 'set-dressing.md'), 3500],
+  ['references/set-dressing.md', join(SKILL, 'references', 'set-dressing.md'), 2800],
   ['references/sensitive-scenes.md', join(SKILL, 'references', 'sensitive-scenes.md'), 4500],
   ['tools/INPUT-FORMAT.md', join(TOOLS, 'INPUT-FORMAT.md'), 3500],
   ['tools/VOICE-TAGS.md', join(TOOLS, 'VOICE-TAGS.md'), 2500],
@@ -63,12 +63,16 @@ const LEGACY_TERMS = [
 for (const [label, path] of [
   ['CLAUDE.md', join(ROOT, 'CLAUDE.md')],
   ['seedance-production/SKILL.md', join(SKILL, 'SKILL.md')],
+  ['references/performance.md', join(SKILL, 'references', 'performance.md')],
+  ['references/author-brief.template.md', join(SKILL, 'references', 'author-brief.template.md')],
 ]) {
   const txt = readFileSync(path, 'utf8');
   for (const re of LEGACY_TERMS) {
     ok(!re.test(txt), `${label} contains no legacy/anecdote reference (${re})`);
   }
 }
+ok(!/on the dining-room side|Behind a face is the side NOT looked at/i.test(readFileSync(join(SKILL, 'references', 'performance.md'), 'utf8')), 'performance.md keeps manual spatial prose pruned in favor of space.mjs');
+ok(readFileSync(join(SKILL, 'references', 'performance.md'), 'utf8').includes('space.mjs'), 'performance.md points to space.mjs as single source of truth');
 
 const runner = readFileSync(join(ROOT, 'run-pipeline.mjs'), 'utf8');
 const claude = readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8');

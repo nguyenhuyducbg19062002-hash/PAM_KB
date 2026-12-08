@@ -18,15 +18,13 @@ Populate each applicable layer based on owner, purpose, era, region, and wealth:
 | **Through openings** | What shows through windows/doors (porch, fence, street buildings) for depth |
 | **Owner & era/region** | 2–3 clues of trade, faith, family, or period/region |
 
-Place items into `decor` (permanent across scenes) and `use.traces` (unfinished tasks, items left out/open) with plain spatial anchors (`"on the sill"`, `"on hooks by the back door"` — never `left`/`right`/compass words in `decor`).
+Place items into `decor` (permanent across scenes) and `use.traces` (unfinished tasks, items left out/open) with plain spatial anchors (`"on the sill"`, `"on hooks by the back door"`).
 
-## 3. Depth: foreground, midground, background
-In `space.objects` and `views.establishing`, frame a foreground element (table corner, chair back, plant), midground (acting zone), and detailed background (dressed wall, window view, doorway). Avoid empty stage-like walls.
+## 3. Depth & dominant dressed state
+- Frame foreground, midground (acting zone), and detailed background (`space.objects`, `views.establishing`); avoid bare stage-like walls.
+- Temporary single-scene changes belong in `design.setting` / `scene-notes`; if *most* scenes use one dressed state (e.g., reception hall), put it in `decor`/`use` and note minority deviations in staging.
 
-## 4. Dominant dressed state
-Temporary single-scene changes belong in `design.setting` / `scene-notes`. However, if *most* scenes in a location occur in one dressed state (e.g., a wedding reception hall, funeral parlor), put that state in `decor` and `use`, noting deviations in the minority scenes' staging.
-
-## 5. Invariants
+## 4. Invariants (enforced by `space.mjs` / `check-specs`)
 - No people in location images; no readable text/signage unless scripted.
-- Movable scene props stay in staging `items`, never in `decor` (prevents duplicates).
-- Prefer many short concrete noun phrases over long adjectives; dress exteriors with the same specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).
+- No compass or `left`/`right` words in `decor`, and movable scene props belong in staging `items` (`propId` when curated), never in `decor`.
+- Prefer concrete short noun phrases; dress exteriors with matching specificity (street furniture, foliage, parked vehicles, neighboring facades, sky).

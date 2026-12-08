@@ -31,43 +31,13 @@ Direct every spoken line and reaction from **purpose → listener/room → chara
 - **Open decisions (`DECISION NEEDED`):** Never guess a decision that alters an action, position, or outcome. Follow your cut's beat verbatim, note it in `cut.note`, and let the lead escalate to the Owner.
 - A script camera sentence ("The camera shows only X's back") fixes camera placement only — do not turn bodies away or invent motion. Bare sounds (`THUD!`, `SLAP!`) belong in `sfx` alongside the physical action that causes them.
 
-## Where people are, cut by cut: seats, sides and targets
-Each cut renders independently from its own text (`position-lock` only links segment `endState` → next `startState`).
-1. **Camera position never names a seat or person's spot.** Place the camera against a fixed object ("on the dashboard, looking back at the two front seats"), never "from the rear seat".
-2. **Fixed-place scenes** (car, dinner table, bench, bed): every cut names each person's seat/place, frame side (left/right for *this* camera), fixed anchor, and states `"the same seats as in the shot before"`.
-3. **One visible target per gesture:** Pointing, handing, or looking aims at one target named in the frame (or reached clearly through a window/door), with `dialogueIntent` aimed at the same target and no opposing direction in the same cut.
-
-## Sides, behind and reverse: which side the camera stands on, what lies behind a person, which way is left
-1. **Name camera by side + look direction** matching staging wording ("on the dining-room side of the pass, looking into the kitchen"). A camera showing someone's face stands in front of where they look (across a divider if they look across it).
-2. **Behind a face is the side NOT looked at.** Put what lies opposite a person's eyeline behind them (or a fixture of their own side), never the zone they are looking into.
-3. **Reverse angles swap left/right and background.** When crossing a divider (pass, table, counter, door), recompute left/right and off-frame positions from the new camera.
-4. **Left/right belong to the cut frame only.** In `blocking`, `startState`, `endState`, and staging notes, use `"beside"`, `"next to"`, or fixed landmarks.
-5. **One opening moment:** `blocking` and `startState` describe the exact same first frame of cut 1 (arrivals enter in cut 1 `action`, not in opening state).
-6. **Mention visible background once per cut** based on that camera angle rather than repeating room landmarks.
-
-## Who is in the frame, cut by cut (frame cast)
-1. **Visible = listed:** Anyone with a reference visible at all (shoulder, back of head, profile, blur, hand) goes in `cut.characters` + `performance` (use `partial: true` + body/head/hand reaction only — never facial expressions — when only back/shoulder/hand is shown). Never name an off-screen person in picture fields unless the same sentence explicitly states `"off frame"` / `"out of the frame"`.
-2. **Over-the-shoulder (OTS):** `cameraPosition` must name `"over-the-shoulder shot over @CHAR-X's left/right shoulder"` with `@CHAR-X` listed `partial: true` (never describe the foreground figure as `"dark"` or `"silhouette"`).
-3. **2+ people in a cut:** Name each by tag with their frame placement.
-
-## Props that stay in place (runs pinned with `source/prop-persistence.json`)
-Any prop remaining stationary across a scene must appear in `props` of at least one room-framing cut per segment, in every wide/medium cut or floor/rug framing with its frame position, and in `startState`/`endState` (unless explicitly stated `"out of the frame"`). End the pin at `toBeat` when moved.
-
-## People who stand together (runs pinned with `source/scene-presence.json`)
-Pinned groups staying side-by-side in a scene must all appear in at least one cut of any segment showing one member, in `startState`/`endState`, and in every wide/medium cut featuring a member (or explicitly `"out of the frame"`). Never replace a tag with a functional phrase.
-
-## Everyone in the room stays in the picture (runs pinned with `source/cast-continuity.json`)
-In wide/medium cuts, any segment cast member already present (`startState` or earlier cuts) must either be listed (`partial: true` + frame placement if background/edge) or placed `"out of the frame"` when the camera truly faces away. Never describe a space behind foreground characters as empty while others remain in the room.
-
-## Scene direction: turns, set-ups and what each cut is for (runs pinned with `source/scene-direction.json`)
-- **Lead (`STAGING`):** Authors `turns` (`{ beat, change: information|emotion|power|relationship, what }`), `axis`, `strategy`, `end`, `closest`, optional `details`, and reusable `setups` (`{ id, shows, position, behind }`). Keep `setups` few and name characters in `position` only when framing requires it (e.g., OTS).
-- **Author (`PLANS`):** Give each cut `purpose` (what the viewer learns/feels now), `setup` (reusing room set-ups keeps geometry readable; use `setup: 'new'` + `cameraPosition` only when a beat demands a fresh view), `turn` (serving each scene turn), and `cutReason` (every cut except segment end).
-- **Do not follow the speaker by reflex:** The speaker only needs to be in frame as their line starts. Playing a line over a two-shot or cutting to the listener mid-speech (`split: true`) often carries stronger drama.
-
-## Scene design: what the plan carries out (runs pinned with `source/direction.json`)
-`design` (`audience`, `reveal`, `space`, `light`, optional `emotion`, `tempo`) guides your choices without printing into the prompt; log deviations in `cut.note`.
-- **Depth is a distance, not a blur:** State who is nearer/further (`foreground` / `midground` / `far end`). Only soften backgrounds when isolating a face.
-- **Light follows its source:** Name the physical light source (`design.light`) and which side of the subject it hits from this cut's camera angle.
+## Space, camera & props (`space.mjs` is the single source of truth)
+`STAGING` (`source/scene-staging.json`) and `space.mjs` compute room coordinates, frame sides (`left`/`right`), facings, resting items, and the 180-degree axis automatically; `--check` enforces them deterministically.
+- **Seats, sides & targets:** Never place a camera on a seat (`"rear seat"`). In fixed-place scenes (car, table, bed), name each seat and `"the same seats as in the shot before"`. Aim pointing/handing/looking at ONE named target matching `dialogueIntent`.
+- **Camera & framing:** Reuse `STAGING` `setups` (or `setup: 'new'` + `view{}` / prose only on `close`). Let `space.mjs` print computed frame sides and resting items — only write `left`/`right`, facing, or foreground/background when intentionally matching the chosen camera, and name visible background landmarks once per cut.
+- **Frame cast & OTS:** List anyone visible (even shoulder/back/hand) in `cut.characters` + `performance` (`partial: true` with body reaction only when back/shoulder is shown). Write OTS via `setup` or `view: { over, shoulder, toward, height }` (never dark/silhouette). Never name an off-screen person without `"out of the frame"`.
+- **Scene objects & `@PROP-*`:** Link stable story props via `items[].propId` in `STAGING`; list `cut.props` only when the prop is inside that cut's frame (or held).
+- **Scene direction & design:** Author `turns`, `setups`, `strategy`, `end`, `closest` (`design` guides choices without printing). Do not follow the speaker by reflex — cut to listeners (`split: true`) when drama lives on their face. Depth is distance (`foreground`/`midground`/`background`); `lighting` names source and hit side.
 
 ## Rhythm
 - **Action and line together** (`source/speech-fusion.json`): When `beats: [a, a+1]` fuses an action naming the speaker with their line, write the gesture in that cut's `action` occurring *while* the line starts/runs — never a silent gesture before speech.

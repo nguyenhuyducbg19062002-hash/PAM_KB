@@ -219,6 +219,7 @@ const sp2 = clone(LIVING); sp2.space.sides.east = 'tall windows on the east wall
 ok(S.spaceProblems(sp2).some((m) => /sides\.east says "east"/.test(m)), 'D-3 a printed phrase with a compass word is refused');
 const sp3 = clone(LIVING); sp3.space.objects[0].at = 'E';
 ok(S.spaceProblems(sp3).some((m) => /against the west wall, so at must be one of NW, W, SW/.test(m)), 'D-3 an object against the west wall placed in the east cell is refused');
+ok(S.spaceProblems({ ...LIVING, decor: `${LIVING.decor ?? ''} Coat rack on the left wall.` }).some((m) => /decor places things left \/ right/.test(m)), 'D-3b decor with camera-relative left/right is refused');
 const withPos = clone(sheet); withPos.design.setups[0].position = 'by the door looking at the sofa';
 ok(S.stagingSpaceProblems(withPos, scene, sp).some((m) => /position is generated from the space/.test(m)), 'D-4 a set-up that writes its own position is refused');
 ok(S.stagingSpaceProblems({ ...sheet, design: { ...sheet.design, axis: 'the camera stays on the window side' } }, scene, sp).some((m) => /design\.axis is computed/.test(m)), 'D-4 an axis sentence is refused (it is computed)');
@@ -278,7 +279,9 @@ const e2 = issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'north', hei
 ok(!e2.fails.length && e2.warns.some((m) => /swap sides of the frame/.test(m)), `E2 cutting from the front to behind is valid, with a warning that the line was crossed (${e2.fails.join(' | ')})`);
 ok(!issues(ROOM, [pairSheet], [cut({ view: { at: 'S', looks: 'north', height: 'h' }, lens: '35mm' }), cut({ beats: [2, 2], view: { at: 'N', looks: 'south', height: 'h' }, lens: '35mm', note: 'we cross the line on purpose: the camera goes behind them' })]).warns.length, 'E2 a crossing said in the note is valid, without a warning');
 const facingWrong = issues(ROOM, [pairSheet], [cut({ view: { at: 'N', looks: 'south', height: 'h' }, lens: '35mm', composition: '@CHAR-ANNA facing the lens, @CHAR-BEN beside her' })]);
-ok(!facingWrong.fails.length && facingWrong.warns.some((m) => /@CHAR-ANNA facing the lens, but their staged facing makes it back to the camera/.test(m)), 'E2 words that turn her to the lens when she is staged with her back to it: a warning (people turn), not a refusal');
+ok(facingWrong.fails.some((m) => /@CHAR-ANNA facing the lens, but their staged facing makes it back to the camera/.test(m)), 'E2 static words that say facing the lens when staged with her back to it are refused');
+const facingTurn = issues(ROOM, [pairSheet], [cut({ view: { at: 'N', looks: 'south', height: 'h' }, lens: '35mm', composition: '@CHAR-ANNA turns to face the lens, @CHAR-BEN beside her' })]);
+ok(!facingTurn.fails.length, 'E2 words that explicitly turn her to face the lens pass');
 
 // E3 / E4 over the shoulder, in a dialogue: she on the sofa side, he across the room
 const talk = [{ who: 'CHAR-ANNA', at: 'SOFA-AREA', facing: 'CHAR-BEN' }, { who: 'CHAR-BEN', at: 'TABLE-FLOOR', facing: 'CHAR-ANNA' }];
@@ -586,6 +589,29 @@ ok(S.sceneAxisIssues({ id: 'E01-33', cuts: [axCut('OBL')] }, axCtx2, axState).fa
 ok(!S.sceneAxisIssues({ id: 'E01-34', cuts: [axCut('OA'), axCut('OBL', { size: 'wide' })] }, axCtx2, new Map()).fails.length, 'AX4 a wide shot may set a new side (it shows the room again)');
 ok(S.eyelinePairs({ eyeline: '@CHAR-ANNA looks frame-right, away from @CHAR-BEN; @CHAR-BEN looks past @CHAR-ANNA at the door' }, sc2.characters).length === 0 && S.eyelinePairs({ eyeline: '@CHAR-ANNA looks up at @CHAR-BEN\'s face' }, sc2.characters).length === 1, 'AX5 only a look AT someone joins a pair ("away from", "past" do not)');
 ok(S.sceneAxisIssues({ id: 'E01-35', cuts: [axCut('OA', { eyeline: '@CHAR-ANNA looks at the door' }), axCut('OBL', { eyeline: '@CHAR-ANNA looks at the door' })] }, axCtx2, new Map()).fails.length === 0, 'AX6 people who do not look at each other make no line');
+
+// AX7 established 180-degree line holds on subsequent cuts of the same scene even when eyeline is omitted
+const axState2 = new Map();
+S.sceneAxisIssues({ id: 'E01-36', cuts: [axCut('OA')] }, axCtx2, axState2);
+ok(S.sceneAxisIssues({ id: 'E01-37', cuts: [axCut('OBL', { eyeline: 'looks down at the floor' })] }, axCtx2, axState2).fails.length === 1, 'AX7 crossing the established 180-degree line fails even when eyeline omits the pair');
+
+// G2b / G6 / G7: item frame placement & prop visibility checks
+const PROP_ROOM = clone(TABLED);
+const propSheet = {
+  scene: 'S9', beat: 1, origin: 'ai', why: 'w',
+  positions: [{ who: 'CHAR-ANNA', at: [1.5, 2.25], facing: 'east' }, { who: 'CHAR-BEN', at: [4.0, 2.25], facing: 'west' }],
+  items: [
+    { what: 'a silver teacup', propId: 'PROP-CUP', at: [3.6, 3.0] },
+    { what: 'a red folder', propId: 'PROP-FOLDER', at: [1.2, 0.2] },
+  ],
+};
+const propCtx = { sp: PROP_ROOM, entries: [propSheet], scene: sc9, ids: ['CHAR-ANNA', 'CHAR-BEN'], setupsByScene: {} };
+const pCupSide = S.cutItemsText(PROP_ROOM, { at: [2.75, 0.4], looks: 'north', height: 'h' }, { size: 'medium', lens: '35mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], composition: 'a silver teacup sits waiting' }, { P0: S.peopleAt(PROP_ROOM, [propSheet], 'S9', 1).people, P1: S.peopleAt(PROP_ROOM, [propSheet], 'S9', 2).people, I0: S.itemsAt(PROP_ROOM, [propSheet], 'S9', 1, {}), I1: S.itemsAt(PROP_ROOM, [propSheet], 'S9', 2, {}), ids: ['CHAR-ANNA', 'CHAR-BEN'] });
+ok(/on the right of the frame/.test(pCupSide), `G2b item named without a frame side still gets its computed frame side (${pCupSide})`);
+const wrongPropSide = S.segmentSpaceIssues({ id: 'E01-40', scene: 'S9', cuts: [{ beats: [1, 1], setup: 'new', view: { at: [2.75, 0.4], looks: 'north', height: 'h' }, size: 'medium', lens: '35mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], props: ['PROP-CUP'], composition: '@PROP-CUP on the left of the frame', performance: [] }] }, propCtx);
+ok(wrongPropSide.fails.some((m) => /put @PROP-CUP on the left of the frame, but .* sits on the right/.test(m)), `G6 item placed on wrong frame side is refused (${wrongPropSide.fails.join(' | ')})`);
+const behindProp = S.segmentSpaceIssues({ id: 'E01-41', scene: 'S9', cuts: [{ beats: [1, 1], setup: 'new', view: { at: [2.75, 1.0], looks: 'north', height: 'h' }, size: 'medium', lens: '35mm', characters: ['CHAR-ANNA', 'CHAR-BEN'], props: ['PROP-FOLDER'], composition: '@CHAR-ANNA looking north', performance: [] }] }, propCtx);
+ok(behindProp.fails.some((m) => /@PROP-FOLDER is listed in props, but .* outside or behind the frame/.test(m)), `G7 prop listed in cut.props while behind/outside camera is refused (${behindProp.fails.join(' | ')})`);
 
 console.log(failures.length ? `SPACE TEST FAILED (${failures.length}/${checks})\n  ${failures.join('\n  ')}` : `SPACE TEST OK (${checks} checks)`);
 process.exitCode = failures.length ? 1 : 0;
