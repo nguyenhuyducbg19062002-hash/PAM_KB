@@ -45,3 +45,14 @@ rem chấm lại plan đã sinh: --judge-only
 ```
 
 Chi phí ước tính: mỗi lượt viết plan cho một cảnh khoảng PLANS của 1 cảnh trong app ($1–3 với Opus), chấm khoảng $0,05/lượt. 9 lượt ≈ $10–25.
+
+## Kết quả lần chạy 08/12/2026 (9 lượt, opus viết, sonnet chấm, cảnh EP01-S1 mẫu selftest)
+
+| Nhóm | Điểm TB /100 | Lệch chuẩn | --check | Chi phí viết |
+|---|---|---|---|---|
+| A — đủ chữ (02c2a07~1) | 82,7 | 2,6 | 12/12 mọi lượt | $11,13 |
+| B — bản hiện hành | 85,3 | 0,9 | 12/12 | $8,65 |
+| C — tối giản (bỏ performance / director-craft / set-dressing) | 85,0 | 1,4 | 12/12 | $8,91 |
+
+- **A so với B: −2,7** → giữ việc cắt chữ của `02c2a07`, không khôi phục.
+- **B so với C: +0,3** (dưới ngưỡng +2) → theo quy chuẩn thì bỏ `performance.md`, `director-craft.md`, `set-dressing.md`. **Chưa bỏ**: thang điểm chỉ chấm vị trí người / đồ vật / trục (60 điểm) và đạo diễn (20), không chấm diễn xuất — mà `performance.md` là phần diễn xuất, thứ chủ dự án đặt trên continuity. Muốn quyết, chạy thêm một vòng có tiêu chí diễn xuất (biểu cảm đúng beat, khác biệt giữa các nhân vật), hoặc so riêng từng file (C + `set-dressing.md`, C + `director-craft.md`).
