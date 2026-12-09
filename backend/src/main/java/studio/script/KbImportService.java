@@ -362,7 +362,10 @@ public class KbImportService {
             for (String k : p.wardrobe().keySet())
                 if (byId.get(id).stream().noneMatch(w -> w.code().equals(k))) bad.add(id + ": wardrobe code " + k + " does not belong to this person");
             for (String fld : List.of(p.name(), p.role(), p.appearance(), p.voice()))
-                if (KbSource.vietnamese(fld)) bad.add(id + ": still has Vietnamese text: " + KbSource.clip(fld));
+            {
+                List<String> vi = KbSource.leftoverVietnamese(fld);
+                if (!vi.isEmpty()) bad.add(id + ": still has Vietnamese words (" + String.join(", ", vi) + "): " + KbSource.clip(fld));
+            }
         }
         for (KbSource.PersonEn p : en.people()) if (!byId.containsKey(p.id())) bad.add("unknown person id " + p.id() + " (use the given ids)");
         Set<String> places = new LinkedHashSet<>();
@@ -492,7 +495,8 @@ public class KbImportService {
                     }
                 } else if (want.contains(id)) {
                     if (val.isEmpty()) continue;
-                    if (KbSource.vietnamese(val)) { bad.add("[" + id + "] still has Vietnamese: " + KbSource.clip(val)); continue; }
+                    List<String> vi = KbSource.leftoverVietnamese(val);
+                    if (!vi.isEmpty()) { bad.add("[" + id + "] still has Vietnamese words (" + String.join(", ", vi) + "): " + KbSource.clip(val)); continue; }
                     if (id.startsWith("N")) notes.put(id.replace('N', 'L'), val);
                     else text.put(id, val);
                 }

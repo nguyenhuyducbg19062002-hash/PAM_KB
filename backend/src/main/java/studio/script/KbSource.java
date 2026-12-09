@@ -897,9 +897,42 @@ public final class KbSource {
         return t.toUpperCase(Locale.ROOT).replaceAll("\\s+", " ").strip();
     }
 
-    /** Có chữ tiếng Việt (dấu) còn sót sau khi dịch. */
+    /** Có chữ có dấu kiểu tiếng Việt — dùng khi ĐỌC file Word nguồn. Kiểm bản dịch thì dùng {@link #leftoverVietnamese}. */
     public static boolean vietnamese(String s) {
         return s != null && Pattern.compile("[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", Pattern.CASE_INSENSITIVE).matcher(s).find();
+    }
+
+    /** Chữ chỉ tiếng Việt mới có (ă đ ơ ư, dấu hỏi, dấu nặng, dấu ngã trên i/u/y/e, dấu chồng): một từ là đủ kết luận. */
+    private static final Pattern VI_ONLY = Pattern.compile(
+            "[ăđơưĂĐƠƯảẻỉỏủỷẢẺỈỎỦỶạẹịọụỵẠẸỊỌỤỴĩũỹĨŨỸẽẼằắẳẵặầấẩẫậềếểễệồốổỗộờớởỡợừứửữựẰẮẲẴẶẦẤẨẪẬỀẾỂỄỆỒỐỔỖỘỜỚỞỠỢỪỨỬỮỰ]");
+    /** Dấu mà tiếng Anh vẫn mượn (café, fiancé, crêpe, José…). */
+    private static final Pattern VI_SHARED = Pattern.compile("[àáâãèéêìíòóôõùúýỳÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝỲ]");
+    private static final Set<String> EN_ACCENTED = Set.of(
+            "café", "cafés", "fiancé", "fiancée", "fiancés", "fiancées", "résumé", "résumés", "cliché", "clichés", "entrée", "entrées",
+            "décor", "déjà", "à", "crème", "brûlée", "protégé", "protégée", "pâté", "rosé", "soirée", "soirées", "sautéed", "sauté", "purée",
+            "éclair", "éclairs", "élite", "touché", "exposé", "attaché", "consommé", "matinée", "négligée", "première", "rôle", "crêpe",
+            "crêpes", "fête", "tête", "flambé", "frappé", "frappés", "latté", "lattés", "maître", "née", "risqué", "outré", "passé",
+            "communiqué", "appliqué", "blasé", "josé", "andré", "chloé", "renée", "zoé", "beyoncé", "hélène", "rené", "désirée",
+            "cancún", "señor", "señora", "piñata", "jalapeño", "sí", "ángel", "maría", "sofía", "lucía", "garcía", "ramírez",
+            "martínez", "rodríguez", "gonzález", "hernández", "pérez", "sánchez", "gómez", "díaz", "jiménez", "álvarez", "márquez");
+
+    /**
+     * Bản dịch còn sót tiếng Việt không? Trả về các từ đáng ngờ (rỗng = sạch).
+     * Khác {@link #vietnamese}: chữ có dấu mà tiếng Anh vẫn dùng (Maple Corner Café, fiancé, José) không bị tính.
+     * IDEA_08_12_01 (09/12/2026) từng hỏng bước "Nhập 3/4: dịch tập" vì "Café" bị coi là tiếng Việt; Claude dịch lại vẫn ghi Café → hỏng 2 lượt.
+     * Từ có chữ chỉ tiếng Việt mới có → sót ngay; chỉ có dấu dùng chung → sót khi có từ 2 từ lạ như vậy trở lên.
+     */
+    public static List<String> leftoverVietnamese(String s) {
+        List<String> strong = new ArrayList<>(), weak = new ArrayList<>();
+        if (s == null) return strong;
+        for (String raw : s.split("[\\s—–/-]+")) {
+            String w = raw.replaceAll("^[^\\p{L}]+|[^\\p{L}]+$", "").replaceAll("['’]s$", "");
+            if (w.isEmpty()) continue;
+            if (VI_ONLY.matcher(w).find()) strong.add(w);
+            else if (VI_SHARED.matcher(w).find() && !EN_ACCENTED.contains(w.toLowerCase(Locale.ROOT))) weak.add(w);
+        }
+        if (!strong.isEmpty()) { strong.addAll(weak); return strong; }
+        return weak.size() >= 2 ? weak : List.of();
     }
 
     // ------------------------------------------------------------------ bản tiếng Anh (do Claude dịch) + ráp
