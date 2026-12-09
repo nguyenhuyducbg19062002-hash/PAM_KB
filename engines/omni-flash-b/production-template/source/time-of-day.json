@@ -1,4 +1,4 @@
 {
-  "timeOfDay": 1,
-  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before."
+  "timeOfDay": 2,
+  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before. Version 2 (THE SECOND FACE, 2026-12-09: 13 of 37 severe videos were night scenes drawn with daylit windows — 31 CONTINUOUS / MOMENTS LATER scenes said no hour, and close-ups were left out): a scene without an hour inherits the one before it, close-ups say the hour too, LATE AFTERNOON is not night. Set 1 to build as version 1."
 }

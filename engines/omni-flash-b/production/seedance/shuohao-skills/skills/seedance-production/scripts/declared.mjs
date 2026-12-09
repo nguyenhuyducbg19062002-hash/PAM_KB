@@ -441,7 +441,22 @@ export function slimPrompt(text, opts = {}) {
   for (const level of levels) { if (flatLength(t) <= max) break; t = compressLevel(t, level); }
   if (flatLength(t) > max) t = compactPamLines(t);
   if (flatLength(t) > max) t = compactClothes(t);
+  if (flatLength(t) > max) t = compactCloseHour(t, 1);
+  if (flatLength(t) > max) t = compactCloseHour(t, 2);
+  if (flatLength(t) > max) t = compactCloseHour(t, 3);
   return t;
+}
+
+/**
+ * PAM level 11 (2026-12-09, time-of-day pin version 2): the hour on a close-up's size line, added for THE SECOND FACE (a daylit window behind a close-up of a
+ * night scene), is the first thing to go when a prompt is still over the ceiling: step 1 keeps the hour word ("Close-up — night"), step 2 drops it from close-ups;
+ * step 3 (still over: the hour now inherited by CONTINUOUS scenes put 7 of its 335 prompts 5-30 characters over) shortens the medium and wider cuts to the hour word.
+ */
+export function compactCloseHour(text, step) {
+  return String(text).split('\n').map((l) => {
+    const x = l.replace(/^(Shot size: (?:Extreme close-up|Close-up|Medium close-up)\b[^—\n]*?) — (night|dawn|dusk|evening)(?:, .*)?$/i, (m0, head, hour) => (step >= 2 ? head : `${head} — ${hour}`));
+    return step >= 3 ? x.replace(/^(Shot size: [^—\n]+? — (?:night|dawn|dusk|evening)), .*$/i, '$1') : x;
+  }).join('\n');
 }
 
 /**

@@ -84,6 +84,21 @@ eq(timeOfDayPhrase({ time: 'NIGHT', heading: 'INT. FERRY TERMINAL — NIGHT' }),
 ok(/^dawn/.test(timeOfDayPhrase({ time: 'DAWN', heading: 'EXT. DECK — DAWN' })), 'C3 dawn');
 eq(timeOfDayPhrase({ time: 'MORNING', heading: 'INT. KITCHEN — MORNING' }), '', 'C3 a day scene: nothing (the model draws day by default)');
 eq(timeOfDayPhrase({ time: 'DAY' }), '', 'C3 day: nothing');
+eq(timeOfDayPhrase({ time: 'CONTINUOUS', hour: 'NIGHT', heading: 'INT. HALL — CONTINUOUS' }, 2), 'night, dark windows', 'C3 v2: a CONTINUOUS scene says the inherited hour');
+eq(timeOfDayPhrase({ time: 'CONTINUOUS', hour: 'NIGHT', heading: 'INT. HALL — CONTINUOUS' }), '', 'C3 v1: as before, nothing');
+eq(timeOfDayPhrase({ time: 'LATE AFTERNOON', heading: 'INT. STUDY — LATE AFTERNOON' }, 2), '', 'C3 v2: late afternoon is not night');
+eq(timeOfDayPhrase({ time: 'EVENING', heading: 'INT. LIVING ROOM — EVENING' }, 2), 'evening, dark windows', 'C3 v2: an interior evening says dark windows');
+eq(timeOfDayPhrase({ time: 'EVENING', heading: 'INT. LIVING ROOM — EVENING' }), 'evening, lamps on', 'C3 v1: as before');
+{
+  const { inheritSceneHours } = await import(new URL('./build-input.mjs', import.meta.url));
+  const sc = inheritSceneHours([{ time: 'NIGHT' }, { time: 'CONTINUOUS' }, { time: 'MOMENTS LATER' }, { time: 'MORNING' }, { time: 'CONTINUOUS' }, { time: 'ONE YEAR LATER' }, { time: 'CONTINUOUS' }]);
+  eq(sc.map((s) => s.hour ?? ''), ['', 'NIGHT', 'NIGHT', '', 'MORNING', '', ''], 'C3 v2: hours carried through CONTINUOUS / MOMENTS LATER, not across a year jump');
+  const { compactCloseHour } = await imp('declared.mjs');
+  const tl = 'Shot size: Close-up — night, dark windows\nShot size: Wide shot — night, dark windows';
+  eq(compactCloseHour(tl, 1), 'Shot size: Close-up — night\nShot size: Wide shot — night, dark windows', 'C3 v2 level 11 step 1: the close-up keeps the hour word');
+  eq(compactCloseHour(tl, 2), 'Shot size: Close-up\nShot size: Wide shot — night, dark windows', 'C3 v2 level 11 step 2: the close-up loses it, the wide shot keeps it');
+  eq(compactCloseHour(tl, 3), 'Shot size: Close-up\nShot size: Wide shot — night', 'C3 v2 level 11 step 3: the wide shot keeps the hour word');
+}
 
 /* C4 */
 {

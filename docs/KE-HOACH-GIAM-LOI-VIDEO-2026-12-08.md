@@ -23,6 +23,7 @@ Tài liệu để làm tiếp ở phiên / app khác. Đọc mục 1–3 để n
 | Test 2 the-recipe-box | 9–17k | 10 | 2 (20%) | 4 (40%) | 4 (40%) |
 | Test 3 the-last-ferry, lần 1 | 10,8–19,3k | 18 | 7 (39%) | 5 (28%) | 6 (33%) |
 | Test 3 the-last-ferry, lần 2 | **≤ 5.000** | 17 (thiếu 007) | 7 (41%) | 4 (24%) | 6 (35%) |
+| Phim thật THE SECOND FACE (đợt 2, 09/12) | ≤ 5.000 | 221 / 335 | 127 (57%) | 57 (26%) | 37 (17%) |
 
 **Kết luận đến nay**
 1. Rút prompt về ≤ 5.000 ký tự **không giảm lỗi nặng** (mẫu nhỏ); sửa được "LOC-1" trên tường, hết nhân đôi 001/017, hết lặp câu; sinh lỗi mới 003/004/015 và mất 2 câu thoại (003 "It's lighter than I thought.", 013 "He wanted you to have this.").
@@ -96,6 +97,42 @@ FIX lặp 11 vòng, khoảng $360, ở EP08-S1 (E01-160/161/162).
   - Những người bị bỏ ra được liệt kê ở `planning/MENTION-CAST-REPORT.md`.
   - Ghim này **không** chép vào phim the-second-face, vì nó đổi khung và sẽ đánh lại số các segment.
 - **Kiểm**: `tools/mention-cast-test.mjs` qua 17/17. `omni-smoke-test` lỗi 1/538 (mục "brief"), lỗi này có từ trước, không do lần sửa này.
+
+### 3d. Chấm THE SECOND FACE (09/12) và ghim time-of-day v2
+
+**Kết quả chấm.** Đã chấm 221 video có trong `KET QUA PAM - IDEA_05_12_04\phim` (114 segment chưa render). Cách chấm theo mục 2: 5 agent xem khung hình, whisper nghe thoại, có kiểm tay lại vài video.
+- Kết quả: Đạt 127 (57%), Nhẹ 57 (26%), Nặng 37 (17%).
+- Lỗi nặng chỉ còn khoảng một nửa so với the-last-ferry lần 2 (35%).
+- Thoại (`speech-timing.py`): 266/279 câu đủ; mất chữ 8, mất câu 3, cắt cuối 2.
+
+37 lỗi nặng chia theo loại:
+
+| Loại | Số | Video |
+|---|---|---|
+| Lẫn người / nhân đôi / người lạ | 19 | 018, 030–032 (Marcus mang mặt Harris), 034, 035 (ảnh cưới / chân dung trên TV sai người), 048, 057, 077, 116, 120, 139, 167, 191, 255, 257, 258 (Marcus mang mặt Carter), 267, 279 |
+| Đêm thành ngày (cửa sổ sáng) | 13 | 061, 165, 169, 209, 211, 213, 216, 240, 246, 249, 276, 280, 283 |
+| Chữ trên hình | 4 | 041 ("Marcus 46 years"), 043, 245 (mã PROP-38 / LOC-6 / PROP-12 hiện trong đoạn ghi hình chiếu trên màn), 268 (phụ đề) |
+| Đạo cụ phá cốt truyện | 1 | 075 (hộp khuy đủ 2 chiếc) |
+
+**Tự duyệt bài học:**
+1. **Đêm thành ngày: sửa engine** (ghim `time-of-day.json` lên version 2). Có 3 nguyên nhân:
+   - 31 cảnh CONTINUOUS / MOMENTS LATER không nói giờ, nên không cut nào có thẻ giờ. Các video 209, 211, 213 nằm ở nhóm này.
+   - Cận cảnh bị loại khỏi thẻ, trong khi cửa sổ sáng nằm ngay sau cận cảnh: 165, 246, 249, 280, 283.
+   - Thẻ "evening, lamps on" vẫn ra vườn nắng: 276, 280, 283.
+
+   Cách sửa ở version 2:
+   - `build-input.inheritSceneHours` gán `scene.hour` từ cảnh trước. Riêng nhảy ngày / tuần / năm (ví dụ "ONE YEAR LATER") thì không kế thừa.
+   - Cận cảnh cũng mang thẻ giờ.
+   - Cảnh evening trong nhà dùng thẻ "evening, dark windows".
+   - "LATE AFTERNOON" không còn bị coi là đêm.
+   - Level 11 của `slimPrompt` (`compactCloseHour`) rút thẻ khi prompt vượt trần: cận cảnh còn chữ giờ, rồi bỏ hẳn, rồi cut rộng chỉ còn chữ giờ.
+
+   Thử dựng lại phim này (`budget-trial.sh`): 332/335 qua, 3 segment vượt trần 5–11 ký tự. FIX sẽ rút gọn 3 segment này như lỗi budget thường. Version 1 vẫn dựng y như cũ.
+2. **Lẫn mặt giữa hai người đàn ông** (Marcus với Harris / Carter, cả ở segment chỉ có 2 người): giới hạn của model. Chưa có cách sửa engine chắc chắn, theo dõi tiếp.
+3. **Ảnh / màn hình chứa người** (034, 035, 198, 245): ghi việc cho Quy chuẩn plan.
+   - Không gắn mã @ cho nội dung trong màn hình hay đoạn ghi hình. Mã được vẽ thành chữ (245).
+   - Chân dung trên TV / ảnh cưới phải tả rõ người ("Elena, black shoulder-length hair").
+4. **Bỏ qua** (lỗi nhẹ, không hệ thống): letterbox ở cut đầu (5 video), Marcus mất cà vạt, phòng đổi màu tường.
 
 ## 4. Việc tiếp theo (theo thứ tự tác động) — *đợt 2 đã làm, xem 3b*
 

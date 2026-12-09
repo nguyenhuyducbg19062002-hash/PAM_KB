@@ -4913,7 +4913,7 @@ index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1
 +  return out;
 +}
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c16982160ea1835 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d3c51a6d4 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 @@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
@@ -4926,7 +4926,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c169821
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-@@ -85,11 +86,50 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -85,11 +86,54 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
    return declaredOn(input) ? sortedManifest(items) : items; // declared references (declared.mjs): the attachment order is the alphabetical order of the ids
  }
  
@@ -4935,12 +4935,16 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c169821
 + * cut, a wide shot, in both runs — "night" was said once, in SCENE STATE, and the short prompt drops the Lighting lines after the first cut). The hour of the
 + * scene heading, short, on the size line of every medium or wider cut; '' for a day scene (the model's default).
 + */
-+export function timeOfDayPhrase(scene) {
-+  const t = String(scene?.time ?? '').toUpperCase();
++export function timeOfDayPhrase(scene, version = 1) {
++  // version 2 (pin timeOfDay: 2; THE SECOND FACE, 2026-12-09: 13/37 severe videos were night scenes drawn with daylit windows): the hour a
++  // CONTINUOUS / MOMENTS LATER scene inherits (scene.hour, build-input inheritSceneHours) and "LATE AFTERNOON" is not night
++  const t = String((version >= 2 ? scene?.hour : '') || scene?.time || '').toUpperCase();
++  if (version >= 2 && /LATE\s+(?:AFTERNOON|MORNING)/.test(t)) return '';
 +  const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
 +  if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
 +  if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
-+  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : 'evening, lamps on';
++  // v2: "lamps on" still came back with sunlit garden windows (THE SECOND FACE 276, 280, 283, an evening party)
++  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : version >= 2 ? 'evening, dark windows' : 'evening, lamps on';
 +  return '';
 +}
 +
@@ -4979,13 +4983,14 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c169821
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -344,16 +384,24 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -344,16 +388,25 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      out.push(`[${fmtSeconds(t)}-${fmtSeconds(t + len)}s]`);
      t += len;
      if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
 -    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? capital(SHOT_SIZES[cut.size].phrase) : '');
 +    // pin source/time-of-day.json: a medium or wider cut of a night / dawn / dusk scene says the hour on its size line ("Wide shot — night, dark sky")
-+    const tod = input?.timeOfDay && !/close/.test(String(cut?.size ?? '')) ? timeOfDayPhrase(scene) : '';
++    // version 2: close-ups too (THE SECOND FACE 165, 246, 249, 280, 283: the daylit window was behind a close-up)
++    const tod = input?.timeOfDay && (Number(input.timeOfDay) >= 2 || !/close/.test(String(cut?.size ?? ''))) ? timeOfDayPhrase(scene, Number(input.timeOfDay)) : '';
 +    line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? `${capital(SHOT_SIZES[cut.size].phrase)}${tod ? ` — ${tod}` : ''}` : '');
      line('Lens', cut?.lens);
      line('Camera position', cut?.cameraPosition);
@@ -5007,7 +5012,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c169821
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +478,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +483,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
@@ -5017,7 +5022,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..75fd2a8ba102df8ec94bfb778c169821
  }
  
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
-index 872874c9972abfaeec988c9fa868f2cd3975525c..bee77534c4c4898596d883e50e6c3a0f29a354f3 100644
+index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab314d0f93 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 @@ -14,6 +14,7 @@
@@ -5290,7 +5295,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..bee77534c4c4898596d883e50e6c3a0f
    }
    return out;
  }
-@@ -64,7 +298,399 @@ function nameTags(text, decls) {
+@@ -64,7 +298,414 @@ function nameTags(text, decls) {
   * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
   * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
   */
@@ -5438,7 +5443,22 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..bee77534c4c4898596d883e50e6c3a0f
 +  for (const level of levels) { if (flatLength(t) <= max) break; t = compressLevel(t, level); }
 +  if (flatLength(t) > max) t = compactPamLines(t);
 +  if (flatLength(t) > max) t = compactClothes(t);
++  if (flatLength(t) > max) t = compactCloseHour(t, 1);
++  if (flatLength(t) > max) t = compactCloseHour(t, 2);
++  if (flatLength(t) > max) t = compactCloseHour(t, 3);
 +  return t;
++}
++
++/**
++ * PAM level 11 (2026-12-09, time-of-day pin version 2): the hour on a close-up's size line, added for THE SECOND FACE (a daylit window behind a close-up of a
++ * night scene), is the first thing to go when a prompt is still over the ceiling: step 1 keeps the hour word ("Close-up — night"), step 2 drops it from close-ups;
++ * step 3 (still over: the hour now inherited by CONTINUOUS scenes put 7 of its 335 prompts 5-30 characters over) shortens the medium and wider cuts to the hour word.
++ */
++export function compactCloseHour(text, step) {
++  return String(text).split('\n').map((l) => {
++    const x = l.replace(/^(Shot size: (?:Extreme close-up|Close-up|Medium close-up)\b[^—\n]*?) — (night|dawn|dusk|evening)(?:, .*)?$/i, (m0, head, hour) => (step >= 2 ? head : `${head} — ${hour}`));
++    return step >= 3 ? x.replace(/^(Shot size: [^—\n]+? — (?:night|dawn|dusk|evening)), .*$/i, '$1') : x;
++  }).join('\n');
 +}
 +
 +/**
@@ -5691,7 +5711,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..bee77534c4c4898596d883e50e6c3a0f
    const decls = declarations(input, manifest);
    const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
    if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
-@@ -80,10 +706,20 @@ export function declareReferences(prompt, manifest, input) {
+@@ -80,10 +721,20 @@ export function declareReferences(prompt, manifest, input) {
      const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
      rest.push(`${lead}${text.join(' ')}`);
    }
@@ -6417,13 +6437,13 @@ index 0000000000000000000000000000000000000000..86e129520b783edb44681e0a89a59d34
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/time-of-day.json b/engines/omni-flash-b/production-template/source/time-of-day.json
 new file mode 100644
-index 0000000000000000000000000000000000000000..34abc3ffde72369235e37d4ae0e6a055f3d79896
+index 0000000000000000000000000000000000000000..9db90eb1c0cb99372d9923e28db2f6199af063fe
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/source/time-of-day.json
 @@ -0,0 +1,4 @@
 +{
-+  "timeOfDay": 1,
-+  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before."
++  "timeOfDay": 2,
++  "reason": "PAM 2026-12-08, test film the-last-ferry 005: the night deck came back in daylight in the third cut, a wide shot, in both runs. 'Night' was said once, in SCENE STATE, and the short prompt (prompt-budget) drops the Lighting lines after the first cut. With this pin every medium or wider cut of a night / dawn / dusk scene says the hour in a short 'Time of day:' line (skill compiler.mjs timeOfDayPhrase); a day scene says nothing. Remove this file to build a film as before. Version 2 (THE SECOND FACE, 2026-12-09: 13 of 37 severe videos were night scenes drawn with daylit windows — 31 CONTINUOUS / MOMENTS LATER scenes said no hour, and close-ups were left out): a scene without an hour inherits the one before it, close-ups say the hour too, LATE AFTERNOON is not night. Set 1 to build as version 1."
 +}
 diff --git a/b/engines/omni-flash-b/production-template/source/who-moves.json b/engines/omni-flash-b/production-template/source/who-moves.json
 new file mode 100644
@@ -6897,7 +6917,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbcce1e82c8 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5488bb7ec 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -6916,7 +6936,30 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
  }
  
  const TOOLS = dirname(fileURLToPath(import.meta.url));
-@@ -241,7 +241,7 @@ export async function buildInput({ references = {} } = {}) {
+@@ -37,6 +37,22 @@ const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
+ const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+ 
+ /** source/dialogue-channels.json → Map("sceneKey#beat" → channel). Every entry must be backed by a verbatim quote of the source beats that put the speaker on a phone / speakerphone / off-screen. */
++/**
++ * Time-of-day pin version 2 (THE SECOND FACE, 2026-12-09): a scene whose heading time names no hour (CONTINUOUS, MOMENTS LATER, TEN MINUTES EARLIER)
++ * carries the hour of the scene before it in story order, as scene.hour; a jump of days / weeks / years ("ONE YEAR LATER") does not inherit.
++ */
++const HOUR_WORD = /NIGHT|MIDNIGHT|DAWN|SUNRISE|DAYBREAK|DUSK|SUNSET|TWILIGHT|EVENING|MORNING|AFTERNOON|NOON|\bDAY\b|DAYTIME/i;
++export function inheritSceneHours(scenes) {
++  let prev = '';
++  for (const s of scenes ?? []) {
++    const t = String(s?.time ?? '').trim();
++    if (HOUR_WORD.test(t)) prev = t;
++    else if (prev && /CONTINUOUS|LATER|EARLIER|SAME|^$/i.test(t) && !/\b(?:DAYS?|WEEKS?|MONTHS?|YEARS?)\b/i.test(t)) s.hour = prev;
++    else prev = '';
++  }
++  return scenes;
++}
++
+ export function loadDialogueChannels(scenes, file = join(TRIAL, 'source', 'dialogue-channels.json')) {
+   const channels = new Map();
+   if (!existsSync(file)) return channels;
+@@ -241,7 +257,7 @@ export async function buildInput({ references = {} } = {}) {
    const { segmentLengthIssues, segmentLengthParams } = await imp('protocol.mjs');
    const segLenFile = join(TRIAL, 'source', 'segment-length.json');
    const segLenPin = existsSync(segLenFile) ? readJson(segLenFile) : null;
@@ -6925,7 +6968,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
    if (segmentLength && segmentLengthIssues(segmentLength).length) throw new Error(`source/segment-length.json: ${segmentLengthIssues(segmentLength).join('; ')}`);
    const src = readJson(join(TRIAL, 'source', 'normalized-input.json'));
    const locAuto = readJson(join(TRIAL, 'source', 'locations.auto.json'));
-@@ -259,11 +259,38 @@ export async function buildInput({ references = {} } = {}) {
+@@ -259,11 +275,38 @@ export async function buildInput({ references = {} } = {}) {
    const declFile = join(TRIAL, 'source', 'reference-declaration.json');
    const declaredReferences = existsSync(declFile) ? readJson(declFile).declaredReferences : undefined;
    const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
@@ -6966,7 +7009,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
    });
    const locations = locAuto.locations.map((l) => ({ id: l.id, name: l.name, aliases: l.aliases, ...(references[l.id] ? { reference: references[l.id] } : {}), ...(declaredReferences ? { declare: { phrase: String(LOCATION_SPEC.find((x) => x.id === l.id)?.name ?? l.name) } } : {}) }));
    const propList = props.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, ...(references[p.id] ? { reference: references[p.id] } : {}) }));
-@@ -277,7 +304,10 @@ export async function buildInput({ references = {} } = {}) {
+@@ -277,7 +320,10 @@ export async function buildInput({ references = {} } = {}) {
    const channelOf = (s, b) => { const c = channels.get(`${s.key}#${b.n}`) ?? b.channel ?? (b.voiceover ? 'off_screen' : null); return c ? { channel: c } : {}; };
    // omni-prompt/2 (NEW scripts only, opt-in): source/prompt-builder.json pins the builder; source/offscreen-audio.json says how each unseen voice is heard.
    // Without source/prompt-builder.json nothing below changes: the input carries no promptBuilder and compiles as omni-prompt/1.
@@ -6978,7 +7021,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
    const audioOf = (s, b) => (audioDecl.has(`${s.key}#${b.n}`) ? { audio: audioDecl.get(`${s.key}#${b.n}`) } : {});
    const toBeat = (s, b) => {
      if (b.kind === 'line' && b.incidental && b.visible) return { incidental: true, visible: true, speakerLabel: b.speakerLabel, descriptor: b.descriptor, line: b.text, delivery: '', voiceover: false };
-@@ -317,7 +347,19 @@ export async function buildInput({ references = {} } = {}) {
+@@ -317,7 +363,19 @@ export async function buildInput({ references = {} } = {}) {
    const { lowerCaseMentions } = await imp('namematch.mjs');
    const nameMatchingFile = join(TRIAL, 'source', 'name-matching.json');
    const nameMatching = existsSync(nameMatchingFile) ? readJson(nameMatchingFile).nameMatching : undefined;
@@ -6999,7 +7042,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
    if (Number(nameMatching) >= 1) {
      const rows = lowerCaseMentions(input);
      mkdirSync(join(TRIAL, 'planning'), { recursive: true });
-@@ -367,6 +409,30 @@ export async function buildInput({ references = {} } = {}) {
+@@ -367,6 +425,31 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -7026,11 +7069,12 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
 +  if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
 +  // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
 +  const todFile = join(TRIAL, 'source', 'time-of-day.json');
-+  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = 1;
++  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = Number(readJson(todFile).timeOfDay) >= 2 ? 2 : 1;
++  if (input.timeOfDay === 2) inheritSceneHours(input.scenes);
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +481,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +498,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -7040,7 +7084,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +526,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +543,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -7052,10 +7096,10 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..89e54e2a393401ed8a555e9c1559afbc
      maxContent = Math.max(maxContent, content);
 diff --git a/b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..cb900176d240dc73025ddef1e686d2aa273785b2
+index 0000000000000000000000000000000000000000..85f4c0e9433f7e50e299ac09c189ab9b7a47f8e7
 --- /dev/null
 +++ b/engines/omni-flash-b/production-template/tools/cast-limit-test.mjs
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,130 @@
 +#!/usr/bin/env node
 +// Giảm lỗi video PAM 08/12/2026 (phim test the-last-ferry lần 2), đợt 2:
 +//   C1 giới hạn người mỗi segment / mặt mỗi cut trung-cận          skill castlimit.mjs castLimitFailures (ghim prompt-budget.json maxCharacters / maxFacesPerCut)
@@ -7142,6 +7186,21 @@ index 0000000000000000000000000000000000000000..cb900176d240dc73025ddef1e686d2aa
 +ok(/^dawn/.test(timeOfDayPhrase({ time: 'DAWN', heading: 'EXT. DECK — DAWN' })), 'C3 dawn');
 +eq(timeOfDayPhrase({ time: 'MORNING', heading: 'INT. KITCHEN — MORNING' }), '', 'C3 a day scene: nothing (the model draws day by default)');
 +eq(timeOfDayPhrase({ time: 'DAY' }), '', 'C3 day: nothing');
++eq(timeOfDayPhrase({ time: 'CONTINUOUS', hour: 'NIGHT', heading: 'INT. HALL — CONTINUOUS' }, 2), 'night, dark windows', 'C3 v2: a CONTINUOUS scene says the inherited hour');
++eq(timeOfDayPhrase({ time: 'CONTINUOUS', hour: 'NIGHT', heading: 'INT. HALL — CONTINUOUS' }), '', 'C3 v1: as before, nothing');
++eq(timeOfDayPhrase({ time: 'LATE AFTERNOON', heading: 'INT. STUDY — LATE AFTERNOON' }, 2), '', 'C3 v2: late afternoon is not night');
++eq(timeOfDayPhrase({ time: 'EVENING', heading: 'INT. LIVING ROOM — EVENING' }, 2), 'evening, dark windows', 'C3 v2: an interior evening says dark windows');
++eq(timeOfDayPhrase({ time: 'EVENING', heading: 'INT. LIVING ROOM — EVENING' }), 'evening, lamps on', 'C3 v1: as before');
++{
++  const { inheritSceneHours } = await import(new URL('./build-input.mjs', import.meta.url));
++  const sc = inheritSceneHours([{ time: 'NIGHT' }, { time: 'CONTINUOUS' }, { time: 'MOMENTS LATER' }, { time: 'MORNING' }, { time: 'CONTINUOUS' }, { time: 'ONE YEAR LATER' }, { time: 'CONTINUOUS' }]);
++  eq(sc.map((s) => s.hour ?? ''), ['', 'NIGHT', 'NIGHT', '', 'MORNING', '', ''], 'C3 v2: hours carried through CONTINUOUS / MOMENTS LATER, not across a year jump');
++  const { compactCloseHour } = await imp('declared.mjs');
++  const tl = 'Shot size: Close-up — night, dark windows\nShot size: Wide shot — night, dark windows';
++  eq(compactCloseHour(tl, 1), 'Shot size: Close-up — night\nShot size: Wide shot — night, dark windows', 'C3 v2 level 11 step 1: the close-up keeps the hour word');
++  eq(compactCloseHour(tl, 2), 'Shot size: Close-up\nShot size: Wide shot — night, dark windows', 'C3 v2 level 11 step 2: the close-up loses it, the wide shot keeps it');
++  eq(compactCloseHour(tl, 3), 'Shot size: Close-up\nShot size: Wide shot — night', 'C3 v2 level 11 step 3: the wide shot keeps the hour word');
++}
 +
 +/* C4 */
 +{

@@ -37,6 +37,22 @@ const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
 /** source/dialogue-channels.json → Map("sceneKey#beat" → channel). Every entry must be backed by a verbatim quote of the source beats that put the speaker on a phone / speakerphone / off-screen. */
+/**
+ * Time-of-day pin version 2 (THE SECOND FACE, 2026-12-09): a scene whose heading time names no hour (CONTINUOUS, MOMENTS LATER, TEN MINUTES EARLIER)
+ * carries the hour of the scene before it in story order, as scene.hour; a jump of days / weeks / years ("ONE YEAR LATER") does not inherit.
+ */
+const HOUR_WORD = /NIGHT|MIDNIGHT|DAWN|SUNRISE|DAYBREAK|DUSK|SUNSET|TWILIGHT|EVENING|MORNING|AFTERNOON|NOON|\bDAY\b|DAYTIME/i;
+export function inheritSceneHours(scenes) {
+  let prev = '';
+  for (const s of scenes ?? []) {
+    const t = String(s?.time ?? '').trim();
+    if (HOUR_WORD.test(t)) prev = t;
+    else if (prev && /CONTINUOUS|LATER|EARLIER|SAME|^$/i.test(t) && !/\b(?:DAYS?|WEEKS?|MONTHS?|YEARS?)\b/i.test(t)) s.hour = prev;
+    else prev = '';
+  }
+  return scenes;
+}
+
 export function loadDialogueChannels(scenes, file = join(TRIAL, 'source', 'dialogue-channels.json')) {
   const channels = new Map();
   if (!existsSync(file)) return channels;
@@ -432,7 +448,8 @@ export async function buildInput({ references = {} } = {}) {
   if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
   // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
   const todFile = join(TRIAL, 'source', 'time-of-day.json');
-  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = 1;
+  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = Number(readJson(todFile).timeOfDay) >= 2 ? 2 : 1;
+  if (input.timeOfDay === 2) inheritSceneHours(input.scenes);
   const otsFile = join(TRIAL, 'source', 'ots-identity.json');
   if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
   const ppFile = join(TRIAL, 'source', 'prop-persistence.json');

@@ -91,12 +91,16 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
  * cut, a wide shot, in both runs — "night" was said once, in SCENE STATE, and the short prompt drops the Lighting lines after the first cut). The hour of the
  * scene heading, short, on the size line of every medium or wider cut; '' for a day scene (the model's default).
  */
-export function timeOfDayPhrase(scene) {
-  const t = String(scene?.time ?? '').toUpperCase();
+export function timeOfDayPhrase(scene, version = 1) {
+  // version 2 (pin timeOfDay: 2; THE SECOND FACE, 2026-12-09: 13/37 severe videos were night scenes drawn with daylit windows): the hour a
+  // CONTINUOUS / MOMENTS LATER scene inherits (scene.hour, build-input inheritSceneHours) and "LATE AFTERNOON" is not night
+  const t = String((version >= 2 ? scene?.hour : '') || scene?.time || '').toUpperCase();
+  if (version >= 2 && /LATE\s+(?:AFTERNOON|MORNING)/.test(t)) return '';
   const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
   if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
   if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
-  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : 'evening, lamps on';
+  // v2: "lamps on" still came back with sunlit garden windows (THE SECOND FACE 276, 280, 283, an evening party)
+  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : version >= 2 ? 'evening, dark windows' : 'evening, lamps on';
   return '';
 }
 
@@ -385,7 +389,8 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
     t += len;
     if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
     // pin source/time-of-day.json: a medium or wider cut of a night / dawn / dusk scene says the hour on its size line ("Wide shot — night, dark sky")
-    const tod = input?.timeOfDay && !/close/.test(String(cut?.size ?? '')) ? timeOfDayPhrase(scene) : '';
+    // version 2: close-ups too (THE SECOND FACE 165, 246, 249, 280, 283: the daylit window was behind a close-up)
+    const tod = input?.timeOfDay && (Number(input.timeOfDay) >= 2 || !/close/.test(String(cut?.size ?? ''))) ? timeOfDayPhrase(scene, Number(input.timeOfDay)) : '';
     line('Shot size', SHOT_SIZES[cut?.size]?.phrase ? `${capital(SHOT_SIZES[cut.size].phrase)}${tod ? ` — ${tod}` : ''}` : '');
     line('Lens', cut?.lens);
     line('Camera position', cut?.cameraPosition);
