@@ -154,6 +154,11 @@ public class JobRegistry {
 
     public Job get(String id) { return jobs.get(id); }
 
+    /** Tắt app: dừng mọi tác vụ (dự án làm tiếp được bằng Tiếp tục / nhập lại — phần đã xong được dùng lại). */
+    public void cancelAll() {
+        for (Job j : jobs.values()) if (!j.finished()) j.cancel();
+    }
+
     /** Có tác vụ nào (của bất kỳ dự án nào) đang chạy / chờ trả lời không. */
     public boolean anyRunning() {
         for (Job j : jobs.values()) if (!j.finished()) return true;

@@ -11,8 +11,10 @@ createApp(App).use(ElementPlus).mount('#app')
 // báo khi server đã được cập nhật bản mới mà cửa sổ còn giữ giao diện cũ (cửa sổ mở từ trước)
 let build = null
 let warned = false
+let running = false
 const ping = () => fetch('/api/ping').then((r) => r.json()).then((d) => {
   if (!d || !d.build) return
+  running = !!d.running
   if (build === null) build = d.build
   else if (d.build !== build && !warned) {
     warned = true
@@ -22,3 +24,9 @@ const ping = () => fetch('/api/ping').then((r) => r.json()).then((d) => {
 }).catch(() => {})
 ping()
 setInterval(ping, 5000)
+
+// Đóng cửa sổ = tắt cả app (server + Claude đang chạy). Còn tác vụ đang chạy thì trình duyệt hỏi lại trước khi đóng.
+window.addEventListener('beforeunload', (e) => {
+  if (running) { e.preventDefault(); e.returnValue = '' }
+})
+window.addEventListener('pagehide', () => { navigator.sendBeacon('/api/bye') })

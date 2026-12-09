@@ -41,18 +41,43 @@ public class ScriptStudioApplication {
         }
         ConfigurableApplicationContext ctx = SpringApplication.run(ScriptStudioApplication.class,
                 Arrays.stream(args).filter(a -> !a.equals("--desktop")).toArray(String[]::new));
+        context = ctx;
         if (!desktop) return;
         Process win = openWindow();
         if (win == null) return; // mở bằng trình duyệt mặc định: server chạy tới khi tắt tiến trình
         lastPing = System.currentTimeMillis() + 30_000; // cho cửa sổ thời gian tải trang
         win.waitFor();
-        // Edge có thể giao cho cửa sổ app đang mở sẵn rồi thoát ngay; còn cửa sổ nào ping thì server vẫn chạy.
-        // Cửa sổ bị che/thu nhỏ thì trình duyệt làm chậm bộ hẹn giờ (có khi ~1 lần/phút) → chờ 3 phút mới coi là đã đóng,
-        // và KHÔNG BAO GIỜ tắt khi còn tác vụ đang chạy / chờ trả lời (tắt là mất job đang viết kịch bản / chạy pipeline).
-        JobRegistry jobs = ctx.getBean(JobRegistry.class);
-        while (System.currentTimeMillis() - lastPing < IDLE_MS || jobs.anyRunning()) Thread.sleep(3000);
-        ctx.close();
-        System.exit(0);
+        // Đóng cửa sổ = tắt HẾT (server, Claude đang chạy, tác vụ). Trước đây app chạy ngầm mãi khi còn tác vụ → người dùng
+        // tưởng đã tắt mà app vẫn giữ file / không cập nhật được (09/12/2026). Cửa sổ còn tác vụ thì hỏi lại trước khi đóng.
+        // Cửa sổ đóng → trang gửi /api/bye; tải lại (F5) cũng gửi bye nhưng ping lại ngay → không tắt.
+        // Edge có thể giao cho cửa sổ app đang mở sẵn rồi thoát ngay: cửa sổ đó còn ping thì server vẫn chạy.
+        // Không nhận được bye (trình duyệt bị diệt): không ping quá 3 phút thì coi như đã đóng (cửa sổ thu nhỏ vẫn ping ~1 lần/phút).
+        while (true) {
+            long now = System.currentTimeMillis();
+            if (quitRequested) break;
+            if (lastBye > lastPing && now - lastBye > 5000) break;
+            if (now - lastPing > IDLE_MS) break;
+            Thread.sleep(1000);
+        }
+        shutdown();
+    }
+
+    /** lần cuối cửa sổ báo đã đóng (/api/bye) */
+    static volatile long lastBye = 0;
+    /** /api/quit (Cap-nhat-app.bat) xin tắt hẳn */
+    static volatile boolean quitRequested = false;
+    private static volatile ConfigurableApplicationContext context;
+
+    /** Tắt hẳn: dừng mọi tác vụ, diệt mọi tiến trình con (claude.exe, ffmpeg, cửa sổ app), rồi thoát. */
+    static synchronized void shutdown() {
+        try {
+            if (context != null) context.getBean(JobRegistry.class).cancelAll();
+        } catch (Exception ignored) {}
+        ProcessHandle.current().descendants().forEach(ProcessHandle::destroyForcibly);
+        try {
+            if (context != null) context.close();
+        } catch (Exception ignored) {}
+        Runtime.getRuntime().halt(0);
     }
 
     private static boolean portInUse() {

@@ -1025,7 +1025,21 @@ public class ApiController {
     @GetMapping("/ping")
     public Map<String, Object> ping() {
         ScriptStudioApplication.lastPing = System.currentTimeMillis();
-        return Map.of("ok", true, "build", BUILD, "app", ScriptStudioApplication.APP_ID);
+        return Map.of("ok", true, "build", BUILD, "app", ScriptStudioApplication.APP_ID, "running", jobs.anyRunning());
+    }
+
+    /** Cửa sổ app vừa đóng (hoặc tải lại — khi đó nó ping lại ngay và app không tắt). */
+    @PostMapping("/bye")
+    public Map<String, Object> bye() {
+        ScriptStudioApplication.lastBye = System.currentTimeMillis();
+        return Map.of("ok", true);
+    }
+
+    /** Tắt hẳn app (Cap-nhat-app.bat gọi trước khi thay bản mới). */
+    @PostMapping("/quit")
+    public Map<String, Object> quit() {
+        ScriptStudioApplication.quitRequested = true; // vòng chờ cửa sổ trong main() thấy cờ này thì tắt hẳn
+        return Map.of("ok", true);
     }
 
     @GetMapping("/jobs/{id}")
