@@ -280,6 +280,14 @@ public class KbImportService {
         for (int attempt = 0; attempt < tries; attempt++) {
             checkBudget(job);
             String text = ask(job, system, u + err, cache, "danh mục");
+            // câu trả lời quá dài: Claude chia nhiều lượt và chỉ lượt cuối về tới đây (IDEA_01_09_12: ~70.000 token, nhận 13 KB bắt đầu giữa một người).
+            // Không đem phần đuôi đi kiểm (125 lỗi "person … is missing" khó hiểu): báo rõ, bỏ bản lưu để lượt sau xin lại.
+            if (!text.strip().replaceFirst("^```(?:json)?", "").strip().startsWith("{")) {
+                Files.deleteIfExists(cache.resolve(sha(system + "\n\u0000\n" + u + err) + ".txt"));
+                err = "\n\n===== YOUR PREVIOUS ANSWER ARRIVED CUT (too long). Answer again with the complete JSON object; keep every text field short (one sentence) =====";
+                job.log("error", "Danh mục tiếng Anh bị cắt (" + text.length() + " ký tự, không bắt đầu bằng {) — xin lại ngắn hơn.");
+                continue;
+            }
             try {
                 // bản khác tuổi có tên + nhãn riêng TRƯỚC khi kiểm: bộ kiểm "dễ tráo mặt" thấy Young Grace chứ không phải hai "Grace Miller",
                 // nhãn trống / sai khuôn / trùng người chính của bản khác tuổi được sửa bằng code thay vì xin Claude làm lại
