@@ -1,0 +1,4 @@
+{
+  "exitTurn": 1,
+  "reason": "PAM 2026-12-11, owner's film THE LAST KEY EP03-S1-A -> S1-B (same Seedance model): clip A ends with Marcus walking out toward the bay door, Brandon calls after him; clip B drew Marcus walking back IN from the door with no reason. With this pin, after a cut that sends someone toward a way out (travel to a door / exit / outside, or an action that walks them out), the next cut that shows them — in the same segment or in the next segment of the same scene — carries exitCarry: [{ who, at, then: 'turn' | 'leave' }], and the prompt says they stop and turn back to face the room on screen, or go on out the same way (gate exit-turn, skill exitturn.mjs). Remove this file to build a film as before."
+}

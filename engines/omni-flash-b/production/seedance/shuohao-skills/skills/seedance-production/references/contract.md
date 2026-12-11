@@ -34,6 +34,7 @@ Authoritative gate code lives in `scripts/gates.mjs`, `scripts/protocol.mjs`, `s
       "purpose": "What this cut shows the viewer", "turn": 2, "cutReason": "Why the shot changes next",
       "cameraMove": "Required if camera != static (>=8 words, start and end)",
       "travel": [{ "who": "CHAR-A", "to": "CHAR-B", "arrives": true }], // required when source/who-moves.json is pinned
+      "exitCarry": [{ "who": "CHAR-A", "at": "the open bay door", "then": "turn" }], // source/exit-turn.json: first cut that shows someone the last shot left walking out (turn | leave)
       "composition": "...", "characters": ["CHAR-A"], "incidentals": [], "props": [],
       "action": "...", "eyeline": "...", "focus": "...", "lighting": "...", "sfx": "...",
       "performance": [{ "who": "CHAR-A", "partial": false, "stimulus": "...", "reaction": "...", "shift": "...", "response": "...", "level": 5 }],
