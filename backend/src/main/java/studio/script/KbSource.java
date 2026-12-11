@@ -560,16 +560,20 @@ public final class KbSource {
     }
 
     // mẫu 1: "TẬP 1 — …" / "CẢNH 1 — …" + dòng "00:00–00:20 | nơi"; mẫu 2: "EPISODE 01 – …" / "SCENE 1 – …" (Heading 3) + slugline INT./EXT.
-    private static final Pattern EP = Pattern.compile("^(?:TẬP|EPISODE)\\s+(\\d+)\\s*[—–:-]\\s*(.+)$");
+    // mẫu 6 (IDEA_01_09_12, THE QUIET HEIRESS): "EP01 — THE BETRAYAL | Sự phản bội" (Heading 1); không nhầm với dòng cảnh "EP01-SC01 — …"
+    private static final Pattern EP = Pattern.compile("^(?:TẬP\\s+|EPISODE\\s+|EP\\s*)(\\d+)\\s*(?:[—–:]|-(?!\\s*SC\\d))\\s*(.+)$");
     private static final Pattern SC = Pattern.compile("^(?:CẢNH|SCENE)\\s+(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
     private static final Pattern PART = Pattern.compile("^PHÂN ĐOẠN\\s+\\d+.*$");
     // mẫu 4 (FORM 3, THE SECOND FACE 07/12/2026)
     static final Pattern SC3 = Pattern.compile("^EP(\\d+)-SC(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
-    private static final Pattern HEAD3 = Pattern.compile("^(TIMECODE / DURATION|STORY TIME|LOCATION|CHARACTERS|PROPS|VIDEO REFERENCE|OPENING STATE)\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+    // mẫu 6 (IDEA_01_09_12): nhãn kèm chú thích tiếng Việt "OPENING STATE — Vị trí ban đầu:", thêm "SPATIAL LAYOUT — Bố cục:" và "Trang phục / đạo cụ / lưu ý gốc:"
+    // (ghi chú của cảnh; trước đây 150 dòng này bị đọc thành hành động trên hình)
+    private static final Pattern HEAD3 = Pattern.compile("^(TIMECODE / DURATION|STORY TIME|LOCATION|CHARACTERS|PROPS|VIDEO REFERENCE|OPENING STATE|SPATIAL LAYOUT|Trang phục / đạo cụ / lưu ý gốc)(?:\\s+[—–]\\s+[^:]{1,40})?\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern SIMUL = Pattern.compile("^CÙNG LÚC\\s*(?:\\([^)]*\\))?\\s*:\\s*(.+)$");
     private static final Pattern BEAT3 = Pattern.compile("^BEAT\\s+\\d+\\s*[—–-].*$");
     private static final Pattern PAGE3 = Pattern.compile("^FORM \\d+\\s*/\\s*\\d+$");
-    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng mục tiêu:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(\\d{1,2}:\\d{2})");
+    // mẫu 6: "Tập / thời lượng:  01/15 | Dự kiến 01:38 (chưa đọc thử)"
+    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng(?: mục tiêu)?:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(?:Dự kiến\\s*)?(\\d{1,2}:\\d{2})");
     private static final Pattern TIMING = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[–—-]\\s*(\\d{1,2}:\\d{2})\\s*\\|\\s*(.+)$");
     private static final Pattern SLUG = Pattern.compile("^(?:INT|EXT|I/E|INT\\./EXT|EXT\\./INT)\\.\\s*\\S.*$");
     private static final Pattern TARGET = Pattern.compile("^Thời lượng (?:mục tiêu|dự kiến):\\s*(\\d{1,2}:\\d{2})(?:\\s*[–—-]\\s*(\\d{1,2}:\\d{2}))?");
@@ -631,7 +635,7 @@ public final class KbSource {
             Matcher m;
             // mẫu 3: tiêu đề tập không đồng nhất kiểu (Heading 1 / Heading 2 / chữ thường) — dòng EPISODE NN – TÊN viết hoa là tiêu đề tập dù kiểu gì
             if ((lv == 1 || upper(t)) && (m = EP.matcher(t)).matches()) {
-                ep = new Episode(Integer.parseInt(m.group(1)), m.group(2).strip());
+                ep = new Episode(Integer.parseInt(m.group(1)), m.group(2).split("\\s+\\|\\s+")[0].strip()); // mẫu 6: "THE BETRAYAL | Sự phản bội" → phần tiếng Anh
                 sc.episodes.add(ep);
                 scene = null; block = null; beforeFlash = null; metaMode = false;
                 lineNo[0] = 0; blockNo[0] = 0;

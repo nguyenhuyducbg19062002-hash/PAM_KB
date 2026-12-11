@@ -316,6 +316,45 @@ class KbSourceTest {
     }
 
     /**
+     * Mẫu 6 (IDEA_01_09_12 THE QUIET HEIRESS, 11/12/2026): tập "EP01 — THE BETRAYAL | Sự phản bội" (Heading 1), "Tập / thời lượng:  01/15 | Dự kiến 01:38",
+     * nhãn đầu cảnh có chú thích tiếng Việt ("OPENING STATE — Vị trí ban đầu:", "SPATIAL LAYOUT — Bố cục:", "Trang phục / đạo cụ / lưu ý gốc:").
+     * Bản cũ dừng ở "không thấy tiêu đề tập"; sau khi nhận tập, 150 dòng ghi chú đầu cảnh thành hành động trên hình.
+     */
+    @Test
+    void form3Sample6EpisodeAndSceneNotes() {
+        List<KbSource.Para> ps = List.of(
+                new KbSource.Para("Title", "THE QUIET HEIRESS"),
+                new KbSource.Para("normal", "FORM 3 / 04 • EPISODE OVERVIEW"),
+                new KbSource.Para("Heading 1", "EP01 — THE BETRAYAL | Sự phản bội"),
+                new KbSource.Para("normal", "Tập / thời lượng:  01/15 | Dự kiến 01:38 (chưa đọc thử)"),
+                new KbSource.Para("Heading 1", "EP01-SC01 — BẮT GẶP NGOẠI TÌNH"),
+                new KbSource.Para("normal", "TIMECODE / DURATION:  00:00–00:24 | 24s ước tính"),
+                new KbSource.Para("normal", "INT. Khách sạn – phòng VIP | Tối"),
+                new KbSource.Para("normal", "LOCATION:  @LOC-01"),
+                new KbSource.Para("normal", "SPATIAL LAYOUT — Bố cục:  Cửa, sofa, bàn đặt điện thoại"),
+                new KbSource.Para("normal", "OPENING STATE — Vị trí ban đầu:  Evelyn mở cửa với bó hoa."),
+                new KbSource.Para("normal", "Trang phục / đạo cụ / lưu ý gốc:  Nhân vật: Evelyn, Thomas."),
+                new KbSource.Para("Heading 2", "KỊCH BẢN CHI TIẾT — Nội dung nhìn thấy / nghe thấy"),
+                new KbSource.Para("normal", "BEAT 01 — ACTION / DIALOGUE  | 24s dự kiến"),
+                new KbSource.Para("normal", "Evelyn mở cửa, bước vào với bó hoa trên tay."),
+                new KbSource.Para("normal", "EVELYN (mắt mở lớn, nhìn và nói với Thomas cùng lúc): “Thomas?”"),
+                new KbSource.Para("Heading 2", "CLOSING STATE & HANDOFF — Nội bộ"),
+                new KbSource.Para("normal", "Continuity:  Evelyn ở ngưỡng cửa."));
+        KbSource.Script s = KbSource.parse(ps, l -> true);
+        assertEquals(1, s.episodes.size());
+        KbSource.Episode e = s.episodes.get(0);
+        assertEquals("THE BETRAYAL", e.title, "tên tập: phần tiếng Anh trước dấu |");
+        assertEquals("01:38", e.target);
+        assertEquals(1, e.scenes.size(), "dòng cảnh EP01-SC01 không bị đọc thành tập mới");
+        KbSource.Block b = e.scenes.get(0).blocks.get(0);
+        assertEquals("00:00–00:24", b.timing);
+        assertTrue(b.meta.stream().anyMatch(m -> m.startsWith("OPENING STATE — Vị trí ban đầu:")) && b.meta.stream().anyMatch(m -> m.startsWith("SPATIAL LAYOUT"))
+                && b.meta.stream().anyMatch(m -> m.startsWith("Trang phục / đạo cụ")), b.meta.toString());
+        assertEquals(List.of(KbSource.Kind.ACTION, KbSource.Kind.CUE), b.lines.stream().map(l -> l.kind).toList(), "ghi chú đầu cảnh không thành hành động");
+        assertTrue(s.warnings.isEmpty(), s.warnings.toString());
+    }
+
+    /**
      * Mẫu 4 "FORM 3" (THE SECOND FACE, 07/12/2026): Word "EPxx-SCyy – TÊN" + dòng đầu cảnh, Excel CHAR_MASTER / LOC_MASTER / EPISODE_MAP.
      * Bản cũ đọc ra 0 cảnh và lấy người từ TRANG_PHUC / ASSET_USE (địa điểm thành người "LOC", "LOC-B"), bước dịch danh mục hỏng 3 lượt.
      */
