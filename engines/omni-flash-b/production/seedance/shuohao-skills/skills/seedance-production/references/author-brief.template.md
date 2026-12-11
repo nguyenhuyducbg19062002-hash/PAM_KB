@@ -65,6 +65,7 @@ Nothing here counts angles, sizes or moves (`source/scene-direction.json`).
 
 **Skeleton & Rhythm**
 - **No padding (`no-padding`):** Cut length ≤ beat need + 1.5s; segment attaches at most 7 images (`maxRefs`: 1 location + distinct characters + props; incidentals uncounted).
+- **15s clips (`fillContent`):** 14s of shots + 1s held frame; cuts come pre-stretched: fill them with the same beat in real time (walk, look, reaction, listener), never a new event or line.
 - **Split (`split: true`):** Divide ONE locked cut into parts keeping total `beats` and `seconds` (`continues: true` on same-beat continuation, or next speaker's beat). Each part ≥ 1.2s (+ line seconds if speaking); `endHold` stays on last part at ≤ 40% (≈ 2.5s max). Neighboring locked cuts may split; cuts run up to 9s (`source/cut-length.json`); cutaways stay in the same place/moment.
 - **`action-with-line`:** Fused `[a, a+1]` cuts play gesture and speech simultaneously in cut 1 `action` — never a silent gesture before speech.
 

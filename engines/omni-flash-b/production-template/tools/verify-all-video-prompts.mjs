@@ -30,6 +30,7 @@ const { audioLinesFor, compileSegment, finalPrompt, cutDialogue, deliveryText, e
 const { BINDING, BINDING_CHARACTER_WARDROBE_STATE, DEST, bindingLines, bindingModeOf, isCompact, isLean, sectionsOf, OFFSCREEN_CUE_RULE, WARDROBE_LOCK_RULE, audibleFacets, deliveryQuality, isV3, isV4, parseSections, dialogueParts, tagIn, SECTIONS, requiredConstraints, silentRule, paramsOf, stripDialogue, wardrobeStateRule } = await imp(SKILL, 'protocol.mjs');
 const { textReachesPrompt } = await imp(SKILL, 'gates.mjs');
 const { contentSeconds } = await imp(SKILL, 'planner.mjs');
+const { SEP_LABELS, sepStyleOn } = await imp(SKILL, 'sepstyle.mjs'); // pin source/prompt-style.json: the delivered line carries the owner's labels, not the PAM section titles
 
 const visibleCharacters0 = (seg) => [...new Set((seg.cuts ?? []).flatMap((c) => [...(c.characters ?? []), ...(c.incidentals ?? [])]))];
 const failures = [];
@@ -84,7 +85,7 @@ for (let i = 0; i < N; i += 1) {
   assert(prompt.includes('\n'), `${tag}: the internal prompt must stay structured multiline`);
   // the exported line carries the nine section labels inline, in order, and nothing was dropped (flattening only turns whitespace into one space)
   let at = 0;
-  for (const title of sectionsOf(input)) {
+  for (const title of sepStyleOn(input) ? SEP_LABELS : sectionsOf(input)) {
     const k = line.indexOf(title, at);
     assert(k >= 0, `${tag}: section label ${title} missing or out of order in the line`);
     if (k >= 0) at = k + title.length;

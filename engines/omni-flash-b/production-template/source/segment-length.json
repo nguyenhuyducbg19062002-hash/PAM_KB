@@ -3,5 +3,6 @@
   "maxSegmentSeconds": 15,
   "maxContentSeconds": 14,
   "wholeSeconds": true,
-  "reason": "2026-11-07, owner: Omni 1.2 Flash generates up to 15s in whole seconds. Content ceiling 14s + the 1s end hold. A segment that would last x.5s is seeded half a second longer. Unchanged: 7 reference images (owner tested), the 9s ceiling of one cut (source/cut-length.json), the 2s minimum of a locked cut, 3 people per cut without a note. It moves every segment boundary and the division of long lines, so decide it before the plans are written. Remove this file for 9s + hold <= 10s, byte for byte as before; the 10s package ships without it."
+  "fillContent": true,
+  "reason": "2026-11-07, owner: Omni 1.2 Flash generates up to 15s in whole seconds. Content ceiling 14s + the 1s end hold. A segment that would last x.5s is seeded half a second longer. Unchanged: 7 reference images (owner tested), the 9s ceiling of one cut (source/cut-length.json), the 2s minimum of a locked cut, 3 people per cut without a note. It moves every segment boundary and the division of long lines, so decide it before the plans are written. Remove this file for 9s + hold <= 10s, byte for byte as before; the 10s package ships without it. | PAM 2026-12-11 (owner's request after THE LAST KEY): fillContent true = every segment is 14s of content + exactly 1s held end frame; the cuts are stretched in proportion (planner step 3), the no-padding gate allows that stretch. Set fillContent false (or remove it) to seed as before."
 }

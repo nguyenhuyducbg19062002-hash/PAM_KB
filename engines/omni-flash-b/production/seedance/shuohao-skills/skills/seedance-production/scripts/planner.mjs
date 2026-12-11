@@ -349,7 +349,22 @@ export function seedPlan(input, params = {}) {
       const odd = [...seg.cuts].reverse().find((c) => !Number.isInteger(c.seconds));
       if (odd) odd.seconds = r1(odd.seconds + 0.5);
     }
-    const hold = endHoldFor(r1(seg.cuts.reduce((n, c) => n + c.seconds, 0)), p); // source/segment-length.json renderSeconds: lengthen the hold to a length the generator makes (protocol.endHoldFor)
+    // source/segment-length.json fillContent (PAM 2026-12-11): the cuts grow, half a second at a time and each in proportion to its own length, until the content
+    // reaches the content ceiling (14s of a 15s clip); the hold stays the reserved 1s. A stretched cut may pass the cut ceiling up to the content ceiling (a one-cut
+    // segment is one 14s shot; gates.mjs allows it under the same pin); what still cannot be placed goes to the hold.
+    if (p.fillContentSeconds) {
+      const growMax = Math.max(cutMax, p.fillContentSeconds);
+      const base = seg.cuts.map((c) => c.seconds);
+      let extra = Math.round((p.fillContentSeconds - r1(seg.cuts.reduce((n, c) => n + c.seconds, 0))) * 2);
+      for (; extra > 0; extra -= 1) {
+        let pick = -1;
+        seg.cuts.forEach((c, k) => { if (c.seconds + 0.5 <= growMax + EPS && (pick < 0 || c.seconds / base[k] < seg.cuts[pick].seconds / base[pick] - EPS)) pick = k; });
+        if (pick < 0) break;
+        seg.cuts[pick].seconds = r1(seg.cuts[pick].seconds + 0.5);
+      }
+    }
+    const content = r1(seg.cuts.reduce((n, c) => n + c.seconds, 0));
+    const hold = p.fillContentSeconds ? r1(Math.max(p.endHoldSeconds ?? 1, (p.maxSegmentSeconds ?? content + 1) - content)) : endHoldFor(content, p); // source/segment-length.json renderSeconds: lengthen the hold to a length the generator makes (protocol.endHoldFor)
     last.seconds = r1(last.seconds + hold);
     last.endHold = { seconds: hold };
   }

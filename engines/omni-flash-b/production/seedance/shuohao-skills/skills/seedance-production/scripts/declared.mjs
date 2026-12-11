@@ -15,6 +15,7 @@
 
 import { indexInput } from './planner.mjs';
 import { mayMove, moversOf, onlyMoversMove, stagingChecksOn } from './stagingchecks.mjs';
+import { sepStyle, sepStyleOn } from './sepstyle.mjs';
 
 export const declaredOn = (input) => Number(input?.declaredReferences) >= 1;
 
@@ -433,6 +434,8 @@ export function slimPrompt(text, opts = {}) {
   }
   const slim = out.join('\n');
   const max = Number(opts?.maxChars) || 0;
+  // pin source/prompt-style.json (sepstyle.mjs): the ceiling is measured on the form that is delivered (the owner's layout), not on this one
+  const flatLength = (x) => flatLen(opts?.measure ? opts.measure(x) : x);
   // profile 2: the short form is the form, not a rescue (levels 2 and 4 and the v2 pass always run); only what is still over the ceiling is shortened further
   let t = opts?.v2 ? compressLevel(compressLevel(compressLevel(slim, 2), 4), 'v2') : slim;
   if (opts?.v2 && Array.isArray(opts.durations) && opts.durations.length) t = fitDuration(t, opts.durations);
@@ -540,6 +543,7 @@ export function fitDuration(text, durations) {
   return lines.join('\n').replace(m[0], `Requested duration: ${to} seconds.`);
 }
 export const flatLength = (s) =>String(s).replace(/\s+/g, ' ').trim().length;
+const flatLen = (s) => flatLength(s);
 /**
  * The first clauses of a text up to about n words. Only whole clauses: a text is never cut inside a clause ("her whole face breaks open into a"), so a first
  * clause longer than n is kept whole, and a clause that ends on "and" / "while" (the start of the next action) loses that word.
@@ -734,7 +738,9 @@ export function declareReferences(prompt, manifest, input, subjects = [], movers
   // pin source/prompt-budget.json (input.promptBudget): the slim pass, then shorter step by step until it fits maxChars (slimPrompt, copied from Script-Studio-2);
   // absent = as before, byte for byte
   const out0 = `${before}REFERENCE BINDING\n${binding}\n\n\n${tight ? mergeSilentLines(named) : named}`;
-  const out = input?.promptBudget ? slimPrompt(out0, { maxChars: input.promptBudget.maxChars }) : out0;
+  const sep = sepStyleOn(input); // pin source/prompt-style.json: the owner's layout (sepstyle.mjs), measured for the budget in that form
+  const out1 = input?.promptBudget ? slimPrompt(out0, { maxChars: input.promptBudget.maxChars, ...(sep ? { measure: sepStyle } : {}) }) : out0;
+  const out = sep ? sepStyle(out1) : out1;
   const outside = out.replace(/^@(?:CHAR|LOC|PROP)-[A-Z0-9-]+ = .*$/gm, ''); // the declaration lines carry the @ of their id on purpose; any other tag is a bug
   if (TAG_LEFT.test(outside)) throw new Error(`declareReferences: a tag is left in the delivered prompt: ${outside.match(/@(?:CHAR|LOC|PROP)-[A-Z0-9-]+/)[0]}`);
   return out;

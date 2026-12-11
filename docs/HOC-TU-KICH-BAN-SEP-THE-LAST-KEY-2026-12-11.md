@@ -82,3 +82,26 @@ Kiểm tra:
 2. **"No one changes place in this clip"** được ghi ngay cả khi có người đi (EP03-S1-A), và Opening state đặt lại vị trí sai. Đây là nguyên nhân của lỗi nối cảnh. PAM có position lock (chép endState) và nay thêm `exit-turn`.
 3. **Nhân vật giống người thật** (Okafor): prompt ảnh đã có câu "does not resemble any real actor" mà vẫn ra giống. Cần xem bằng mắt ảnh tham chiếu trước khi render (rủi ro hình ảnh / bản quyền).
 4. **Nói vào khoảng trống**: người nghe không có trong khung, cũng không có vai đặt ở tiền cảnh. PAM đã có luật quay qua vai.
+
+## 4. Đợt 2 (11/12, nhánh `nang-cap-the-last-key`): prompt kiểu sếp, 15 s = 14 s + 1 s, ≤ 5.000 ký tự
+
+Toàn bộ nâng cấp nằm trên nhánh `nang-cap-the-last-key`. `main` đã được revert về như trước (commit revert, không xóa lịch sử), nên muốn quay lại chỉ cần dùng `main`.
+
+- **Kiểu prompt của sếp** (ghim `source/prompt-style.json`, skill `sepstyle.mjs`). Prompt giao đi được sắp lại theo thứ tự:
+  1. Các dòng `@ID = tên` kèm một câu nói rõ mỗi ảnh dùng để làm gì ("person image: one person, one look, shown once; ignore its background; place image: location only, no people").
+  2. Một câu `Audio:`.
+  3. Một câu nói clip là gì ("Live-action drama, 16:9, 5 hard-cut shots, then a 1s held end frame. Requested duration: 15 seconds.").
+  4. Bối cảnh và trạng thái mở đầu.
+  5. Các shot `[0-2.5s] Shot 1: Close-up.`, mỗi shot giữ đủ các dòng của nó.
+  6. Khung giữ cuối có mốc giờ riêng `[14-15s] Held end frame. Held composition: …`.
+  7. Một đoạn `Throughout:` gom mọi luật của segment đó.
+
+  Bỏ các tiêu đề PAM và các câu cố định dài. Giữ nguyên `Dialogue:` / `- Tên, voice …: "câu"`, các mốc giờ và `Camera position:` để khóa thoại và công cụ QA vẫn đọc được.
+- **5.000 ký tự đo trên đúng bản đã đổi kiểu** (`slimPrompt` nhận `measure`). Thử trên THE SECOND FACE: 331/335 qua gate (4 ca còn lại là `exit-turn` thật), dài nhất 4.995 ký tự, trung vị 4.734 (bản PAM cũ: 4.779). Khóa thoại đọc đủ 402/402 câu.
+- **15 s = 14 s nội dung + 1 s giữ** (ghim `segment-length.json` `fillContent: true`, bước 3 của `planner.mjs`). Các cut được giãn đều, mỗi lần 0,5 s, theo tỉ lệ độ dài của chính nó, cho tới khi nội dung đủ 14 s; khung giữ cuối luôn 1 s. Segment chỉ có 1 cut thì cut đó được dài tới 14 s.
+  - Gate `no-padding` được nới đúng bằng phần giãn của segment; gate `cut-length` cho phép tới 14 s.
+  - Thử trên phim mẫu selftest: 15/15 segment đều 14 + 1.
+  - Trước đây (THE SECOND FACE): 145 segment 13 + 2, 59 segment 14 + 1, 35 segment 12 + 3, và khoảng 55 segment chỉ 4–10 s.
+- Dòng mới trong brief người viết plan: cut dài thì diễn cùng beat theo thời gian thật (đi, nhìn, phản ứng, người nghe), không thêm sự kiện hay câu thoại mới.
+- **Lưu ý:** khung giây thay đổi → phim cũ (plan đã viết) phải "Chạy lại từ đầu" mới dùng được 14 + 1. Phim mới tự có. Muốn tắt: xóa `prompt-style.json` hoặc đặt `fillContent: false` trong `source/` của phim.
+- Kiểm tra: `sep-style-test.mjs` 23 kiểm tra, `exit-turn-test.mjs` 40, `--selftest` PASSED, toàn bộ test engine qua (riêng `omni-smoke-test` hỏng 1 mục từ trước), patch tổng hợp 64 file.

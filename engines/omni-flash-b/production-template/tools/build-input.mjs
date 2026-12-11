@@ -257,7 +257,7 @@ export async function buildInput({ references = {} } = {}) {
   const { segmentLengthIssues, segmentLengthParams } = await imp('protocol.mjs');
   const segLenFile = join(TRIAL, 'source', 'segment-length.json');
   const segLenPin = existsSync(segLenFile) ? readJson(segLenFile) : null;
-  const segmentLength = segLenPin && Number(segLenPin.segmentLength) >= 1 ? { segmentLength: 1, maxSegmentSeconds: segLenPin.maxSegmentSeconds, maxContentSeconds: segLenPin.maxContentSeconds, wholeSeconds: segLenPin.wholeSeconds === true, ...(segLenPin.renderSeconds != null ? { renderSeconds: segLenPin.renderSeconds } : {}) } : null; // renderSeconds (Script Studio 2026-12-03): the clip lengths the generator makes; dropped here before, so the hold was never lengthened (KB Tes 3)
+  const segmentLength = segLenPin && Number(segLenPin.segmentLength) >= 1 ? { segmentLength: 1, maxSegmentSeconds: segLenPin.maxSegmentSeconds, maxContentSeconds: segLenPin.maxContentSeconds, wholeSeconds: segLenPin.wholeSeconds === true, ...(segLenPin.renderSeconds != null ? { renderSeconds: segLenPin.renderSeconds } : {}), ...(segLenPin.fillContent != null ? { fillContent: segLenPin.fillContent } : {}) } : null; // renderSeconds (Script Studio 2026-12-03): the clip lengths the generator makes; dropped here before, so the hold was never lengthened (KB Tes 3)
   if (segmentLength && segmentLengthIssues(segmentLength).length) throw new Error(`source/segment-length.json: ${segmentLengthIssues(segmentLength).join('; ')}`);
   const src = readJson(join(TRIAL, 'source', 'normalized-input.json'));
   const locAuto = readJson(join(TRIAL, 'source', 'locations.auto.json'));
@@ -449,6 +449,9 @@ export async function buildInput({ references = {} } = {}) {
   // exit carry-over (PAM 2026-12-11, skill exitturn.mjs, THE LAST KEY EP03-S1-B): source/exit-turn.json { "exitTurn": 1 }; absent = as before
   const etFile = join(TRIAL, 'source', 'exit-turn.json');
   if (existsSync(etFile) && Number(readJson(etFile).exitTurn) >= 1) input.exitTurn = 1;
+  // the owner's prompt layout (PAM 2026-12-11, skill sepstyle.mjs, after THE LAST KEY): source/prompt-style.json { "promptStyle": "sep" }; absent = as before
+  const psFile = join(TRIAL, 'source', 'prompt-style.json');
+  if (existsSync(psFile) && String(readJson(psFile).promptStyle ?? '') === 'sep') input.promptStyle = 'sep';
   // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
   const todFile = join(TRIAL, 'source', 'time-of-day.json');
   if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = Number(readJson(todFile).timeOfDay) >= 2 ? 2 : 1;

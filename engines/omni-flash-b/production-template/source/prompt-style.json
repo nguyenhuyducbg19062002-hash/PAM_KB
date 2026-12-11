@@ -1,0 +1,4 @@
+{
+  "promptStyle": "sep",
+  "reason": "PAM 2026-12-11, owner's film THE LAST KEY (18 clips, 0 mixed faces with 4-7 people, 61/61 lines spoken): the delivered prompt is laid out as the owner writes it: references with what each image is for, one Audio sentence, what the clip is, the shots '[0-2.5s] Shot 1: Close-up.', the held end frame with its time range, one 'Throughout:' paragraph (skill sepstyle.mjs). The 5,000-character ceiling is measured on this form. Remove this file to deliver the PAM layout as before."
+}

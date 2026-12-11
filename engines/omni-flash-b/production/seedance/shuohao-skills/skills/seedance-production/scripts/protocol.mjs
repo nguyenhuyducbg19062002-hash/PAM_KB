@@ -109,6 +109,7 @@ export function segmentLengthIssues(pin) {
   if (!Number.isInteger(total) || total <= OMNI_PARAMS.maxSegmentSeconds || total > SEGMENT_LENGTH_CEILING) bad.push(`maxSegmentSeconds must be a whole number above ${OMNI_PARAMS.maxSegmentSeconds} and at most ${SEGMENT_LENGTH_CEILING} (got ${total})`);
   if (!Number.isInteger(content) || content < OMNI_PARAMS.maxContentSeconds || content + OMNI_PARAMS.endHoldSeconds > total) bad.push(`maxContentSeconds must be a whole number from ${OMNI_PARAMS.maxContentSeconds} that leaves room for the ${OMNI_PARAMS.endHoldSeconds}s end hold (got ${content} of ${total})`);
   if (wholeSeconds != null && typeof wholeSeconds !== 'boolean') bad.push(`wholeSeconds must be true or false (got ${wholeSeconds})`);
+  if (pin?.fillContent != null && typeof pin.fillContent !== 'boolean') bad.push(`fillContent must be true or false (got ${pin.fillContent})`);
   const rs = pin?.renderSeconds;
   if (rs != null && (!Array.isArray(rs) || !rs.length || rs.some((x, k) => !Number.isInteger(x) || x < 1 || x > SEGMENT_LENGTH_CEILING || (k > 0 && x <= rs[k - 1]))))
     bad.push(`renderSeconds must be whole seconds from 1 to ${SEGMENT_LENGTH_CEILING} in rising order (got ${JSON.stringify(rs)})`);
@@ -136,6 +137,9 @@ export const segmentLengthParams = (input) => {
   const pin = input?.segmentLength;
   if (!pin) return {};
   const base = { maxSegmentSeconds: pin.maxSegmentSeconds, maxContentSeconds: pin.maxContentSeconds, wholeSeconds: pin.wholeSeconds === true };
+  // fillContent (PAM 2026-12-11, the owner's clips: the whole clip is the scene, one held second at the end): every segment's cuts are stretched to the content
+  // ceiling and the end hold is the 1s reserved hold; the hold ceilings of renderSeconds cover the rare segment whose cuts cannot grow (every cut at maxCutSeconds)
+  if (pin.fillContent === true) return { ...base, fillContentSeconds: pin.maxContentSeconds, maxHoldSeconds: RENDER_HOLD_SECONDS, maxHoldRatio: RENDER_HOLD_RATIO };
   return Array.isArray(pin.renderSeconds) ? { ...base, renderSeconds: [...pin.renderSeconds], maxHoldSeconds: RENDER_HOLD_SECONDS, maxHoldRatio: RENDER_HOLD_RATIO } : base;
 };
 

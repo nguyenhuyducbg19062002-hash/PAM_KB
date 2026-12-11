@@ -324,7 +324,8 @@ export function gateReport(plan, input, ctx = {}) {
   const add = (id, label, ok, detail = '') => gates.push({ id, label, ok, detail });
   const p = paramsOf(plan, input); // the film's pin source/segment-length.json moves the two segment ceilings; no pin = OMNI_PARAMS as before
   const cameraReasons = new Map(); // camera-motion pin: reason sentence -> the segments that used it (the same sentence in a third segment is a stamp)
-  const cutMax = cutMaxOf(input, p); // source/cut-length.json: the ceiling of one cut is the content ceiling of a segment; no pin = p.maxCutSeconds as before
+  // source/segment-length.json fillContent: the planner may stretch one cut up to the content ceiling (a short segment of one or two cuts still fills 14s)
+  const cutMax = p.fillContentSeconds ? Math.max(cutMaxOf(input, p), p.fillContentSeconds) : cutMaxOf(input, p); // source/cut-length.json: the ceiling of one cut is the content ceiling of a segment; no pin = p.maxCutSeconds as before
   const v3 = isV3(input); // omni-prompt/3 job: v2 + the performance direction contract (segment intent, speech act + audible voice, readable faces, no tic lists)
   const v4 = isV4(input); // omni-prompt/4 job: v3 + revision 2 of the contract (situational voice, a reason for any quiet register, audible contrast between speakers)
   const v2 = isV2(input); // omni-prompt/2 job: builder-specific wording and the audio-consistency gate (a legacy job keeps every v1 rule unchanged)
@@ -402,6 +403,9 @@ export function gateReport(plan, input, ctx = {}) {
     const tagSet = new Set(man.flatMap((m) => [m.tag, ...(m.authorTag ? [m.authorTag] : [])])); // an outfit variant: plan text may use the character's tag or the variant's own tag; the prompt carries the variant's tag
 
     const runOf = new Map(beatRuns(seg).flatMap((run) => run.cuts.map((c) => [c, run])));
+    // source/segment-length.json fillContent (planner step 3): the cuts were stretched on purpose to the content ceiling; a cut may run beyond its beats by
+    // the stretch of its segment (content ceiling minus what the beats of the whole segment need), never more
+    const fillSlack = p.fillContentSeconds ? Math.max(0, p.fillContentSeconds - seg.cuts.filter((c) => ownsBeats(c)).reduce((n, c) => n + (claimedBeats(scene, c) ?? []).reduce((m, b) => m + beatSeconds(b, p), 0), 0)) : 0;
     seg.cuts.forEach((cut, ci) => {
       const cid = `${sid}#${ci + 1}`;
       const beats = claimedBeats(scene, cut);
@@ -488,7 +492,7 @@ export function gateReport(plan, input, ctx = {}) {
         const dlg = beats.filter((b) => b.kind === 'line' || b.kind === 'voice').reduce((n, b) => n + beatSeconds(b, p), 0);
         if (dlg > runSeconds + EPS) bad.fit.push(`${cid}: dialogue / voice needs ~${r1(dlg)}s, ${run.cuts.length > 1 ? `its ${run.cuts.length} cuts give` : 'cut gives'} ${r1(runSeconds)}s`);
         const need = beats.reduce((n, b) => n + beatSeconds(b, p), 0);
-        if (runSeconds > need + p.paddingSlackSeconds + EPS) {
+        if (runSeconds > need + p.paddingSlackSeconds + fillSlack + EPS) {
           bad.pad.push(`${cid}: ${r1(runSeconds)}s for beats that need ~${r1(need)}s — a cut is not stretched to fill the segment; use an end hold or tighten`);
         }
       }
