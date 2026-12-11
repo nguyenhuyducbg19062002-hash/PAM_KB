@@ -449,6 +449,40 @@ class KbSourceTest {
         assertTrue(s.warnings.isEmpty(), s.warnings.toString());
     }
 
+    /**
+     * Mẫu 6 (IDEA_01_09_12): TONG_QUAN ghi tên "Evelyn Wren / Marlowe / 36; 1m72", biến thể "Gốc: @CHAR-EVELYN-1" + dòng nhận diện + trang phục.
+     * Bản cũ: 77 mã thành 77 người → bước dịch danh mục xin ~70.000 token, câu trả lời bị cắt, 125 lỗi "person … is missing".
+     */
+    @Test
+    void form3RegisterSample6RootsAndSlashLabels() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "TONG_QUAN", new String[]{"DANH MỤC TẤT CẢ 153 MÃ TÀI NGUYÊN"}, new String[]{"Mô tả"}, new String[]{""},
+                new String[]{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                new String[]{"@CHAR-EVELYN-1", "CHAR", "Evelyn Wren / Marlowe / 36; 1m72", "Tóc nâu sẫm, mắt sâu\nVáy midi kem; nhẫn cưới", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-EVELYN-2", "CHAR", "Evelyn Wren / Marlowe / 21", "Gốc: @CHAR-EVELYN-1\nTóc nâu sẫm, mắt sâu\n21 tuổi; sơ mi cotton trắng, jeans", "NEW", "EP02-SC04", "1"},
+                new String[]{"@CHAR-THOMAS-1", "CHAR", "Thomas Wren / 40", "Chưa khóa ngoại hình\nVest navy", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-MC-1", "CHAR", "MC / Chưa nêu", "Chưa khóa ngoại hình\nTrang phục MC chưa nêu", "NEW", "EP01-SC03", "1"},
+                new String[]{"@LOC-01", "LOC", "Khách sạn – phòng VIP / INT", "cửa, sofa", "NEW", "EP01-SC01", "1"});
+        rows(wb, "SCENE_MAP", new String[]{"MAPPING"}, new String[]{""}, new String[]{""},
+                new String[]{"Episode", "Scene ID", "Tên cảnh", "Timecode / duration", "Story time", "CHAR", "EXTRAS", "LOC", "PROP", "VIDEO", "Lưu ý"},
+                new String[]{"EP01", "EP01-SC01", "BẮT GẶP", "00:00–00:24", "Tối", "@CHAR-EVELYN-1", "", "@LOC-01", "", "NONE", ""});
+        Path x = tmp.resolve("FORM6.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals("CHAR-EVELYN-1", cat.rootCode("CHAR-EVELYN-2"), "Gốc: @mã → biến thể của người đó");
+        assertEquals(cat.engineId("CHAR-EVELYN-1"), cat.engineId("CHAR-EVELYN-2"), "một người, hai mã");
+        assertEquals(3, cat.wears().stream().map(w -> cat.engineId(w.code())).distinct().count(), "Evelyn, Thomas, MC");
+        KbSource.Person e1 = cat.person("CHAR-EVELYN-1"), e2 = cat.person("CHAR-EVELYN-2");
+        assertEquals("Evelyn Wren", e1.name());
+        assertEquals("36", e1.age());
+        assertTrue(e1.look().contains("Chiều cao: 1m72"), e1.look());
+        assertEquals("21", e2.age());
+        assertEquals("Tóc nâu sẫm, mắt sâu", e2.look());
+        assertEquals("21 tuổi; sơ mi cotton trắng, jeans", e2.wear());
+        assertEquals("MC", cat.person("CHAR-MC-1").name());
+        assertEquals("", cat.person("CHAR-MC-1").age(), "“Chưa nêu” không phải tuổi");
+    }
+
     /** Mẫu 5 (THE PRICE OF A FREE LUNCH): Excel TONG_QUAN (tiêu đề cột ở dòng 4) + SCENE_MAP; Word FORM 3 có "CÙNG LÚC (diễn xuất):", "KỊCH BẢN CHI TIẾT" / "CLOSING STATE" là Heading 2. */
     @Test
     void form3RegisterLayout() throws Exception {

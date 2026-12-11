@@ -418,6 +418,18 @@ public final class KbSource {
             // "Loretta Washington, nữ 52, 1m65": tên, giới + tuổi, chiều cao; vai không tên bắt đầu ngay bằng "nam 45" / "nữ 40"
             String name = "", age = "", gender = "", height = "";
             List<String> rest = new ArrayList<>();
+            if (label.contains("/") && !label.contains(",")) {
+                // mẫu 6 (IDEA_01_09_12): "Evelyn Wren / Marlowe / 36; 1m72", "Thomas Wren / 25", "MC / Chưa nêu", "Khách hàng hùa / Trung niên"
+                String[] parts = label.split("\\s*/\\s*");
+                for (int k = 0; k < parts.length; k++)
+                    for (String q0 : parts[k].split("\\s*;\\s*")) {
+                        String q = q0.strip();
+                        if (q.matches("\\d{1,3}") && age.isEmpty()) age = q;
+                        else if (REG_HEIGHT.matcher(q).matches() && height.isEmpty()) height = q;
+                        else if (k == 0 && name.isEmpty()) name = q;
+                        else if (!q.isEmpty() && !q.matches("(?i)^Chưa nêu$")) rest.add(q);
+                    }
+            } else
             for (String part : label.split("\\s*,\\s*")) {
                 String p = part.strip();
                 Matcher w = REG_WHO.matcher(p);
@@ -429,8 +441,16 @@ public final class KbSource {
             // mô tả: dòng đầu = nhận diện (hoặc "Giữ nhận diện @mã gốc"), phần sau = trang phục; vai không tên: dòng cuối là vai trò ("dược sĩ.")
             String[] seg = desc.split("\\s*\\n\\s*");
             String look = seg[0].strip(), wear = seg.length > 1 ? String.join(" ", java.util.Arrays.copyOfRange(seg, 1, seg.length)).strip() : "";
-            String root = look.matches("(?i)^Giữ nhận diện\\b.*") && !code1(look).isEmpty() ? code1(look) : code;
-            if (!root.equals(code)) look = "";
+            // mẫu 6: biến thể ghi "Gốc: @CHAR-EVELYN-1" ở dòng đầu, rồi dòng nhận diện, rồi trang phục (bản cũ coi 77 mã là 77 người: bước dịch danh mục
+            // xin Claude ~70.000 token, câu trả lời bị cắt, báo 125 lỗi "person … is missing")
+            boolean goc = look.matches("(?i)^Gốc\\s*:.*") && !code1(look).isEmpty();
+            String root = (look.matches("(?i)^Giữ nhận diện\\b.*") || goc) && !code1(look).isEmpty() ? code1(look) : code;
+            if (goc) {
+                look = seg.length > 1 ? seg[1].strip() : "";
+                wear = seg.length > 2 ? String.join(" ", java.util.Arrays.copyOfRange(seg, 2, seg.length)).strip() : "";
+                if (!age.isEmpty() && !wear.matches("(?i)^\\d{1,3} tuổi\\b.*")) look = join(look, age + " tuổi"); // biến thể khác tuổi: tuổi của bản này
+            }
+            else if (!root.equals(code)) look = "";
             String role = "";
             if (name.isEmpty()) {
                 String last = seg[seg.length - 1].replaceFirst("\\.\\s*$", "").strip();
