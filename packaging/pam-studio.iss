@@ -70,7 +70,7 @@ procedure StopRunningApp();
 var rc: Integer; dir: String;
 begin
   dir := ExpandConstant('{app}');
-  Exec('powershell.exe', '-NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name=''javaw.exe''\" | Where-Object { $_.ExecutablePath -like ''' + dir + '\*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
+  Exec('powershell.exe', '-NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name=''javaw.exe''\" | Where-Object { $_.ExecutablePath -like ''' + dir + '\*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Wait-Process -Id $_.ProcessId -Timeout 20 -ErrorAction SilentlyContinue }"',
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
@@ -145,7 +145,7 @@ begin
   if CurStep = ssInstall then
   begin
     StopRunningApp();
-    Sleep(1500); { cho javaw nhả file jar }
+    Sleep(3000); { cho javaw và Edge của app nhả file (11/12: lần cài lúc app đang mở bị hủy giữa chừng vì file còn bị giữ) }
     RemoveOldVersion();
   end;
 end;
