@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 59 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 56 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -3468,10 +3468,10 @@ index 60cb7adc91c46fa7f9c977970b857d9c1ae59c32..c94c5a77e7a7179461af7f2d707648a0
 +6. **External audio & music.** Keep `music: ''` and diegetic `soundscape` only; music cues route to `voice-overlay.xlsx`.
 +7. **Verification boundary.** Gates verify structure, continuity, and wording deterministically; final visual/lip-sync acceptance in Google Flow is verified only by rendering.
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
-index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..bb9dce74c99d896eab71c3a03f9b0db3540c62c5 100644
+index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..1fd99c87e37bdf80075da07b220ce23af1eeabca 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/author-brief.template.md
-@@ -1,129 +1,96 @@
+@@ -1,129 +1,94 @@
  # Author brief — creative plan for the segments of this film
  
 -<!-- The lead does not write this file by hand. `node tools/pipeline.mjs brief` fills this template (rules owned by the skill) with the workspace paths and the film's own section
@@ -3522,7 +3522,6 @@ index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..bb9dce74c99d896eab71c3a03f9b0db3
 -        // cameraMove: 'starts on a wide of both across the table and closes to her eyes as the line lands',
 +        // if camera !== 'static': cameraMove: 'starts on ... and closes to ...',
 +        // if source/who-moves.json is pinned: travel: [{ who: 'CHAR-A', to: 'CHAR-B', arrives: true }],
-+        // if source/exit-turn.json is pinned and this cut shows someone the last shot left walking out: exitCarry: [{ who: 'CHAR-A', at: 'the open bay door', then: 'turn' }],
          characters: ['CHAR-A'], incidentals: [], props: [],
          action: '...', performance: [ { who: 'CHAR-A', stimulus: '...', reaction: '...', shift: '...', response: '...', level: 6 } ],
 -        dialogueDelivery: { 3: '...' }, eyeline: '...', focus: '...', lighting: '...', sfx: '...',
@@ -3630,7 +3629,6 @@ index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..bb9dce74c99d896eab71c3a03f9b0db3
 +**Space, cast & props (`space.mjs` + `--check` enforce geometry)**
 +- **Single source of truth:** `STAGING` (`space.mjs`) computes room places, frame sides (`left`/`right`), facings, resting items, and the 180° axis. Use scene `setup` (or `setup: 'new'` + `view{}` / `over-shoulder-toward`; prose `cameraPosition` only on `close`) and omit manual `left`/`right` or facing prose unless matching that camera.
 +- **Sides, behind and reverse:** Name camera by side + look target. Behind a face is the side NOT looking at; crossing a divider swaps Left / right and background. Left/right belong to cut frames only (`blocking`/`startState`/`endState` use `"beside"` or fixed objects, and `blocking`/`startState` describe the same moment). An over-the-shoulder pair uses opposite shoulders (over A's right, then over B's left).
-+- **Walking out, seen again (`source/exit-turn.json`, gate `exit-turn`):** After a cut that sends someone toward a door / exit / outside, the next cut that shows them (same segment, or the next segment of the scene) carries `exitCarry: [{ who: 'CHAR-A', at: 'the open bay door', then: 'turn' }]` — they stop there and turn back to face the room on screen (`then: 'leave'`: they go on out). Never let them simply reappear walking in.
 +- **Heard only (`source/heard-only.json`, gate `heard-only`):** A line the script gives off screen / on phone is filmed on the listeners; its speaker is not framed in that cut, and a person who is only ever heard is never framed.
 +- **Visible cast & props:** List everyone visible (even shoulder/back/hand) in `characters` + `performance` (`partial: true` with body reaction only when back/shoulder is shown; never dark/silhouette on OTS). List `props` (`@PROP-*`) only when in frame or held; max 3 people per cut without `note`.
 +- **Continuity & held frame:** Continuing segments copy prior `endState` over `startState` — keep every staged character/prop in `endState` and match `OPENING` sheets (`blocking` = cut 1 opening; `soundscape` = diegetic ambience). Fixed-place scenes repeat seat + fixed anchor; gestures aim at ONE target.
@@ -3662,10 +3660,10 @@ index b01c3f73a53c0ea3f3a8e6312ab7c6c0d38a61fe..bb9dce74c99d896eab71c3a03f9b0db3
 +Run per scene file: `node tools/build-full-video-prompts.mjs --check planning/full-plan/<your-file>.mjs`
 +Fix every ✗ until `N/N segments in the part pass`, then verify visually as a director (clear cut purpose, visible turns, readable conflict/cost, matched segment boundaries). Reply with: files written, check result, NOTE/DECISION handling, and any unstageable beats (max 5 bullets; do not paste plans).
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/contract.md b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/contract.md
-index a7672add3774e67225684ad1567d52b2345669bc..10e78f16b58384a5db6bf659e1013f243cdcd906 100644
+index a7672add3774e67225684ad1567d52b2345669bc..fe733a4d466e01bb35015cc549876c112ad69185 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/contract.md
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/references/contract.md
-@@ -1,246 +1,62 @@
+@@ -1,246 +1,61 @@
 -# Contracts
 +# Contracts (`omni-input/1`, `omni-plan/1`, `omni-prompt/4` lean)
  
@@ -3775,7 +3773,6 @@ index a7672add3774e67225684ad1567d52b2345669bc..10e78f16b58384a5db6bf659e1013f24
 +      "purpose": "What this cut shows the viewer", "turn": 2, "cutReason": "Why the shot changes next",
 +      "cameraMove": "Required if camera != static (>=8 words, start and end)",
 +      "travel": [{ "who": "CHAR-A", "to": "CHAR-B", "arrives": true }], // required when source/who-moves.json is pinned
-+      "exitCarry": [{ "who": "CHAR-A", "at": "the open bay door", "then": "turn" }], // source/exit-turn.json: first cut that shows someone the last shot left walking out (turn | leave)
 +      "composition": "...", "characters": ["CHAR-A"], "incidentals": [], "props": [],
 +      "action": "...", "eyeline": "...", "focus": "...", "lighting": "...", "sfx": "...",
 +      "performance": [{ "who": "CHAR-A", "partial": false, "stimulus": "...", "reaction": "...", "shift": "...", "response": "...", "level": 5 }],
@@ -4916,10 +4913,10 @@ index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1
 +  return out;
 +}
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..d4ca4b2cf389c15723d8501ab5a98fd3b0d59bf4 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d3c51a6d4 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-@@ -26,10 +26,12 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
+@@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
  import { DOOR_RULE, doorRuleOn, hasDoorEvent } from './doors.mjs';
  import { POSITION_RULE, positionFacingOn, positionLines } from './positions.mjs';
  import { BACKGROUND_RULE, backgroundLine, backgroundOf } from './background.mjs';
@@ -4929,11 +4926,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..d4ca4b2cf389c15723d8501ab5a98fd3
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-+import { exitCarryLines, exitTurnOn } from './exitturn.mjs';
- 
- const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
- const followingCuts = (seg, ci) => {
-@@ -85,11 +87,56 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -85,11 +86,54 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
    return declaredOn(input) ? sortedManifest(items) : items; // declared references (declared.mjs): the attachment order is the alphabetical order of the ids
  }
  
@@ -4986,13 +4979,11 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..d4ca4b2cf389c15723d8501ab5a98fd3
 +    // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
 +    const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
 +    const movers = whoMovesOn(input) ? travelLines(seg, tagOf) : stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
-+    // exit carry-over (pin source/exit-turn.json, exitturn.mjs; THE LAST KEY EP03-S1-B): a person the last shot left walking out turns back on screen or goes on out
-+    if (exitTurnOn(input)) exitCarryLines(seg, tagOf).forEach((l, i) => { if (l) movers[i] = [movers[i], l].filter(Boolean).join('\n'); });
 +    return { final: declareReferences(canonical, manifest, input, subjects, movers, seg?.axisSides ?? []) };
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -344,16 +391,25 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -344,16 +388,25 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      out.push(`[${fmtSeconds(t)}-${fmtSeconds(t + len)}s]`);
      t += len;
      if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
@@ -5021,7 +5012,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..d4ca4b2cf389c15723d8501ab5a98fd3
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +486,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +483,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
@@ -5772,185 +5763,6 @@ index 9f6d9eed8158a55359afb41087d6b69b6e8cb048..3b75e6c1cedebfd6249d5df5012ca2de
  
  /**
   * Gate end-hold-match: what the final hold shows must be what the next clip opens on (endState, copied by the position lock).
-diff --git a/b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/exitturn.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/exitturn.mjs
-new file mode 100644
-index 0000000000000000000000000000000000000000..b149a74b3de94a3b8c4a945b129219ceeb21212e
---- /dev/null
-+++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/exitturn.mjs
-@@ -0,0 +1,173 @@
-+// Exit carry-over: a person who walks out of the shot toward a door / exit is shown again ONLY by going on out the same way or by turning back on screen.
-+//
-+// Why (PAM 2026-12-11, the owner's film THE LAST KEY, EP03-S1-A -> EP03-S1-B, rendered on the same Seedance model PAM uses): clip A ends with Marcus walking
-+// toward the open bay door with his toolbox, his back to the room, and Brandon calling after him. Clip B opens on Marcus again — and the model drew him walking IN
-+// from the bay door toward the camera, as if he had come back without a reason. The script said "Marcus stops at the threshold. Turns." but nothing in clip B
-+// carried "he is on his way out, back to the room"; clip B's opening state even put him back at the workbench. The owner's rule: when A walks out, someone
-+// speaks, the clip ends and A is seen again, A must visibly TURN BACK (or keep walking out) so the join is logical.
-+//
-+// The rule, in plan data (pin source/exit-turn.json, input.exitTurn >= 1):
-+//   - a person is LEAVING after a cut whose travel sends them to a way out (`to` names a door, doorway, threshold, exit, gate, stairs, hall, corridor,
-+//     outside, the street / lot / yard / porch …) or whose action walks them out / away / toward such a way out;
-+//   - the next cut that shows a leaving person — later in the same segment, or in the next segment when it continues the scene (continuity.mjs lockOpeningOf
-+//     = null) — carries `exitCarry: [{ who: 'CHAR-X', at: 'the open bay door', then: 'turn' | 'leave' }]`:
-+//       then 'turn'  the person stops where the last shot left them, back to the room, and turns back to face the room on screen; they never walk in from there;
-+//       then 'leave' the person goes on out the same way; they do not turn back or come back in this shot.
-+//     Inside one segment a walk that simply goes on (the person listed again in `travel` toward a way out) needs nothing more: "Who moves" already continues it.
-+//     Across two segments it always needs exitCarry: each video is generated alone and the model starts the person facing the camera (EP03-S1-B).
-+//   - the compiler prints the matching line after the Action of that cut ("From the last shot: …"), from these data only.
-+// Without the pin nothing changes, byte for byte.
-+
-+import { lockOpeningOf } from './continuity.mjs';
-+
-+export const EXIT_TURN_LATEST = 1;
-+export const exitTurnOn = (input) => Number(input?.exitTurn) >= 1;
-+
-+const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-+const sentences = (t) => String(t ?? '').split(/(?<=[.;!?])\s+/).map((s) => s.trim()).filter(Boolean);
-+
-+/** a way out of the place, in the words of a travel target */
-+export const EXIT_WORDS = /\b(?:doors?|doorway|threshold|exit|gates?|stairs|staircase|stairwell|hall|hallway|corridor|outside|out|street|lot|yard|porch|driveway|elevator|lobby|car park|parking)\b/i;
-+// walking out / away / toward a way out, said of a person in an action sentence. Verbs only in their verb forms: "his head toward the door" is a turn of
-+// the head and "the colour leaving his face" is no exit (THE SECOND FACE 37, 114: both were read as walking out)
-+const WAY_OUT = String.raw`(?:the |a |his |her |their )?(?:[a-z-]+ ){0,3}(?:doors?|doorway|threshold|exit|gates?|stairs|staircase|stairwell|hall|hallway|corridor|street|lot|yard|porch|elevator)\b`;
-+const LEAVING = new RegExp(String.raw`\b(?:walks|walking|heads|heading|strides|striding|goes|going|steps|stepping|hurries|hurrying|storms|storming|marches|marching|moves|moving|runs|running|rushes|rushing)\s+(?:(?:quickly|slowly|briskly|straight|calmly|unhurried)\s+)?(?:out|away|(?:on\s+)?(?:toward|towards|to|for|into|through|across|up|down)\s+${WAY_OUT})|\b(?:leaves|leaving|exits|exiting)\s+(?:the\s+)?(?:room|house|office|kitchen|bedroom|study|shop|garage|building|apartment|flat|party|bar|restaurant|frame)\b|\b(?:walks?|storms?|slips?|marche?s?|hurr(?:y|ies)|heads?|go|goes)\s+out\b|\b(?:walks|strides|storms|stalks|marches)\s+(?:quickly\s+)?off\b`, 'i');
-+// at the door without going through it: shutting, locking, answering, blocking, switching a light, stepping back (THE SECOND FACE 77, 98, 173, 294)
-+const AT_DOOR = /\b(?:shuts?|(?:shoves?|swings?|pulls?|pushe?s?|eases?|kicks?|draws?)\b[^.;]{0,20}\bshut|closes?|slams?|locks?|bolts?|switch(?:es)? on|answers?|peers?|listens?|blocks?|steps? back|backs? (?:away|off|up))\b|\b(?:seizes?|grabs?|grips?|reaches? for|turns?)\b[^.;]{0,25}\b(?:knob|handle)\b|\b(?:opens?|yanks?|pulls?|throws?)\b[^.;]{0,20}\bopen\b/i;
-+
-+// a place by or inside the way out is a place in the room, not a way out (the-last-ferry EP01-S4: Noah comes in, travel to 'inside the back door')
-+const IN_ROOM = /\b(?:inside|indoors|in front of|beside|by|near|next to|away from|from|across from|opposite|back toward|back towards|a step|a pace|half a pace|a body length|the foot of|(?:the )?(?:middle|centre|center) of|behind|among|along|in the)\b/i;
-+// coming in is the opposite of walking out
-+const ENTERING = /\b(?:comes?|coming|walks?|walking|steps?|stepping|hurries|hurrying|bursts?|bursting|slips?|slipping|leads?|leading|follows?|following)\s+(?:back\s+)?(?:in|inside|into)\b|\b(?:enters|entering|arrives|arriving|comes? back)\b/i;
-+
-+const isChar = (to) => /^@?CHAR-/i.test(clean(to));
-+const exitTarget = (to) => !isChar(to) && EXIT_WORDS.test(clean(to)) && !IN_ROOM.test(clean(to));
-+const TAGS = /@CHAR-[A-Z0-9-]+/g;
-+/** the people who do the verb found at `at` in sentence `s`: the first person of its clause, with the people joined to them by "and" (English action
-+ * lines open a clause with its subject: "@ZOLA pats @MARCUS on the chest, turns, and leaves the room" — Zola leaves; THE SECOND FACE 234) */
-+function subjectsAt(s, at) {
-+  const cuts = [...s.slice(0, at).matchAll(/;|,\s*(?:while|as|then)\b|\bwhile\b|\bthen\b/gi)];
-+  const from = cuts.length ? cuts[cuts.length - 1].index + cuts[cuts.length - 1][0].length : 0;
-+  const clause = s.slice(from, at);
-+  // a tag right before the verb (a few words, no comma) is its subject, whatever kind it is: "@PROP-SPARE-KEY slips out" — the key, not Grace (the-spare-key 007)
-+  const all = [...clause.matchAll(/@[A-Z]+-[A-Z0-9-]+/g)];
-+  const near = all.at(-1);
-+  if (near && !/,/.test(clause.slice(near.index + near[0].length)) && clause.slice(near.index + near[0].length).trim().split(/\s+/).filter(Boolean).length <= 3) {
-+    if (!near[0].startsWith('@CHAR-')) return [];
-+    const out = [near[0].slice(1)]; // "@A and @B walk out": both
-+    for (let j = all.length - 2; j >= 0 && all[j][0].startsWith('@CHAR-') && /^\s*(?:,|and|,\s*and)\s*$/.test(clause.slice(all[j].index + all[j][0].length, all[j + 1].index)); j -= 1) out.push(all[j][0].slice(1));
-+    return out;
-+  }
-+  const tags = [...clause.matchAll(TAGS)];
-+  if (!tags.length) return [];
-+  const out = [tags[0][0].slice(1)];
-+  for (let j = 1; j < tags.length && /^\s*(?:,|and|,\s*and)\s*$/.test(clause.slice(tags[j - 1].index + tags[j - 1][0].length, tags[j].index)); j += 1) out.push(tags[j][0].slice(1));
-+  return out;
-+}
-+/** whether an action sentence of this cut has `who` doing a verb of `re` */
-+// a plain verb form ("go out", "walk out") counts only right after the people it belongs to: "@ELENA and @EVELYN watch the group go out" — the group goes (THE SECOND FACE 302)
-+const BASE_FORM = /^(?:walk|storm|slip|march|hurry|head|go)\s/i;
-+const rightAfterTag = (s, at) => /@CHAR-[A-Z0-9-]+\s+(?:\w+ly\s+)?$/.test(s.slice(0, at));
-+const does = (cut, who, re) => sentences(cut?.action).some((s) => { const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`); for (const m of s.matchAll(g)) if ((!BASE_FORM.test(m[0]) || rightAfterTag(s, m.index)) && subjectsAt(s, m.index).includes(who)) return true; return false; });
-+// going out THROUGH the way out, not only to it: "yanks it open and steps out into the hallway" leaves, "storms to the door and seizes the knob" does not
-+const OUT_THROUGH = /\b(?:walks|steps|goes|storms|slips|hurries|marches|strides|runs)\s+(?:\w+\s+)?out\b|\bleaves\s+(?:the\s+)?(?:room|house|office|kitchen|bedroom|study|shop|garage|building)\b|\b(?:walks|steps|goes|slips|hurries)\s+(?:\w+\s+)?through\b|\bdisappears\b/i;
-+const atDoorOnly = (cut, who) => does(cut, who, AT_DOOR) && !does(cut, who, OUT_THROUGH);
-+const leavesInAction = (cut, who) => does(cut, who, LEAVING) && !does(cut, who, ENTERING) && !atDoorOnly(cut, who);
-+const staysAtDoor = atDoorOnly;
-+// coming in is read leniently (any sentence that names the person): "@MILES comes in first, @NOAH and @JUNE behind him" brings all three in
-+const entersInAction = (cut, who) => sentences(cut?.action).some((s) => new RegExp(`@${esc(who)}(?![A-Za-z0-9-])`).test(s) && ENTERING.test(s));
-+// the action itself shows the return on screen: turns back / round, looks back, stops and turns, comes back (THE SECOND FACE 173: Zola shuts the door, comes back to the bed)
-+const TURNING = /\b(?:turns?|turning|swings?|spins?|wheels?|whirls?|twists?|twisting)\s+(?:back|round|around)\b|\bturns? to (?:face|look)\b|\blooks? back\b|\bstops?\b[^.;]*\bturns?\b|\b(?:comes?|coming|walks?|walking|heads?|heading)\s+back\b/i;
-+const turnsInAction = (cut, who) => does(cut, who, TURNING);
-+const carryOf = (cut, who) => (Array.isArray(cut?.exitCarry) ? cut.exitCarry : []).find((e) => e?.who === who) ?? null;
-+
-+/**
-+ * Who is on the way out after each cut. Returns, per cut, the people who are leaving at its END (Map who -> where), and per cut the leaving people it shows
-+ * that were leaving at the end of the cut before (the ones that need exitCarry).
-+ * @param seg     the plan segment
-+ * @param before  Map who -> where: people leaving at the end of the previous segment (only for a continuing segment; empty otherwise)
-+ */
-+export function exitFlow(seg, before = new Map()) {
-+  const leaving = new Map(before);
-+  const steps = [];
-+  const shownSinceJoin = new Set();
-+  (seg?.cuts ?? []).forEach((cut, i) => {
-+    const listed = new Set(cut?.characters ?? []);
-+    const travel = Array.isArray(cut?.travel) ? cut.travel : [];
-+    const needs = [];
-+    for (const who of listed) {
-+      if (!leaving.has(who)) continue;
-+      const crossJoin = before.has(who) && !shownSinceJoin.has(who);
-+      const goesOn = travel.some((t) => t?.who === who && exitTarget(t?.to)) && !entersInAction(cut, who);
-+      // inside one segment, an action that shows the turn or the return is the join itself; across two segments a walk that goes on still needs the line
-+      // inside one segment the walk may also simply end where it was going ("stops at the ajar bedroom door", THE SECOND FACE 115): the shot after it is written
-+      const halts = !crossJoin && does(cut, who, /\b(?:stops?|halts?|pauses?|comes? to a stop|stands?)\b[^.;]{0,20}\b(?:at|in|on)\b/i);
-+      const returns = (turnsInAction(cut, who) && !(crossJoin && goesOn)) || halts;
-+      if (!returns && (crossJoin || !goesOn)) needs.push({ who, at: leaving.get(who), crossJoin });
-+    }
-+    for (const who of listed) shownSinceJoin.add(who);
-+    for (const n of needs) leaving.delete(n.who); // reported once: the fix of this cut (exitCarry) decides what follows, not a chain of repeats
-+    // what this cut does to each person
-+    for (const who of listed) {
-+      const c = carryOf(cut, who);
-+      const t = travel.find((x) => x?.who === who);
-+      if (c && clean(c.then) === 'turn') leaving.delete(who);
-+      if (c && clean(c.then) === 'leave') leaving.set(who, clean(c.at) || leaving.get(who) || 'the way out');
-+      if (entersInAction(cut, who) || turnsInAction(cut, who)) leaving.delete(who);
-+      else if (t && exitTarget(t.to) && !staysAtDoor(cut, who)) leaving.set(who, clean(t.to));
-+      else if (t) leaving.delete(who);
-+      else if (!t && leavesInAction(cut, who)) leaving.set(who, leaving.get(who) ?? 'the way out');
-+    }
-+    steps.push({ cut: i, needs, leavingAfter: new Map(leaving) });
-+  });
-+  return { steps, leavingAtEnd: leaving };
-+}
-+
-+/** gate exit-turn: "SEG#N: …" items for the whole plan (pinned runs only) */
-+export function exitTurnIssues(input, plan) {
-+  if (!exitTurnOn(input)) return [];
-+  const out = [];
-+  let carry = new Map();
-+  const missed = new Map(); // who -> segments in a row that carried them as leaving without showing them
-+  (plan?.segments ?? []).forEach((seg, k) => {
-+    const id = seg?.id ?? `#${k + 1}`;
-+    const before = k > 0 && lockOpeningOf(input, seg) === null ? carry : new Map();
-+    const { steps, leavingAtEnd } = exitFlow(seg, before);
-+    for (const st of steps) {
-+      const cut = seg.cuts[st.cut];
-+      const cid = `${id}#${st.cut + 1}`;
-+      for (const e of Array.isArray(cut?.exitCarry) ? cut.exitCarry : []) {
-+        if (!e?.who || !(cut?.characters ?? []).includes(e.who)) out.push(`${cid}: exitCarry names ${e?.who ?? '(nobody)'}, who is not in this cut's characters`);
-+        if (!['turn', 'leave'].includes(clean(e?.then))) out.push(`${cid}: exitCarry for ${e?.who}: then must be 'turn' or 'leave'`);
-+        if (!clean(e?.at)) out.push(`${cid}: exitCarry for ${e?.who}: at must say where the last shot left them, in words (the open bay door)`);
-+        for (const key of Object.keys(e ?? {})) if (!['who', 'at', 'then'].includes(key)) out.push(`${cid}: exitCarry: unknown field "${key}" (who, at, then)`);
-+      }
-+      for (const n of st.needs) {
-+        if (carryOf(cut, n.who)) continue;
-+        const where = n.at === 'the way out' ? 'a way out' : n.at;
-+        out.push(`${cid}: ${n.who} was walking out toward ${where} ${n.crossJoin ? 'at the end of the segment before' : 'in an earlier cut'}, and this cut shows ${n.who} again: add exitCarry: [{ who: '${n.who}', at: '${where}', then: 'turn' }] (${n.who} stops there and turns back to face the room on screen) or then: 'leave' (${n.who} goes on out the same way). Without it the model draws ${n.who} walking back in from ${where} with no reason (THE LAST KEY EP03-S1-B)`);
-+      }
-+    }
-+    // the owner's case is A walks out, B speaks (one clip), A is seen again: a leaving person waits through ONE segment that does not show them; after two
-+    // such segments they have gone, and a later appearance is an entrance, not a turn (THE SECOND FACE 134 -> 137: Evelyn went up the stairs, later opened the bedroom door)
-+    const shown = new Set((seg?.cuts ?? []).flatMap((c) => c?.characters ?? []));
-+    for (const w of [...missed.keys()]) if (!leavingAtEnd.has(w)) missed.delete(w);
-+    for (const w of leavingAtEnd.keys()) missed.set(w, before.has(w) && !shown.has(w) ? (missed.get(w) ?? 0) + 1 : 0);
-+    carry = new Map([...leavingAtEnd].filter(([w]) => missed.get(w) < 2));
-+  });
-+  return out;
-+}
-+
-+/** the printed line of one exitCarry entry; tagOf maps a CHAR id to the name / tag used in the prompt */
-+export function exitCarryLine(e, tagOf = (w) => `@${w}`) {
-+  const who = tagOf(e.who);
-+  const at = clean(e.at).replace(/[.;]+$/, '');
-+  if (clean(e.then) === 'leave') return `From the last shot: ${who} is at ${at} with the back to the room, on the way out, and keeps going out the same way; ${who} does not turn back or come back in this shot.`;
-+  return `From the last shot: ${who} is at ${at} with the back to the room, on the way out; here ${who} stops and turns back to face the room, on screen, before anything else; ${who} never walks in from ${at}.`;
-+}
-+
-+/** the "From the last shot" lines of every cut of a segment ('' for a cut without exitCarry) */
-+export function exitCarryLines(seg, tagOf) {
-+  return (seg?.cuts ?? []).map((cut) => (Array.isArray(cut?.exitCarry) ? cut.exitCarry : []).filter((e) => e?.who && ['turn', 'leave'].includes(clean(e?.then)) && clean(e?.at)).map((e) => exitCarryLine(e, tagOf)).join('\n'));
-+}
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
 index ff334499077435658f6a4c375edb7a115ec5aab2..6c9bd4314ff7a9df32da97ca6028d2fa36d2a9dc 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/gates.mjs
@@ -6530,16 +6342,6 @@ index 0000000000000000000000000000000000000000..33a3841e69ccf07799df4da9a397f448
 +  "axisRule": 1,
 +  "reason": "Script Studio 2026-12-04 (film IDEA_03_12_01: 70 of 328 segments filmed two people who look at each other from both sides of the line between them, so they swapped sides of the frame between cuts). With this pin the builder refuses a cut that crosses that line inside a scene (a wide shot may set a new side; tools/space.mjs sceneAxisIssues), the delivered prompt says who stays on the left (CAMERA: Screen direction), and the delivered text drops what it repeats (a background the camera position already gives, a person already said to be out of the frame, one silence sentence for several people). Remove this file to build and gate a film as before, byte for byte."
 +}
-diff --git a/b/engines/omni-flash-b/production-template/source/exit-turn.json b/engines/omni-flash-b/production-template/source/exit-turn.json
-new file mode 100644
-index 0000000000000000000000000000000000000000..eaf550e93dcffb7f6020a9b891e16b5f050a3f26
---- /dev/null
-+++ b/engines/omni-flash-b/production-template/source/exit-turn.json
-@@ -0,0 +1,4 @@
-+{
-+  "exitTurn": 1,
-+  "reason": "PAM 2026-12-11, owner's film THE LAST KEY EP03-S1-A -> S1-B (same Seedance model): clip A ends with Marcus walking out toward the bay door, Brandon calls after him; clip B drew Marcus walking back IN from the door with no reason. With this pin, after a cut that sends someone toward a way out (travel to a door / exit / outside, or an action that walks them out), the next cut that shows them — in the same segment or in the next segment of the same scene — carries exitCarry: [{ who, at, then: 'turn' | 'leave' }], and the prompt says they stop and turn back to face the room on screen, or go on out the same way (gate exit-turn, skill exitturn.mjs). Remove this file to build a film as before."
-+}
 diff --git a/b/engines/omni-flash-b/production-template/source/footwear.json b/engines/omni-flash-b/production-template/source/footwear.json
 new file mode 100644
 index 0000000000000000000000000000000000000000..524b2c638639e990d6d6f552b8a51fe8be85d39d
@@ -6959,10 +6761,10 @@ index 01129a8f394a7969d051884f6650411330d0f7e2..e4fa2754d4f430a02f5c05d58e44321e
  if (failures.length) { console.log(`AUTHOR BRIEF TEST FAILED — ${failures.length} of ${checks}`); for (const f of failures) console.log(`  FAIL ${f}`); process.exit(1); }
  console.log(`AUTHOR BRIEF TEST PASSED — ${checks} assertions (${size} bytes, ${Math.round(100 - (100 * size) / BEFORE)} percent shorter)`);
 diff --git a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3e413b7c5 100644
+index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d0c06c71e 100644
 --- a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-@@ -42,10 +42,12 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
+@@ -42,10 +42,11 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
  const nn = (n, w = 2) => String(n).padStart(w, '0');
  
  const { auditSegmentation, buildInput, spatialSpaces, verifyExpansion } = await imp(TOOLS, 'build-input.mjs');
@@ -6973,11 +6775,10 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
 -const { compilePlan, finalPrompt } = await imp(SKILL, 'compiler.mjs');
 +const { compilePlan, cutDialogue, finalPrompt } = await imp(SKILL, 'compiler.mjs');
 +const { castLimitFailures, heardOnlyFailures, heardOnlyPeople } = await imp(SKILL, 'castlimit.mjs');
-+const { exitTurnIssues } = await imp(SKILL, 'exitturn.mjs');
  const { beatSeconds, contentSeconds } = await imp(SKILL, 'planner.mjs');
  const { paramsOf } = await imp(SKILL, 'protocol.mjs');
  const { lockContinuity, castTags, positionLockSummary } = await imp(SKILL, 'continuity.mjs');
-@@ -163,8 +165,13 @@ const planAuthored = {
+@@ -163,8 +164,13 @@ const planAuthored = {
  // cameraPosition from the space, the same way a set-up does; then every cut is checked against the space (who is behind the lens, which side of the frame each
  // person really falls on). The failures belong to the segment (like the locked skeleton); a camera that crosses the line between two people is only a warning.
  const spaces = spatialSpaces();
@@ -6991,7 +6792,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
  if (spaces) {
    const st = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), input.scenes, { props: (input.props ?? []).map((p) => p.id), spaces });
    const ids = input.characters.map((c) => c.id);
-@@ -187,21 +194,47 @@ if (spaces) {
+@@ -187,21 +193,47 @@ if (spaces) {
        const res = segmentSpaceIssues(seg, { sp, entries: st.entries, scene: sc, ids, setupsByScene });
        fails.push(...res.fails.filter((f) => !/view /.test(f) || !fails.some((x) => x === f)));
        spatialWarns.push(...res.warns);
@@ -7042,7 +6843,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
  
  // position lock (skill continuity.mjs): a segment that continues the one before it opens on that segment's closing image; the staging sheets
  // (source/scene-staging.json) anchor the segment that opens a scene. A run without the pin (source/position-lock.json) gets its plan back unchanged.
-@@ -218,6 +251,15 @@ const staging = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), in
+@@ -218,6 +250,15 @@ const staging = loadSceneStaging(join(TRIAL, 'source', 'scene-staging.json'), in
  if (staging.errors.length) { console.log(['BLOCKERS:', ...staging.errors.map((e) => `scene-staging: ${e}`)].join('\n  ')); process.exit(2); }
  const lockRun = writePositionLockReport(input, TRIAL, { lock: lock.report, entries: staging.entries, checks: stagingChecks(input, plan, staging.entries, { openingOf, castTags }), errors: staging.errors }, writeFileSync, (d) => mkdirSync(d, { recursive: true }));
  for (const line of [...positionLockSummary(lock.report), ...stagingSummary(lockRun)]) console.log(line);
@@ -7058,7 +6859,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
  // frame progression (tools/frame-progression.mjs, pin source/frame-progression.json): each cut's size beside the intensity of the people in it, and warnings
  // where the design's closest beat or a detail is played wider than asked. Never a gate. No pin: nothing is computed or written.
  const frames = input.frameProgression ? frameProgression(plan, (id) => designOf(staging.entries, id)) : null;
-@@ -235,8 +277,10 @@ const fileExists = (f) => {
+@@ -235,8 +276,10 @@ const fileExists = (f) => {
    if (!existsSync(p)) return false;
    try { return imageKind(readFileSync(p)) !== null; } catch { return false; }
  };
@@ -7071,14 +6872,11 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
  const contentFails = gateFailures(gates);
  const compiled = compilePlan(input, plan, { constraints: [], fileExists });
  
-@@ -252,14 +296,47 @@ for (const g of contentFails) {
+@@ -252,14 +295,43 @@ for (const g of contentFails) {
      for (const s of hit) perSeg.get(s.seedId).push({ gate: g.id, detail: item });
    }
  }
 +const heardOnly = input.heardOnly ? heardOnlyPeople(input) : [];
-+// exit carry-over (pin source/exit-turn.json, skill exitturn.mjs; THE LAST KEY EP03-S1-B: Marcus walked out, the next clip drew him walking back in)
-+const exitTurn = new Map();
-+for (const d of input.exitTurn ? exitTurnIssues(input, plan) : []) { const sid = d.split(/[#:]/)[0]; exitTurn.set(sid, [...(exitTurn.get(sid) ?? []), d]); }
  const verdict = compiled.map((c) => {
    const failedGates = [...perSeg.get(c.segmentId)];
    if (noPlan.has(c.segmentId)) failedGates.unshift({ gate: 'no-creative-plan', detail: `${c.segmentId}: no creative plan entry` });
@@ -7101,7 +6899,6 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
 +  }
 +  // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
 +  if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });
-+  for (const d of exitTurn.get(c.segmentId) ?? []) failedGates.push({ gate: 'exit-turn', detail: d });
    return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
  });
  
@@ -7120,7 +6917,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..f19fbbee54b3a181604cfe03cac8c0f3
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..713c6f3d699e8df3daaeb32ece9ed1703e685186 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5488bb7ec 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -7245,7 +7042,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..713c6f3d699e8df3daaeb32ece9ed170
    if (Number(nameMatching) >= 1) {
      const rows = lowerCaseMentions(input);
      mkdirSync(join(TRIAL, 'planning'), { recursive: true });
-@@ -367,6 +425,34 @@ export async function buildInput({ references = {} } = {}) {
+@@ -367,6 +425,31 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -7270,9 +7067,6 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..713c6f3d699e8df3daaeb32ece9ed170
 +  // heard-only voices (PAM 2026-12-08, skill castlimit.mjs heardOnlyFailures): source/heard-only.json { "heardOnly": 1 }; absent = as before
 +  const hoFile = join(TRIAL, 'source', 'heard-only.json');
 +  if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
-+  // exit carry-over (PAM 2026-12-11, skill exitturn.mjs, THE LAST KEY EP03-S1-B): source/exit-turn.json { "exitTurn": 1 }; absent = as before
-+  const etFile = join(TRIAL, 'source', 'exit-turn.json');
-+  if (existsSync(etFile) && Number(readJson(etFile).exitTurn) >= 1) input.exitTurn = 1;
 +  // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
 +  const todFile = join(TRIAL, 'source', 'time-of-day.json');
 +  if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = Number(readJson(todFile).timeOfDay) >= 2 ? 2 : 1;
@@ -7280,7 +7074,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..713c6f3d699e8df3daaeb32ece9ed170
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +501,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +498,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -7290,7 +7084,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..713c6f3d699e8df3daaeb32ece9ed170
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +546,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +543,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -7466,173 +7260,6 @@ index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d0955
      if (!sp.canon?.length) problems.push(`${c.id}: canon is empty`);
      // an id in a design text reaches the image prompt and stops the delivery (reference-aliases.mjs); a writer's wardrobe code belongs only in a canon quote, which drops it when printed
      for (const [k, v] of [...Object.entries(sp.design ?? {}), ...(sp.outfits ?? []).flatMap((o) => [[`outfit ${o.code} wardrobe`, o.wardrobe], [`outfit ${o.code} appearance`, o.appearance]])]) { const m = typeof v === 'string' && v.match(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9][A-Z0-9-]*/); if (m) problems.push(`${c.id}: ${k} contains the code ${m[0]}: describe the look in words, ids do not belong in an image prompt`); }
-diff --git a/b/engines/omni-flash-b/production-template/tools/exit-turn-test.mjs b/engines/omni-flash-b/production-template/tools/exit-turn-test.mjs
-new file mode 100644
-index 0000000000000000000000000000000000000000..816d561be2528621e5c660cc1f5aa9a0223addb0
---- /dev/null
-+++ b/engines/omni-flash-b/production-template/tools/exit-turn-test.mjs
-@@ -0,0 +1,161 @@
-+#!/usr/bin/env node
-+// Nối cảnh logic — người đã đi ra cửa thì clip sau phải quay đầu lại (hoặc đi tiếp ra), không tự đi vào (PAM 11/12/2026,
-+// phim của sếp THE LAST KEY EP03-S1-A -> S1-B: Marcus xách hộp đồ đi ra cửa, Brandon gọi với theo, hết clip; clip sau Marcus lại đi từ cửa vào).
-+//   E1 qua hai segment cùng cảnh: không exitCarry -> gate exit-turn báo đúng cut, đúng người, chỉ cách sửa
-+//   E2 có exitCarry turn / leave -> qua; dòng "From the last shot" in đúng chữ
-+//   E3 segment mở cảnh mới -> không đòi gì (người vào chỗ mới qua cửa là bình thường)
-+//   E4 trong một segment: đi ra rồi cut sau thấy lại đứng yên -> đòi; đi tiếp (travel ra cửa) -> không đòi
-+//   E5 travel tới một người (không phải lối ra) -> không tính là đi ra; câu action "walks out" cũng tính
-+//   E6 kiểm dữ liệu exitCarry sai (người không trong cut, then lạ, thiếu at, trường lạ); không ghim -> không làm gì
-+//   node tools/exit-turn-test.mjs
-+
-+import { dirname, join, resolve } from 'node:path';
-+import { fileURLToPath, pathToFileURL } from 'node:url';
-+
-+const TOOLS = dirname(fileURLToPath(import.meta.url));
-+const ROOT = resolve(TOOLS, '..', '..');
-+const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
-+const { exitTurnIssues, exitCarryLine, exitCarryLines, exitFlow } = await import(pathToFileURL(join(SKILL, 'exitturn.mjs')).href);
-+
-+let checks = 0;
-+const failures = [];
-+const eq = (a, b, msg) => { checks += 1; if (JSON.stringify(a) !== JSON.stringify(b)) failures.push(`${msg}\n    got:      ${JSON.stringify(a)}\n    expected: ${JSON.stringify(b)}`); };
-+const ok = (c, msg) => { checks += 1; if (!c) failures.push(msg); };
-+
-+const beats = (n) => Array.from({ length: n }, (_, i) => ({ n: i + 1, kind: 'action', text: `beat ${i + 1}` }));
-+const input = { exitTurn: 1, characters: [{ id: 'CHAR-MARCUS' }, { id: 'CHAR-BRANDON' }, { id: 'CHAR-RACHEL' }], scenes: [{ id: 'S1', beats: beats(12), characters: [] }, { id: 'S2', beats: beats(4), characters: [] }] };
-+
-+// EP03-S1-A: Marcus walks toward the bay door; Brandon calls after him (last cut)
-+const segA = { id: 'E03-001', scene: 'S1', cuts: [
-+  { beats: [1, 2], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS lifts the red toolbox off the shelf.' },
-+  { beats: [3, 3], characters: ['CHAR-MARCUS'], travel: [{ who: 'CHAR-MARCUS', to: 'the open bay door', arrives: true }], action: '@CHAR-MARCUS walks toward the open bay door with the toolbox.' },
-+  { beats: [4, 4], characters: ['CHAR-BRANDON'], travel: [], action: '@CHAR-BRANDON calls after him.' },
-+] };
-+// EP03-S1-B: Rachel's threat, Marcus seen again at the threshold
-+const segB = (extra = {}) => ({ id: 'E03-002', scene: 'S1', cuts: [
-+  { beats: [5, 5], characters: ['CHAR-RACHEL'], travel: [], action: '@CHAR-RACHEL raises her voice.' },
-+  { beats: [6, 6], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS answers across the floor.', ...extra },
-+] });
-+
-+/* E1 */
-+{
-+  const f = exitTurnIssues(input, { segments: [segA, segB()] });
-+  eq(f.length, 1, 'E1 one failure: Marcus seen again in the next segment with no exitCarry');
-+  ok(/^E03-002#2: CHAR-MARCUS was walking out toward the open bay door at the end of the segment before/.test(f[0] ?? ''), `E1 names the cut, the person and the door: ${f[0]}`);
-+  ok(/exitCarry: \[\{ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'turn' \}\]/.test(f[0] ?? ''), 'E1 the message gives the exact field to add');
-+  // a continuing walk across the join is not enough on its own: the model starts the person facing the camera
-+  const goesOn = segB({ travel: [{ who: 'CHAR-MARCUS', to: 'the lot outside', arrives: true }] });
-+  eq(exitTurnIssues(input, { segments: [segA, goesOn] }).length, 1, 'E1 across a join, a walk that goes on still needs exitCarry (EP03-S1-B)');
-+}
-+
-+/* E2 */
-+{
-+  eq(exitTurnIssues(input, { segments: [segA, segB({ exitCarry: [{ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'turn' }] })] }), [], 'E2 exitCarry turn: passes');
-+  eq(exitTurnIssues(input, { segments: [segA, segB({ exitCarry: [{ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'leave' }] })] }), [], 'E2 exitCarry leave: passes');
-+  const turn = exitCarryLine({ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'turn' }, () => 'Marcus');
-+  eq(turn, 'From the last shot: Marcus is at the open bay door with the back to the room, on the way out; here Marcus stops and turns back to face the room, on screen, before anything else; Marcus never walks in from the open bay door.', 'E2 the turn line');
-+  const leave = exitCarryLine({ who: 'CHAR-MARCUS', at: 'the open bay door.', then: 'leave' }, () => 'Marcus');
-+  ok(/keeps going out the same way; Marcus does not turn back or come back in this shot\.$/.test(leave) && !/door\./.test(leave.split(';')[0].replace(/\.$/, '')), `E2 the leave line, trailing stop dropped from at: ${leave}`);
-+  const lines = exitCarryLines(segB({ exitCarry: [{ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'turn' }] }), () => 'Marcus');
-+  eq([lines[0], lines[1].startsWith('From the last shot: Marcus')], ['', true], 'E2 the line belongs to the cut that carries exitCarry only');
-+  // after a turn, Marcus is no longer leaving: a later cut shows him freely
-+  const b = segB({ exitCarry: [{ who: 'CHAR-MARCUS', at: 'the open bay door', then: 'turn' }] });
-+  b.cuts.push({ beats: [7, 7], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS waits.' });
-+  eq(exitTurnIssues(input, { segments: [segA, b] }), [], 'E2 after the turn, the next cut of Marcus needs nothing');
-+}
-+
-+/* E3 */
-+{
-+  const newScene = { id: 'E03-002', scene: 'S2', cuts: [{ beats: [1, 1], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS drops the tailgate.' }] };
-+  eq(exitTurnIssues(input, { segments: [segA, newScene] }), [], 'E3 the next segment opens a new scene: nothing is required');
-+}
-+
-+/* E4 */
-+{
-+  const one = { id: 'E05-001', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS', 'CHAR-BRANDON'], travel: [{ who: 'CHAR-MARCUS', to: 'the front door', arrives: true }], action: '@CHAR-MARCUS heads for the front door.' },
-+    { beats: [2, 2], characters: ['CHAR-BRANDON'], travel: [], action: '@CHAR-BRANDON speaks.' },
-+    { beats: [3, 3], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS answers.' },
-+  ] };
-+  const f = exitTurnIssues(input, { segments: [one] });
-+  ok(f.length === 1 && /^E05-001#3: CHAR-MARCUS was walking out toward the front door in an earlier cut/.test(f[0]), `E4 inside one segment: walks out, seen again standing: refused: ${f}`);
-+  const on = structuredClone(one);
-+  on.cuts[2].travel = [{ who: 'CHAR-MARCUS', to: 'the front door', arrives: true }];
-+  eq(exitTurnIssues(input, { segments: [on] }), [], 'E4 inside one segment: the walk goes on (travel to the door again): Who moves already carries it');
-+}
-+
-+/* E5 */
-+{
-+  const toPerson = { id: 'E06-001', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS', 'CHAR-RACHEL'], travel: [{ who: 'CHAR-MARCUS', to: 'CHAR-RACHEL', arrives: true }], action: '@CHAR-MARCUS crosses to @CHAR-RACHEL.' },
-+    { beats: [2, 2], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS speaks.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [toPerson] }), [], 'E5 a walk to a person is not a way out');
-+  const words = { id: 'E06-002', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS'], action: '@CHAR-MARCUS walks out without a word.' },
-+    { beats: [2, 2], characters: ['CHAR-MARCUS'], action: '@CHAR-MARCUS looks at the sky.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [words] }).length, 1, 'E5 an action that walks someone out counts without travel');
-+  const sofa = { id: 'E06-003', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS'], travel: [{ who: 'CHAR-MARCUS', to: 'the sofa', arrives: true }], action: '@CHAR-MARCUS walks to the sofa.' },
-+    { beats: [2, 2], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS sits.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [sofa] }), [], 'E5 the sofa is not a way out');
-+  const comesIn = { id: 'E06-004', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS', 'CHAR-RACHEL'], travel: [{ who: 'CHAR-MARCUS', to: 'inside the back door', arrives: true }, { who: 'CHAR-RACHEL', to: 'the back door', arrives: true }], action: 'The back door opens; @CHAR-MARCUS comes in first, @CHAR-RACHEL behind him.' },
-+    { beats: [2, 2], characters: ['CHAR-MARCUS', 'CHAR-RACHEL'], travel: [], action: '@CHAR-MARCUS sits.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [comesIn] }), [], 'E5 coming IN through a door is not walking out (the-last-ferry EP01-S4: travel to inside the back door)');
-+  eq(exitTurnIssues(input, { segments: [segA, { ...segB(), cuts: [{ beats: [5, 5], characters: ['CHAR-MARCUS'], travel: [{ who: 'CHAR-MARCUS', to: 'the workbench', arrives: true }], action: '@CHAR-MARCUS comes back in from the door to the bench.' }] }] }).length, 0, 'E5 an action that writes the return (comes back) shows it on screen: the join is written');
-+  eq(exitTurnIssues(input, { segments: [segA, { ...segB(), cuts: [{ beats: [5, 5], characters: ['CHAR-MARCUS'], travel: [{ who: 'CHAR-MARCUS', to: 'the open bay door', arrives: true }], action: '@CHAR-MARCUS turns round and strides on toward the open bay door.' }] }] }).length, 1, 'E5 across a join, a walk that goes on needs exitCarry even when the action says turns (EP03-S1-B)');
-+  const once = { id: 'E07-001', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-MARCUS'], travel: [{ who: 'CHAR-MARCUS', to: 'the front door', arrives: true }], action: '@CHAR-MARCUS heads for the front door.' },
-+    { beats: [2, 2], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS waits.' },
-+    { beats: [3, 3], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS waits.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [once] }).length, 1, 'E5 reported once, not on every later cut');
-+  const shut = { id: 'E07-002', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-RACHEL'], travel: [{ who: 'CHAR-RACHEL', to: 'the paneled door', arrives: true }], action: '@CHAR-RACHEL reaches the open door and shoves it shut.' },
-+    { beats: [2, 2], characters: ['CHAR-RACHEL'], travel: [{ who: 'CHAR-RACHEL', to: 'the foot of the bed', arrives: true }], action: '@CHAR-RACHEL comes back to the bed and sits.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [shut] }), [], 'E5 shuts the door and comes back to the bed (THE SECOND FACE 173): written return, passes');
-+  eq([...exitFlow(segA).leavingAtEnd.entries()], [['CHAR-MARCUS', 'the open bay door']], 'E5 exitFlow: Marcus is on the way out at the end of EP03-S1-A');
-+}
-+
-+/* E7 the owner's exact case and the noise seen on THE SECOND FACE (335 segments: 61 false alarms before these rules, 7 real walk-outs after) */
-+{
-+  const bOnly = (id) => ({ id, scene: 'S1', cuts: [{ beats: [5, 5], characters: ['CHAR-BRANDON'], travel: [], action: '@CHAR-BRANDON speaks.' }] });
-+  const marcus = (id) => ({ id, scene: 'S1', cuts: [{ beats: [6, 6], characters: ['CHAR-MARCUS'], travel: [], action: '@CHAR-MARCUS walks in.' }] });
-+  eq(exitTurnIssues(input, { segments: [segA, bOnly('E03-002'), marcus('E03-003')] }).length, 1, 'E7 A walks out, B speaks in a clip of his own, A is seen again: A must turn back (the owner\'s example)');
-+  eq(exitTurnIssues(input, { segments: [segA, bOnly('E03-002'), bOnly('E03-003'), marcus('E03-004')] }), [], 'E7 two whole clips without A: A has gone, a later appearance is an entrance');
-+  const cut = (action, travel = []) => ({ id: 'E08-001', scene: 'S1', cuts: [{ beats: [1, 1], characters: ['CHAR-RACHEL'], travel, action }, { beats: [2, 2], characters: ['CHAR-RACHEL'], travel: [], action: '@CHAR-RACHEL waits.' }] });
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL slowly turns his head toward the bedroom door.')] }), [], 'E7 "his head toward the door" is not "heads toward the door"');
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL listens, the colour leaving her face.')] }), [], 'E7 "the colour leaving her face" is no exit');
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL storms to the door and seizes the brass knob.', [{ who: 'CHAR-RACHEL', to: 'the door', arrives: true }])] }), [], 'E7 going to the door to open it is not walking out');
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL steps to the front door and swings it shut by the handle.')] }), [], 'E7 going to the door to shut it is not walking out');
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL pats @CHAR-MARCUS on the chest, turns, and leaves the room.')] }).length, 1, 'E7 she leaves the room: Rachel, not Marcus, is walking out');
-+  eq(exitTurnIssues(input, { segments: [cut('@CHAR-RACHEL breathes with him; her fingers open inside the hands of @CHAR-RACHEL and @PROP-SPARE-KEY slips out and drops.')] }), [], 'E7 the key slips out, not the person (the-spare-key 007)');
-+  eq(exitTurnIssues(input, { segments: [{ id: 'E08-003', scene: 'S1', cuts: [{ beats: [1, 1], characters: ['CHAR-RACHEL', 'CHAR-BRANDON'], travel: [], action: '@CHAR-RACHEL and @CHAR-BRANDON walk out.' }, { beats: [2, 2], characters: ['CHAR-RACHEL', 'CHAR-BRANDON'], travel: [], action: '@CHAR-RACHEL waits.' }] }] }).length, 2, 'E7 two people walking out together: both');
-+  eq(exitTurnIssues(input, { segments: [{ id: 'E08-004', scene: 'S1', cuts: [{ beats: [1, 1], characters: ['CHAR-RACHEL', 'CHAR-BRANDON'], travel: [], action: '@CHAR-RACHEL and @CHAR-BRANDON watch the last of the group go out of the open front door.' }, { beats: [2, 2], characters: ['CHAR-RACHEL'], travel: [], action: '@CHAR-RACHEL exhales.' }] }] }), [], 'E7 they watch the group go out: the group leaves, not them (THE SECOND FACE 302)');
-+  const halt = { id: 'E08-002', scene: 'S1', cuts: [
-+    { beats: [1, 1], characters: ['CHAR-RACHEL'], travel: [{ who: 'CHAR-RACHEL', to: 'the bedroom door', arrives: true }], action: '@CHAR-RACHEL walks along the runner toward the ajar bedroom door.' },
-+    { beats: [2, 2], characters: ['CHAR-RACHEL'], travel: [], action: '@CHAR-RACHEL stops at the ajar bedroom door, the light on her face.' },
-+  ] };
-+  eq(exitTurnIssues(input, { segments: [halt] }), [], 'E7 inside one segment the walk may end where it was going ("stops at the door")');
-+}
-+
-+/* E6 */
-+{
-+  const bad = segB({ exitCarry: [{ who: 'CHAR-RACHEL', at: '', then: 'spin', why: 'x' }] });
-+  const f = exitTurnIssues(input, { segments: [segA, bad] });
-+  ok(f.some((x) => /exitCarry names CHAR-RACHEL, who is not in this cut's characters/.test(x)), 'E6 person not in the cut');
-+  ok(f.some((x) => /then must be 'turn' or 'leave'/.test(x)), 'E6 then');
-+  ok(f.some((x) => /at must say where/.test(x)), 'E6 at');
-+  ok(f.some((x) => /unknown field "why"/.test(x)), 'E6 unknown field');
-+  ok(f.some((x) => /CHAR-MARCUS was walking out/.test(x)), 'E6 Marcus still needs his own entry');
-+  eq(exitTurnIssues({ ...input, exitTurn: 0 }, { segments: [segA, segB()] }), [], 'E6 no pin: nothing');
-+  eq(exitCarryLines(segB(), () => 'Marcus'), ['', ''], 'E6 no exitCarry: no line');
-+}
-+
-+if (failures.length) { console.log(`EXIT-TURN TEST: ${failures.length} of ${checks} checks FAILED`); for (const f of failures) console.log(`  - ${f}`); process.exit(1); }
-+console.log(`EXIT-TURN TEST: all ${checks} checks pass`);
 diff --git a/engines/omni-flash-b/production-template/tools/location-use.mjs b/engines/omni-flash-b/production-template/tools/location-use.mjs
 index d1bd55b9b88e2a46436132513f4b89091978cbf2..978ed139155d91bdae6ad0c600639c1f544265ce 100644
 --- a/engines/omni-flash-b/production-template/tools/location-use.mjs

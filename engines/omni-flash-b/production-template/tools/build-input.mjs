@@ -446,9 +446,6 @@ export async function buildInput({ references = {} } = {}) {
   // heard-only voices (PAM 2026-12-08, skill castlimit.mjs heardOnlyFailures): source/heard-only.json { "heardOnly": 1 }; absent = as before
   const hoFile = join(TRIAL, 'source', 'heard-only.json');
   if (existsSync(hoFile) && Number(readJson(hoFile).heardOnly) >= 1) input.heardOnly = 1;
-  // exit carry-over (PAM 2026-12-11, skill exitturn.mjs, THE LAST KEY EP03-S1-B): source/exit-turn.json { "exitTurn": 1 }; absent = as before
-  const etFile = join(TRIAL, 'source', 'exit-turn.json');
-  if (existsSync(etFile) && Number(readJson(etFile).exitTurn) >= 1) input.exitTurn = 1;
   // time of day on every medium or wider cut of a night / dawn / dusk scene (PAM 2026-12-08, skill compiler.mjs timeOfDayPhrase): source/time-of-day.json { "timeOfDay": 1 }
   const todFile = join(TRIAL, 'source', 'time-of-day.json');
   if (existsSync(todFile) && Number(readJson(todFile).timeOfDay) >= 1) input.timeOfDay = Number(readJson(todFile).timeOfDay) >= 2 ? 2 : 1;

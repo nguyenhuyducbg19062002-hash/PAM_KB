@@ -47,7 +47,6 @@ const { imageKind } = await imp(TOOLS, 'pipeline.mjs');
 const { cameraSeatWarnings, gateReport, gateFailures, viewGeometryWarnings } = await imp(SKILL, 'gates.mjs');
 const { compilePlan, cutDialogue, finalPrompt } = await imp(SKILL, 'compiler.mjs');
 const { castLimitFailures, heardOnlyFailures, heardOnlyPeople } = await imp(SKILL, 'castlimit.mjs');
-const { exitTurnIssues } = await imp(SKILL, 'exitturn.mjs');
 const { beatSeconds, contentSeconds } = await imp(SKILL, 'planner.mjs');
 const { paramsOf } = await imp(SKILL, 'protocol.mjs');
 const { lockContinuity, castTags, positionLockSummary } = await imp(SKILL, 'continuity.mjs');
@@ -297,9 +296,6 @@ for (const g of contentFails) {
   }
 }
 const heardOnly = input.heardOnly ? heardOnlyPeople(input) : [];
-// exit carry-over (pin source/exit-turn.json, skill exitturn.mjs; THE LAST KEY EP03-S1-B: Marcus walked out, the next clip drew him walking back in)
-const exitTurn = new Map();
-for (const d of input.exitTurn ? exitTurnIssues(input, plan) : []) { const sid = d.split(/[#:]/)[0]; exitTurn.set(sid, [...(exitTurn.get(sid) ?? []), d]); }
 const verdict = compiled.map((c) => {
   const failedGates = [...perSeg.get(c.segmentId)];
   if (noPlan.has(c.segmentId)) failedGates.unshift({ gate: 'no-creative-plan', detail: `${c.segmentId}: no creative plan entry` });
@@ -322,7 +318,6 @@ const verdict = compiled.map((c) => {
   }
   // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
   if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });
-  for (const d of exitTurn.get(c.segmentId) ?? []) failedGates.push({ gate: 'exit-turn', detail: d });
   return { segmentId: c.segmentId, pass: failedGates.length === 0, failedGates };
 });
 

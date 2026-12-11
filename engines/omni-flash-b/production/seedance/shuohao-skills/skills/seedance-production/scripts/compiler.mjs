@@ -31,7 +31,6 @@ import { PARTIAL_PERFORMANCE, seenFromBehind, stagingChecksOn, travelLines, whoM
 import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
 import { innerLifeOn, innerLines } from './inner.mjs';
 import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-import { exitCarryLines, exitTurnOn } from './exitturn.mjs';
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const followingCuts = (seg, ci) => {
@@ -134,8 +133,6 @@ function declaredForm(canonical, manifest, input, seg = null) {
     // declared travel (pin whoMoves): the plan says who travels and the line prints exactly that, cut after cut; no reading of verbs
     const tagOf = (w) => manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === w)?.tag ?? `@${w}`;
     const movers = whoMovesOn(input) ? travelLines(seg, tagOf) : stagingChecksOn(input) ? (seg?.cuts ?? []).map((cut) => moverLine(input, manifest, cut)) : [];
-    // exit carry-over (pin source/exit-turn.json, exitturn.mjs; THE LAST KEY EP03-S1-B): a person the last shot left walking out turns back on screen or goes on out
-    if (exitTurnOn(input)) exitCarryLines(seg, tagOf).forEach((l, i) => { if (l) movers[i] = [movers[i], l].filter(Boolean).join('\n'); });
     return { final: declareReferences(canonical, manifest, input, subjects, movers, seg?.axisSides ?? []) };
   } catch (e) {
     return { declareError: e.message };

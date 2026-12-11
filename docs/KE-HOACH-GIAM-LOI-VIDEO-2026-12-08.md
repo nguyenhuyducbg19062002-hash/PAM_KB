@@ -134,14 +134,6 @@ FIX lặp 11 vòng, khoảng $360, ở EP08-S1 (E01-160/161/162).
    - Chân dung trên TV / ảnh cưới phải tả rõ người ("Elena, black shoulder-length hair").
 4. **Bỏ qua** (lỗi nhẹ, không hệ thống): letterbox ở cut đầu (5 video), Marcus mất cà vạt, phòng đổi màu tường.
 
-### 3e. Học từ kịch bản mới của sếp THE LAST KEY + nối cảnh "quay đầu lại" (11/12)
-
-Phân tích đầy đủ ở `docs/HOC-TU-KICH-BAN-SEP-THE-LAST-KEY-2026-12-11.md`. Chấm 18 video của sếp: Đạt 67% · Nhẹ 33% · Nặng 0%, không có ca lẫn mặt nào dù clip có 4–7 người.
-
-- **Đã làm: gate `exit-turn`** (ghim `source/exit-turn.json`, skill `exitturn.mjs`, test `exit-turn-test.mjs` 40 kiểm tra). Người đã đi ra cửa mà cut hoặc clip sau thấy lại thì cut đó phải ghi `exitCarry` (`turn`: dừng và quay đầu lại trên hình; `leave`: đi tiếp ra). Prompt in thêm dòng "From the last shot: …". Thử trên bản sao THE SECOND FACE: chỉ bắt 4/335 ca thật; 3 phim test còn lại 0 ca. Đã cài vào bản test.
-- Phim cũ muốn dùng thì chép `exit-turn.json` vào `production-<phim>/source/`, và `build-input.mjs`, `build-full-video-prompts.mjs` vào `production-<phim>/tools/`. Phim mới tự có.
-- **Việc tiếp** (mục 3.2 của file phân tích): ảnh nhân vật 5 góc (nghiêng + sau lưng, mã màu) thử A/B trên các segment hay lẫn mặt; ảnh bối cảnh 2 góc; "Don't play" vào khâu viết. **Chưa nới** giới hạn 5.000 ký tự và giới hạn 3 người khi chưa thử.
-
 ## 4. Việc tiếp theo (theo thứ tự tác động) — *đợt 2 đã làm, xem 3b*
 
 ### 4.1 Giới hạn số người mỗi segment / mỗi cut (đòn bẩy lớn nhất — lỗi lẫn người)

@@ -29,7 +29,6 @@ export default [
         composition: '...',
         // if camera !== 'static': cameraMove: 'starts on ... and closes to ...',
         // if source/who-moves.json is pinned: travel: [{ who: 'CHAR-A', to: 'CHAR-B', arrives: true }],
-        // if source/exit-turn.json is pinned and this cut shows someone the last shot left walking out: exitCarry: [{ who: 'CHAR-A', at: 'the open bay door', then: 'turn' }],
         characters: ['CHAR-A'], incidentals: [], props: [],
         action: '...', performance: [ { who: 'CHAR-A', stimulus: '...', reaction: '...', shift: '...', response: '...', level: 6 } ],
         dialogueIntent: { 3: '...' }, dialogueDelivery: { 3: '...' }, eyeline: '...', focus: '...', lighting: '...', sfx: '...',
@@ -71,7 +70,6 @@ Nothing here counts angles, sizes or moves (`source/scene-direction.json`).
 **Space, cast & props (`space.mjs` + `--check` enforce geometry)**
 - **Single source of truth:** `STAGING` (`space.mjs`) computes room places, frame sides (`left`/`right`), facings, resting items, and the 180° axis. Use scene `setup` (or `setup: 'new'` + `view{}` / `over-shoulder-toward`; prose `cameraPosition` only on `close`) and omit manual `left`/`right` or facing prose unless matching that camera.
 - **Sides, behind and reverse:** Name camera by side + look target. Behind a face is the side NOT looking at; crossing a divider swaps Left / right and background. Left/right belong to cut frames only (`blocking`/`startState`/`endState` use `"beside"` or fixed objects, and `blocking`/`startState` describe the same moment). An over-the-shoulder pair uses opposite shoulders (over A's right, then over B's left).
-- **Walking out, seen again (`source/exit-turn.json`, gate `exit-turn`):** After a cut that sends someone toward a door / exit / outside, the next cut that shows them (same segment, or the next segment of the scene) carries `exitCarry: [{ who: 'CHAR-A', at: 'the open bay door', then: 'turn' }]` — they stop there and turn back to face the room on screen (`then: 'leave'`: they go on out). Never let them simply reappear walking in.
 - **Heard only (`source/heard-only.json`, gate `heard-only`):** A line the script gives off screen / on phone is filmed on the listeners; its speaker is not framed in that cut, and a person who is only ever heard is never framed.
 - **Visible cast & props:** List everyone visible (even shoulder/back/hand) in `characters` + `performance` (`partial: true` with body reaction only when back/shoulder is shown; never dark/silhouette on OTS). List `props` (`@PROP-*`) only when in frame or held; max 3 people per cut without `note`.
 - **Continuity & held frame:** Continuing segments copy prior `endState` over `startState` — keep every staged character/prop in `endState` and match `OPENING` sheets (`blocking` = cut 1 opening; `soundscape` = diegetic ambience). Fixed-place scenes repeat seat + fixed anchor; gestures aim at ONE target.
