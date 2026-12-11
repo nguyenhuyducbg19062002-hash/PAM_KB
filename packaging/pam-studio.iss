@@ -74,9 +74,80 @@ begin
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
+{ Cài bản mới = xóa bản cũ trước (11/12/2026): file thừa của bản cũ (engine đã bỏ, jar .bak, thư mục backup-*) không còn sót lại trộn với bản mới.
+  GIỮ NGUYÊN dữ liệu người dùng: thư mục data (dự án, kịch bản, sổ chi phí, cài đặt, quy chuẩn) và các phim trong engines\omni-flash-b
+  (production-<phim> trừ production-template, input-*, output, work, inbox) — đúng những thứ make-package.mjs không đóng gói. }
+function IsUserFilm(const name: String): Boolean;
+var n: String;
+begin
+  n := Lowercase(name);
+  Result := ((Pos('production-', n) = 1) and (n <> 'production-template'))
+    or (Pos('input-', n) = 1) or (n = 'output') or (n = 'work') or (n = 'inbox');
+end;
+
+procedure DeleteEntry(const path: String; isDir: Boolean);
+begin
+  if isDir then DelTree(path, True, True, True) else DeleteFile(path);
+end;
+
+{ xóa mọi mục trong dir, trừ phim người dùng khi keepFilms }
+procedure ClearDir(const dir: String; keepFilms: Boolean);
+var fr: TFindRec;
+begin
+  if FindFirst(dir + '\*', fr) then
+  try
+    repeat
+      if (fr.Name <> '.') and (fr.Name <> '..') then
+        if not (keepFilms and IsUserFilm(fr.Name)) then
+          DeleteEntry(dir + '\' + fr.Name, (fr.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);
+    until not FindNext(fr);
+  finally
+    FindClose(fr);
+  end;
+end;
+
+procedure RemoveOldVersion();
+var app: String; fr: TFindRec;
+begin
+  app := ExpandConstant('{app}');
+  if not FileExists(app + '\app\pam-studio.jar') then exit; { máy chưa cài: không có gì để xóa }
+  Log('Xóa bản cũ trong ' + app + ' (giữ data\ và các phim)');
+  DelTree(app + '\app', True, True, True);
+  DelTree(app + '\tools', True, True, True);
+  { engines: mọi thứ trừ omni-flash-b; trong omni-flash-b chỉ giữ các phim }
+  if FindFirst(app + '\engines\*', fr) then
+  try
+    repeat
+      if (fr.Name <> '.') and (fr.Name <> '..') and (CompareText(fr.Name, 'omni-flash-b') <> 0) then
+        DeleteEntry(app + '\engines\' + fr.Name, (fr.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);
+    until not FindNext(fr);
+  finally
+    FindClose(fr);
+  end;
+  if DirExists(app + '\engines\omni-flash-b') then ClearDir(app + '\engines\omni-flash-b', True);
+  { thư mục backup-* (bản engine cũ do sync-install cất) và file lẻ của bản cũ ở thư mục gốc; data\ và trình gỡ cài đặt giữ nguyên }
+  if FindFirst(app + '\*', fr) then
+  try
+    repeat
+      if (fr.Name <> '.') and (fr.Name <> '..') then
+        if (Pos('backup-', Lowercase(fr.Name)) = 1) and ((fr.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) then
+          DelTree(app + '\' + fr.Name, True, True, True)
+        else if ((fr.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and (Pos('unins', Lowercase(fr.Name)) <> 1) then
+          DeleteFile(app + '\' + fr.Name);
+    until not FindNext(fr);
+  finally
+    FindClose(fr);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then StopRunningApp();
+  if CurStep = ssInstall then
+  begin
+    StopRunningApp();
+    Sleep(1500); { cho javaw nhả file jar }
+    RemoveOldVersion();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
