@@ -42,7 +42,7 @@ const cur = computed(() => ENGINES.find((e) => e.key === props.modelValue) || EN
 const max = computed(() => cur.value.max)
 const durations = computed(() => cur.value.durations)
 const note = computed(() => props.modelValue === 'OMNI'
-  ? 'Omni giữ nguyên như trước: segment ≤ 15s, giới hạn ký tự theo engine.'
+  ? 'Omni: segment ≤ 15s · không giới hạn ký tự prompt.'
   : 'Seedance: tối đa 4 cảnh trong 1 clip · clip được nối qua tập · không giới hạn ký tự prompt.')
 function pick(k) {
   if (props.disabled || k === props.modelValue) return

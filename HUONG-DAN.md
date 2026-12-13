@@ -98,6 +98,11 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 - Tổng quan: cột Ngày chạy + lọc theo ngày hoặc cả tháng. Dự án cũ chưa có ngày tự lấy ngày tạo.
 - **Xóa:** rê chuột lên tiêu đề ngày / tháng → 🗑 xóa cả ngày / cả tháng. Tổng quan → **🧹 Dọn dự án cũ**: chọn mốc cũ hơn 1 / 2 / 3 / 6 tháng, app tick sẵn các dự án cũ hơn mốc (bỏ tick cái muốn giữ) rồi Xóa. Dự án đang chạy luôn được giữ lại. Chỉ xóa dữ liệu trong app; thư mục kết quả đã giao (KET QUA PAM…) không bị xóa. Không hoàn tác được.
 
+## Bỏ giới hạn ký tự prompt Omni (14/12/2026)
+
+- Omni không còn trần 5.000 ký tự: prompt chỉ được rút phần lặp lại (lượt rút gọn cố định của engine), không bị cắt dần cho vừa trần, không còn lỗi "prompt-budget … the limit is 5000". Giới hạn số người mỗi segment (3) và số mặt mỗi cut trung-cận (2) vẫn giữ.
+- Cả 3 nhánh giờ đều không giới hạn ký tự prompt.
+
 ## Ba nhánh video: Omni · Seedance 888API · Seedance Happywan (13/12/2026)
 
 Mỗi dự án (Trọn gói hoặc Kịch bản có sẵn) chọn **1 trong 3 nhánh** và **thời lượng mỗi prompt** (1 prompt = 1 clip) — ở hộp “Dự án mới” hoặc khung **Nhánh video** đầu trang dự án:
