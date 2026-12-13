@@ -41,7 +41,7 @@
         <el-button v-if="deliverDir" :disabled="busy" @click="deliverDir = ''; saveDeliverDir()">Dùng mặc định</el-button>
       </div>
       <div class="muted" style="margin-top: 4px">
-        6 file kết quả sẽ lưu vào: <code>{{ deliverDest || '…' }}</code>
+        File kết quả sẽ lưu vào: <code>{{ deliverDest || '…' }}</code>
         <template v-if="!deliverDir"> — mặc định: nhập từ thư mục IDEA thì tạo <code>KET QUA PAM - &lt;tên dự án&gt;</code> ngay trong thư mục đó; không thì theo ⚙ Cài đặt.</template>
       </div>
       <div class="muted" style="margin-top: 4px">
@@ -58,7 +58,7 @@
     <div class="card">
       <p class="muted" style="margin-top: 0">
         {{ project.mode === 'SCRIPT'
-          ? 'Kịch bản + danh sách nhân vật có sẵn → kiểm bằng bộ đọc của Omni (không tốn token) → sang tab “③ Prompt Omni”.'
+          ? 'Kịch bản + danh sách nhân vật có sẵn → kiểm bằng bộ đọc của ' + seedName + ' (không tốn token) → sang tab “③ Prompt ' + (seedName === 'Omni' ? 'Omni' : 'Seedance') + '”.'
           : 'Đầu vào của bước Omni (input/). Chế độ Trọn gói: cầu nối tự ghi vào đây sau khi bạn Duyệt; có thể sửa tay trước khi chạy Omni.' }}
         Định dạng: <code>tools/INPUT-FORMAT.md</code> của engine — thoại dạng <code>**TÊN (ghi chú):** lời</code>;
         nhân vật <code>## TÊN — TUỔI</code> + <code>Id / Aliases / Visual / Voice</code>.
@@ -80,13 +80,13 @@
         <el-popconfirm title="Đổi các dòng thoại dạng Writer **TÊN** (ghi chú) &quot;lời&quot; sang dạng Omni **TÊN (ghi chú):** lời? (bằng code, không đổi chữ thoại)" @confirm="convert">
           <template #reference><el-button :disabled="busy">🔁 Đổi định dạng thoại Writer → Omni</el-button></template>
         </el-popconfirm>
-        <el-button type="primary" :loading="checking" :disabled="busy" @click="check">🔍 Kiểm bằng bộ đọc của Omni</el-button>
+        <el-button type="primary" :loading="checking" :disabled="busy" @click="check">🔍 Kiểm bằng bộ đọc của {{ seedName }}</el-button>
         <span class="grow"></span>
         <el-button @click="openInput">📂 Thư mục input</el-button>
       </div>
       <div v-if="busy" class="muted" style="margin-top: 6px">Dự án đang có tác vụ chạy — chỉ xem.</div>
       <div v-if="checkOut" :class="checkOut.ok ? 'ok-box' : 'warn-box'" style="margin-top: 10px">
-        <b>{{ checkOut.ok ? '✅ Bộ đọc của Omni đọc được' : '❌ Bộ đọc của Omni báo lỗi — sửa theo file:dòng bên dưới (hoặc để engine giao Claude sửa ở STAGE INPUT)' }}</b>
+        <b>{{ checkOut.ok ? '✅ Bộ đọc của ' + seedName + ' đọc được' : '❌ Bộ đọc của ' + seedName + ' báo lỗi — sửa theo thông báo bên dưới' + (seedName === 'Omni' ? ' (hoặc để engine giao Claude sửa ở STAGE INPUT)' : '') }}</b>
         <pre class="pre">{{ checkOut.output }}</pre>
       </div>
     </div>
@@ -94,11 +94,12 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch , computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
 
 const props = defineProps({ id: String, project: Object, busy: Boolean, running: Object })
+const seedName = computed(() => ((props.project.videoEngine || 'OMNI') === 'OMNI' ? 'Omni' : 'Seedance'))
 const importing = ref(false)
 const emit = defineEmits(['changed'])
 const d = ref({ script: '', characters: '', bridgeReport: '' })
@@ -221,7 +222,7 @@ defineExpose({ load })
 
 <style scoped>
 .ok-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #166534; margin-bottom: 8px; }
-.run-box { background: #eff6ff; border: 1px solid #93c5fd; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #1e40af; }
+.run-box { background: #fdf6ea; border: 1px solid #f0d79a; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #7a4f06; }
 .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; }
 .pre { white-space: pre-wrap; font-size: 12px; max-height: 300px; overflow: auto; margin: 6px 0 0; font-family: Consolas, monospace; }
 </style>

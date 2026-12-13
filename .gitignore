@@ -13,5 +13,7 @@ engines/omni-flash-b/input-*/
 engines/omni-flash-b/work/
 engines/omni-flash-b/output/
 engines/omni-flash-b/inbox/
+engines/seedance25/films/*
+!engines/seedance25/films/README.md
 dist/
 docs/ablation/.ablation-out/

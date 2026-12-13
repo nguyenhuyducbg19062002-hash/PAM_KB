@@ -819,6 +819,13 @@ public final class KbSource {
                     continue;
                 }
                 String text = unquote(said.toString().replaceAll("[\"”]\\s+[\"“]", " "));
+                // "MONTAGE (…): “Evelyn phân tích…”" (IDEA_01_09_12, 13/12/2026): nhãn không phải người nói, lời tiếng Việt là mô tả cảnh
+                // → hành động (được dịch). Trước đây thành thoại giữ nguyên văn nên prompt EP02-S3 còn nguyên câu tiếng Việt.
+                if (!speakerKnown.test(speaker) && vietnamese(text)) {
+                    sc.warnings.add("Tập " + ep.no + " cảnh " + scene.no + ": “" + speaker + "” không phải nhân vật và lời là tiếng Việt — coi là mô tả cảnh (được dịch): " + clip(text));
+                    block.lines.add(new Line(id, Kind.ACTION, speaker + ": " + text, "", "", false));
+                    continue;
+                }
                 block.lines.add(new Line(id, Kind.CUE, text, speaker, note, channel(note)));
                 continue;
             }

@@ -366,7 +366,7 @@ onMounted(load)
 .idea-text { white-space: pre-wrap; font-size: 12.5px; background: #f1f5f9; padding: 6px 10px; border-radius: 4px; margin-top: 4px; max-height: 260px; overflow: auto; }
 .approve-box { border-color: #86efac; }
 .target-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 13px; }
-.fc-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-top: 10px; line-height: 1.6; }
+.fc-box { background: #fdf6ea; border: 1px solid #f0d79a; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-top: 10px; line-height: 1.6; }
 .ok { color: #15803d; font-size: 13px; }
 .interv { font-size: 12.5px; margin: 8px 0; color: #334155; }
 :deep(.over-row) { background: #fef2f2; }

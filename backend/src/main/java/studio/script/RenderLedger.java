@@ -107,7 +107,11 @@ public class RenderLedger {
                 Segment s = new Segment();
                 s.n = Integer.parseInt(n);
                 s.promptHash = sha(cell(fmt, r, cPrompt));
-                for (String id : cell(fmt, r, cRefs).split("[;,]")) if (!id.isBlank()) s.refs.add(id.strip());
+                // Omni: "ID1, ID2"; Seedance: một dòng mỗi ảnh "@Image 1 = CHAR-LUCAS"
+                for (String id : cell(fmt, r, cRefs).split("[;,\\r\\n]+")) {
+                    String v = id.replaceFirst("(?i)^\\s*@?image\\s*\\d+\\s*[=:]\\s*", "").strip();
+                    if (!v.isBlank()) s.refs.add(v);
+                }
                 String sec = cell(fmt, r, cSec);
                 s.seconds = sec.matches("\\d+") ? Integer.parseInt(sec) : 15;
                 String sum = cell(fmt, r, cSum);

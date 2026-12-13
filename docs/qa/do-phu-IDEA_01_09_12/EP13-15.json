@@ -1,0 +1,522 @@
+{
+ "scenes": [
+  {
+   "scene": "EP13-S1",
+   "segments": [
+    "119",
+    "120",
+    "121",
+    "122"
+   ],
+   "beats_total": 15,
+   "action_beats": 5,
+   "action_beats_covered": 5,
+   "performance_lines": 10,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "120",
+     "script": "LILLIAN (brows knitted tight, jaw set, voice ringing louder, landing hard on the last word)",
+     "prompt": "wounded accusing look; voice slow and husky as a verdict, a pause before trash bags",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "120",
+     "script": "THOMAS (brows sagging, gaze wavering, lips part then close, hesitant voice): Things got emotional.",
+     "prompt": "voice quick and offhand, shrugs with a nervous chuckle",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "119",
+     "script": "SABRINA (eyes wide, brows deeply furrowed, baffled and furious at his denial, voice jumping high)",
+     "prompt": "smile dropping, eyes wide and hurt",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "122",
+     "script": "",
+     "prompt": "Charles taps two fingers on the table edge",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP13-S2",
+   "segments": [
+    "123",
+    "124",
+    "125",
+    "126",
+    "127"
+   ],
+   "beats_total": 21,
+   "action_beats": 10,
+   "action_beats_covered": 9,
+   "performance_lines": 11,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "125",
+     "script": "DANIEL (points at the model, brows furrowed, eyes locked on Thomas, stern rising voice, pressing hard on the commitment)",
+     "prompt": "voice unhurried as a verdict; patient, searching look; tight regretful smile",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "127",
+     "script": "EVELYN (sharp eyes, steady jaw, voice rising clearly on the first two words then dropping, strong and crisp): Our company.",
+     "prompt": "voice low and exact as a verdict; quiet resolve in her eyes",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "123",
+     "script": "THOMAS (reciting memorized lines, eyes forced straight ahead, flat rote voice)",
+     "prompt": "voice fast and glib; startled look; tugs cuff and glances down at the lectern",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "126",
+     "script": "Thomas looks at Gary, then at Sabrina. No one answers.",
+     "prompt": "Thomas looks right, then left (Gary and Sabrina not shown or named)",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "127",
+     "script": "",
+     "prompt": "Evelyn's thumb brushes her bare ring finger",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP13-S3",
+   "segments": [
+    "128",
+    "129",
+    "130",
+    "131",
+    "132",
+    "133",
+    "134"
+   ],
+   "beats_total": 25,
+   "action_beats": 13,
+   "action_beats_covered": 9,
+   "performance_lines": 13,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "132",
+     "script": "Daniel opens the original the assessment team received, checks it against the other version on the tablet, then puts the original up on the LED screen.",
+     "prompt": "Only \"title line now changed to the original\" on the screen; Daniel is never shown opening, comparing or putting it up",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "132",
+     "script": "TEXT: PROJECT CONCEPT — EVELYN WREN & DESIGN TEAM",
+     "prompt": "title line \"changed to the original\", text not given",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "131",
+     "script": "Evelyn (points at the name credit on the LED display)",
+     "prompt": "Evelyn turns her head toward the plinth, clutch in both hands; no pointing at the display",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "132",
+     "script": "Evelyn takes out her handset and opens Sabrina's post",
+     "prompt": "draws phone from clutch, holds it up with glowing screen; post not opened/shown",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "128",
+     "script": "ROBERT (brows knitted tight, jaw set, voice ringing louder, landing hard on the last word)",
+     "prompt": "one brow lifted in dry doubt; voice crisp and dry as a ruling",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "129",
+     "script": "GARY (gaze held level, steady jaw, sure voice, clearly stressing Evelyn's name)",
+     "prompt": "eyes wide with fear at the look; voice fast and nasal at first",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "133",
+     "script": "DANIEL (sharp eyes, steady jaw, decisive mouth, voice lifting on key words then dropping, commanding)",
+     "prompt": "level almost regretful look; voice low and unhurried as a verdict",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP14-S1",
+   "segments": [
+    "135",
+    "136",
+    "137",
+    "138",
+    "139"
+   ],
+   "beats_total": 19,
+   "action_beats": 7,
+   "action_beats_covered": 7,
+   "performance_lines": 12,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "ADDED",
+     "segment": "138",
+     "script": "",
+     "prompt": "Evelyn's thumb brushes her bare ring finger once",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP14-S2",
+   "segments": [
+    "34",
+    "140",
+    "141",
+    "142",
+    "143",
+    "144"
+   ],
+   "beats_total": 27,
+   "action_beats": 12,
+   "action_beats_covered": 7,
+   "performance_lines": 15,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "141",
+     "script": "Sabrina unfastens the necklace clasp.",
+     "prompt": "not shown; 141 ends on Thomas barking \"Take it off!\"; 142 opens with Lillian already fastening",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "141",
+     "script": "Evelyn holds out her palm, and Sabrina reluctantly places the necklace in it.",
+     "prompt": "absent",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "142",
+     "script": "Evelyn hands it to Lillian.",
+     "prompt": "absent",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "142",
+     "script": "Evelyn touches the pendant.",
+     "prompt": "absent",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "141",
+     "script": "THOMAS (chin jerking up, lips curled in contempt, loud voice, a curt order): Just give it back.",
+     "prompt": "voice low and clipped as a hissed threat; forced grin",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "142",
+     "script": "THOMAS (eyes narrowed, jaw clenched, low gritted voice, rushed and accusing)",
+     "prompt": "furious glare, voice loud and fast, shouts",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "141",
+     "script": "",
+     "prompt": "Evelyn's thumb brushes the bare place on her ring finger",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "34",
+     "script": "",
+     "prompt": "Segment 34 belongs to a different scene: Evelyn at the foot of the stairs, \"Take that off.\", \"Excuse me?\", \"The necklace. It belongs to me.\", \"You went through my things?\"",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP14-S3",
+   "segments": [
+    "1",
+    "145",
+    "146",
+    "147"
+   ],
+   "beats_total": 18,
+   "action_beats": 8,
+   "action_beats_covered": 5,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "147",
+     "script": "Evelyn looks at her parents and takes Lillian's arm.",
+     "prompt": "absent; Lillian only \"waiting beyond\" the doors",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "147",
+     "script": "Harlow opens the door; the three of them walk out.",
+     "prompt": "a hand out of frame holds the doors; only Evelyn walks out to her mother waiting beyond; Charles absent",
+     "severity": "medium"
+    },
+    {
+     "type": "ADDED",
+     "segment": "1",
+     "script": "",
+     "prompt": "Segment 1 belongs to a different scene (hotel suite, Evelyn with bouquet, \"What are you doing here?\", \"How long?\")",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP15-S1",
+   "segments": [
+    "148",
+    "149",
+    "150"
+   ],
+   "beats_total": 11,
+   "action_beats": 8,
+   "action_beats_covered": 4,
+   "performance_lines": 7,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "150",
+     "script": "Helen opens the board-approved correction notice on her laptop",
+     "prompt": "absent; segment ends on Thomas over the tray",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "150",
+     "script": "“WREN & CO. — CORRECTION: EVELYN WREN WAS INVITED TO ANSWER A TECHNICAL QUESTION. THE ALLEGATION THAT SHE DISRUPTED THE DINNER WAS FALSE.” Below it is Daniel's written confirmation.",
+     "prompt": "absent",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "150",
+     "script": "Helen clicks post on the company's official channel, linking it to the original post",
+     "prompt": "absent",
+     "severity": "high"
+    }
+   ]
+  },
+  {
+   "scene": "EP15-S2",
+   "segments": [
+    "151",
+    "152"
+   ],
+   "beats_total": 8,
+   "action_beats": 5,
+   "action_beats_covered": 5,
+   "performance_lines": 6,
+   "performance_lines_contradicted": 0,
+   "problems": []
+  },
+  {
+   "scene": "EP15-S3",
+   "segments": [
+    "153",
+    "154"
+   ],
+   "beats_total": 20,
+   "action_beats": 14,
+   "action_beats_covered": 7,
+   "performance_lines": 4,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "153",
+     "script": "TEXT on the summary page: “DIVORCE SETTLEMENT — FAMILY HOME: EVELYN'S AGREED SHARE PAID. SHAREHOLDING: EVELYN RETAINS HER SHARES. PARENTING ARRANGEMENTS AGREED.”",
+     "prompt": "signed file never shown or read",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "154",
+     "script": "Evelyn puts the file away in a drawer",
+     "prompt": "only start state: \"the file in the sideboard drawer\"",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "153",
+     "script": "Evelyn takes his hand.",
+     "prompt": "not shown",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "154",
+     "script": "Maya runs to open the door; Charles and Lillian stand outside.",
+     "prompt": "Maya leaves frame toward door; only doorbell sound; Charles and Lillian never appear",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "154",
+     "script": "Evelyn steps forward to welcome her parents.",
+     "prompt": "absent",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "154",
+     "script": "Maya hugs Lillian, and Ethan smiles and greets Charles. Evelyn looks at the whole family and smiles softly.",
+     "prompt": "absent; ends on Evelyn smiling toward the door",
+     "severity": "high"
+    }
+   ]
+  },
+  {
+   "scene": "EP15-S4",
+   "segments": [
+    "155",
+    "156",
+    "157"
+   ],
+   "beats_total": 16,
+   "action_beats": 10,
+   "action_beats_covered": 7,
+   "performance_lines": 3,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "155",
+     "script": "email: “We saw the correction. We would welcome a chance to work with you again.”",
+     "prompt": "Evelyn reads her open laptop; email text not shown",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "157",
+     "script": "Daniel and Evelyn sign the contract",
+     "prompt": "only result: two pens lie on the signed copies as they shake hands",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "157",
+     "script": "TEXT on the file cover: “MARLOWE GRAND RESORT — CONTRACT VALUE: $80,000,000”",
+     "prompt": "absent",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "157",
+     "script": "The staff applaud (after the handshake).",
+     "prompt": "absent",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP15-S5",
+   "segments": [
+    "158",
+    "159",
+    "160"
+   ],
+   "beats_total": 9,
+   "action_beats": 4,
+   "action_beats_covered": 4,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 0,
+   "problems": []
+  },
+  {
+   "scene": "EP15-S6",
+   "segments": [
+    "161",
+    "162",
+    "163"
+   ],
+   "beats_total": 25,
+   "action_beats": 15,
+   "action_beats_covered": 10,
+   "performance_lines": 10,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "162",
+     "script": "Gary knocks on the open door, standing with Ethan and Maya.",
+     "prompt": "Gary never appears; Ethan at the open door",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "162",
+     "script": "Evelyn hands the file to Gary.",
+     "prompt": "absent",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "162",
+     "script": "Maya runs over and hugs her mother. Ethan steps up.",
+     "prompt": "Evelyn bends to a hug below the frame at the door; Maya not named in 162; Ethan already at her side",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "162",
+     "script": "Evelyn rises and walks around the desk.",
+     "prompt": "rises only",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "163",
+     "script": "Evelyn takes Maya's hand and walks out through the office door with Ethan.",
+     "prompt": "Evelyn walks out hand in hand with Maya; Ethan absent",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "163",
+     "script": "FADE OUT.",
+     "prompt": "absent",
+     "severity": "low"
+    }
+   ]
+  }
+ ]
+}

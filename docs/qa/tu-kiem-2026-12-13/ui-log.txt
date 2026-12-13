@@ -1,0 +1,19 @@
+OK tao-du-an-seedance-happywan-35s
+OK doi-thoi-luong-40s-luu-lai
+OK doi-nhanh-sang-888-ve-30s
+OK chon-quy-chuan
+CHECK-OUT ✅ Bộ đọc của Seedance đọc được | Bản chuyển sang định dạng Seedance: 1 tập · 4 cảnh · 21 câu thoại (lưu ở seedance/final script.md của dự án) | init: C:\Users\PC\AppData\Local\Temp\seedance-check-1995850620199444691\film (film); next: node src/cli.mjs overview C:\Users\PC\AppData\Local\Temp\seedance-check-1995850620199444691\film | overview: 4 scenes, 21 lines -> C:\Users\PC\AppData\Local\Temp\seedance-check-1995850620199444691\film\OVERVIEW.md | Khóa thoại: Seedance đọc đúng 21 câu thoại. | 
+OK dan-kich-ban-va-kiem-bo-doc-seedance
+FORECAST 975 | chữ kịch bản | 8–11 | segment ≤30s (ước tính) | 2.9–4.8 | phút video | $12–16 | token (giá quy đổi — gói Claude) | 7–9M | token ngữ cảnh
+OK tab-prompt-seedance-du-bao
+STEPS ○ Nhập kịch bản | ○ Seedance đọc KB | ○ Ảnh tham chiếu | ○ Scene contract | ○ Nhịp cảnh | ○ Shot plan | ○ Sửa lỗi | ○ Xuất Excel | ○ Giao 2 Excel
+OK thanh-tien-do-buoc-seedance
+OK du-an-seedance-da-giao
+OMNI-CHIPS Tự động ≤ 15s,14s,13s,12s,11s,10s
+OK tao-du-an-omni-tron-goi
+OK omni-chon-12s
+OK tao-du-an-chi-viet
+KPI 7 dự án 0 đang chạy 1 đã giao prompt $23.43 tổng chi phí
+OK tong-quan-kpi
+OK cai-dat
+OK quy-chuan-dialog

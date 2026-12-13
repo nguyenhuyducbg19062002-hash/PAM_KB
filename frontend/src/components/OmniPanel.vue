@@ -1,7 +1,13 @@
 <template>
   <div>
     <div class="card">
-      <p class="muted" style="margin-top: 0">
+      <p v-if="seed" class="muted" style="margin-top: 0">
+        Engine <code>Seedance25-Pipeline v4</code> ({{ project.videoEngine === 'SEEDANCE_HAPPYWAN' ? 'route happywan-45s · 50 ảnh' : 'route 888api-30img · 30 ảnh' }},
+        clip tối đa <b>{{ project.clipSeconds || (project.videoEngine === 'SEEDANCE_HAPPYWAN' ? 45 : 30) }}s</b>): app chuyển kịch bản sang định dạng Seedance (giữ nguyên từng câu thoại, kiểm lại bằng máy),
+        chạy <code>node src/cli.mjs run</code>; mỗi lần dừng ở <b>EXIT 10/11</b> thì giao Claude viết / sửa đúng file trong <code>PENDING.md</code>, tới khi xuất
+        <b>2 file Excel</b> (prompt video + prompt ảnh tham chiếu). Tối đa 4 cảnh / clip, clip nối qua tập, không giới hạn ký tự prompt.
+      </p>
+      <p v-else class="muted" style="margin-top: 0">
         Bộ gốc <code>Omni-Flash-Pipeline Nhánh B 15s</code> (không sửa engine): app chạy <code>node run-pipeline.mjs</code>, mỗi lần dừng ở
         <b>EXIT 10</b> thì giao việc của STAGE cho Claude rồi chạy lại, tới khi xuất <b>đúng 6 file</b>. PLANS phim dài: pilot cảnh đầu →
         các cảnh còn lại chia cho nhiều Claude theo đợt (mỗi Claude một bản sao riêng), giữa các đợt ghi <code>HANDOFF.md</code>.
@@ -14,17 +20,17 @@
           <template v-if="info.segments"> · {{ info.segments }} segment · {{ info.plans || 0 }} file plan</template></span>
         <span class="grow"></span>
       </div>
-      <div class="muted" style="margin-top: 4px">Engine: bản Omni-Flash-Pipeline-15s mới (23/11/2026) — prompt theo shot (omni-prompt/4 lean), không còn bước TIMING và kiểu văn xuôi. Luôn áp dụng quy chuẩn “Giữ bối cảnh, vị trí đồ vật và hướng nhìn khi đối thoại”.</div>
+      <div v-if="!seed" class="muted" style="margin-top: 4px">Engine: bản Omni-Flash-Pipeline-15s mới (23/11/2026) — prompt theo shot (omni-prompt/4 lean), không còn bước TIMING và kiểu văn xuôi. Luôn áp dụng quy chuẩn “Giữ bối cảnh, vị trí đồ vật và hướng nhìn khi đối thoại”.</div>
     </div>
 
     <!-- dự báo + xác nhận -->
     <div v-if="fc" class="card" :class="{ 'fc-card': !project.film }">
-      <div class="row"><b>📊 Dự báo khối lượng & chi phí bước Omni</b><span class="muted">(chưa gọi Claude — chỉ đếm chữ kịch bản)</span></div>
+      <div class="row"><b>📊 Dự báo khối lượng & chi phí bước {{ seed ? 'Seedance' : 'Omni' }}</b><span class="muted">(chưa gọi Claude — chỉ đếm chữ kịch bản)</span></div>
       <div v-if="!fc.words" class="warn-box">Chưa có kịch bản trong input/. {{ project.mode === 'SCRIPT' ? 'Dán ở tab “② Kịch bản có sẵn”.' : 'Duyệt kịch bản ở tab Writer (cầu nối tự chép sang).' }}</div>
       <template v-else>
         <div class="fc-grid">
           <div><div class="big">{{ fc.words.toLocaleString() }}</div><div class="muted">chữ kịch bản</div></div>
-          <div><div class="big">{{ fc.segmentsActual || `${fc.segmentsLow}–${fc.segmentsHigh}` }}</div><div class="muted">segment 15s {{ fc.segmentsActual ? '(engine đã chia)' : '(ước tính)' }}</div></div>
+          <div><div class="big">{{ fc.segmentsActual || `${fc.segmentsLow}–${fc.segmentsHigh}` }}</div><div class="muted">segment ≤{{ fc.segmentSeconds || 15 }}s {{ fc.segmentsActual ? '(engine đã chia)' : '(ước tính)' }}</div></div>
           <div><div class="big">{{ fc.videoMinutesLow }}–{{ fc.videoMinutesHigh }}</div><div class="muted">phút video</div></div>
           <div><div class="big">${{ fc.usdLow }}–{{ fc.usdHigh }}</div><div class="muted">token {{ fc.engineCli ? '(giá quy đổi — gói Claude)' : '(API)' }}</div></div>
           <div><div class="big">{{ fc.mtokLow }}–{{ fc.mtokHigh }}M</div><div class="muted">token ngữ cảnh</div></div>
@@ -33,7 +39,8 @@
           <template v-if="fc.writerMinutes">Writer ước tính <b>{{ fc.writerMinutes }} phút</b> (lời nói ÷ 90, chữ biểu diễn ÷ 200). Segment trung bình ~11s (tối đa 15s). </template>
           Công thức: ~${{ fc.usdSetup }} dựng phim (SPEAKERS…STAGING) + ${{ fc.usdPerSegLow }}–{{ fc.usdPerSegHigh }} × số segment (PLANS, FIX, VOICETAGS, SUMMARIES);
           {{ fc.wordsPerSegLow }}–{{ fc.wordsPerSegHigh }} chữ / segment — {{ fc.calibratedFrom ? `hiệu chỉnh từ ${fc.calibratedFrom} phim đã làm trong app` : 'hệ số đo trên Page Six / Mayfair' }}.
-          Đã tiêu cho Omni: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
+          <template v-if="seed">Seedance: hệ số đo trên 1 phim mẫu (4 cảnh, 9 segment 30s = $23,4) — coi là ước lượng thô, sẽ chính xác dần khi có thêm phim. </template>
+          Đã tiêu cho bước prompt: ${{ (fc.spentOmni || 0).toFixed(2) }}. Giới hạn mỗi lần chạy: {{ fc.maxCostPerRun ? '$' + fc.maxCostPerRun : 'không' }}.
           <template v-if="fc.engineCli"> Ở chế độ gói Claude, phim ~{{ fc.segmentsHigh }} segment có thể cần nhiều khung 5 giờ — app tự tạm dừng khi chạm hạn mức.</template>
         </div>
         <div v-if="fc.targetMinutes" class="muted" style="margin-top: 6px">
@@ -54,7 +61,7 @@
           <template #reference><el-button :disabled="running">Chạy lại từ đầu</el-button></template>
         </el-popconfirm>
         <el-button type="primary" :loading="running" :disabled="!canRun" @click="run(false)">
-          {{ project.film ? (project.omniStage === 'DONE' ? '▶ Chạy lại để kiểm / xuất lại' : '▶ Tiếp tục') : '▶ Chạy Omni' }}
+          {{ project.film ? (project.omniStage === 'DONE' ? '▶ Chạy lại để kiểm / xuất lại' : '▶ Tiếp tục') : (seed ? '▶ Chạy Seedance' : '▶ Chạy Omni') }}
         </el-button>
       </div>
       <div v-if="!(project.ruleIds || []).length" class="warn-box">⚠ Chưa chọn bộ quy chuẩn nội dung — app sẽ không chạy.</div>
@@ -80,7 +87,15 @@
             <el-table-column label="$ (quy đổi)" width="110"><template #default="{ row }">${{ row.usd.toFixed(2) }}</template></el-table-column>
           </el-table>
         </el-tab-pane>
-        <el-tab-pane :label="info.handoff ? 'HANDOFF.md' : 'HANDOFF.md (chưa có)'" name="handoff">
+        <el-tab-pane v-if="seed" :label="info.pending ? 'PENDING.md (việc engine đang chờ)' : 'PENDING.md (chưa có)'" name="pending">
+          <div v-if="info.pending" class="report">{{ info.pending }}</div>
+          <div v-else class="muted" style="padding: 20px 0">Có khi engine dừng chờ Claude viết file.</div>
+        </el-tab-pane>
+        <el-tab-pane v-if="seed" :label="info.decisions ? 'DECISIONS.md' : 'DECISIONS.md (chưa có)'" name="decisions">
+          <div v-if="info.decisions" class="report">{{ info.decisions }}</div>
+          <div v-else class="muted" style="padding: 20px 0">Các quyết định của phim (đạo cụ, ảnh…) — mục “open” là chờ chủ dự án.</div>
+        </el-tab-pane>
+        <el-tab-pane v-if="!seed" :label="info.handoff ? 'HANDOFF.md' : 'HANDOFF.md (chưa có)'" name="handoff">
           <div v-if="info.handoff" class="report">{{ info.handoff }}</div>
           <div v-else class="muted" style="padding: 20px 0">App ghi sau mỗi đợt PLANS song song.</div>
         </el-tab-pane>
@@ -102,7 +117,10 @@ import JobLog from './JobLog.vue'
 
 const props = defineProps({ id: String, project: Object, save: Function })
 const emit = defineEmits(['changed'])
-const STAGES = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
+const seed = computed(() => (props.project.videoEngine || 'OMNI') !== 'OMNI')
+const STAGES_OMNI = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
+const STAGES_SEED = ['INTAKE', 'REFS', 'CONTRACTS', 'RHYTHM', 'SHOTS', 'FIX', 'EXPORT', 'DONE']
+const STAGES = computed(() => (seed.value ? STAGES_SEED : STAGES_OMNI))
 const info = ref({})
 const fc = ref(null)
 const jobId = ref('')
@@ -110,7 +128,7 @@ const running = ref(false)
 const accept = ref(false)
 const tab = ref('report')
 
-const stageIdx = computed(() => STAGES.indexOf(props.project.omniStage))
+const stageIdx = computed(() => STAGES.value.indexOf(props.project.omniStage))
 const stageClass = (i) => (stageIdx.value > i || props.project.omniStage === 'DONE' ? 'done' : stageIdx.value === i ? 'now' : '')
 const canRun = computed(() => !running.value && (props.project.ruleIds || []).length && (props.project.film || (accept.value && fc.value?.words)))
 
@@ -125,7 +143,7 @@ async function run(fresh) {
   const j = await api.post(`/projects/${props.id}/omni`, { fresh, acceptForecast: !props.project.film || fresh })
   jobId.value = j.id
   running.value = true
-  if (j.status === 'QUEUED') ElMessage.info('Omni đang chạy dự án khác — dự án này đã vào hàng chờ, sẽ tự chạy khi tới lượt.')
+  if (j.status === 'QUEUED') ElMessage.info('Bước prompt đang chạy dự án khác — dự án này đã vào hàng chờ, sẽ tự chạy khi tới lượt.')
 }
 
 function onUpdate(j) {
@@ -148,11 +166,11 @@ defineExpose({ load })
 
 <style scoped>
 .steps { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
-.steps .done { color: #16a34a; font-weight: 600; }
-.steps .now { color: #2563eb; font-weight: 700; }
-.fc-card { border-color: #93c5fd; }
+.steps .done { color: var(--ok); font-weight: 600; }
+.steps .now { color: var(--accent-2); font-weight: 700; }
+.fc-card { border-color: var(--accent); }
 .fc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 10px; }
-.fc-grid > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
-.big { font-size: 20px; font-weight: 700; }
+.fc-grid > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
+.big { font-family: var(--font-display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; margin-top: 8px; }
 </style>
