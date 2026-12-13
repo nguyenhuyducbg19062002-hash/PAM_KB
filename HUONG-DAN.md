@@ -94,7 +94,9 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 - **＋ Dự án mới** → ô “Ngày chạy”: chọn ngày đã có (hiện số KB của ngày đó) hoặc “＋ Ngày mới…” rồi chọn ngày trên lịch. Mặc định hôm nay.
 - Nút **＋** trên tiêu đề một ngày = tạo kịch bản vào đúng ngày đó.
 - Chuyển kịch bản sang ngày khác: ô ngày trong khung **Thiết lập** của dự án.
-- Tổng quan: cột Ngày chạy + lọc theo ngày. Dự án cũ chưa có ngày tự lấy ngày tạo.
+- Thanh bên gom 2 tầng **Tháng → Ngày → kịch bản**. Tháng hiện tại mở sẵn, tháng cũ gập lại (bấm để mở).
+- Tổng quan: cột Ngày chạy + lọc theo ngày hoặc cả tháng. Dự án cũ chưa có ngày tự lấy ngày tạo.
+- **Xóa:** rê chuột lên tiêu đề ngày / tháng → 🗑 xóa cả ngày / cả tháng. Tổng quan → **🧹 Dọn dự án cũ**: chọn mốc cũ hơn 1 / 2 / 3 / 6 tháng, app tick sẵn các dự án cũ hơn mốc (bỏ tick cái muốn giữ) rồi Xóa. Dự án đang chạy luôn được giữ lại. Chỉ xóa dữ liệu trong app; thư mục kết quả đã giao (KET QUA PAM…) không bị xóa. Không hoàn tác được.
 
 ## Ba nhánh video: Omni · Seedance 888API · Seedance Happywan (13/12/2026)
 

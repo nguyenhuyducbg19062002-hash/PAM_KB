@@ -446,6 +446,19 @@ public class ApiController {
         return Map.of("ok", true);
     }
 
+    /** Xóa nhiều dự án một lần (dọn ngày / tháng / dự án cũ). Dự án đang chạy được bỏ qua. Chỉ xóa dữ liệu trong app, không đụng thư mục kết quả đã giao. */
+    @PostMapping("/projects/bulk-delete")
+    public Map<String, Object> bulkDelete(@RequestBody Map<String, Object> b) throws Exception {
+        List<String> done = new ArrayList<>(), skipped = new ArrayList<>();
+        if (b.get("ids") instanceof List<?> ids) for (Object o : ids) {
+            String id = String.valueOf(o);
+            if (jobs.busy(id)) { skipped.add(id); continue; }
+            store.delete(id);
+            done.add(id);
+        }
+        return Map.of("deleted", done, "skipped", skipped);
+    }
+
     // ------------------------------------------------------------------ IDEA (tự nhập / AI / đối thủ)
 
     @PostMapping("/projects/{id}/idea/brainstorm")

@@ -9,12 +9,22 @@
       <div class="plist">
         <div class="pitem" :class="{ active: !current }" @click="current = ''"><div class="pname">Tổng quan</div></div>
         <div class="plist-label">Dự án theo ngày · {{ list.length }}</div>
-        <div v-for="g in groups" :key="g.day" class="day-group">
+        <div v-for="mo in months" :key="mo.month" class="month-group">
+        <div class="month-head" @click="toggleMonth(mo.month)">
+          <span class="caret" :class="{ open: isMonthOpen(mo.month) }" />
+          <span class="month-name">{{ monthLabel(mo.month) }}</span>
+          <span class="day-count">{{ mo.count }} KB · {{ mo.days.length }} ngày</span>
+          <span class="grow" />
+          <button class="day-add del" title="Xóa cả tháng" @click.stop="askDelete(mo.items, 'cả ' + monthLabel(mo.month))">🗑</button>
+        </div>
+        <template v-if="isMonthOpen(mo.month)">
+        <div v-for="g in mo.days" :key="g.day" class="day-group">
           <div class="day-head" :class="{ today: g.day === today }" @click="toggleDay(g.day)">
             <span class="caret" :class="{ open: isOpen(g.day) }" />
             <span class="day-name">{{ dayLabel(g.day) }}</span>
             <span class="day-count">{{ g.items.length }} KB<template v-if="g.running"> · <span class="live" /></template></span>
             <span class="grow" />
+            <button class="day-add del" title="Xóa cả ngày" @click.stop="askDelete(g.items, 'ngày ' + dayLabel(g.day, true))">🗑</button>
             <button class="day-add" title="Thêm kịch bản vào ngày này" @click.stop="openNew(g.day)">＋</button>
           </div>
           <template v-if="isOpen(g.day)">
@@ -27,6 +37,8 @@
               </div>
             </div>
           </template>
+        </div>
+        </template>
         </div>
       </div>
       <div class="side-foot row">
@@ -48,9 +60,14 @@
         <div class="card">
           <div class="row" style="margin-bottom: 10px">
             <b>Danh sách</b>
-            <el-select v-model="dayFilter" style="width: 230px" size="small">
+            <span class="grow" />
+            <el-button size="small" @click="openClean">🧹 Dọn dự án cũ</el-button>
+            <el-select v-model="dayFilter" style="width: 230px" size="small" placeholder="Tất cả các ngày">
               <el-option label="Tất cả các ngày" value="" />
-              <el-option v-for="g in groups" :key="g.day" :label="dayLabel(g.day) + ' · ' + g.items.length + ' KB'" :value="g.day" />
+              <el-option-group v-for="mo in months" :key="mo.month" :label="monthLabel(mo.month)">
+                <el-option :label="'Cả ' + monthLabel(mo.month).toLowerCase() + ' · ' + mo.count + ' KB'" :value="'m:' + mo.month" />
+                <el-option v-for="g in mo.days" :key="g.day" :label="dayLabel(g.day) + ' · ' + g.items.length + ' KB'" :value="g.day" />
+              </el-option-group>
             </el-select>
           </div>
           <div v-if="!list.length" class="empty">Chưa có dự án. Bấm “＋ Dự án mới”.</div>
@@ -75,6 +92,26 @@
         </div>
       </div>
     </main>
+
+    <el-dialog v-model="cleanOpen" title="🧹 Dọn dự án cũ" width="720px">
+      <div class="row" style="margin-bottom: 10px">
+        <span>Chọn dự án có ngày chạy cũ hơn</span>
+        <el-segmented v-model="cleanMonths" :options="[{ label: '1 tháng', value: 1 }, { label: '2 tháng', value: 2 }, { label: '3 tháng', value: 3 }, { label: '6 tháng', value: 6 }]" @change="pickOld" />
+        <span class="muted">(trước {{ dayLabel(cutoff, true) }})</span>
+      </div>
+      <el-table :data="cleanRows" size="small" max-height="380" @selection-change="(v) => (cleanSel = v)" ref="cleanTable" empty-text="Không có dự án nào cũ hơn mốc này">
+        <el-table-column type="selection" width="40" :selectable="(r) => !r.running" />
+        <el-table-column label="Ngày chạy" width="130"><template #default="{ row }">{{ dayLabel(row.day, true) }}</template></el-table-column>
+        <el-table-column label="Dự án" min-width="200"><template #default="{ row }"><b>{{ row.project.name }}</b><span v-if="row.running" class="muted"> · đang chạy, bỏ qua</span></template></el-table-column>
+        <el-table-column label="Trạng thái" min-width="140"><template #default="{ row }">{{ status(row) }}</template></el-table-column>
+        <el-table-column label="Chi phí" width="90"><template #default="{ row }">${{ row.cost.toFixed(2) }}</template></el-table-column>
+      </el-table>
+      <p class="muted" style="margin-bottom: 0">Chỉ xóa dữ liệu dự án trong app (kịch bản đã nhập, tiến độ, sổ chi phí). <b>Thư mục kết quả đã giao (KET QUA PAM…) không bị xóa.</b> Không hoàn tác được.</p>
+      <template #footer>
+        <el-button @click="cleanOpen = false">Hủy</el-button>
+        <el-button type="danger" :disabled="!cleanSel.length" @click="askDelete(cleanSel, cleanSel.length + ' dự án đã chọn', () => (cleanOpen = false))">Xóa {{ cleanSel.length }} dự án</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="newOpen" title="Dự án mới" width="720px">
       <el-form label-position="top">
@@ -130,7 +167,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from './api'
 import ProjectView from './components/ProjectView.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
@@ -166,17 +204,61 @@ const groups = computed(() => {
     .map(([day, items]) => ({ day, items: items.sort((a, b) => a.project.createdAt - b.project.createdAt), running: items.some((x) => x.running) }))
 })
 const dayFilter = ref('')
-const tableRows = computed(() => (dayFilter.value ? list.value.filter((r) => r.day === dayFilter.value) : list.value)
+const tableRows = computed(() => (dayFilter.value ? list.value.filter((r) => (dayFilter.value.startsWith('m:') ? (r.day || '').startsWith(dayFilter.value.slice(2)) : r.day === dayFilter.value)) : list.value)
   .slice().sort((a, b) => (a.day === b.day ? a.project.createdAt - b.project.createdAt : a.day < b.day ? 1 : -1)))
 const openDays = ref(JSON.parse(localStorage.getItem('pam.openDays') || '{}'))
 watch(openDays, (v) => localStorage.setItem('pam.openDays', JSON.stringify(v)), { deep: true })
 function isOpen(day) {
   if (day in openDays.value) return openDays.value[day]
-  return day >= today || groups.value.findIndex((g) => g.day === day) < 3 // mặc định mở: hôm nay, các ngày tới và 3 ngày gần nhất
+  return true // ngày mặc định mở; gập theo tháng (tháng cũ mặc định gập)
 }
 function toggleDay(day) { openDays.value = { ...openDays.value, [day]: !isOpen(day) } }
 // dự án đang mở luôn hiện trong nhóm của nó
 watch(() => current.value, (id) => { const r = list.value.find((x) => x.project.id === id); if (r && !isOpen(r.day)) toggleDay(r.day) })
+// ---- tháng → ngày → kịch bản (14/12/2026)
+const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `Tháng ${Number(m)}/${y}` }
+const months = computed(() => {
+  const m = new Map()
+  for (const g of groups.value) { const k = g.day.slice(0, 7); if (!m.has(k)) m.set(k, []); m.get(k).push(g) }
+  return [...m.entries()].map(([month, days]) => ({ month, days, items: days.flatMap((d) => d.items), count: days.reduce((s, d) => s + d.items.length, 0) }))
+})
+const openMonths = ref(JSON.parse(localStorage.getItem('pam.openMonths') || '{}'))
+watch(openMonths, (v) => localStorage.setItem('pam.openMonths', JSON.stringify(v)), { deep: true })
+function isMonthOpen(mo) {
+  if (mo in openMonths.value) return openMonths.value[mo]
+  return mo >= today.slice(0, 7) || months.value.findIndex((x) => x.month === mo) === 0 // mặc định chỉ mở tháng này (hoặc tháng mới nhất)
+}
+function toggleMonth(mo) { openMonths.value = { ...openMonths.value, [mo]: !isMonthOpen(mo) } }
+watch(() => current.value, (id) => { const r = list.value.find((x) => x.project.id === id); if (r && !isMonthOpen(r.day.slice(0, 7))) toggleMonth(r.day.slice(0, 7)) })
+
+// ---- xóa ngày / tháng / dự án cũ
+async function askDelete(rows, what, after) {
+  const busy = rows.filter((r) => r.running)
+  const ids = rows.filter((r) => !r.running).map((r) => r.project.id)
+  if (!ids.length) { ElMessage.warning('Các dự án này đang chạy — bấm Dừng trước.'); return }
+  try {
+    await ElMessageBox.confirm(
+      `Xóa ${ids.length} dự án của ${what}?${busy.length ? ` (${busy.length} dự án đang chạy sẽ được giữ lại)` : ''}\n\nChỉ xóa dữ liệu trong app; thư mục kết quả đã giao không bị xóa. Không hoàn tác được.`,
+      'Xác nhận xóa', { type: 'warning', confirmButtonText: 'Xóa', cancelButtonText: 'Hủy', confirmButtonClass: 'el-button--danger' })
+  } catch { return }
+  const r = await api.post('/projects/bulk-delete', { ids })
+  if (ids.includes(current.value)) current.value = ''
+  await load()
+  ElMessage.success(`Đã xóa ${r.deleted.length} dự án${r.skipped.length ? `, bỏ qua ${r.skipped.length} đang chạy` : ''}`)
+  if (after) after()
+}
+const cleanOpen = ref(false)
+const cleanMonths = ref(3)
+const cleanSel = ref([])
+const cleanTable = ref(null)
+const cutoff = computed(() => { const d = new Date(); d.setMonth(d.getMonth() - cleanMonths.value); return isoOf(d) })
+const cleanRows = computed(() => list.value.filter((r) => (r.day || today) < cutoff.value).sort((a, b) => (a.day < b.day ? -1 : 1)))
+async function pickOld() {
+  await nextTick()
+  cleanTable.value?.clearSelection()
+  for (const r of cleanRows.value) if (!r.running) cleanTable.value?.toggleRowSelection(r, true)
+}
+function openClean() { cleanOpen.value = true; pickOld() }
 const newDay = ref(today)
 const newDayPick = ref(today)
 function openNew(day) {
@@ -241,6 +323,15 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style scoped>
+.month-group { margin-bottom: 6px; }
+.month-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 6px; border-radius: 8px; cursor: pointer; color: var(--side-ink-2); font-size: 12px; user-select: none; text-transform: uppercase; letter-spacing: .04em; }
+.month-head:hover { background: var(--side-2); }
+.month-name { font-weight: 700; color: var(--side-ink); font-family: var(--font-display); }
+.month-head:hover .day-add { opacity: 1; }
+.month-group .day-group { margin-left: 8px; }
+.day-add.del:hover { border-color: #e5484d; color: #e5484d; }
+.day-head.today .day-add.del { opacity: 0; }
+.day-head:hover .day-add.del { opacity: 1; }
 .day-group { margin-bottom: 4px; }
 .day-head { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 10px; border-radius: 8px; cursor: pointer; color: var(--side-ink-2); font-size: 12.5px; user-select: none; }
 .day-head:hover { background: var(--side-2); color: var(--side-ink); }
