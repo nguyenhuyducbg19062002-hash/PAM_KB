@@ -316,6 +316,27 @@ class KbSourceTest {
     }
 
     /**
+     * IDEA_01_09_12 EP02-SC06 (13/12/2026): "MONTAGE (…): “Evelyn phân tích…”" — nhãn không phải nhân vật, lời tiếng Việt là mô tả cảnh.
+     * Bản cũ coi là thoại giữ nguyên văn, prompt EP02-S3 còn nguyên câu tiếng Việt. Giờ thành hành động (được dịch); thoại thật vẫn là thoại.
+     */
+    @Test
+    void montageLabelWithVietnameseIsActionNotDialogue() {
+        List<KbSource.Para> ps = List.of(
+                new KbSource.Para("Heading 1", "EP02 — THE CLIMB | Leo lên"),
+                new KbSource.Para("normal", "Tập / thời lượng:  02/15 | Dự kiến 01:40"),
+                new KbSource.Para("Heading 1", "EP02-SC06 — NHỮNG NĂM SAU"),
+                new KbSource.Para("normal", "INT. Căn hộ thuê / MONTAGE các năm sau | Quá khứ"),
+                new KbSource.Para("normal", "MONTAGE (Ánh mắt nhìn thẳng, giọng nói rõ ràng): “Evelyn phân tích ba đơn hàng nhỏ; Thomas mang hợp đồng về.”"),
+                new KbSource.Para("normal", "EVELYN (mỉm cười): “We did it.”"));
+        KbSource.Script s = KbSource.parse(ps, l -> l.equals("EVELYN"));
+        KbSource.Block b = s.episodes.get(0).scenes.get(0).blocks.get(0);
+        assertEquals(List.of(KbSource.Kind.ACTION, KbSource.Kind.CUE), b.lines.stream().map(l -> l.kind).toList());
+        assertTrue(b.lines.get(0).text.startsWith("MONTAGE: Evelyn phân tích"), b.lines.get(0).text);
+        assertEquals("We did it.", b.lines.get(1).text);
+        assertTrue(s.warnings.stream().anyMatch(w -> w.contains("MONTAGE")), s.warnings.toString());
+    }
+
+    /**
      * Mẫu 6 (IDEA_01_09_12 THE QUIET HEIRESS, 11/12/2026): tập "EP01 — THE BETRAYAL | Sự phản bội" (Heading 1), "Tập / thời lượng:  01/15 | Dự kiến 01:38",
      * nhãn đầu cảnh có chú thích tiếng Việt ("OPENING STATE — Vị trí ban đầu:", "SPATIAL LAYOUT — Bố cục:", "Trang phục / đạo cụ / lưu ý gốc:").
      * Bản cũ dừng ở "không thấy tiêu đề tập"; sau khi nhận tập, 150 dòng ghi chú đầu cảnh thành hành động trên hình.

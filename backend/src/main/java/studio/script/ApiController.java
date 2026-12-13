@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -207,10 +208,14 @@ public class ApiController {
         m.put("serverFallback", s.serverFallback);
         m.put("parallelWorkers", s.parallelWorkers);
         m.put("renderCreditUsd", s.renderCreditUsd);
+        m.put("fidelityCheck", s.fidelityCheck);
         Path omni = Engines.omni(s), wr = Engines.writer(s);
         m.put("pipelineFound", Engines.omniOk(omni));
         m.put("pipelineUsed", omni.toString());
         m.put("pipelineBundled", Engines.isBundled(omni, Engines.OMNI));
+        Path seed = Engines.seedance(s);
+        m.put("seedanceFound", Seedance.engineOk(seed));
+        m.put("seedanceUsed", seed.toString());
         m.put("writerFound", Engines.writerOk(wr));
         m.put("writerUsed", wr.toString());
         m.put("writerBundled", Engines.isBundled(wr, Engines.WRITER));
@@ -240,6 +245,7 @@ public class ApiController {
         if (b.get("serverFallback") instanceof Boolean v) s.serverFallback = v;
         if (b.get("parallelWorkers") instanceof Number v) s.parallelWorkers = Math.max(1, Math.min(8, v.intValue()));
         if (b.get("renderCreditUsd") instanceof Number v) s.renderCreditUsd = Math.max(0, v.doubleValue());
+        if (b.get("fidelityCheck") instanceof Boolean v) s.fidelityCheck = v;
         settings.save(s);
         return getSettings();
     }
@@ -322,6 +328,14 @@ public class ApiController {
         Project p = store.create(name);
         String mode = b.getOrDefault("mode", "FULL");
         p.mode = Project.MODES.contains(mode) ? mode : "FULL";
+        String eng = b.getOrDefault("videoEngine", Seedance.OMNI);
+        p.videoEngine = Seedance.ENGINES.contains(eng) ? eng : Seedance.OMNI;
+        try {
+            int sec = Integer.parseInt(b.getOrDefault("clipSeconds", "0").trim());
+            if (Seedance.is(p) && Seedance.choices(p.videoEngine).contains(sec)) p.clipSeconds = sec;
+            if (!Seedance.is(p) && sec >= 10 && sec <= 15) p.segmentSeconds = sec;
+        } catch (NumberFormatException ignored) {
+        }
         store.save(p);
         return p;
     }
@@ -344,11 +358,15 @@ public class ApiController {
         }
         List<Map<String, Object>> files = new ArrayList<>();
         if (p.deliveredTo != null && !p.deliveredTo.isBlank())
-            for (String f : PipelineService.SIX) {
+            for (String f : deliveredNames(p)) {
                 Path fp = Path.of(p.deliveredTo).resolve(f);
                 if (Files.exists(fp)) files.add(Map.of("name", f, "size", Files.size(fp)));
             }
         m.put("files", files);
+        Map<String, Object> eng = new LinkedHashMap<>();
+        for (String e : Seedance.ENGINES) eng.put(e, Map.of("label", Seedance.label(e), "choices", Seedance.choices(e), "max", Seedance.maxSeconds(e)));
+        m.put("engines", eng);
+        m.put("clipSecondsEffective", Seedance.is(p) ? Seedance.clipSeconds(p) : p.segmentSeconds);
         return m;
     }
 
@@ -365,6 +383,21 @@ public class ApiController {
             if (v) { p.autoRun = true; p.autoApprove = true; }
         }
         if (b.get("series") instanceof String v) p.series = v.strip();
+        if (b.get("fidelityAccept") instanceof Boolean v) p.fidelityAccept = v;
+        // nhánh video + thời lượng clip (13/12/2026): đổi nhánh khi phim đã tạo = bắt đầu phim mới ở nhánh kia (phim cũ giữ nguyên trong engine)
+        if (b.get("videoEngine") instanceof String v && Seedance.ENGINES.contains(v) && !v.equals(p.videoEngine)) {
+            if (jobs.busy(id)) throw new IllegalStateException("Dự án đang có tác vụ chạy — bấm Dừng trước khi đổi nhánh video.");
+            if (!p.film.isBlank()) { p.film = ""; p.omniStage = ""; p.deliveredTo = ""; p.forecastAcceptedSegments = 0; }
+            p.videoEngine = v;
+            p.clipSeconds = 0;
+        }
+        if (b.get("clipSeconds") instanceof Number v && Seedance.is(p)) {
+            int sec = v.intValue();
+            if (!Seedance.choices(p.videoEngine).contains(sec)) throw new IllegalArgumentException("Thời lượng clip của nhánh này chỉ chọn: " + Seedance.choices(p.videoEngine));
+            if (sec != Seedance.clipSeconds(p) && !p.film.isBlank())
+                throw new IllegalStateException("Phim Seedance đã tạo — không đổi thời lượng clip giữa chừng (engine chia segment theo thời lượng lúc tạo phim). Bấm \"Chạy lại từ đầu\" để làm phim mới.");
+            p.clipSeconds = sec;
+        }
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
         if (b.get("deliverDir") instanceof String v) p.deliverDir = v.trim();
@@ -587,6 +620,9 @@ public class ApiController {
         Path in = store.inputDir(id);
         if (!Files.exists(in.resolve(ProjectStore.SCRIPT)) || !Files.exists(in.resolve(ProjectStore.CHARACTERS)))
             throw new IllegalArgumentException("Chưa có kịch bản hoặc nhân vật trong input/.");
+        Project p = store.get(id);
+        if (Seedance.is(p)) // nhánh Seedance: kiểm bằng bộ đọc của Seedance (chuyển định dạng + khóa thoại), không tạo phim
+            return Seedance.check(store.dir(id), in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS), Engines.seedance(settings.get()), PipelineService.findNode());
         String out = bridge.dryRun(null, in);
         return Map.of("ok", !out.contains("input errors"), "output", AgentTools.tail(out, 8000));
     }
@@ -723,6 +759,11 @@ public class ApiController {
 
     /** Các bước Omni hiện trên thanh tiến độ, theo thứ tự engine chạy. */
     static final List<String> OMNI_STEPS = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX", "VOICETAGS", "SUMMARIES");
+    /** Các bước của nhánh Seedance (theo PENDING.md của engine). */
+    static final List<String> SEED_STEPS = List.of("INTAKE", "REFS", "CONTRACTS", "RHYTHM", "SHOTS", "FIX", "EXPORT");
+    private static final Map<String, String> SEED_LABEL = Map.of(
+            "INTAKE", "Seedance đọc KB", "REFS", "Ảnh tham chiếu", "CONTRACTS", "Scene contract", "RHYTHM", "Nhịp cảnh",
+            "SHOTS", "Shot plan", "FIX", "Sửa lỗi", "EXPORT", "Xuất Excel");
     private static final Map<String, String> OMNI_LABEL = Map.of(
             "SPEAKERS", "Người nói", "SPECS", "Hồ sơ NV/bối cảnh", "BRIEF", "Brief", "STAGING", "Dàn cảnh",
             "PLANS", "Viết plan", "FIX", "Sửa lỗi", "VOICETAGS", "Giọng", "SUMMARIES", "Tóm tắt");
@@ -763,15 +804,18 @@ public class ApiController {
         }
         if (!"WRITER".equals(p.mode)) {
             add.accept("bridge", new Object[]{"SCRIPT".equals(p.mode) ? "Nhập kịch bản" : "Chuyển sang Omni", bridged ? "done" : runKind.equals("bridge") ? "now" : "todo", "input"});
-            int cur = omniDone ? OMNI_STEPS.size() : OMNI_STEPS.indexOf(p.omniStage);
+            boolean seed = Seedance.is(p);
+            List<String> stepList = seed ? SEED_STEPS : OMNI_STEPS;
+            Map<String, String> stepLabel = seed ? SEED_LABEL : OMNI_LABEL;
+            int cur = omniDone ? stepList.size() : stepList.indexOf(p.omniStage);
             if (cur < 0 && filmStarted) cur = 0; // INPUT / TRANSLATE / EXIT …: trước SPEAKERS
-            for (int i = 0; i < OMNI_STEPS.size(); i++) {
-                String s = OMNI_STEPS.get(i);
+            for (int i = 0; i < stepList.size(); i++) {
+                String s = stepList.get(i);
                 String state = !filmStarted ? "todo" : i < cur ? "done" : i == cur ? (runKind.equals("omni") ? "now" : "todo") : "todo";
                 if (i == cur && !omniDone && filmStarted && !runKind.equals("omni")) state = "stopped";
-                add.accept("omni-" + s, new Object[]{OMNI_LABEL.get(s), state, "omni"});
+                add.accept("omni-" + s, new Object[]{stepLabel.get(s), state, "omni"});
             }
-            add.accept("deliver", new Object[]{"Giao 6 file", delivered ? "done" : "todo", "render"});
+            add.accept("deliver", new Object[]{seed ? "Giao 2 Excel" : "Giao 6 file", delivered ? "done" : "todo", "render"});
         }
         long done = steps.stream().filter(s -> "done".equals(s.get("state"))).count();
 
@@ -802,11 +846,11 @@ public class ApiController {
         } else if (!filmStarted) {
             Map<String, Object> f = forecast.forecast(p);
             next.put("action", "omni-first"); next.put("tab", "omni");
-            next.put("label", "▶ Chạy Omni");
+            next.put("label", Seedance.is(p) ? "▶ Chạy Seedance" : "▶ Chạy Omni");
             next.put("why", "Kịch bản đã sẵn sàng. Dự báo " + f.get("segmentsLow") + "–" + f.get("segmentsHigh") + " segment.");
         } else if (!omniDone) {
             next.put("action", "omni"); next.put("tab", "omni");
-            next.put("label", "▶ Chạy tiếp Omni"); next.put("why", "Omni dừng ở bước " + p.omniStage + ".");
+            next.put("label", Seedance.is(p) ? "▶ Chạy tiếp Seedance" : "▶ Chạy tiếp Omni"); next.put("why", (Seedance.is(p) ? "Seedance" : "Omni") + " dừng ở bước " + p.omniStage + ".");
         } else if (!delivered) {
             next.put("action", "goto"); next.put("tab", "render"); next.put("label", "Sang tab Giao & Render"); next.put("why", "Omni xong, chưa giao 6 file.");
         } else {
@@ -855,6 +899,10 @@ public class ApiController {
         if (ws != null && Files.isDirectory(ws)) {
             m.put("report", readCapped(ws.resolve("REPORT.md")));
             m.put("handoff", readCapped(ws.resolve("HANDOFF.md")));
+            if (Seedance.is(p)) {
+                m.put("pending", readCapped(ws.resolve("PENDING.md")));
+                m.put("decisions", readCapped(ws.resolve("DECISIONS.md")));
+            }
             Path fp = ws.resolve("planning").resolve("full-plan");
             long plans = 0;
             if (Files.isDirectory(fp)) try (var s = Files.list(fp)) { plans = s.filter(f -> f.getFileName().toString().endsWith(".mjs")).count(); }
@@ -1075,7 +1123,7 @@ public class ApiController {
     @GetMapping("/projects/{id}/files/{name}")
     public ResponseEntity<FileSystemResource> download(@PathVariable String id, @PathVariable String name) throws Exception {
         Project p = store.get(id);
-        if (!PipelineService.SIX.contains(name) || p.deliveredTo == null || p.deliveredTo.isBlank())
+        if (!deliveredNames(p).contains(name) || p.deliveredTo == null || p.deliveredTo.isBlank())
             return ResponseEntity.notFound().build();
         Path f = Path.of(p.deliveredTo).resolve(name);
         if (!Files.exists(f)) return ResponseEntity.notFound().build();
@@ -1098,6 +1146,19 @@ public class ApiController {
         if (dir == null || !Files.exists(dir)) throw new IllegalArgumentException("Chưa có thư mục này");
         new ProcessBuilder("explorer.exe", dir.toString()).start();
         return Map.of("ok", true);
+    }
+
+    /** file chính trong thư mục giao: 6 file của Omni, hoặc các file Excel của nhánh Seedance */
+    private static List<String> deliveredNames(Project p) {
+        if (!Seedance.is(p)) return PipelineService.SIX;
+        List<String> out = new ArrayList<>();
+        if (p.deliveredTo == null || p.deliveredTo.isBlank()) return out;
+        try (var ls = Files.list(Path.of(p.deliveredTo))) {
+            for (Path f : ls.filter(x -> Files.isRegularFile(x) && x.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".xlsx")).sorted().toList())
+                out.add(f.getFileName().toString());
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     /** mã bản giao diện: băm index.html đóng trong jar (tên file assets đổi theo mỗi lần build) */

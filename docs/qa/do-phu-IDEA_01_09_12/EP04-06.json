@@ -1,0 +1,416 @@
+{
+ "scenes": [
+  {
+   "scene": "EP04-S1",
+   "segments": [
+    "32",
+    "33"
+   ],
+   "beats_total": 12,
+   "action_beats": 7,
+   "action_beats_covered": 7,
+   "performance_lines": 4,
+   "performance_lines_contradicted": 0,
+   "problems": []
+  },
+  {
+   "scene": "EP04-S2",
+   "segments": [
+    "34",
+    "35",
+    "36"
+   ],
+   "beats_total": 20,
+   "action_beats": 8,
+   "action_beats_covered": 7,
+   "performance_lines": 12,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "36",
+     "script": "Thomas heads upstairs.",
+     "prompt": "Only a sound cue: footsteps climb the stairs; Thomas is never shown leaving",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "34",
+     "script": "Sabrina: quick question pitched higher than usual, brows drawn together, eyes narrowed",
+     "prompt": "voice breathy and slow, pitch sliding up, feigned innocence",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP04-S3",
+   "segments": [
+    "37",
+    "38",
+    "39"
+   ],
+   "beats_total": 24,
+   "action_beats": 13,
+   "action_beats_covered": 10,
+   "performance_lines": 7,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "39",
+     "script": "picks up the two bags and walks down the steps",
+     "prompt": "Evelyn ends with tears and hand at lips, bags at her feet; no walking away down the steps",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "39",
+     "script": "Thomas shuts the door.",
+     "prompt": "Only a sound cue (door slamming); door closing not shown",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "39",
+     "script": "wipes her cheek",
+     "prompt": "Not present (held frame has tears on cheeks)",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "37",
+     "script": "Evelyn stands outside the door, her handbag on her shoulder.",
+     "prompt": "No handbag mentioned in any prompt",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "38",
+     "script": "Just go. - brows deeply furrowed, jaw locked tight, glaring, loud rapid-fire shout",
+     "prompt": "a dry chuckle, eyes hard; voice curt and hard, clipped",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "38",
+     "script": "Evelyn: voice held back when mentioning the children, then firmer and louder as she claims her rights",
+     "prompt": "low and slow as a verdict, a level gaze (no build to louder/firmer)",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP05-S1",
+   "segments": [
+    "40"
+   ],
+   "beats_total": 14,
+   "action_beats": 6,
+   "action_beats_covered": 4,
+   "performance_lines": 4,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "40",
+     "script": "Evelyn taps her badge at the gate.",
+     "prompt": "The reader glows red; Evelyn stays in place, no badge tap",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "40",
+     "script": "TEXT: \"ACCESS DENIED\"",
+     "prompt": "Only a red light on the gate reader; no text on screen",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "40",
+     "script": "Gary: direct gaze, jaw held steady, firm voice, each point stated clearly",
+     "prompt": "hesitant look; voice fast and chummy",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP05-S2",
+   "segments": [
+    "41",
+    "42",
+    "43"
+   ],
+   "beats_total": 16,
+   "action_beats": 5,
+   "action_beats_covered": 5,
+   "performance_lines": 6,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "42",
+     "script": "Thomas: chin lifted, eyelids lowered, faint smirk, superior cold voice",
+     "prompt": "smug contempt behind a wide grin; voice quick and loud, clipped",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "41",
+     "script": "Sabrina: smirk, condescending voice, spelling out each word as if granting a favor",
+     "prompt": "eyebrows lifted in mock innocence; voice airy and quick",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP05-S3",
+   "segments": [
+    "44",
+    "45",
+    "46",
+    "47"
+   ],
+   "beats_total": 24,
+   "action_beats": 8,
+   "action_beats_covered": 8,
+   "performance_lines": 9,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "46",
+     "script": "Gary (to Thomas): direct gaze, firm voice, each point stated clearly - She is right. I will call the engineers now.",
+     "prompt": "an eager look; voice fast and chummy",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "46",
+     "script": "Gary: brows knit hard, jaw tightening, louder voice, cutting off sharply",
+     "prompt": "a nervous smile; voice fast and nervous",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "46",
+     "script": "Thomas: low voice grinding out each word as a threat",
+     "prompt": "voice sharp and clipped, hard stress; offended glare",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "47",
+     "script": "Thomas: voice rising, cold and menacing, frowning",
+     "prompt": "a wide smile with menacing eyes; voice low and silky",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP05-S4",
+   "segments": [
+    "48",
+    "49",
+    "50"
+   ],
+   "beats_total": 30,
+   "action_beats": 12,
+   "action_beats_covered": 6,
+   "performance_lines": 7,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "48",
+     "script": "TEXT: \"Thomas has suspended your salary. Your shares remain yours. We will challenge the suspension. Keep your records.\"",
+     "prompt": "Phone only glows softly / Evelyn reads the glowing phone; message text never specified",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "48",
+     "script": "She opens her personal banking app, looks at the balance",
+     "prompt": "Not present; only the advisor text on the phone",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "48",
+     "script": "writes two entries in her ledger: \"CHILDREN / LEGAL FEES\"",
+     "prompt": "writes two short entries in the ledger; wording not given",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "48",
+     "script": "She sets aside only the small remainder for living expenses.",
+     "prompt": "Not present",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "50",
+     "script": "saves her old work files, and sends a document preservation request through her advisor",
+     "prompt": "Evelyn only opens the laptop; no saving files or sending request",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "49",
+     "script": "Odessa: brows drooping, eyes wavering, lips part then close, hesitant voice (It might not be what you are used to)",
+     "prompt": "a teasing, doubtful look; voice gentle and teasing, cluck of the tongue",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "48",
+     "script": "Odessa: slow, careful, clear voice, brows slightly knit",
+     "prompt": "voice bright and brisk, a little loud and raspy; proud kind look",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "48",
+     "script": "Odessa glances at the two bags, then at Evelyn",
+     "prompt": "No bags or glance to bags",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP06-S1",
+   "segments": [
+    "51",
+    "52"
+   ],
+   "beats_total": 14,
+   "action_beats": 6,
+   "action_beats_covered": 5,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "51",
+     "script": "Evelyn places the knives, forks and glasses exactly in position",
+     "prompt": "Knife, fork and napkin only; glasses not placed",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "51",
+     "script": "Manager: brows slightly knitted, lips lightly closed, voice slow, careful, clear",
+     "prompt": "a worried frown under a ready smile; voice low and quick as a warning",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP06-S2",
+   "segments": [
+    "53",
+    "54"
+   ],
+   "beats_total": 20,
+   "action_beats": 8,
+   "action_beats_covered": 5,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "53",
+     "script": "Gary beside Daniel ... Gary looks at Thomas, displeased.",
+     "prompt": "Gary appears in neither prompt; no seating or glance at Thomas",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "54",
+     "script": "Sabrina (points at the bracelet): I thought I would wear something special tonight.",
+     "prompt": "Sabrina touches the locket at her throat with two fingers",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "54",
+     "script": "Thomas avoids Evelyn's eyes.",
+     "prompt": "Thomas never shown",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "53",
+     "script": "Daniel: brows pulled together, eyes narrowed, asking quickly and higher than usual",
+     "prompt": "voice unhurried and reasonable",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP06-S3",
+   "segments": [
+    "55",
+    "56",
+    "57",
+    "58"
+   ],
+   "beats_total": 34,
+   "action_beats": 14,
+   "action_beats_covered": 10,
+   "performance_lines": 13,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "56",
+     "script": "She asks Odessa to fetch the cleaning tools ... then returns the tools.",
+     "prompt": "Odessa never appears; Evelyn is already mopping; tools not returned",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "56",
+     "script": "sets out a warning sign",
+     "prompt": "Floor sign already standing in the shot; setting it out not shown",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "55",
+     "script": "Sabrina: chin thrust high, loud commanding voice, hitting every word to force submission",
+     "prompt": "voice opening sweet and lilting on knees",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "55",
+     "script": "Evelyn: voice clearer and louder, stressing the rejection of Sabrina's attitude",
+     "prompt": "voice low and even as a verdict",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "56",
+     "script": "Thomas: chin jerked, brows furrowed, lips curled in contempt, loud curt order",
+     "prompt": "a tight showman smile; voice clipped and quick",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "56",
+     "script": "Thomas opens the laptop only after Daniel orders the wine",
+     "prompt": "Thomas already sits behind his slim graphite laptop in segments 55-56 before opening it",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "55",
+     "script": "points at the wine puddle",
+     "prompt": "Not present",
+     "severity": "low"
+    }
+   ]
+  }
+ ]
+}

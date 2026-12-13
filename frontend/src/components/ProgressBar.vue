@@ -47,7 +47,7 @@ let wasRunning = false
 
 const job = computed(() => g.value?.job || null)
 const next = computed(() => g.value?.next || {})
-const KIND = { writer: 'Writer', bridge: 'Chuyển sang Omni', omni: 'Omni', idea: 'Gợi ý IDEA', meta: 'Phát hành' }
+const KIND = { writer: 'Writer', bridge: 'Chuyển sang Omni', omni: 'Prompt video', idea: 'Gợi ý IDEA', meta: 'Phát hành' }
 const headline = computed(() => {
   const j = job.value
   if (g.value.running && j) return `Đang chạy ${KIND[j.kind] || j.kind}${j.stage ? ' — ' + j.stage : ''}`
@@ -114,18 +114,20 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-.pbar { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; background: var(--panel); }
-.pbar.is-run { border-color: #3b82f6; }
-.pbar.is-pause { border-color: #f59e0b; }
-.pbar.is-fail { border-color: #ef4444; }
-.top { margin-bottom: 6px; }
+.pbar { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 16px; margin-bottom: 14px; background: var(--panel); box-shadow: var(--shadow); }
+.pbar.is-run { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.pbar.is-pause { border-color: var(--warn); }
+.pbar.is-fail { border-color: var(--bad); }
+.top { margin-bottom: 8px; }
 .status { display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .spin { display: inline-block; animation: spin 1.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.steps { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12.5px; }
-.st { cursor: pointer; color: var(--muted); white-space: nowrap; }
-.st.done { color: #16a34a; }
-.st.now { color: #2563eb; font-weight: 600; }
-.st.stopped { color: #d97706; font-weight: 600; }
-.why { margin-top: 4px; font-size: 12.5px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px; }
+.st { cursor: pointer; color: var(--ink-3); white-space: nowrap; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); transition: border-color .15s; }
+.st:hover { border-color: var(--ink-3); }
+.st.done { color: var(--ok); border-color: #cfe7d9; background: #f1f8f3; }
+.st.now { color: #1b1206; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.st.stopped { color: #7a4f06; background: #fdf3dc; border-color: #f0d79a; font-weight: 600; }
+.why { margin-top: 6px; font-size: 12.5px; }
+:deep(.el-progress-bar__outer) { background: #ece8e0; }
 </style>

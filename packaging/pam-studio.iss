@@ -3,7 +3,7 @@
 
 #define AppName "PAM Studio"
 #ifndef AppVersion
-  #define AppVersion "2.0.0"
+  #define AppVersion "2.1.0"
 #endif
 #define Src "..\dist\PAM-Studio"
 
@@ -36,6 +36,8 @@ Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs create
 ; quy chuẩn mặc định: chỉ chép khi chưa có (cài lại / nâng cấp không ghi đè bộ quy chuẩn người dùng đã sửa)
 Source: "{#Src}\data\rules.json"; DestDir: "{app}\data"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "files\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+; dọn bản cũ khi cập nhật (giữ data\ và phim đã chạy) — chỉ giải nén tạm, không cài
+Source: "files\don-ban-cu.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
@@ -74,9 +76,23 @@ begin
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
+{ cập nhật: xóa bản cũ (mã app, tools, mã engine) rồi mới chép bản mới; giữ data\ và phim đã chạy }
+procedure RemoveOldVersion();
+var rc: Integer;
+begin
+  if not FileExists(ExpandConstant('{app}\app\pam-studio.jar')) then exit;
+  ExtractTemporaryFile('don-ban-cu.ps1');
+  Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\don-ban-cu.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
+       '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then StopRunningApp();
+  if CurStep = ssInstall then
+  begin
+    StopRunningApp();
+    RemoveOldVersion();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

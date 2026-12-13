@@ -1,0 +1,15 @@
+# C3 checkpoint (2026-12-02): the repo keeps code, data, prompts and reports.
+# Media and archives (about 15 GB) and the on-disk snapshots stay on disk only (see C3_FINAL_HANDOFF.md, "Khôi phục").
+*.png
+*.PNG
+*.jpg
+*.JPG
+*.jpeg
+*.webp
+*.mp4
+*.MP4
+*.mov
+*.zip
+_backups/
+node_modules/
+.claude/settings.local.json

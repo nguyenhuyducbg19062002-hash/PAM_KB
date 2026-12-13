@@ -7,10 +7,15 @@
         <el-button style="width: 100%; margin: 8px 0 0" @click="importOpen = true">⤓ Nhập từ app cũ</el-button>
       </div>
       <div class="plist">
-        <div class="pitem" :class="{ active: !current }" @click="current = ''">📊 Tổng quan</div>
+        <div class="pitem" :class="{ active: !current }" @click="current = ''"><div class="pname">Tổng quan</div></div>
+        <div class="plist-label">Dự án · {{ list.length }}</div>
         <div v-for="r in list" :key="r.project.id" class="pitem" :class="{ active: r.project.id === current }" @click="current = r.project.id">
-          <div>{{ r.running ? '⏳ ' : '' }}{{ r.project.name }}</div>
-          <div class="meta">{{ MODE_SHORT[r.project.mode] }} · {{ status(r) }} · ${{ r.cost.toFixed(2) }}</div>
+          <div class="pname">{{ r.project.name }}</div>
+          <div class="meta">
+            <span v-if="r.running" class="live" title="Đang chạy" />
+            <span v-if="r.project.mode !== 'WRITER'" class="eng-dot" :class="'eng-' + (r.project.videoEngine || 'OMNI')">{{ ENG_SHORT[r.project.videoEngine || 'OMNI'] }}</span>
+            <span>{{ MODE_SHORT[r.project.mode] }} · {{ status(r) }} · ${{ r.cost.toFixed(2) }}</span>
+          </div>
         </div>
       </div>
       <div class="side-foot row">
@@ -22,14 +27,21 @@
     <main class="main">
       <ProjectView v-if="current" :id="current" :key="current" @changed="load" @deleted="onDeleted" />
       <div v-else>
-        <h2 style="margin-top: 0">📊 Tổng quan dự án</h2>
+        <h2 style="margin-top: 0">Tổng quan</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="v">{{ list.length }}</div><div class="l">dự án</div></div>
+          <div class="kpi"><div class="v">{{ list.filter((r) => r.running).length }}</div><div class="l">đang chạy</div></div>
+          <div class="kpi"><div class="v">{{ list.filter((r) => r.project.omniStage === 'DONE').length }}</div><div class="l">đã giao prompt</div></div>
+          <div class="kpi"><div class="v">${{ list.reduce((s, r) => s + r.cost, 0).toFixed(2) }}</div><div class="l">tổng chi phí</div></div>
+        </div>
         <div class="card">
           <div v-if="!list.length" class="empty">Chưa có dự án. Bấm “＋ Dự án mới”.</div>
           <el-table v-else :data="list" size="small" @row-click="(r) => (current = r.project.id)" style="cursor: pointer">
             <el-table-column label="Dự án" min-width="220"><template #default="{ row }">{{ row.running ? '⏳ ' : '' }}<b>{{ row.project.name }}</b></template></el-table-column>
             <el-table-column label="Chế độ" width="150"><template #default="{ row }">{{ MODE_SHORT[row.project.mode] }}</template></el-table-column>
+            <el-table-column label="Nhánh" width="150"><template #default="{ row }"><span v-if="row.project.mode !== 'WRITER'" class="eng-dot" :class="'eng-' + (row.project.videoEngine || 'OMNI')">{{ ENG_LONG[row.project.videoEngine || 'OMNI'] }}</span></template></el-table-column>
             <el-table-column label="Kịch bản" width="170"><template #default="{ row }">{{ row.project.mode === 'SCRIPT' ? '(có sẵn)' : row.writer || '—' }}</template></el-table-column>
-            <el-table-column label="Omni" width="120"><template #default="{ row }">{{ row.project.omniStage || '—' }}</template></el-table-column>
+            <el-table-column label="Bước prompt" width="120"><template #default="{ row }">{{ row.project.omniStage || '—' }}</template></el-table-column>
             <el-table-column label="Render" width="160">
               <template #default="{ row }">
                 <template v-if="row.render">{{ row.render.ok }}/{{ row.render.total }}
@@ -45,15 +57,18 @@
       </div>
     </main>
 
-    <el-dialog v-model="newOpen" title="Dự án mới" width="520px">
+    <el-dialog v-model="newOpen" title="Dự án mới" width="720px">
       <el-form label-position="top">
         <el-form-item label="Tên dự án"><el-input v-model="newName" placeholder="VD: Quân Bài Cuối Ở Mayfair" @keyup.enter="create" /></el-form-item>
         <el-form-item label="Luồng làm việc">
-          <el-radio-group v-model="newMode" class="modes">
-            <el-radio value="FULL">🚀 Trọn gói — IDEA Drama → Writer Pipeline (QC độc lập, bạn duyệt) → Prompt &amp; ảnh tham chiếu Google Flow (6 file)</el-radio>
-            <el-radio value="WRITER">✍ Chỉ viết kịch bản Drama — dừng sau khi duyệt</el-radio>
-            <el-radio value="SCRIPT">📄 Kịch bản có sẵn — Nhập kịch bản (giữ nguyên 100% câu thoại) → Prompt &amp; ảnh tham chiếu Google Flow</el-radio>
-          </el-radio-group>
+          <div class="mode-cards">
+            <button v-for="m in MODES" :key="m.key" type="button" class="mode-card" :class="{ on: newMode === m.key }" @click="newMode = m.key">
+              <span class="mc-name">{{ m.name }}</span><span class="mc-sub">{{ m.sub }}</span>
+            </button>
+          </div>
+        </el-form-item>
+        <el-form-item v-if="newMode !== 'WRITER'" label="Nhánh video">
+          <EnginePicker v-model="newEngine" v-model:seconds="newSeconds" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -91,8 +106,18 @@ import api from './api'
 import ProjectView from './components/ProjectView.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import RulesDialog from './components/RulesDialog.vue'
+import EnginePicker from './components/EnginePicker.vue'
 
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
+const ENG_SHORT = { OMNI: 'OMNI', SEEDANCE_888: '888', SEEDANCE_HAPPYWAN: 'HW' }
+const ENG_LONG = { OMNI: 'Omni', SEEDANCE_888: 'Seedance 888API', SEEDANCE_HAPPYWAN: 'Seedance Happywan' }
+const MODES = [
+  { key: 'FULL', name: 'Trọn gói (KB all)', sub: 'IDEA → Writer (QC độc lập, bạn duyệt) → prompt video' },
+  { key: 'SCRIPT', name: 'Kịch bản có sẵn', sub: 'Dán kịch bản (giữ 100% thoại) → prompt video' },
+  { key: 'WRITER', name: 'Chỉ viết kịch bản', sub: 'Dừng sau khi duyệt kịch bản' },
+]
+const newEngine = ref('OMNI')
+const newSeconds = ref(15)
 const list = ref([])
 const current = ref('')
 const newOpen = ref(false)
@@ -122,8 +147,9 @@ async function doImport(row) {
 let timer = null
 
 function status(r) {
-  if (r.project.omniStage === 'DONE') return r.render ? `render ${r.render.ok}/${r.render.total}` : 'đã giao 6 file'
-  if (r.project.omniStage) return 'Omni ' + r.project.omniStage
+  const seed = (r.project.videoEngine || 'OMNI') !== 'OMNI'
+  if (r.project.omniStage === 'DONE') return r.render ? `render ${r.render.ok}/${r.render.total}` : seed ? 'đã giao Excel' : 'đã giao 6 file'
+  if (r.project.omniStage) return r.project.omniStage
   if (r.project.mode === 'SCRIPT') return 'chưa chạy'
   return r.writer || 'mới'
 }
@@ -131,7 +157,7 @@ function status(r) {
 async function load() { list.value = await api.get('/projects') }
 
 async function create() {
-  const p = await api.post('/projects', { name: newName.value, mode: newMode.value })
+  const p = await api.post('/projects', { name: newName.value, mode: newMode.value, videoEngine: newMode.value === 'WRITER' ? 'OMNI' : newEngine.value, clipSeconds: String(newSeconds.value) })
   newOpen.value = false
   newName.value = ''
   await load()
@@ -145,6 +171,11 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style scoped>
-.modes { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.modes :deep(.el-radio) { height: auto; white-space: normal; line-height: 1.4; }
+.mode-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.mode-card { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-md); padding: 12px 14px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; font: inherit; color: var(--ink); line-height: 1.35; transition: border-color .15s, box-shadow .15s; }
+.mode-card:hover { border-color: var(--ink-3); }
+.mode-card.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.mc-name { font-family: var(--font-display); font-weight: 600; font-size: 14.5px; }
+.mc-sub { font-size: 12px; color: var(--ink-3); }
 </style>

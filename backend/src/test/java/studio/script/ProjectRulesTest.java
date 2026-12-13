@@ -139,7 +139,7 @@ class ProjectRulesTest {
             if (!HexFormat.of().formatHex(md.digest(b)).equals(e.getValue())) v.add("file engine đã bị sửa: " + e.getKey());
         }
         // file lạ trong engine (trừ thư mục phim do engine tự tạo khi chạy)
-        Pattern runtime = Pattern.compile("^omni-flash-b/(production-(?!template/)[^/]+|input-[^/]+|work|output|inbox)/.*");
+        Pattern runtime = Pattern.compile("^(omni-flash-b/(production-(?!template/)[^/]+|input-[^/]+|work|output|inbox)|seedance25/films/[^/]+)/.*");
         try (Stream<Path> s = Files.walk(engines)) {
             for (Path p : s.filter(Files::isRegularFile).toList()) {
                 String rel = engines.relativize(p).toString().replace('\\', '/');

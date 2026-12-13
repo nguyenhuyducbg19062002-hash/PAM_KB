@@ -62,10 +62,14 @@ public class ForecastService {
         Cal cal = calibration(p.id);
         Integer actual = actualSegments(p);
         // số liệu hiệu chỉnh đo ở prompt 15s (nội dung 14s): prompt ngắn hơn → nhiều segment hơn, mỗi segment ngắn hơn
-        double lenK = 14.0 / Math.max(9, Math.min(15, p.segmentSeconds) - 1);
+        // Seedance: segment dài tới 30 / 45 s (theo thời lượng clip đã chọn) → ít segment hơn; $/segment chưa hiệu chỉnh, dùng hệ số Omni × độ dài
+        boolean seed = Seedance.is(p);
+        int segSec = seed ? Seedance.clipSeconds(p) : p.segmentSeconds;
+        double lenK = seed ? 14.0 / (segSec - 1) : 14.0 / Math.max(9, Math.min(15, p.segmentSeconds) - 1);
         double segLow = actual != null ? actual : words / cal.wordsPerSegHigh * lenK;
         double segHigh = actual != null ? actual : words / cal.wordsPerSegLow * lenK;
-        m.put("segmentSeconds", p.segmentSeconds);
+        m.put("segmentSeconds", segSec);
+        m.put("seedance", seed);
         m.put("wordsPerSegLow", Math.round(cal.wordsPerSegLow));
         m.put("wordsPerSegHigh", Math.round(cal.wordsPerSegHigh));
         m.put("segmentsActual", actual);
@@ -81,8 +85,10 @@ public class ForecastService {
         m.put("usdSetup", Math.round(cal.usdSetup * 100) / 100.0);
         m.put("calibratedFrom", cal.films);
         // chi phí = phần dựng phim cố định (SPEAKERS…STAGING) + phần theo segment (PLANS, FIX, CONFLICTS, VOICETAGS, SUMMARIES)
-        m.put("usdLow", Math.round(cal.usdSetup + segLow * cal.usdPerSegLow));
-        m.put("usdHigh", Math.round(cal.usdSetup + segHigh * cal.usdPerSegHigh));
+        // Seedance: đo thật 13/12/2026 (phim mẫu 4 cảnh, 888API 30s): $23,4 cho 9 segment, gấp ~1,6 lần hệ số Omni × độ dài segment
+        double perSegK = seed ? SEEDANCE_COST_K / lenK : 1;
+        m.put("usdLow", Math.round(cal.usdSetup + segLow * cal.usdPerSegLow * perSegK));
+        m.put("usdHigh", Math.round(cal.usdSetup + segHigh * cal.usdPerSegHigh * perSegK));
         m.put("mtokLow", Math.round(segLow * MTOK_PER_SEG));
         m.put("mtokHigh", Math.round(segHigh * MTOK_PER_SEG));
         m.put("spentOmni", ledger.rows(p.id).stream().filter(r -> r.kind().equals("omni")).mapToDouble(CostLedger.Row::usd).sum());
@@ -224,6 +230,16 @@ public class ForecastService {
     /** Số segment thật nếu engine đã chia (planning/all-segments.json), không thì null. */
     Integer actualSegments(Project p) {
         if (p.film == null || p.film.isBlank()) return null;
+        if (Seedance.is(p)) { // nhánh Seedance: số segment engine đã chia (films/<slug>/segments/*/segment.json)
+            Path sd = Seedance.filmDir(Engines.seedance(settings.get()), p.film).resolve("segments");
+            if (!Files.isDirectory(sd)) return null;
+            try (var ls = Files.list(sd)) {
+                long n = ls.filter(d -> Files.isRegularFile(d.resolve("segment.json"))).count();
+                return n > 0 ? (int) n : null;
+            } catch (Exception e) {
+                return null;
+            }
+        }
         Path f = Engines.omni(settings.get()).resolve("production-" + p.film).resolve("planning").resolve("all-segments.json");
         if (!Files.isRegularFile(f)) return null;
         try {
@@ -239,6 +255,8 @@ public class ForecastService {
     static final java.util.Set<String> PER_SEGMENT_STAGES = java.util.Set.of("PLANS", "FIX", "CONFLICTS", "VOICETAGS", "SUMMARIES");
     /** Phần dựng phim mặc định: mẫu selftest 4 cảnh (21/11/2026) tốn $3,91 cho SPEAKERS…STAGING (bản engine cũ có thêm TIMING). */
     static final double USD_SETUP_DEFAULT = 4;
+    /** Seedance: chi phí thật / ước tính theo hệ số Omni (phim mẫu selftest 4 cảnh, 13/12/2026) */
+    static final double SEEDANCE_COST_K = 1.6;
 
     record Cal(double usdPerSegLow, double usdPerSegHigh, double usdSetup, double wordsPerSegLow, double wordsPerSegHigh, int films) {}
 
@@ -253,7 +271,7 @@ public class ForecastService {
         int n = 0;
         try {
             for (Project q : store.list()) {
-                if (q.id.equals(exceptId) || !"DONE".equals(q.omniStage)) continue;
+                if (q.id.equals(exceptId) || !"DONE".equals(q.omniStage) || Seedance.is(q)) continue; // hệ số Omni chỉ đo trên phim Omni
                 Integer segs = actualSegments(q);
                 if (segs == null || segs == 0) continue;
                 double var = 0, setup = 0;

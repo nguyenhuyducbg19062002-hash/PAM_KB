@@ -1,0 +1,456 @@
+{
+ "scenes": [
+  {
+   "scene": "EP01-S1",
+   "segments": [
+    "1",
+    "2"
+   ],
+   "beats_total": 22,
+   "action_beats": 9,
+   "action_beats_covered": 6,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "1",
+     "script": "Beside the sofa, Thomas holds Sabrina by the waist and kisses her.",
+     "prompt": "Prompt only gives the start-state 'Thomas beside the sofa, his hand at the waist of Sabrina'; no kiss anywhere.",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "1",
+     "script": "Evelyn opens the door and steps in with a bouquet in her hands.",
+     "prompt": "Evelyn already stands at the threshold; opening the door and stepping in is not shown.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "1-2",
+     "script": "Thomas lets go of Sabrina but does not step toward his wife.",
+     "prompt": "Thomas keeps his hand firmly at Sabrina's waist throughout (seg 2: 'fingers settle firmer'); release never shown.",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "1",
+     "script": "Her gaze moves from Thomas's lips to his hand on Sabrina's waist.",
+     "prompt": "No gaze movement from lips to hand.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "1",
+     "script": "EVELYN (eyes reddening, a short urgent question rising higher at the end): How long?",
+     "prompt": "voice low and level as a verdict, a pause",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "2",
+     "script": "EVELYN (eyes red-rimmed, lips trembling, voice shaking but forcing every word out clearly): Fifteen years of marriage. I think it does.",
+     "prompt": "voice low and exact as a verdict; a tight nod",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "2",
+     "script": "THOMAS (chin lifted slightly, cold gaze, indifferent voice, coldly leaning on every word): I'm not the man you married anymore...",
+     "prompt": "a dry chuckle, then a wide grin that never reaches his eyes; voice smooth and firm",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP01-S2",
+   "segments": [
+    "3",
+    "4",
+    "5"
+   ],
+   "beats_total": 24,
+   "action_beats": 10,
+   "action_beats_covered": 5,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "5",
+     "script": "The phone buzzes. TEXT: “MR. WREN, WE'RE READY FOR YOUR SPEECH.”",
+     "prompt": "Thomas 'glances at Thomas's phone ... pockets it'; no buzz, no message text shown.",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "5",
+     "script": "Thomas leads Sabrina past his wife and out the door.",
+     "prompt": "Only 'footsteps pass her and fade out the door' (audio); the couple walking past and exiting is not shown.",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "5",
+     "script": "Then [Evelyn] walks out.",
+     "prompt": "Prompt ends with bouquet resting on the console and her fingertip on the petal; Evelyn never leaves.",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "3",
+     "script": "EVELYN glances at Sabrina then locks onto Thomas's eyes",
+     "prompt": "Evelyn asks 'without moving'; no glance at Sabrina.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "4",
+     "script": "EVELYN glances at Sabrina then turns back to him",
+     "prompt": "Evelyn looks down at the roses, then lifts her eyes to him.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "4",
+     "script": "THOMAS (cuts her off, loud voice, a curt command): Don't turn this into a scene.",
+     "prompt": "voice clipped, a fast hiss",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "5",
+     "script": "(none)",
+     "prompt": "Thomas 'pockets' the phone; Thomas 'spreads his free hand'.",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP01-S3",
+   "segments": [
+    "6",
+    "7",
+    "8"
+   ],
+   "beats_total": 20,
+   "action_beats": 10,
+   "action_beats_covered": 6,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "7-8",
+     "script": "Gary looks toward Evelyn and lowers his hands.",
+     "prompt": "Gary appears in no prompt.",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "8",
+     "script": "A few people burst out laughing; Gary frowns and doesn't join in.",
+     "prompt": "No laughter and no Gary reaction in segment 8 (only Thomas toast, Sabrina gloat).",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "8",
+     "script": "The applause slowly fades.",
+     "prompt": "Not shown.",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "8",
+     "script": "MATCH CUT TO: two young hands, Thomas's and Evelyn's, clasped together beside an old wooden table.",
+     "prompt": "Segment 8 ends on Evelyn's held frame; no match cut to clasped hands.",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "6",
+     "script": "Gary is beside a group of guests near the front. Sabrina stands right at the edge of the stage.",
+     "prompt": "Gary absent from opening; Sabrina not shown in segment 6.",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP02-S1",
+   "segments": [
+    "9",
+    "10",
+    "11",
+    "12"
+   ],
+   "beats_total": 20,
+   "action_beats": 9,
+   "action_beats_covered": 7,
+   "performance_lines": 9,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "11",
+     "script": "Evelyn pushes the plate of noodles toward him,",
+     "prompt": "Evelyn only 'tilts her head toward his untouched plate'; plate is not pushed.",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "9",
+     "script": "EVELYN (brows slightly knit, lips lightly closed, slow careful voice): What did the client say?",
+     "prompt": "voice brisk and clear, practical; brows lifted",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP02-S2",
+   "segments": [
+    "13",
+    "14",
+    "15",
+    "16"
+   ],
+   "beats_total": 20,
+   "action_beats": 9,
+   "action_beats_covered": 8,
+   "performance_lines": 9,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "13",
+     "script": "THOMAS (brows sagging, eyes wavering, lips parting then closing, hesitant voice): We use better materials, and—",
+     "prompt": "voice fast and eager, stress on 'better materials', then trailing off",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "16",
+     "script": "ROBERT (eyes softening, slight smile, soft warm voice): I'm glad you were here.",
+     "prompt": "voice dry and crisp, stress on 'you'",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "16",
+     "script": "(none)",
+     "prompt": "Thomas 'releases the handshake and sinks into his chair'.",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP02-S3",
+   "segments": [
+    "17",
+    "18",
+    "19",
+    "20"
+   ],
+   "beats_total": 18,
+   "action_beats": 12,
+   "action_beats_covered": 8,
+   "performance_lines": 3,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "17",
+     "script": "THOMAS (kisses Evelyn's forehead before speaking ...): I will. Always.",
+     "prompt": "Thomas lifts his glass and answers; no forehead kiss.",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "17",
+     "script": "THOMAS (raises his glass, ...): One day, everyone will know what you did for me.",
+     "prompt": "Thomas tilts the bottle and fills both glasses; glass not raised on this line.",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "20",
+     "script": "Sabrina gia nhập công ty. Thomas ... tiếp khách riêng cùng Sabrina.",
+     "prompt": "Sabrina never appears in the montage; the person Thomas greets is only 'a newcomer out of the frame', and clients sit with Thomas alone.",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "19",
+     "script": "Evelyn vừa chăm con vừa trao đổi với Gary về tiến độ.",
+     "prompt": "Evelyn talks to 'a colleague out of the frame', Gary not identified.",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "20",
+     "script": "MATCH CUT from the old wine glass to Thomas's champagne glass in the present-day ballroom.",
+     "prompt": "Old glass insert shown, but no match cut to the champagne glass at the end of the segment.",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP02-S4",
+   "segments": [
+    "21",
+    "22"
+   ],
+   "beats_total": 8,
+   "action_beats": 4,
+   "action_beats_covered": 4,
+   "performance_lines": 3,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "21",
+     "script": "TEXT MESSAGE: MARLOWE GRAND RESORT — PROPOSED DEVELOPMENT: $80,000,000”.",
+     "prompt": "'The LED wall glows with the resort render, no lettering on it.'",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "22",
+     "script": "SABRINA (eyes narrowed, one mouth corner hitched high, mocking voice, deliberately loud): The future belongs to people...",
+     "prompt": "a sweet smile with a sly glance; voice bright and lilting",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP03-S1",
+   "segments": [
+    "23",
+    "24",
+    "25"
+   ],
+   "beats_total": 22,
+   "action_beats": 8,
+   "action_beats_covered": 7,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "23",
+     "script": "TEXT on the covers: \"DIVORCE PAPERS\"; \"SHARE TRANSFER PROPOSAL\".",
+     "prompt": "Folders have no text described.",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "24",
+     "script": "EVELYN (pushing the folders back, ...): I'm not signing that.",
+     "prompt": "Evelyn 'lays one hand flat on the closed share folder'; does not push folders back.",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "23",
+     "script": "THOMAS (eyes narrowed, lips pressed then opening hard, a harsh, overbearing voice): You'll need to transfer your shares to me...",
+     "prompt": "voice warm pitchman tone, wide grin that never reaches his eyes",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "24",
+     "script": "EVELYN (a firm voice that grows louder as she states she is a co-founder): My shares aren't a personal issue. I'm a co-founder.",
+     "prompt": "voice low and exact as a verdict",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "24",
+     "script": "(none)",
+     "prompt": "Thomas checks his watch while speaking.",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP03-S2",
+   "segments": [
+    "26",
+    "27",
+    "28"
+   ],
+   "beats_total": 26,
+   "action_beats": 11,
+   "action_beats_covered": 6,
+   "performance_lines": 9,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "26",
+     "script": "Thomas opens the door and leads Sabrina in as she pulls a suitcase.",
+     "prompt": "Segment starts with a handbag dropped from off-frame; entry is not shown (Sabrina already seated in shot 2).",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "26",
+     "script": "Sabrina sits on the sofa and puts her bag on the spot where Evelyn usually sits.",
+     "prompt": "A handbag is dropped on the end cushion beside Maya; no mention of Evelyn's usual spot.",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "28",
+     "script": "Ethan stands beside the sofa, looking at his father.",
+     "prompt": "Ethan appears in no prompt.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "28",
+     "script": "Ethan takes his sister up the stairs. Thomas sets Sabrina's suitcase by the foot of the stairs.",
+     "prompt": "Evelyn only watches children climb out of frame; suitcase wheels heard rolling to a stop, Thomas not shown setting it down.",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "27",
+     "script": "THOMAS (eyes narrowed, lips pressed then opening hard, harsh and domineering): There's no reason to pretend anymore.",
+     "prompt": "voice offhand and quick, a dry chuckle of contempt",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "27",
+     "script": "EVELYN (a low, unyielding voice): Whatever you do to me, don't make them pay for it.",
+     "prompt": "voice quiet and slow as a plea, fear for the children",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP03-S3",
+   "segments": [
+    "29",
+    "30",
+    "31"
+   ],
+   "beats_total": 14,
+   "action_beats": 3,
+   "action_beats_covered": 3,
+   "performance_lines": 7,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "31",
+     "script": "TEXT: \"I need advice about my shares and our family home.\"",
+     "prompt": "Evelyn types 'the blank screen glowing'; message text never shown.",
+     "severity": "high"
+    }
+   ]
+  }
+ ]
+}

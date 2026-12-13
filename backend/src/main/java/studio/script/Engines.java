@@ -14,6 +14,15 @@ public final class Engines {
 
     public static final String WRITER = "writer-pipeline";
     public static final String OMNI = "omni-flash-b";
+    /** Seedance25-Pipeline v4 + route happywan-45s (13/12/2026): hai nhánh Seedance 888API / Happywan */
+    public static final String SEEDANCE = "seedance25";
+
+    public static Path seedance(Settings s) {
+        Path p = Paths2.engine(SEEDANCE).toAbsolutePath().normalize();
+        // đường dẫn thật (bỏ junction / ổ subst): cli.mjs chỉ chạy khi argv[1] trùng đường dẫn thật của chính nó,
+        // khác là thoát 0 mà không làm gì (tự kiểm 13/12/2026 qua thư mục junction)
+        try { return p.toRealPath(); } catch (Exception e) { return p; }
+    }
 
     public static boolean writerOk(Path p) {
         return p != null && Files.isRegularFile(p.resolve(WriterPipelineService.RUN_PROMPT))

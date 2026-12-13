@@ -38,7 +38,7 @@ let timer = null
 let fails = 0
 
 const running = computed(() => job.value && ['RUNNING', 'WAITING_USER', 'QUEUED'].includes(job.value.status))
-const statusLabel = computed(() => ({ RUNNING: 'Đang chạy', WAITING_USER: 'Chờ bạn trả lời', QUEUED: 'Xếp hàng chờ Omni', DONE: 'Xong', FAILED: 'Lỗi', CANCELLED: 'Đã dừng', PAUSED: 'Tạm dừng' })[job.value?.status] || '…')
+const statusLabel = computed(() => ({ RUNNING: 'Đang chạy', WAITING_USER: 'Chờ bạn trả lời', QUEUED: 'Xếp hàng chờ', DONE: 'Xong', FAILED: 'Lỗi', CANCELLED: 'Đã dừng', PAUSED: 'Tạm dừng' })[job.value?.status] || '…')
 const tagType = computed(() => ({ RUNNING: 'primary', WAITING_USER: 'warning', QUEUED: 'warning', DONE: 'success', FAILED: 'danger', CANCELLED: 'info', PAUSED: 'warning' })[job.value?.status] || 'info')
 const k = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : n || 0)
 const prefix = (e) => ({ claude: '🤖 ', tool: '   · ', 'tool-result': '     ', question: '❓ ', user: '👤 ', error: '⚠ ' })[e.type] || ''

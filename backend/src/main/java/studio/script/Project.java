@@ -81,4 +81,10 @@ public class Project {
     }
     /** người dùng đã xác nhận dự báo khối lượng trước khi chạy Omni (số segment ước tính lúc xác nhận) */
     public int forecastAcceptedSegments = 0;
+    /** Kịch bản có sẵn: sau các vòng sửa độ phủ vẫn còn chỗ lệch thì vẫn giao (người dùng chấp nhận, xem KIEM-TRA-DO-PHU.md). Mặc định: dừng chờ. */
+    public boolean fidelityAccept = false;
+    /** Nhánh video (13/12/2026): OMNI · SEEDANCE_888 (30 ảnh, ≤30 s) · SEEDANCE_HAPPYWAN (50 ảnh, ≤45 s). Dự án cũ = OMNI. */
+    public String videoEngine = Seedance.OMNI;
+    /** Seedance: thời lượng tối đa một clip (giây); 0 = mức trần của nhánh. Omni dùng segmentSeconds. */
+    public int clipSeconds = 0;
 }

@@ -78,6 +78,36 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 - *Giữ mã khi giao*: sau SPECS, app ghim số ảnh outfit theo mã biên kịch vào `source/reference-id-aliases.json` (CHAR-MARCUS-3 vẫn là CHAR-MARCUS-3), không sửa engine. Địa điểm engine giao `LOC-1, LOC-2…` → app kèm `BANG-DOI-MA.csv` + bản gốc Word/Excel trong thư mục giao; tab ④ nhận cả ảnh đặt tên theo mã biên kịch.
 - *Kiểm*: bộ đọc của Omni phải đọc đúng số câu thoại của Word (TEARS: 349/349), báo cáo đối chiếu cảnh Word → cảnh Omni ở `input/bridge-report.md`.
 
+**Kiểm độ phủ kịch bản (13/12/2026)** — vì sao: phim IDEA_01_09_12 có thoại đúng 100% nhưng chỉ 76% hành động lên prompt, 24–28 chữ trên màn hình bị bỏ, ~15% câu diễn xuất trái chỉ dẫn (chẩn đoán: `docs/qa/do-phu-IDEA_01_09_12/CHAN-DOAN.md`). Gate `beat-coverage` của engine chỉ kiểm chỉ số beat được nhận, không kiểm nội dung.
+
+- *Khi nào chạy*: engine báo xong (exit 0), trước khi giao 6 file. Bật/tắt ở Cài đặt → "Kiểm độ phủ kịch bản" (mặc định bật); model theo bước `fidelity` (Sonnet là đủ).
+- *Chữ trên màn hình* (tin nhắn, email, tiêu đề…): máy so nguyên văn (`resources/fidelity.mjs`), không tốn token.
+- *Hành động / diễn xuất / chi tiết bịa thêm*: Claude chấm theo cảnh, có cache theo nội dung cảnh (`planning/fidelity-cache.json`) nên chạy lại chỉ chấm cảnh đã đổi.
+- *Tự sửa*: chỗ chặn được giao Claude sửa plan (giữ khung cut, `--check`), tối đa 2 vòng, rồi dựng lại và chấm lại.
+- *Kịch bản có sẵn (SCRIPT / KB)*: phải khớp hoàn toàn — mọi hành động thiếu đều chặn; sau 2 vòng còn lệch thì DỪNG chờ người. Tick "🎯 Giao dù còn lệch" ở đầu dự án để vẫn giao. Kịch bản Writer: chỉ chặn chỗ mức trung bình/cao.
+- *Báo cáo*: `KIEM-TRA-DO-PHU.md` trong thư mục giao › Tài liệu phụ (từng clip: thiếu gì, prompt đang ghi gì, cần sửa gì).
+- *Dòng nhãn không phải nhân vật* kiểu `MONTAGE (…): “câu tiếng Việt”` giờ là mô tả cảnh (được dịch), không còn lọt nguyên tiếng Việt vào prompt.
+
+## Ba nhánh video: Omni · Seedance 888API · Seedance Happywan (13/12/2026)
+
+Mỗi dự án (Trọn gói hoặc Kịch bản có sẵn) chọn **1 trong 3 nhánh** và **thời lượng mỗi prompt** (1 prompt = 1 clip) — ở hộp “Dự án mới” hoặc khung **Nhánh video** đầu trang dự án:
+
+| Nhánh | Engine | Ảnh tham chiếu | Thời lượng chọn được | Kết quả giao |
+|---|---|---|---|---|
+| Omni | `engines/omni-flash-b` (như cũ) | theo Omni | Tự động ≤15s, hoặc trần 14/13/12/11/10s | 6 file |
+| Seedance 888API | `engines/seedance25`, route `888api-30img` | 30 | 30 / 25 / 20s | 2 Excel (prompt video + prompt ảnh) |
+| Seedance Happywan | `engines/seedance25`, route `happywan-45s` | 50 | 45 / 40 / 35 / 30s | 2 Excel |
+
+Yêu cầu của sếp — **chỉ áp cho 2 nhánh Seedance** (Omni giữ nguyên): không trần ký tự prompt (`prompt_chars: null`), tối đa **4 cảnh trong 1 clip**, clip **nối qua tập**. Cấu hình cũ 888API 10 ảnh / 6.500 ký tự đã bỏ.
+
+Luồng Seedance (tab ③ Prompt Seedance): app đổi kịch bản trong `input/` sang định dạng Seedance bằng code (`# Episode N:`, `## Scene N` + `**INT. …**`, `**TÊN** (ghi chú): lời`, `SUPER:`), **khoá thoại** (Seedance phải đọc đúng từng câu, lệch là dừng) → `init` → `overview` → `production_preset --route … --max-s …` → lặp `run`: exit 10/11 thì Claude viết / sửa đúng file trong `PENDING.md` → xuất 2 Excel bằng Python đi kèm → kiểm độ phủ kịch bản → giao + lập bảng render.
+
+- Nút **🔍 Kiểm bằng bộ đọc của Seedance** (tab ②) chạy chuyển định dạng + bộ đọc + khoá thoại, không tốn token, không tạo phim.
+- Đổi nhánh khi đã có phim = làm phim mới ở nhánh kia (phim cũ giữ trong engine). Thời lượng Seedance khoá khi đã tạo phim (muốn đổi: “Chạy lại từ đầu”).
+- Phim Seedance nằm ở `engines/seedance25/films/<tên>`; bộ giao: 2 Excel ở thư mục giao, báo cáo / DECISIONS / prompt từng clip ở `Tài liệu phụ/Seedance`.
+- Ảnh tham chiếu bạn để vào `Ảnh tham chiếu` của thư mục giao (tên `<ID>.png/.jpg`) được chép vào phim ở lần chạy sau.
+- Chi phí Seedance chưa có số hiệu chỉnh — dự báo lấy hệ số Omni nhân độ dài segment.
+
 ## Chưa làm / cần biết
 
 - Chưa chạy trọn một phim thật từ IDEA tới 6 file trong app mới. Đã chạy thật vòng Omni (SPEAKERS → INPUT → SPECS rồi bấm Dừng) và các API không tốn token. Luồng Writer giữ nguyên logic của app cũ (chỉ sửa phần nạp nghiên cứu và phần xử lý tạm dừng).

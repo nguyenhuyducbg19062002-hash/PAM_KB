@@ -2,8 +2,8 @@
   <div>
     <div class="card">
       <div class="row">
-        <b>📦 Bộ 6 file</b>
-        <span class="muted grow">{{ project.deliveredTo || 'Chưa giao — chạy Omni tới DONE.' }}</span>
+        <b>📦 {{ (project.videoEngine || 'OMNI') === 'OMNI' ? 'Bộ 6 file' : 'File Excel Seedance' }}</b>
+        <span class="muted grow">{{ project.deliveredTo || 'Chưa giao — chạy bước prompt (tab ③) tới DONE.' }}</span>
         <el-button v-if="project.deliveredTo" size="small" @click="open">📂 Mở thư mục giao</el-button>
       </div>
       <div v-if="files.length" class="row" style="margin-top: 8px">
@@ -56,7 +56,7 @@
         <span class="grow"></span>
         <el-button v-if="project.deliveredTo" size="small" @click="init">↻ Lập lại từ all-video-prompts.xlsx</el-button>
       </div>
-      <div v-if="!st.ready" class="muted" style="padding: 20px 0">Chưa có — bảng được lập tự động khi Omni giao 6 file.</div>
+      <div v-if="!st.ready" class="muted" style="padding: 20px 0">Chưa có — bảng được lập tự động khi bước prompt giao file (Omni: 6 file · Seedance: Excel prompt video).</div>
       <template v-else>
         <div class="kpis">
           <div><div class="big">{{ st.okSegments }}/{{ st.segments }}</div><div class="muted">segment đã đạt</div></div>
@@ -197,7 +197,7 @@ defineExpose({ load })
 </script>
 
 <style scoped>
-.file { font-size: 13px; text-decoration: none; color: var(--accent); background: #eef2ff; padding: 4px 10px; border-radius: 6px; }
+.file { font-size: 13px; text-decoration: none; color: var(--accent); background: #fbf3ea; padding: 4px 10px; border-radius: 6px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
 .kpis > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
 .big { font-size: 20px; font-weight: 700; }

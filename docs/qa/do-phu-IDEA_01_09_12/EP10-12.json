@@ -1,0 +1,359 @@
+{
+ "scenes": [
+  {
+   "scene": "EP10-S1",
+   "segments": [
+    "84",
+    "85",
+    "86",
+    "87"
+   ],
+   "beats_total": 25,
+   "action_beats": 12,
+   "action_beats_covered": 11,
+   "performance_lines": 13,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "87",
+     "script": "Text on the phone — “MOM — I'm sorry. I should've believed you.” Ethan sends it",
+     "prompt": "Thumb sends the message; no message text is specified or shown on screen",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "87",
+     "script": "Close on the phone as the reply appears: “I love you both. Always.”",
+     "prompt": "The screen glows again with a reply; reply text not given",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "86",
+     "script": "Thomas turns back to the laptop, Sabrina looks down at the printout.",
+     "prompt": "After 'Enough!' Thomas glares toward the stairs and Sabrina is rigid; neither turns back to laptop / looks down at printout after the shout",
+     "severity": "medium"
+    },
+    {
+     "type": "ADDED",
+     "segment": "86",
+     "script": "(no such beat)",
+     "prompt": "Sabrina flinches and clutches the printout; Ethan grips the phone; Thomas hand at collar",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP10-S2",
+   "segments": [
+    "88",
+    "89",
+    "90",
+    "91"
+   ],
+   "beats_total": 14,
+   "action_beats": 8,
+   "action_beats_covered": 6,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "88",
+     "script": "takes off another diamond bracelet and puts Evelyn's E.M. bracelet back on",
+     "prompt": "Sabrina drops a diamond bracelet onto the vanity and fastens the gold oval of the E.M. locket necklace at her throat (necklace instead of bracelet; no wrist bracelet put on)",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "89",
+     "script": "Close on the E.M. bracelet Sabrina wears as she steps over the threshold.",
+     "prompt": "Held frame on the E.M. locket necklace gleaming at her throat as she glances back; no close on a bracelet on her wrist",
+     "severity": "high"
+    },
+    {
+     "type": "ADDED",
+     "segment": "90",
+     "script": "(script scene ends at the bedroom threshold)",
+     "prompt": "Segments 90 and 91 show the gala ballroom: Thomas leading Sabrina up the aisle to the hosts, Gary/Robert/Helen at the model; none of this is in Scene 2's script (likely belong to another scene)",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "89",
+     "script": "THOMAS: wide smile that never reaches his eyes, falsely sweet, flattering voice (Soon.)",
+     "prompt": "Thomas: voice cocky and quick, smug amusement",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP11-S1",
+   "segments": [
+    "40",
+    "92",
+    "93",
+    "94"
+   ],
+   "beats_total": 20,
+   "action_beats": 9,
+   "action_beats_covered": 9,
+   "performance_lines": 9,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "92",
+     "script": "CHARLES: relaxed face, steady gaze, light, clear, measured voice (Mr. Wren.)",
+     "prompt": "Charles: one eyebrow lifted, cool disdain; voice deep, dry and slow as a verdict",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "93",
+     "script": "THOMAS: strained smile, darting eyes, slightly stiff jaw, falsely soft voice, talks fast to ingratiate himself",
+     "prompt": "Thomas: smug confidence, grin fixed, voice quick and confident",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "92",
+     "script": "THOMAS: wide smile that never reaches his eyes, falsely sweet, flattering voice",
+     "prompt": "Thomas: eager smugness, voice warm and bright, grin wide",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "40",
+     "script": "(no such beat in scene)",
+     "prompt": "Segment 40 (Evelyn denied access by security at a gate reader, Gary escorts her to the elevator) does not belong to this ballroom scene",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "92",
+     "script": "Charles and Lillian stand beside the VIP table near the stage, Daniel next to them",
+     "prompt": "Daniel never appears in any prompt",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP11-S2",
+   "segments": [
+    "95",
+    "96",
+    "97"
+   ],
+   "beats_total": 20,
+   "action_beats": 3,
+   "action_beats_covered": 2,
+   "performance_lines": 10,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "97",
+     "script": "Charles sets his glass down.",
+     "prompt": "No prompt shows Charles setting his glass down",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "97",
+     "script": "THOMAS (to Robert — narrowed eyes, lips pressed then snapping open, harsh, domineering voice, doesn't wait for a reply): That's in the past.",
+     "prompt": "Thomas: a breezy grin that never reaches his eyes; voice quick and clipped",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "96",
+     "script": "THOMAS: one eyebrow raised, chin high, smirking, superior voice (My marriage is ending...)",
+     "prompt": "Thomas: a pained, reasonable frown; mock regret with false patience",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP11-S3",
+   "segments": [
+    "98",
+    "99",
+    "100"
+   ],
+   "beats_total": 20,
+   "action_beats": 6,
+   "action_beats_covered": 6,
+   "performance_lines": 11,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "98",
+     "script": "SABRINA: glances at Thomas, then back to Lillian",
+     "prompt": "Sabrina tilts head coyly and lays hand on Thomas's arm; no glance to Thomas then back",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "99",
+     "script": "CHARLES: calm eyes, mouth unchanged, low, precise voice, refuses to be drawn in",
+     "prompt": "Charles: one eyebrow lifting, a dry look; voice slow and dry as a veiled warning",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "98",
+     "script": "(no such beat)",
+     "prompt": "Sabrina lays free hand on Thomas's arm; Charles hands joined at his back",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP12-S1",
+   "segments": [
+    "1",
+    "101",
+    "102",
+    "103"
+   ],
+   "beats_total": 22,
+   "action_beats": 11,
+   "action_beats_covered": 10,
+   "performance_lines": 11,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "103",
+     "script": "Harlow gestures for her to come in.",
+     "prompt": "Harlow only bows; no gesture inviting Evelyn in. Evelyn simply walks past Thomas",
+     "severity": "medium"
+    },
+    {
+     "type": "ADDED",
+     "segment": "1",
+     "script": "(no such beat in scene)",
+     "prompt": "Segment 1 (Evelyn with bouquet at suite threshold: 'Thomas?', 'I came to surprise you', 'How long?') belongs to a different scene",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP12-S2",
+   "segments": [
+    "104",
+    "105",
+    "106",
+    "107"
+   ],
+   "beats_total": 16,
+   "action_beats": 10,
+   "action_beats_covered": 8,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "107",
+     "script": "MATCH CUT TO: the past — the E.M. necklace around Sabrina's neck carries over to the same necklace around a younger Evelyn's neck.",
+     "prompt": "Ends on held frame of the locket gleaming in near frame, Evelyn soft beyond; no match cut to the younger Evelyn",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "105",
+     "script": "Daniel looks at Gary; Gary is stunned.",
+     "prompt": "Gary stares stunned; Daniel does not appear or look at Gary",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP12-S3",
+   "segments": [
+    "108",
+    "109",
+    "110",
+    "111",
+    "112",
+    "113"
+   ],
+   "beats_total": 26,
+   "action_beats": 11,
+   "action_beats_covered": 9,
+   "performance_lines": 10,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "113",
+     "script": "Harlow opens the door.",
+     "prompt": "Doors swing open on their own as Evelyn pulls the suitcase; Harlow never appears (also 'Harlow is beside the door' absent)",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "111",
+     "script": "LILLIAN (takes her hand ...) ... still holding her hand",
+     "prompt": "Lillian's hand lifts a little toward her daughter; in 112 her hand halts midway in the air; Lillian never takes Evelyn's hand",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "108",
+     "script": "EVELYN: eyes straight ahead, jaw steady, firm voice, stressing each idea clearly (I'm not giving up my life. I'm choosing it.)",
+     "prompt": "Evelyn: voice bright and quick with a smile in it; a clear open look",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "112",
+     "script": "EVELYN: sharp eyes, steady jaw, lips opening decisively, full of authority (Please don't come to the wedding...)",
+     "prompt": "Evelyn: eyes reddening, voice low and careful so the hurt stays hidden",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "111",
+     "script": "EVELYN: eyes straight ahead, jaw steady, firm voice (I want us to build something of our own...)",
+     "prompt": "Evelyn: warm and quick, a quick bright smile",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "108",
+     "script": "CHARLES: brows drawn, eyes fixed on her, stern voice",
+     "prompt": "Charles: grave worry, voice slow and quiet so she has to lean in",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP12-S4",
+   "segments": [
+    "114",
+    "115",
+    "116",
+    "117",
+    "118"
+   ],
+   "beats_total": 10,
+   "action_beats": 2,
+   "action_beats_covered": 2,
+   "performance_lines": 6,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "ADDED",
+     "segment": "115",
+     "script": "(no such beat)",
+     "prompt": "Evelyn's thumb grazes her bare ring finger; Charles taps two fingers on thigh (117)",
+     "severity": "low"
+    }
+   ]
+  }
+ ]
+}

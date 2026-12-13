@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 56 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 58 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -8832,3 +8832,90 @@ index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c
        ok(/Camera position: [^.]*over-the-shoulder shot over Liam's right shoulder toward Clara; Liam in the (?:left|right) foreground/.test(finalTxt) && !/looking at (?:Liam|Clara|Lucas), [^.]*over-the-shoulder|over-the-shoulder[^.]*looking at (?:Liam|Clara|Lucas)/.test(finalTxt), 'an over-the-shoulder camera reaches the video prompt as whose shoulder, toward whom and on which side of the frame, never as "looking at" that person');
      }
      if (wantMode === 'lean') ok(readJson(join(ws, 'video-full', 'input.json')).promptMode === 'lean' && /Authoritative identity reference; preserve face, hair, body proportions/.test(finalTxt) && !/Authoritative identity references\.|WARDROBE CONTINUITY LOCK|Stability: Stable|Closing state:|Hard cut from the previous shot\.|Dialogue: none|\bVISUAL\b/.test(finalTxt) && /Held composition: /.test(finalTxt) && /\bACTING\b|PERFORMANCE Play each line as what it is/.test(finalTxt), 'the exported prompts are the lean ones: one short identity / environment line, no long wardrobe lock, no VISUAL section, no constant Stability line, the closing state as the held composition');
+diff --git a/engines/seedance25/config/routes.json b/engines/seedance25/config/routes.json
+index c9d237ce721fc9b9233bf09161f1c985fb0bed53..0961e430813cf766c220bf340f637d607957cae9 100644
+--- a/engines/seedance25/config/routes.json
++++ b/engines/seedance25/config/routes.json
+@@ -1,10 +1,32 @@
+ {
+   "schema": "routes/1",
+-  "_note": "Continuity V1.1 render routes (used only by films with film.json \"continuity\": \"v1.1\"). Values re-tested by the Owner on 888API, 2026-11-26. duration_pad_s (render 1 s longer than duration_s, a tail pause) and prompt_prefix \"numbered\" (\"N. \" before each prompt) are the Owner's deliberate practice, not errors. max_render_s caps the padded render (a 30 s segment renders 30 s, no tail); Owner, 2026-11-30. Limits are per route; there is no system-wide image limit. 888api-30img (Owner 2026-12-13, \"duyệt phương án này\"): a 888API model that takes 30 reference images, 30 s, about 4.5 CNY per render; the default route of tools/production_preset.mjs; its packing: no prompt cap (prompt_chars null), up to 4 scenes per clip, clips may cross an episode boundary. Not render-tested by this pipeline (the Owner chose to go without a test render). A film takes a route's length, image limit and optional packing (max_segments, cross_episode, prompt_chars) from tools/production_preset.mjs --route.",
++  "_note": "Continuity V1.1 render routes (used only by films with film.json \"continuity\": \"v1.1\"). duration_pad_s (render 1 s longer than duration_s, a tail pause) and prompt_prefix \"numbered\" (\"N. \" before each prompt) are the Owner's deliberate practice, not errors. max_render_s caps the padded render. Limits are per route. PAM Studio (2026-12-13, boss's request for the Seedance branches): two routes only. 888api-30img = Seedance 888API (30 images, 30 s); happywan-45s = Seedance HJ-Happywan (50 images, 45 s). Both: no prompt cap (prompt_chars null), up to 4 scenes per clip, clips may cross an episode boundary. The old 10-image routes (888api-manual-ui, 888api-api-tool) are removed in PAM Studio. tools/production_preset.mjs --max-s N picks a shorter clip than the route's max_render_s.",
+   "routes": {
+-    "888api-manual-ui": { "max_images": 10, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-tested" },
+-    "888api-api-tool": { "max_images": 10, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-tested" },
+-    "888api-30img": { "max_images": 30, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-stated 2026-12-13 (888API models with 30 images); not render-tested",
+-      "packing": { "max_segments": 4, "cross_episode": true, "prompt_chars": null, "decided": "Owner 2026-12-13: model with 30 images, no prompt cap, up to 4 scenes per clip, clips may cross an episode boundary; EP41 measure: 94 -> 77 clips, mean 22.4 -> 27.7 s" } }
++    "888api-30img": {
++      "max_images": 30,
++      "duration_pad_s": 1,
++      "max_render_s": 30,
++      "prompt_prefix": "numbered",
++      "verified": "owner-stated 2026-12-13 (888API models with 30 images); not render-tested",
++      "packing": {
++        "max_segments": 4,
++        "cross_episode": true,
++        "prompt_chars": null,
++        "decided": "Owner 2026-12-13: model with 30 images, no prompt cap, up to 4 scenes per clip, clips may cross an episode boundary"
++      }
++    },
++    "happywan-45s": {
++      "max_images": 50,
++      "duration_pad_s": 1,
++      "max_render_s": 45,
++      "prompt_prefix": "numbered",
++      "verified": "owner-stated 2026-12-11 (HJ-Happywan limits); not yet render-tested",
++      "packing": {
++        "max_segments": 4,
++        "cross_episode": true,
++        "prompt_chars": null,
++        "decided": "PAM Studio 2026-12-13 (boss): no prompt cap (was 12 000), up to 4 scenes per clip, clips may cross an episode boundary; 45 s, 50 images"
++      }
++    }
+   }
+ }
+diff --git a/engines/seedance25/tools/production_preset.mjs b/engines/seedance25/tools/production_preset.mjs
+index 378fa94abfe067b6159b5bacb8b0cac573643273..7d7a07da4f813ac826f26f750781d80566228fe9 100644
+--- a/engines/seedance25/tools/production_preset.mjs
++++ b/engines/seedance25/tools/production_preset.mjs
+@@ -15,6 +15,8 @@
+ // cap) is copied too. Default route 888api-30img (Owner 2026-12-13): a 888API model with 30 images, no prompt cap,
+ // up to 4 scenes per clip, clips across episodes. --route 888api-manual-ui gives the setup of zip v3 (10 images,
+ // 2 scenes, prompt 6 500).
++// PAM Studio (2026-12-13): routes 888api-30img and happywan-45s only; --max-s N (10..route max_render_s) makes the film's
++// clips shorter than the route's longest render (segment and clip length N s; speech and prompt limits scaled the same way).
+ //
+ //   node tools/production_preset.mjs films/<slug> [--route <id>]
+ import { dirname, join, resolve } from 'node:path';
+@@ -26,7 +28,9 @@ import { CUT_PACKING } from '../src/segment.mjs';
+ const args = process.argv.slice(2);
+ const ri = args.indexOf('--route');
+ const ROUTE = ri >= 0 ? args[ri + 1] : '888api-30img';
+-const filmDir = args.find((a, i) => !a.startsWith('--') && (ri < 0 || i !== ri + 1));
++const mi = args.indexOf('--max-s');
++const MAX_S = mi >= 0 ? Number(args[mi + 1]) : null;
++const filmDir = args.find((a, i) => !a.startsWith('--') && (ri < 0 || i !== ri + 1) && (mi < 0 || i !== mi + 1));
+ if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>]'); process.exit(1); }
+ const filmPath = join(filmDir, 'film.json'); const scriptPath = join(filmDir, 'work', 'script.json');
+ if (!exists(filmPath)) { console.error(`${filmPath} not found: run init first`); process.exit(1); }
+@@ -46,14 +50,16 @@ const route = routes[ROUTE];
+ const pk = route.packing || {};
+ film.clips = { max_segments: pk.max_segments ?? 2, max_images: route.max_images, ...(pk.cross_episode ? { cross_episode: true } : {}), ...(film.clips || {}) };
+ const BASE_S = 30; // the render length CUT_PACKING's limits were set for
+-if (route.max_render_s && route.max_render_s !== BASE_S) {
+-  const k = route.max_render_s / BASE_S; const L = CUT_PACKING.limits; const base = CUT_PACKING.prompt_model.base;
+-  film.segment.max_s = route.max_render_s;
++if (MAX_S !== null && !(Number.isInteger(MAX_S) && MAX_S >= 10 && MAX_S <= (route.max_render_s || BASE_S))) { console.error(`--max-s must be a whole number from 10 to ${route.max_render_s || BASE_S}`); process.exit(1); }
++const maxS = MAX_S ?? route.max_render_s;
++if (maxS && maxS !== BASE_S) {
++  const k = maxS / BASE_S; const L = CUT_PACKING.limits; const base = CUT_PACKING.prompt_model.base;
++  film.segment.max_s = maxS;
+   film.segment.packing = { ...(film.segment.packing || {}), limits: { speech_s: Math.round(L.speech_s * k), prompt_chars: Math.round((base + (L.prompt_chars - base) * k) / 100) * 100, ...(film.segment.packing?.limits || {}) } };
+ }
+ // A route's own prompt budget (route.packing.prompt_chars, an Owner decision; null = no cap) wins over the scaled one.
+ if (pk.prompt_chars !== undefined) film.segment.packing = { ...(film.segment.packing || {}), limits: { ...(film.segment.packing?.limits || {}), prompt_chars: pk.prompt_chars } };
+-film.render = { ...film.render, route: ROUTE };
++film.render = { ...film.render, route: ROUTE, ...(MAX_S !== null ? { max_s: maxS } : {}) };
+ film.world_state = true;
+ film.continuity = 'v1.1';
+ // The production architecture the header and README promise (2026-12-08: until now the message said so but the two

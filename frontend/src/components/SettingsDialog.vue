@@ -64,6 +64,7 @@
       <el-form-item label="Bộ làm prompt video (Omni-Flash-Pipeline Nhánh B 15s)">
         <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
         <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}</div>
+        <div class="muted">{{ s.seedanceFound ? '✅' : '❌' }} Seedance25-Pipeline (nhánh 888API / Happywan): {{ s.seedanceUsed }}</div>
         <div class="muted">Node: {{ s.nodePath || '❌ không thấy' }} · Python: {{ s.pythonPath || '❌ không thấy' }}</div>
       </el-form-item>
       <el-form-item label="Nơi giao 6 file (mỗi dự án một thư mục “KB <tên dự án>”)">
@@ -84,6 +85,11 @@
         </el-form-item>
         <el-form-item label="Giá 1 credit render (USD)">
           <el-input-number v-model="s.renderCreditUsd" :min="0" :step="0.01" :precision="3" />
+        </el-form-item>
+        <el-form-item label="Kiểm độ phủ kịch bản">
+          <el-tooltip placement="top" :show-after="300" content="Trước khi giao: máy kiểm chữ trên màn hình, Claude chấm hành động / diễn xuất của từng prompt so với kịch bản gốc; chỗ thiếu tự giao sửa tối đa 2 vòng. Tắt = giao như cũ.">
+            <el-switch v-model="s.fidelityCheck" />
+          </el-tooltip>
         </el-form-item>
         <el-form-item v-if="s.engine === 'api'" label="Fallback khi model từ chối">
           <el-switch v-model="s.serverFallback" />
@@ -133,6 +139,7 @@ const STEPS = [
   { key: 'CONFLICTS', label: 'Omni CONFLICTS — mâu thuẫn trong kịch bản' },
   { key: 'TRANSLATE', label: 'Omni TRANSLATE — dịch kịch bản sang tiếng Anh' },
   { key: 'INPUT', label: 'Omni INPUT — sửa đầu vào bộ đọc báo lỗi' },
+  { key: 'fidelity', label: 'Kiểm độ phủ kịch bản — chấm prompt so với kịch bản (Sonnet là đủ)' },
 ]
 
 async function load() {
@@ -147,7 +154,7 @@ function suggest() {
   // KHÔNG hạ SPEAKERS: thử thật 21/11/2026 — Haiku phân loại sai định dạng, engine dừng ở INPUT, Opus sửa lại tốn ~30× số tiết kiệm.
   Object.assign(s.value.stageModels, {
     PLANS: 'claude-sonnet-5-5', FIX: 'claude-sonnet-5-5',
-    VOICETAGS: 'claude-haiku-5-5', SUMMARIES: 'claude-haiku-5-5',
+    VOICETAGS: 'claude-haiku-5-5', SUMMARIES: 'claude-haiku-5-5', fidelity: 'claude-sonnet-5-5',
   })
   Object.assign(s.value.stageEffort, { PLANS: 'medium', FIX: 'medium' })
   ElMessage.info('Đã điền gợi ý. Writer, người đọc QC, SPEAKERS, SPECS, BRIEF, STAGING vẫn dùng model chính. Thử trên 1 phim trước rồi so chi phí ở tab Chi phí. Bấm Lưu để áp dụng.')

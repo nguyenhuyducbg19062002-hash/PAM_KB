@@ -36,6 +36,8 @@ public class Settings {
     public int parallelWorkers = 6;
     /** Giá 1 credit render (USD) của Google Flow / nền tảng video — để tính chi phí render trên phút phim; 0 = chưa nhập */
     public double renderCreditUsd = 0;
+    /** Kiểm độ phủ kịch bản trước khi giao (FidelityCheck, 13/12/2026): chữ trên màn hình bằng máy + Claude chấm hành động / diễn xuất, tự sửa tối đa 2 vòng */
+    public boolean fidelityCheck = true;
 
     public String modelFor(String step) {
         String m = step == null ? null : stageModels.get(step);

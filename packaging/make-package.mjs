@@ -34,7 +34,7 @@ execFileSync(path.join(JAVA_HOME, 'bin', 'jlink.exe'), [
 ], { stdio: 'inherit' });
 
 log('4/5 engines (bỏ phim đã chạy: production-<phim>, input-*, work, output, inbox)');
-const RUNTIME = /^omni-flash-b[\\/](production-(?!template$)[^\\/]+|input-[^\\/]+|work|output|inbox)$/;
+const RUNTIME = /^(omni-flash-b[\\/](production-(?!template$)[^\\/]+|input-[^\\/]+|work|output|inbox)|seedance25[\\/]films[\\/](?!README\.md$)[^\\/]+)$/;
 fs.cpSync(path.join(ROOT, 'engines'), path.join(OUT, 'engines'), {
   recursive: true,
   filter: (src) => !RUNTIME.test(path.relative(path.join(ROOT, 'engines'), src)),

@@ -1,0 +1,410 @@
+{
+ "scenes": [
+  {
+   "scene": "EP07-S1",
+   "segments": [
+    "59",
+    "60",
+    "61",
+    "62",
+    "63"
+   ],
+   "beats_total": 24,
+   "action_beats": 9,
+   "action_beats_covered": 9,
+   "performance_lines": 15,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "61",
+     "script": "GARY (direct gaze, jaw steady, firm voice, each point clearly stressed): That was her team's original layout.",
+     "prompt": "Gary: a nervous look; voice fast and a little nasal; shoots a look across the table and lowers his eyes",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP07-S2",
+   "segments": [
+    "64",
+    "65",
+    "66"
+   ],
+   "beats_total": 20,
+   "action_beats": 6,
+   "action_beats_covered": 5,
+   "performance_lines": 12,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "66",
+     "script": "Sabrina is left speechless.",
+     "prompt": "No shot shows Sabrina reacting after the manager refuses her; she is out of frame in segment 66",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "64",
+     "script": "EVELYN (voice rising on the rebuttal, each word crisp like stating a fact): I prevented you from losing a client.",
+     "prompt": "voice quiet and exact as a verdict, slow",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP07-S3",
+   "segments": [
+    "67",
+    "68"
+   ],
+   "beats_total": 18,
+   "action_beats": 9,
+   "action_beats_covered": 8,
+   "performance_lines": 5,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "67",
+     "script": "TEXT MESSAGE (phone, headline of Sabrina's draft post): ESTRANGED WIFE DISRUPTS WREN & CO.'S PRIVATE BUSINESS DINNER.",
+     "prompt": "nothing readable on the glowing screen; the headline and the company tag are never shown",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "68",
+     "script": "Close on the phone: the share count climbs, an employee account comments \"Keep her away from our clients\", another person writes \"Just a jealous ex.\"",
+     "prompt": "Sabrina taps, reads the glow and smiles; no close-up on the phone, no share count, no comments",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "67",
+     "script": "SABRINA (one corner of her mouth curled, sharp sidelong glance, sarcastic, mocking emphasis): She wants them to think you're useless.",
+     "prompt": "voice breathy and coaxing, opening sympathetic on useless; sweet smile",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "68",
+     "script": "SABRINA (eyes slightly narrowed, jaw clenched, lips pressed, voice dropped low, each word ground out as a threat): Your clients, your employees, your children didn't.",
+     "prompt": "voice soft and coaxing as a confidence; coaxing smile",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "68",
+     "script": "THOMAS (slow, careful, clear voice): Daniel saw what happened.",
+     "prompt": "voice quick and tense, clipped",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP08-S1",
+   "segments": [
+    "69",
+    "70",
+    "71"
+   ],
+   "beats_total": 26,
+   "action_beats": 17,
+   "action_beats_covered": 13,
+   "performance_lines": 8,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "69",
+     "script": "email from a former client: \"We are putting the proposed consulting engagement on hold after the incident at The Orchard.\"",
+     "prompt": "Evelyn saves the email and lays the phone down; the email text is not shown or conveyed",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "71",
+     "script": "She wipes her face, reopens the email about the postponed work, and saves a screenshot of the post.",
+     "prompt": "ends on tear-streaked held frame with hand over ring; no wiping, reopening the email or screenshot",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "71",
+     "script": "breathes in deeply so she won't cry in front of her children.",
+     "prompt": "Evelyn pauses, hand trembles, lets go and lays hands in lap; no deep breath",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "70",
+     "script": "(no such action)",
+     "prompt": "Ethan pulls his phone back across the table and hunches over it",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP08-S2",
+   "segments": [
+    "72",
+    "73"
+   ],
+   "beats_total": 18,
+   "action_beats": 8,
+   "action_beats_covered": 8,
+   "performance_lines": 7,
+   "performance_lines_contradicted": 3,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "72",
+     "script": "TEXT: \"PROJECT CONCEPT — EVELYN WREN & DESIGN TEAM\"",
+     "prompt": "no title text on the display in segment 72; only \"glowing title slide\" mentioned in 73 without wording",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "73",
+     "script": "TEXT: \"PROJECT CONCEPT — THOMAS WREN\"",
+     "prompt": "Thomas drags the laptop and types fast; \"new title slide\" shown with no text/name",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "72",
+     "script": "GARY (brows knit tight, jaw clenching, voice louder, landing hard): She developed the concept. The engineers worked from her brief.",
+     "prompt": "voice fast and nervous, uneasy eyes, a nervous half-laugh",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "73",
+     "script": "GARY (eyes steady, jaw firm, voice rising clearly, pushing back head-on): That doesn't make you its author.",
+     "prompt": "voice slower and lower so that the nerve shows; stubborn worry",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "72",
+     "script": "GARY (brows slightly drawn, eyes steady, serious voice): He wants her at the final presentation.",
+     "prompt": "voice quick and hopeful, brows up",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "73",
+     "script": "(no such action)",
+     "prompt": "Sabrina folds her arms; Sabrina sweeps her hair over her shoulder",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP08-S3",
+   "segments": [
+    "74",
+    "75",
+    "76",
+    "77",
+    "78"
+   ],
+   "beats_total": 27,
+   "action_beats": 15,
+   "action_beats_covered": 9,
+   "performance_lines": 6,
+   "performance_lines_contradicted": 2,
+   "problems": [
+    {
+     "type": "MISSING_ACTION",
+     "segment": "74",
+     "script": "Intercut with Gary standing beside his car in the parking lot.",
+     "prompt": "Gary is never shown; only a voice through the speaker (prompts forbid showing an on-screen person)",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "76",
+     "script": "She ends the call",
+     "prompt": "Evelyn closes her eyes and answers, then taps send; the call ending is not shown",
+     "severity": "low"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "76",
+     "script": "TEXT: \"Please preserve all versions of the resort presentation and review the removal of my name.\" sent to Helen through the shareholder channel",
+     "prompt": "Evelyn taps send on a glowing phone; no recipient (Helen/shareholder channel) or message text",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "76",
+     "script": "She attaches the screenshot of the post and the client's email putting the engagement on hold, and asks for it to be verified with Daniel.",
+     "prompt": "not present in any prompt",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "78",
+     "script": "She picks up her phone and looks at an old number with no name showing.",
+     "prompt": "Evelyn reads a buzzing phone, types a short reply with quick thumbs and sends it",
+     "severity": "high"
+    },
+    {
+     "type": "ADDED",
+     "segment": "78",
+     "script": "(no such event)",
+     "prompt": "incoming buzzing message read as a written threat, and a typed reply sent",
+     "severity": "high"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "75",
+     "script": "GARY (on phone: brows sinking, gaze wavering, voice hesitant): Everything. I tried to stop him. He threatened my job.",
+     "prompt": "voice blurted fast through the phone, loud on Everything, rushing and louder, cracking",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "74",
+     "script": "EVELYN (eyes widening, brows pinching, lips parted, short sharp question in disbelief): Including the eastern route?",
+     "prompt": "a look that already knows the answer; voice low and exact so that the hurt stays hidden",
+     "severity": "medium"
+    }
+   ]
+  },
+  {
+   "scene": "EP09-S1",
+   "segments": [
+    "79"
+   ],
+   "beats_total": 15,
+   "action_beats": 10,
+   "action_beats_covered": 6,
+   "performance_lines": 2,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "79",
+     "script": "A message from Thomas: \"Withdraw your complaint. Or every client will hear how you tried to ruin the deal.\" Evelyn's phone vibrates.",
+     "prompt": "segment opens already on the call; no vibration or message",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "79",
+     "script": "Evelyn screenshots the message and adds it to the file she has already sent Helen",
+     "prompt": "not shown",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "79",
+     "script": "texts Thomas: \"I will not withdraw it. Contact my adviser about the complaint.\"",
+     "prompt": "not shown",
+     "severity": "high"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "79",
+     "script": "taps to call an old number",
+     "prompt": "phone already at her ear; no tapping/dialling",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP09-S2",
+   "segments": [
+    "80"
+   ],
+   "beats_total": 10,
+   "action_beats": 7,
+   "action_beats_covered": 6,
+   "performance_lines": 2,
+   "performance_lines_contradicted": 0,
+   "problems": [
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "80",
+     "script": "EVELYN (holding Odessa's hand...): I do. Thank you for everything.",
+     "prompt": "Evelyn holds the envelope to her chest and answers; no hand-holding",
+     "severity": "low"
+    },
+    {
+     "type": "CHANGED_ACTION",
+     "segment": "80",
+     "script": "then pulls her suitcase down the stairs.",
+     "prompt": "Evelyn walks to the top of the stairs and the segment ends there",
+     "severity": "low"
+    }
+   ]
+  },
+  {
+   "scene": "EP09-S3",
+   "segments": [
+    "81",
+    "82",
+    "83"
+   ],
+   "beats_total": 22,
+   "action_beats": 13,
+   "action_beats_covered": 8,
+   "performance_lines": 6,
+   "performance_lines_contradicted": 1,
+   "problems": [
+    {
+     "type": "MISSING_TEXT",
+     "segment": "81",
+     "script": "Thomas opens an email — \"MARLOWE GRAND RESORT — FINAL PARTNERSHIP PRESENTATION & GALA\".",
+     "prompt": "Thomas opens the email on the laptop, soft glow; subject text not shown",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_TEXT",
+     "segment": "81",
+     "script": "TEXT: \"FINAL REVIEW: TECHNICAL LEAD REQUESTED\".",
+     "prompt": "Gary taps a printed email page; its text is not shown",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "81",
+     "script": "Gary and Helen walk in, and Gary sets Daniel's email on the desk.",
+     "prompt": "Gary is already standing at the desk corner tapping an already-present page; Helen is already in place; no entrance or setting down",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "82",
+     "script": "Thomas calls Evelyn and gets only voicemail. He opens her message refusing to withdraw the complaint",
+     "prompt": "Thomas lowers the phone from his ear and grips it; no voicemail and no opening of her message",
+     "severity": "medium"
+    },
+    {
+     "type": "MISSING_ACTION",
+     "segment": "83",
+     "script": "Helen and Gary leave the room.",
+     "prompt": "Helen half turns toward the door; Gary never leaves, no exit shown",
+     "severity": "medium"
+    },
+    {
+     "type": "CHANGED_PERFORMANCE",
+     "segment": "83",
+     "script": "HELEN (sharp eyes, firm jaw, lips parting decisively, voice full of authority): Then be prepared to answer for it.",
+     "prompt": "a lopsided half-smile of disbelief",
+     "severity": "low"
+    },
+    {
+     "type": "ADDED",
+     "segment": "83",
+     "script": "(no such action)",
+     "prompt": "Helen raises one hand to stop Thomas",
+     "severity": "low"
+    }
+   ]
+  }
+ ]
+}

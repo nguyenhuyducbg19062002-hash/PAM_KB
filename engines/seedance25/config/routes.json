@@ -1,0 +1,32 @@
+{
+  "schema": "routes/1",
+  "_note": "Continuity V1.1 render routes (used only by films with film.json \"continuity\": \"v1.1\"). duration_pad_s (render 1 s longer than duration_s, a tail pause) and prompt_prefix \"numbered\" (\"N. \" before each prompt) are the Owner's deliberate practice, not errors. max_render_s caps the padded render. Limits are per route. PAM Studio (2026-12-13, boss's request for the Seedance branches): two routes only. 888api-30img = Seedance 888API (30 images, 30 s); happywan-45s = Seedance HJ-Happywan (50 images, 45 s). Both: no prompt cap (prompt_chars null), up to 4 scenes per clip, clips may cross an episode boundary. The old 10-image routes (888api-manual-ui, 888api-api-tool) are removed in PAM Studio. tools/production_preset.mjs --max-s N picks a shorter clip than the route's max_render_s.",
+  "routes": {
+    "888api-30img": {
+      "max_images": 30,
+      "duration_pad_s": 1,
+      "max_render_s": 30,
+      "prompt_prefix": "numbered",
+      "verified": "owner-stated 2026-12-13 (888API models with 30 images); not render-tested",
+      "packing": {
+        "max_segments": 4,
+        "cross_episode": true,
+        "prompt_chars": null,
+        "decided": "Owner 2026-12-13: model with 30 images, no prompt cap, up to 4 scenes per clip, clips may cross an episode boundary"
+      }
+    },
+    "happywan-45s": {
+      "max_images": 50,
+      "duration_pad_s": 1,
+      "max_render_s": 45,
+      "prompt_prefix": "numbered",
+      "verified": "owner-stated 2026-12-11 (HJ-Happywan limits); not yet render-tested",
+      "packing": {
+        "max_segments": 4,
+        "cross_episode": true,
+        "prompt_chars": null,
+        "decided": "PAM Studio 2026-12-13 (boss): no prompt cap (was 12 000), up to 4 scenes per clip, clips may cross an episode boundary; 45 s, 50 images"
+      }
+    }
+  }
+}
