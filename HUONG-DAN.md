@@ -88,6 +88,14 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 - *Báo cáo*: `KIEM-TRA-DO-PHU.md` trong thư mục giao › Tài liệu phụ (từng clip: thiếu gì, prompt đang ghi gì, cần sửa gì).
 - *Dòng nhãn không phải nhân vật* kiểu `MONTAGE (…): “câu tiếng Việt”` giờ là mô tả cảnh (được dịch), không còn lọt nguyên tiếng Việt vào prompt.
 
+## Quản lý dự án theo ngày (14/12/2026)
+
+- Mỗi dự án có **Ngày chạy**. Thanh bên gom dự án thành nhóm theo ngày (mới nhất trên cùng; “Hôm nay / Ngày mai / Hôm qua”), bấm tiêu đề ngày để gập / mở, số KB của ngày hiện cạnh tên.
+- **＋ Dự án mới** → ô “Ngày chạy”: chọn ngày đã có (hiện số KB của ngày đó) hoặc “＋ Ngày mới…” rồi chọn ngày trên lịch. Mặc định hôm nay.
+- Nút **＋** trên tiêu đề một ngày = tạo kịch bản vào đúng ngày đó.
+- Chuyển kịch bản sang ngày khác: ô ngày trong khung **Thiết lập** của dự án.
+- Tổng quan: cột Ngày chạy + lọc theo ngày. Dự án cũ chưa có ngày tự lấy ngày tạo.
+
 ## Ba nhánh video: Omni · Seedance 888API · Seedance Happywan (13/12/2026)
 
 Mỗi dự án (Trọn gói hoặc Kịch bản có sẵn) chọn **1 trong 3 nhánh** và **thời lượng mỗi prompt** (1 prompt = 1 clip) — ở hộp “Dự án mới” hoặc khung **Nhánh video** đầu trang dự án:

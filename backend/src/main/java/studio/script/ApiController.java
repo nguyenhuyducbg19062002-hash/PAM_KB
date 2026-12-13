@@ -298,6 +298,7 @@ public class ApiController {
         for (Project p : store.list()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("project", p);
+            m.put("day", p.dayOrCreated());
             m.put("cost", ledger.total(p.id));
             WriterPipelineService.State st = writer.state(p.id);
             m.put("writer", st == null ? "" : writerMilestone(st));
@@ -328,6 +329,8 @@ public class ApiController {
         Project p = store.create(name);
         String mode = b.getOrDefault("mode", "FULL");
         p.mode = Project.MODES.contains(mode) ? mode : "FULL";
+        String day = b.getOrDefault("day", "").trim();
+        p.day = day.matches("\\d{4}-\\d{2}-\\d{2}") ? day : java.time.LocalDate.now().toString();
         String eng = b.getOrDefault("videoEngine", Seedance.OMNI);
         p.videoEngine = Seedance.ENGINES.contains(eng) ? eng : Seedance.OMNI;
         try {
@@ -374,6 +377,7 @@ public class ApiController {
     public Map<String, Object> save(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         Project p = store.get(id);
         if (b.get("name") instanceof String v && !v.isBlank()) p.name = v.trim();
+        if (b.get("day") instanceof String v && v.matches("\\d{4}-\\d{2}-\\d{2}")) p.day = v; // chuyển dự án sang ngày khác
         if (b.get("mode") instanceof String v && Project.MODES.contains(v)) p.mode = v;
         if (b.get("autoRun") instanceof Boolean v) p.autoRun = v;
         if (b.get("autoApprove") instanceof Boolean v) p.autoApprove = v;

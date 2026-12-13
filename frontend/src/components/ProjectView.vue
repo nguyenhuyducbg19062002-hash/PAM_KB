@@ -28,6 +28,9 @@
       <div class="card">
         <div class="card-title">Thiết lập</div>
         <div class="row">
+          <el-tooltip placement="bottom" :show-after="300" content="Ngày chạy: dự án nằm trong nhóm ngày này ở thanh bên. Đổi ngày = chuyển kịch bản sang ngày khác.">
+            <el-date-picker v-model="p.day" type="date" value-format="YYYY-MM-DD" format="[Ngày] DD/MM/YYYY" :clearable="false" style="width: 170px" @change="saveAll" />
+          </el-tooltip>
           <el-select v-model="p.mode" style="width: 210px" :disabled="!!d.running" @change="saveAll">
             <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
           </el-select>
@@ -167,13 +170,14 @@ async function reload() {
   const prev = p.value
   p.value = d.value.project
   if (!p.value.ruleIds) p.value.ruleIds = []
+  if (!p.value.day && p.value.createdAt) { const t = new Date(p.value.createdAt); p.value.day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
   if (!prev || prev.id !== p.value.id) tab.value = firstTab()
   emit('changed')
 }
 
 async function saveAll() {
   const r = await api.put(`/projects/${props.id}`, {
-    name: p.value.name, mode: p.value.mode, ruleIds: p.value.ruleIds, series: p.value.series || '',
+    name: p.value.name, mode: p.value.mode, ...(p.value.day ? { day: p.value.day } : {}), ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
     promptStyle: p.value.promptStyle, segmentSeconds: p.value.segmentSeconds || 15, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
     casting: p.value.casting || 'market', fullAuto: !!p.value.fullAuto, fidelityAccept: !!p.value.fidelityAccept,

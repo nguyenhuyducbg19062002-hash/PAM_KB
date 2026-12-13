@@ -87,4 +87,12 @@ public class Project {
     public String videoEngine = Seedance.OMNI;
     /** Seedance: thời lượng tối đa một clip (giây); 0 = mức trần của nhánh. Omni dùng segmentSeconds. */
     public int clipSeconds = 0;
+    /** Ngày chạy (yyyy-MM-dd) để gom dự án theo ngày trong danh sách (14/12/2026). Rỗng = ngày tạo. */
+    public String day = "";
+
+    /** ngày dùng để gom nhóm: day, không có thì ngày tạo (giờ máy) */
+    public String dayOrCreated() {
+        if (day != null && day.matches("\\d{4}-\\d{2}-\\d{2}")) return day;
+        return java.time.Instant.ofEpochMilli(createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
+    }
 }
