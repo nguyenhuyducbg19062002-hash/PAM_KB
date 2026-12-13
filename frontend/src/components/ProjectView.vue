@@ -34,13 +34,7 @@
           <el-select v-model="p.mode" style="width: 210px" :disabled="!!d.running" @change="saveAll">
             <el-option v-for="(v, k) in MODE" :key="k" :label="v" :value="k" />
           </el-select>
-          <el-tooltip placement="bottom" :show-after="300"
-                      content="Tạo hình nhân vật. “Theo luật thị trường”: vai chính theo nhóm người của quy chuẩn thị trường đã chọn. “Theo kịch bản”: giữ đúng sắc tộc, màu da, kiểu tóc mà kịch bản ghi; quy chuẩn thị trường không nạp vào bước nào. Chọn trước khi viết / nhập kịch bản.">
-            <el-select v-model="p.casting" style="width: 230px" :disabled="!!d.running" @change="saveAll">
-              <el-option label="Tạo hình: theo luật thị trường" value="market" />
-              <el-option label="Tạo hình: theo kịch bản" value="script" />
-            </el-select>
-          </el-tooltip>
+
           <el-popover placement="bottom-end" :width="420" trigger="click">
             <template #reference><el-button :type="(p.ruleIds || []).length ? 'default' : 'danger'">🛡 Quy chuẩn ({{ (p.ruleIds || []).length }})</el-button></template>
             <div class="muted" style="margin-bottom: 6px">Quy chế làm video — nạp vào MỌI bước viết / cầu nối / prompt. Người đọc QC độc lập không nhận (đúng RUN_PROMPT).</div>
@@ -49,6 +43,19 @@
             </el-checkbox-group>
             <el-button size="small" style="margin-top: 8px" @click="rulesOpen = true">Sửa bộ luật…</el-button>
           </el-popover>
+        </div>
+        <div class="casting">
+          <el-tooltip placement="bottom" :show-after="300" :width="380"
+                      content="Bật: giữ đúng sắc tộc, màu da, kiểu tóc mà kịch bản / danh mục nhân vật ghi; quy chuẩn thị trường không nạp vào bước nào. Tắt: tạo hình theo quy chuẩn thị trường chọn bên cạnh (vd. Thị trường Mỹ → vai chính người Mỹ da trắng). Chọn trước khi viết / nhập kịch bản.">
+            <el-switch v-model="castScript" active-text="Tạo hình theo kịch bản" :disabled="!!d.running" />
+          </el-tooltip>
+          <template v-if="!castScript">
+            <span class="muted">→ theo quy chuẩn</span>
+            <el-select :model-value="marketId" placeholder="Chọn thị trường" style="width: 260px" :disabled="!!d.running" @change="setMarket">
+              <el-option v-for="r in markets" :key="r.id" :label="r.name" :value="r.id" />
+            </el-select>
+          </template>
+          <span v-else class="muted">Sắc tộc / ngoại hình giữ đúng như kịch bản ghi.</span>
         </div>
         <div class="toggles">
           <el-tooltip v-if="p.mode !== 'WRITER'" placement="bottom" :show-after="300"
@@ -146,6 +153,18 @@ async function setEngine(k) {
   await saveAll()
   panelKey.value++
 }
+// tạo hình (14/12/2026): công tắc theo kịch bản / theo quy chuẩn thị trường; chọn thị trường ngay tại đây (không cần tích trước trong 🛡)
+const markets = computed(() => rules.value.filter((r) => r.group === 'market'))
+const marketId = computed(() => (p.value?.ruleIds || []).find((id) => markets.value.some((m) => m.id === id)) || '')
+const castScript = computed({
+  get: () => p.value?.casting === 'script',
+  set: (v) => { p.value.casting = v ? 'script' : 'market'; saveAll() },
+})
+function setMarket(id) {
+  const others = (p.value.ruleIds || []).filter((x) => !markets.value.some((m) => m.id === x))
+  p.value.ruleIds = [...others, id]
+  saveAll()
+}
 async function setSeconds(s) {
   if (engine.value === 'OMNI') p.value.segmentSeconds = s
   else p.value.clipSeconds = s
@@ -209,6 +228,7 @@ onMounted(async () => { await Promise.all([reload(), loadRules()]) })
 .setup { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; }
 .setup.one { grid-template-columns: 1fr; }
 .setup .card { margin-bottom: 14px; }
+.casting { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .toggles { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 @media (max-width: 1200px) { .setup { grid-template-columns: 1fr; } }
 </style>

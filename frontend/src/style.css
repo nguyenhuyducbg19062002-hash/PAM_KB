@@ -39,12 +39,16 @@ code { font-family: var(--font-mono); font-size: .92em; background: #f1eee8; pad
   --el-button-hover-bg-color: #e8963f; --el-button-hover-border-color: #e8963f; --el-button-hover-text-color: #1b1206; font-weight: 600; }
 .plist { flex: 1; overflow: auto; padding: 10px 8px; }
 .plist-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: #6c6b66; padding: 8px 10px 6px; }
-.pitem { position: relative; padding: 9px 12px 9px 14px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; color: var(--side-ink); }
-.pitem:hover { background: var(--side-2); }
-.pitem.active { background: #26272e; }
+/* mục danh sách: mặc định nền sáng (hộp thoại, bảng), trong thanh bên tối thì chữ sáng */
+.pitem { position: relative; padding: 9px 12px 9px 14px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; color: var(--ink); }
+.pitem:hover { background: #f1eee8; }
+.pitem.active { background: #fbf0e3; color: var(--ink); font-weight: 600; }
 .pitem.active::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--accent); }
+.side .pitem { color: var(--side-ink); }
+.side .pitem:hover { background: var(--side-2); }
+.side .pitem.active { background: #26272e; color: var(--side-ink); font-weight: 400; }
 .pitem .pname { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pitem .meta { font-size: 11.5px; color: var(--side-ink-2); margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pitem .meta { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .eng-dot { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 0 5px; border-radius: 4px; line-height: 16px; }
 .eng-OMNI { background: #2d3a4d; color: #a9c4ea; }
 .eng-SEEDANCE_888 { background: #43331f; color: #f0c08a; }
@@ -54,6 +58,7 @@ code { font-family: var(--font-mono); font-size: .92em; background: #f1eee8; pad
 .main .eng-SEEDANCE_HAPPYWAN { background: #e3f2e8; color: #24683f; }
 .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(217, 130, 43, 0); } }
+.side .pitem .meta { color: var(--side-ink-2); }
 .side-foot { padding: 12px; border-top: 1px solid #2a2b31; }
 .main { overflow: auto; padding: 22px 28px 40px; min-width: 0; }
 
