@@ -729,6 +729,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       const states = (contract.prop_states || []).filter((p) => p?.prop === o.obj && Array.isArray(p.beats));
       const cur = states.find((p) => p.beats[0] <= b && p.beats[1] >= b);
       if (!cur || cur.holder !== 'ground' || cur.beats[1] < seg.beats[1] || !states.some((p) => p.beats[0] === cur.beats[1] + 1)) continue;
+      // An entry with `to` changes holder inside its own beats (the-man-with-a-thousand-stolen-talents EP26-S3-C: the
+      // violin goes from its case into S. Park's hands within beats 1-19): the object is not "still" in place here.
+      if (cur.to && cur.to !== cur.holder) continue;
       // `where` is the place only: what follows a ";" there is the beat's action ("…; Ray pushes it back"), not a state.
       const place = cur.where ? noDot(String(cur.where).split(';')[0].replace(/\s*\([^)]*\)/g, '').trim()) : '';
       const where = place ? `is still ${place}` : cur.at ? `still ${propAt(o.obj, cur.at)}` : null;

@@ -1,8 +1,16 @@
-# Seedance25-Pipeline — gói sản xuất v4
+# Seedance25-Pipeline — gói sản xuất v5
 
-Phiên bản: 6ea297f5 cộng các thay đổi chưa commit (2026-12-13). Có đủ mọi thứ của v3 (prompt gọn, gom clip, các sửa lỗi sau THE LAST KEY, sửa đọc kịch bản, sửa lỗi REQUIRED_NOT_STATED).
+Phiên bản: dc11ac06 (v4) cộng các thay đổi chưa commit (2026-12-14). Có đủ mọi thứ của v4.
 
-## Mới trong v4 (Owner duyệt 2026-12-13, không render thử trước)
+## Mới trong v5 (Owner 2026-12-14, sau lần chạy kịch bản số 38)
+
+- **Đạo cụ chỉ tạo ảnh khi cần:** chỉ món khán giả phải nhận ra là cùng một vật, xuất hiện từ 2 cảnh trở lên, mới có ảnh tham chiếu. Mọi đồ khác (điện thoại, chìa khóa, micro…) được tả bằng chữ trong prompt video và không chặn render. Kịch bản số 38 giảm từ 257 xuống 145 ảnh.
+- **Sửa prompt nói vật "vẫn nằm yên"** trong lúc nhân vật đang cầm nó lên.
+- **Cảnh chuyển sang nơi khác dùng đúng ảnh của nơi đó lúc ấy** (ví dụ xưởng còn phủ khăn bụi), không phải luôn lấy ảnh gốc.
+
+Nhân vật và địa điểm giữ nguyên như v4: mỗi người có tên một ảnh, mỗi bộ trang phục khác thêm một ảnh; mỗi nơi một ảnh, mỗi lần nơi đó thay đổi rõ thêm một ảnh.
+
+## Có từ v4 (Owner duyệt 2026-12-13)
 
 - **Route mặc định `888api-30img`:** dành cho model 888API nhận 30 ảnh tham chiếu (khoảng 4,5 tệ/lượt), clip tối đa 30 s.
 - **Bỏ trần ký tự prompt:** clip vẫn bị giới hạn bởi 30 s, 24 s thoại và 30 ảnh.

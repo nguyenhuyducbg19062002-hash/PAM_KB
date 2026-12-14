@@ -10,7 +10,7 @@ import { rmSync, readFileSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape } from './camera.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
-import { promptV1On } from './objstate.mjs';
+import { promptV1On, objectStateOn } from './objstate.mjs';
 
 export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
 const DEFAULT_CHARACTER_STYLE = 'photoreal';
@@ -477,7 +477,7 @@ ${speakers.join('\n') || '- none'}
 
 ## Props
 - Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}.
-- \`reference_class\`: \`reference_required\` (the audience must recognise this very object across scenes, or its marking is read), \`text_eligible\` (only the kind of object matters) or \`optional\`.
+- \`reference_class\`: \`reference_required\` only for an object the audience must recognise as this very one in two or more scenes (or whose marking they read there); every other object, one seen in a single scene included, is \`text_eligible\` (only the kind of object matters: it gets no image and the video prompt says it in words) or \`optional\`. Each image is one the Owner makes by hand (Owner 2026-12-13).
 - \`persistence\`? fixture | personal | loose; \`default_state\`? one lower-case word (e.g. standing).
 - \`state_boards\`? [{state (of \`states\`, not the default), why evidence|design|continuity, phrase}]: an image of the object in a later state, decided by need, not by how often it appears: \`evidence\` the audience must read the changed object (a torn or mended document), \`design\` the change is too large for words to keep the same object (burnt, rebuilt), \`continuity\` it must match across cuts and the model would redraw it differently. A small change words can carry (open, folded once, a cup now empty) gets none. One appearance can be enough.
 
@@ -1108,7 +1108,9 @@ function settle(jobs) {
 const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, l.board.source_sheet)) : null, required: true,
   role: `design source: the existing location sheet of ${l.id} (old layout, not a board); it sets the architecture, materials, colours and every door, window and fixed object and their places`,
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null } = {}) {
+// textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
+// kind matters) gets no board; the Resolver describes it in words.
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1129,7 +1131,7 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
       out.push(job({ id, image: id, kind: 'look edit', output: `${saveDir}/${id}.png`, method: METHOD([b], true), inputs: [b], prompt: lookEditPrompt(c, lk, spec, need?.look_note || null) }));
     }
   }
-  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details) {
+  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && (!textProps || propImageClass(spec, p.id) === 'reference_required')) {
     out.push(job({ id: p.id, image: p.id, kind: 'prop', output: `${saveDir}/${p.id}.png`, method: METHOD([]), inputs: [], prompt: propBoardPrompt(p) }));
     for (const b of p.state_boards || []) {
       const id = `${p.id}@${b.state}`;
@@ -1205,7 +1207,7 @@ const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_i
 function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null });
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film) });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number

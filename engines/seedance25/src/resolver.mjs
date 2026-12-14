@@ -204,7 +204,7 @@ export function resolveLocation(spec, locId, props) {
 // ---- One segment -----------------------------------------------------------------------------------------
 const needToken = (needed) => Object.entries(needed).map(([a, v]) => `${a}=${v}`).join(',');
 const nounOf = (pid) => pid.replace(/^PROP-/, '').toLowerCase().replace(/-/g, ' ');
-function textSentence(b, { contract, spec, slice }) {
+function textSentence(b, { contract, spec, slice, ownerOnce = false }) {
   if (b.kind === 'character') {
     const name = contract?.characters?.find((c) => c.id === b.id)?.name || characterOf(spec, b.id)?.name || b.id;
     const subject = characterOf(spec, b.id)?.subject;
@@ -213,7 +213,10 @@ function textSentence(b, { contract, spec, slice }) {
   const holder = slice?.start?.props?.[b.id]?.holder;
   const holderName = holder?.startsWith?.('CHAR-') ? contract?.characters?.find((c) => c.id === holder)?.name || characterOf(spec, holder)?.name : null;
   const desc = contract?.props?.find((p) => p.id === b.id)?.desc || (spec?.props || []).find((p) => p.id === b.id)?.subject || nounOf(b.id);
-  const label = holderName ? `${holderName}'s ${nounOf(b.id)}` : `The ${nounOf(b.id)}`;
+  // ownerOnce (textProps): the holder's name is not said twice when the id starts with it (PROP-NICOLE-BAGS held by Nicole).
+  const ownerWords = ownerOnce && holderName ? [holderName, characterOf(spec, holder)?.name].filter(Boolean).join(' ').toLowerCase().split(/\s+/).filter((w) => /^[a-z]+$/.test(w)) : [];
+  const noun = ownerWords.length ? nounOf(b.id).replace(new RegExp(`^((${ownerWords.join('|')})\\s+)+`), '') : nounOf(b.id);
+  const label = holderName ? `${holderName}'s ${noun}` : `The ${noun}`;
   return `${label} (no image): ${String(desc).replace(/[.\s]+$/, '')}.`;
 }
 const lookNoteOf = (world, eventId) => {
@@ -224,7 +227,7 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -305,9 +308,12 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     const placeLocs = [];
     for (const [k, s] of (plan?.shots || []).entries()) { const pl = (contract.places || []).find((x) => x.id === s.place); if (pl && pl.location !== locId && !placeLocs.some((q) => q.id === pl.location)) placeLocs.push({ id: pl.location, first: k + 1 }); }
     for (const q of placeLocs) {
-      // This segment does not track that place's objects, so no state is judged against them: its base board.
+      // A state of that place whose objects this segment tracks and none contradicts is its board (the-man-with-a-
+      // thousand-stolen-talents EP15-S5: the shop's dust sheets still on when Isaiah lets Nicole in); when the
+      // segment does not track that place's objects, no state is judged against them: its base board.
       const Ls = (spec?.locations || []).find((l) => l.id === q.id);
-      const L = Ls ? { key: 'base', image: lookImageId(q.id, 'base'), layout: Ls.board?.layout ?? null, phrase: null, shows: [], considered: [] } : resolveLocation(spec, q.id, {});
+      const Wq = Ls && (Ls.states || []).length ? resolveLocation(spec, q.id, start.props) : null;
+      const L = Ls ? (Wq?.key ? Wq : { key: 'base', image: lookImageId(q.id, 'base'), layout: Ls.board?.layout ?? null, phrase: null, shows: [], considered: [] }) : resolveLocation(spec, q.id, {});
       bindings.push({ id: q.id, kind: 'location', image: L.image, class: 'reference_required', class_trace: 'montage place in frame', role: 2, first_shot: q.first, state: { key: L.key, layout: L.layout, phrase: L.phrase ?? null, shows: L.shows, considered: L.considered, ...(L.no_spec ? { no_spec: true } : {}) }, ...(L.needed ? { needed: L.needed, closest: L.closest } : {}) });
       if (L.key === null) looksNeeded.push({ entity: q.id, for: 'this segment', needed: L.needed, closest: L.closest });
     }
@@ -334,6 +340,8 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   for (const [pid, x] of propReads) {
     const sp = (spec?.props || []).find((p) => p.id === pid);
     let cls = sp?.reference_class ?? 'reference_required'; let why = sp?.reference_class ? `references.json reference_class ${cls}` : 'no reference_class in references.json: kept as reference_required';
+    // textProps: an object only a contract names (not in references.json) has no board to make: said in words.
+    if (textProps && !sp) { cls = 'text_eligible'; why = 'not in references.json (named by the contract only): no board, described in words'; }
     if (x.worn_extra) { cls = 'text_eligible'; why = 'worn by a bound person whose image does not show it (prompt V1); first to go when slots run out'; }
     if (raised.has(pid)) { cls = 'reference_required'; why = `raised by the contract: "${raised.get(pid)}"`; }
     const onlyPresent = x.reads.every((r) => r === 'present');
@@ -384,6 +392,16 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   const converted = []; const dropped = [];
   for (const b of bindings.filter((x) => x.forced_text)) converted.push({ id: b.id, image: b.image, sentence: textSentence(b, { contract, spec, slice }), reason: 'owner_override', override: b.override, trace: [b.class_trace, `override ${b.override.decision}: ${b.override.reason}`] });
   let kept = [...files];
+  // textProps (object_state films, Owner 2026-12-13): an object only its kind matters for (text_eligible / optional)
+  // gets no board, so one with no image file is said in words: it takes no slot and blocks nothing. An image the
+  // Owner made for it anyway is still bound.
+  if (textProps) for (const f of files) {
+    if (!f.missing || f.rejected || CLASS_RANK[f.class] >= CLASS_RANK.reference_required) continue;
+    const bs = f.bindings.map((id) => bindings.find((x) => x.id === id));
+    if (!bs.every((b) => b.kind === 'prop')) continue;
+    kept = kept.filter((x) => x !== f);
+    for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true }), reason: `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
+  }
   if (Number.isInteger(max) && kept.length > max) {
     const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => a.role - b.role || b.first_shot - a.first_shot);
     for (const f of optional) { if (kept.length <= max) break; kept = kept.filter((x) => x !== f); for (const id of f.bindings) dropped.push({ id, image: f.image_id, reason: `optional, over the ${routeId} limit (${max})`, trace: [bindings.find((b) => b.id === id).class_trace] }); }
