@@ -188,6 +188,7 @@ public class PipelineService {
         int sameStage = 0;
         int fidelityRounds = 0;
         int lockFixes = 0;
+        String propSummary = "";
 
         for (int round = 1; round <= MAX_ROUNDS; round++) {
             checkCancel(job);
@@ -219,6 +220,11 @@ public class PipelineService {
             }
             // giữ mã ảnh của biên kịch: ghim số ảnh outfit ngay khi SPECS đã viết outfit, trước bản build/giao đầu tiên
             if (kb && !p.film.isBlank()) KbCodes.pin(job, root.resolve("production-" + p.film), store.inputDir(projectId), !p.deliveredTo.isBlank());
+            // quy tắc ảnh đạo cụ v5 (14/12/2026): báo số đạo cụ có ảnh mỗi khi bước SPECS đổi danh sách
+            if (!p.film.isBlank()) {
+                String sum = WriterProps.imageSummary(root.resolve("production-" + p.film), store.inputDir(projectId));
+                if (!sum.isEmpty() && !sum.equals(propSummary)) { job.log("info", sum); propSummary = sum; }
+            }
             List<String> cmd = new ArrayList<>(List.of(node, "run-pipeline.mjs"));
             if (p.film.isBlank()) cmd.addAll(List.of("--script", script.toString(), "--characters", chars.toString()));
             else cmd.add(p.film);
@@ -445,6 +451,8 @@ public class PipelineService {
                             + AgentTools.tail((x2 == x1 ? x1 : x2).out(), 20_000), s, "xuất Excel", film, slug, "FIX");
                     continue;
                 }
+                String propSum = Seedance.propImageSummary(fd); // quy tắc ảnh đạo cụ v5 (14/12/2026)
+                if (!propSum.isEmpty()) job.log("info", propSum);
                 // độ phủ kịch bản (chữ trên màn hình bằng máy + hành động / diễn xuất do Claude chấm), như nhánh Omni
                 FidelityCheck.Result fr = null;
                 if (s.fidelityCheck) {

@@ -25,6 +25,25 @@ public final class Seedance {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /**
+     * Dòng báo sau khi xuất Excel (quy tắc ảnh đạo cụ v5, engine seedance25 14/12/2026): phim object_state chỉ làm ảnh món reference_required,
+     * món khác prompt video tả bằng chữ. Rỗng khi chưa có references/references.json.
+     */
+    static String propImageSummary(Path filmDir) {
+        try {
+            Path f = filmDir.resolve("references").resolve("references.json");
+            if (!Files.isRegularFile(f)) return "";
+            int all = 0, img = 0;
+            for (JsonNode p : JSON.readTree(f.toFile()).path("props")) {
+                all++;
+                if ("reference_required".equals(p.path("reference_class").asText("reference_required"))) img++;
+            }
+            return "Ảnh đạo cụ (quy tắc v5): " + img + " món có ảnh / " + all + " đồ vật trong references.json (" + (all - img) + " món prompt video tả bằng chữ).";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** nhánh video của dự án */
     public static final String OMNI = "OMNI", S888 = "SEEDANCE_888", HAPPYWAN = "SEEDANCE_HAPPYWAN";
     public static final List<String> ENGINES = List.of(OMNI, S888, HAPPYWAN);

@@ -159,7 +159,10 @@ public final class KbCodes {
                 String id = made.get(pr.code());
                 String to = id == null ? "" : al.path(id).asText(id);
                 b.append("Đạo cụ,").append(pr.code()).append(',').append(csv(pr.desc())).append(',').append(to).append(',')
-                        .append(id == null ? "engine không làm ảnh riêng (lý do ở log bước SPECS)" : "ảnh đạo cụ đặt tên theo mã giao (vd. " + to + ".jpg)").append('\n');
+                        .append(id != null ? "ảnh đạo cụ đặt tên theo mã giao (vd. " + to + ".jpg)"
+                                // quy tắc ảnh v5 (14/12/2026): món 1 cảnh / chỉ cần đúng loại không có ảnh, prompt video tả bằng chữ
+                                : WriterProps.group(pr) == WriterProps.Group.ONE ? "không làm ảnh: chỉ xuất hiện 1 cảnh — prompt video tả bằng chữ (quy tắc ảnh v5)"
+                                : "không làm ảnh: chỉ cần đúng loại đồ vật — prompt video tả bằng chữ (quy tắc ảnh v5; lý do ở log bước SPECS)").append('\n');
             }
             Path f = dest.resolve("BANG-DOI-MA.csv");
             Files.writeString(f, b.toString(), StandardCharsets.UTF_8);

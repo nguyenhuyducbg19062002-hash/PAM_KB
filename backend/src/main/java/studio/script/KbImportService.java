@@ -127,12 +127,15 @@ public class KbImportService {
         job.log("info", KbSource.describe(L.files(), s, cat));
         for (Path f : List.of(L.files().docx(), L.files().xlsx()))
             Files.copy(f, imp.resolve(f.getFileName().toString()), StandardCopyOption.REPLACE_EXISTING);
-        // đạo cụ của biên kịch (Word: đoạn văn và bảng; Excel): bước SPECS nhận làm danh sách phải có (WriterProps)
+        // đạo cụ của biên kịch (Word: đoạn văn và bảng; Excel), đếm theo cảnh: bước SPECS áp quy tắc ảnh v5 (WriterProps.specsNote)
         List<WriterProps.Prop> props = WriterProps.fromKb(L.files().docx(), L.files().xlsx());
         WriterProps.write(in, props, "Word + Excel của biên kịch");
+        long many = props.stream().filter(x -> WriterProps.group(x) == WriterProps.Group.MANY).count();
+        long one = props.stream().filter(x -> WriterProps.group(x) == WriterProps.Group.ONE).count();
         job.log("info", props.isEmpty() ? "Bộ biên kịch không ghi mã đạo cụ (PROP-…): engine tự chọn đạo cụ như kịch bản thường."
-                : "Đạo cụ của biên kịch: " + props.size() + " mục (" + String.join(", ", new LinkedHashSet<>(props.stream().map(WriterProps.Prop::code).toList()))
-                        + ") — bước SPECS phải làm ảnh cho mọi món hiện trên hình.");
+                : "Đạo cụ của biên kịch: " + props.size() + " mục — " + many + " món xuất hiện từ 2 cảnh (xét làm ảnh), " + one
+                        + " món chỉ 1 cảnh (không làm ảnh, prompt tả bằng chữ)" + (props.size() - many - one > 0 ? ", " + (props.size() - many - one) + " món chưa rõ số cảnh" : "")
+                        + " — quy tắc ảnh đạo cụ v5.");
         String idea = KbSource.idea(s);
         Files.writeString(imp.resolve("IDEA-tu-kich-ban.md"), idea, StandardCharsets.UTF_8);
         if (p.writerIdea == null || p.writerIdea.isBlank()) {

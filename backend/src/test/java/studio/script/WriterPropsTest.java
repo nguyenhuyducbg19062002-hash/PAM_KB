@@ -76,6 +76,90 @@ class WriterPropsTest {
         assertEquals(Map.of("PROP-03", "PROP-GRACE-PHONE"), WriterProps.mapped(tmp.resolve("ws")));
     }
 
+    /**
+     * Quy tắc ảnh đạo cụ v5 (Seedance25 của sếp, 14/12/2026) cho luồng Omni. Mẫu 7 (IDEA_01_10_12): "@PROP-01" trong bảng Word / cột ID Excel
+     * (trước đây mất mô tả), "PROPS: @PROP-01 – …" ở đầu cảnh, Excel "Cảnh theo metadata"; món 1 cảnh không làm ảnh.
+     */
+    @Test
+    void sample7PropsCountedBySceneAndSpecsNoteFollowsV5() throws Exception {
+        XWPFDocument d = new XWPFDocument();
+        d.createParagraph().createRun().setText("F. PROP REFERENCE — Đạo cụ");
+        XWPFTable t = d.createTable(3, 3);
+        String[][] rows = {{"Mã", "Tên / nội dung cần giữ", "Xuất hiện"}, {"@PROP-01", "Bánh sinh nhật 66 tuổi", "EP01"},
+                {"@PROP-02", "Bản định giá — 460.000 USD", "EP01, EP03"}};
+        for (int i = 0; i < rows.length; i++) for (int j = 0; j < 3; j++) t.getRow(i).getCell(j).setText(rows[i][j]);
+        d.createParagraph().createRun().setText("EPISODE 01 — HAPPY BIRTHDAY, MOM");
+        d.createParagraph().createRun().setText("PROP: @PROP-01, @PROP-02, @PROP-05");
+        d.createParagraph().createRun().setText("EP01-SC01 — Đuổi khỏi nhà trong sinh nhật");
+        d.createParagraph().createRun().setText("PROPS: @PROP-01 – Bánh sinh nhật 66 tuổi; @PROP-02 – bản định giá 460.000 USD; @PROP-05 – điện thoại");
+        d.createParagraph().createRun().setText("EP01-SC03 — Câu hỏi của mẹ");
+        d.createParagraph().createRun().setText("PROPS: @PROP-02 – bản định giá; @PROP-05 – điện thoại");
+        Path docx = tmp.resolve("kb7.docx");
+        try (OutputStream o = Files.newOutputStream(docx)) { d.write(o); }
+        XSSFWorkbook wb = new XSSFWorkbook();
+        var sh = wb.createSheet("Tong_Quan");
+        String[][] x = {{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                {"@PROP-02", "PROP", "Bản định giá", "Bản định giá — 460.000 USD", "NEW", "EP01-SC01; EP01-SC03; EP03-SC03", "3"},
+                {"@PROP-09", "PROP", "Phác thảo tiệm may", "Phác thảo tiệm may", "NEW", "EP01-SC02", "1"}};
+        for (int i = 0; i < x.length; i++) { var r = sh.createRow(i); for (int j = 0; j < x[i].length; j++) r.createCell(j).setCellValue(x[i][j]); }
+        Path xlsx = tmp.resolve("kb7.xlsx");
+        try (OutputStream o = Files.newOutputStream(xlsx)) { wb.write(o); }
+
+        List<WriterProps.Prop> p = WriterProps.fromKb(docx, xlsx);
+        Map<String, WriterProps.Prop> by = new java.util.LinkedHashMap<>();
+        for (WriterProps.Prop q : p) by.put(q.code(), q);
+        assertTrue(by.get("PROP-01").defined() && by.get("PROP-01").desc().startsWith("Bánh sinh nhật"), "“@PROP-01” trong bảng Word có mô tả: " + by.get("PROP-01"));
+        assertEquals(java.util.Set.of("EP01-SC01"), by.get("PROP-01").scenes());
+        assertEquals(java.util.Set.of("EP01-SC01", "EP01-SC03", "EP03-SC03"), by.get("PROP-02").scenes(), "cảnh từ Word + Excel");
+        assertEquals(java.util.Set.of("EP01-SC01", "EP01-SC03"), by.get("PROP-05").scenes(), "dòng PROP: của phần đầu tập không tính là cảnh");
+        assertEquals("Phác thảo tiệm may", by.get("PROP-09").desc(), "Excel: bỏ ô loại “PROP”, lấy tên");
+        assertEquals(WriterProps.Group.ONE, WriterProps.group(by.get("PROP-01")));
+        assertEquals(WriterProps.Group.MANY, WriterProps.group(by.get("PROP-02")));
+        assertEquals(WriterProps.Group.ONE, WriterProps.group(by.get("PROP-09")));
+
+        WriterProps.write(tmp, p, "test");
+        assertEquals(by.get("PROP-02").scenes(), WriterProps.read(tmp).stream().filter(q -> q.code().equals("PROP-02")).findFirst().orElseThrow().scenes(), "kb-props.json giữ các cảnh");
+        String note = WriterProps.specsNote(tmp);
+        assertFalse(note.contains("becomes a prop"), "bỏ lệnh cũ “mọi mục hiện trên hình đều thành prop”");
+        assertTrue(note.contains("ONLY when the audience must recognise it as this very object in two or more scenes"), note);
+        String a = note.substring(note.indexOf("A. Seen in two"), note.indexOf("B. Seen in one"));
+        String b = note.substring(note.indexOf("B. Seen in one"));
+        assertTrue(a.contains("- PROP-02 (3 scenes: EP01-SC01, EP01-SC03, EP03-SC03)") && a.contains("- PROP-05 (2 scenes"), a);
+        assertTrue(b.contains("- PROP-01 (1 scene: EP01-SC01)") && b.contains("- PROP-09 (1 scene: EP01-SC02)"), b);
+    }
+
+    /** Bộ thật (không bắt buộc): KB_PROPS = thư mục Word + Excel, KB_PROPS_OUT = file ghi kết quả (đếm nhóm + ghi chú SPECS). */
+    @Test
+    void realSamplePropGroups() throws Exception {
+        String dir = System.getenv("KB_PROPS"), outF = System.getenv("KB_PROPS_OUT");
+        if (dir == null || outF == null) return;
+        KbSource.Files2 f = KbSource.find(Path.of(dir));
+        List<WriterProps.Prop> p = WriterProps.fromKb(f.docx(), f.xlsx());
+        WriterProps.write(tmp, p, "real");
+        long many = p.stream().filter(x -> WriterProps.group(x) == WriterProps.Group.MANY).count(), one = p.stream().filter(x -> WriterProps.group(x) == WriterProps.Group.ONE).count();
+        Files.writeString(Path.of(outF), p.size() + " mục · ≥2 cảnh: " + many + " · 1 cảnh: " + one + " · chưa rõ: " + (p.size() - many - one)
+                + " · không mô tả: " + p.stream().filter(x -> !x.defined()).count() + "\n\n" + WriterProps.specsNote(tmp));
+    }
+
+    @Test
+    void bridgeCatalogueKeepsScenes() throws Exception {
+        Object[] c = WriterProps.parseCatalogue("{\"props\":[{\"code\":\"PROP-01\",\"desc\":\"a cookie tin\",\"episodes\":[1,2],\"scenes\":[\"EP01-SC02\",\"EP02-SC01\"]},"
+                + "{\"code\":\"PROP-02\",\"desc\":\"a ledger\",\"scenes\":3}]}");
+        @SuppressWarnings("unchecked") List<WriterProps.Prop> props = (List<WriterProps.Prop>) c[0];
+        assertEquals(2, props.get(0).sceneCount());
+        assertEquals(3, props.get(1).sceneCount(), "chỉ có số cảnh");
+    }
+
+    @Test
+    void seedancePropImageSummaryCountsReferenceRequired() throws Exception {
+        Path refs = Files.createDirectories(tmp.resolve("film").resolve("references"));
+        Files.writeString(refs.resolve("references.json"), "{\"props\":[{\"id\":\"PROP-WILL\",\"reference_class\":\"reference_required\"},"
+                + "{\"id\":\"PROP-PHONE\",\"reference_class\":\"text_eligible\"},{\"id\":\"PROP-KEYS\",\"reference_class\":\"optional\"}]}");
+        assertEquals("Ảnh đạo cụ (quy tắc v5): 1 món có ảnh / 3 đồ vật trong references.json (2 món prompt video tả bằng chữ).",
+                Seedance.propImageSummary(tmp.resolve("film")));
+        assertEquals("", Seedance.propImageSummary(tmp.resolve("none")));
+    }
+
     @Test
     void bridgeCatalogueIsParsedEvenWithTextAround() throws Exception {
         Object[] c = WriterProps.parseCatalogue("Here it is:\n{\"props\":[{\"code\":\"PROP-01\",\"desc\":\"a round blue-gray cookie tin with a press-on lid\",\"episodes\":[1]},"

@@ -308,13 +308,16 @@ public class BridgeService {
                     You are the props master and costume supervisor of a micro-drama. From the SCRIPT and the CHARACTERS, list what the video \
                     model must keep looking the same. Output ONLY JSON:
                     {"props":[{"code":"PROP-01","desc":"<the object in English: what it is, shape, colour, size, material, how it opens or works, \
-                    any writing on it exactly>","episodes":[1]}],
+                    any writing on it exactly>","episodes":[1],"scenes":["EP01-SC02","EP03-SC01"]}],
                      "outfits":[{"who":"<character name>","look":"<the outfit in English: garments, colours, shoes>","scenes":"<scene headings or \
                     numbers where it is worn>"}]}
                     Rules:
-                    - props: every object that is held, passed, opened, carried, worn as an accessory or written on in two or more scenes, and every \
-                    single-scene object the story turns on (the letter, the ring, the sign). Not furniture or set dressing; not screens or text only \
-                    (a bank balance on a phone is the phone). One entry per object; describe it the same way the script implies.
+                    - props (reference-image rule, Owner 2026-12-14, the same as the Seedance branch): only an object the audience must recognise \
+                    as this very one in TWO OR MORE scenes (or read its marking there) — held, passed, opened, carried, worn as an accessory or \
+                    written on. An object seen in a single scene, or one whose kind is all that matters (a phone, keys, a cup), is NOT listed: the \
+                    video prompt describes it in words. Not furniture or set dressing; not screens or text only (a bank balance on a phone is the \
+                    phone). One entry per object; describe it the same way the script implies; "scenes" names every scene it is seen in as \
+                    EP<episode>-SC<scene number in that episode>.
                     - outfits: only CHANGES — an outfit different from the person's look in the character file (pyjamas at night, a uniform, a \
                     hospital gown, a party dress), with where it is worn. Not passing states (wet, torn).
                     - Use only what the script and the character file say or clearly imply; never invent new events.""";
@@ -323,7 +326,8 @@ public class BridgeService {
             @SuppressWarnings("unchecked") List<WriterProps.Prop> props = (List<WriterProps.Prop>) cat[0];
             @SuppressWarnings("unchecked") List<WriterProps.Outfit> outfits = (List<WriterProps.Outfit>) cat[1];
             WriterProps.write(in, props, outfits, "Cầu nối Writer → Omni (" + sourceShort + ")");
-            job.log("info", "Danh mục sản xuất: " + props.size() + " đạo cụ, " + outfits.size() + " lần đổi trang phục — bước SPECS phải làm ảnh cho từng món / bộ đồ hiện trên hình.");
+            job.log("info", "Danh mục sản xuất: " + props.size() + " đạo cụ (chỉ món xuất hiện từ 2 cảnh — quy tắc ảnh v5), " + outfits.size()
+                    + " lần đổi trang phục — bước SPECS làm ảnh cho món phải nhận ra đúng nó qua các cảnh và cho từng bộ đồ.");
         } catch (Exception ex) {
             job.log("error", "Không lập được danh mục sản xuất (" + ex.getMessage() + ") — engine tự chọn đạo cụ / trang phục như trước.");
         }
