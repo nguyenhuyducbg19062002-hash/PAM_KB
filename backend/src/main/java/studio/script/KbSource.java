@@ -87,7 +87,15 @@ public final class KbSource {
             Set<String> used = new LinkedHashSet<>();
             for (Wear w : wears) {
                 if (ids.containsKey(w.root())) continue;
-                String base = w.root().replaceAll("-\\d+$", ""), id = base;
+                String base = w.root().replaceAll("-\\d+$", "");
+                // mẫu 7: bản khác tuổi (Leonard 22 tuổi, Jasmine 10 tuổi) → CHAR-LEONARD-YOUNG / CHAR-JASMINE-CHILD: distinctAgeVariants đặt tên riêng
+                for (Wear r : wears)
+                    if (r.code().equals(w.root())) {
+                        Matcher ak = AGE_KIND.matcher(r.status());
+                        if (ak.find()) base += "-" + ak.group(1);
+                        break;
+                    }
+                String id = base;
                 for (char c = 'B'; used.contains(id); c++) id = base + "-" + c;
                 used.add(id);
                 ids.put(w.root(), id);
@@ -383,6 +391,27 @@ public final class KbSource {
 
     private static final Pattern REG_WHO = Pattern.compile("^(nam|nữ)\\s+(\\d{1,3})$", Pattern.CASE_INSENSITIVE);
     private static final Pattern REG_HEIGHT = Pattern.compile("^\\d\\s*m\\s*\\d{2}$|^\\d[.,]\\d{2}\\s*m$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REG_PAREN = Pattern.compile("^(.+?)\\s*\\((\\d{1,3})(?:\\s*(?:→|->|–|-)\\s*(\\d{1,3}))?\\)\\s*$");
+    private static final Pattern AGE_VI = Pattern.compile("(\\d{1,3})\\s*tuổi", Pattern.CASE_INSENSITIVE);
+    /** trạng thái của mã là bản khác tuổi (người riêng) — engineId đặt id CHAR-X-YOUNG / CHAR-X-CHILD */
+    static final String AGE_TAG = "Tuổi khác";
+    private static final Pattern AGE_KIND = Pattern.compile("^" + AGE_TAG + " \\((CHILD|YOUNG)\\)");
+
+    static int firstInt(String s) {
+        Matcher m = Pattern.compile("\\d{1,3}").matcher(s == null ? "" : s);
+        return m.find() ? Integer.parseInt(m.group()) : -1;
+    }
+
+    /** "EVELYN CARTER" → "Evelyn Carter" (chữ thường giữ nguyên) */
+    static String titled(String s) {
+        if (!upper(s)) return s;
+        StringBuilder b = new StringBuilder();
+        for (String w : s.toLowerCase(Locale.ROOT).split(" ")) {
+            if (b.length() > 0) b.append(' ');
+            b.append(w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1));
+        }
+        return b.toString();
+    }
 
     /**
      * Mẫu 5 "FORM 3 / register" (THE PRICE OF A FREE LUNCH, 07/12/2026): sheet TONG_QUAN (danh mục mọi mã, tiêu đề cột ở dòng 4: ID, Loại CHAR|EXTRAS|LOC|PROP|VIDEO,
@@ -418,6 +447,12 @@ public final class KbSource {
             // "Loretta Washington, nữ 52, 1m65": tên, giới + tuổi, chiều cao; vai không tên bắt đầu ngay bằng "nam 45" / "nữ 40"
             String name = "", age = "", gender = "", height = "";
             List<String> rest = new ArrayList<>();
+            // mẫu 7 (IDEA_01_10_12, 14/12/2026): "DENISE CARTER (38 → 43)", "LORRAINE CARTER / HAYES (42)" — tên rồi tuổi trong ngoặc
+            Matcher pa = REG_PAREN.matcher(label);
+            if (pa.matches()) {
+                name = titled(pa.group(1).strip());
+                age = pa.group(2) + (pa.group(3) == null ? "" : " → " + pa.group(3));
+            } else
             if (label.contains("/") && !label.contains(",")) {
                 // mẫu 6 (IDEA_01_09_12): "Evelyn Wren / Marlowe / 36; 1m72", "Thomas Wren / 25", "MC / Chưa nêu", "Khách hàng hùa / Trung niên"
                 String[] parts = label.split("\\s*/\\s*");
@@ -459,8 +494,34 @@ public final class KbSource {
                 name = role.isEmpty() ? token.charAt(0) + token.substring(1).toLowerCase(Locale.ROOT) : role;
                 look = join(String.join(", ", rest), look);
             }
+            // mẫu 7: biến thể chỉ ghi tên ngắn của người ("Denise", "Victor 31 tuổi") và một dòng "38 tuổi; đồ tang" — không có "Gốc:" / "Giữ nhận diện".
+            // Bản cũ coi 40 mã là 40 người: danh mục tiếng Anh ~37.000 token bị cắt, và 23 lỗi "cue DENISE is used twice".
+            // Cùng tuổi (chênh < 10) = trang phục của người gốc; nhỏ hơn hẳn (≥ 10 tuổi) hoặc trẻ em = bản khác tuổi, người riêng (Young Leonard, Little Jasmine).
+            String ageKind = "";
+            if (root.equals(code)) {
+                String stem = code.replaceFirst("-\\d+$", "");
+                Person first = null;
+                for (Person x : people) if (x.code().replaceFirst("-\\d+$", "").equals(stem) && !x.note().startsWith(AGE_TAG)) { first = x; break; }
+                String bare = norm(label.replaceAll("(?i)\\d{1,3}\\s*tuổi", ""));
+                if (first != null && !bare.isEmpty() && bare.equals(norm(first.name()).split(" ")[0])) {
+                    Matcher am = AGE_VI.matcher(label + " " + desc);
+                    int va = am.find() ? Integer.parseInt(am.group(1)) : -1, ra = firstInt(first.age());
+                    wear = desc.replaceAll("\\s*\\n\\s*", " ").strip();
+                    name = first.name();
+                    if (va >= 0 && (va < 16 || ra > 0 && ra - va >= 10)) {
+                        ageKind = va < 13 ? "CHILD" : "YOUNG";
+                        age = String.valueOf(va);
+                        look = "Cùng một người với " + first.name() + " (" + first.code() + ") nhưng lúc " + va + " tuổi — cùng nét mặt, trẻ hơn";
+                        status = AGE_TAG + " (" + ageKind + ") của " + first.code();
+                    } else {
+                        root = first.code();
+                        age = va >= 0 ? String.valueOf(va) : "";
+                        look = va >= 0 ? va + " tuổi" : "";
+                    }
+                }
+            }
             people.add(new Person(name, code, age, gender, join(look, height.isEmpty() ? "" : "Chiều cao: " + height), wear, role, range, status));
-            wears.add(new Wear(name, code, root, wear, range, root.equals(code) ? "Mã gốc" : "Biến thể của " + root));
+            wears.add(new Wear(name, code, root, wear, range, !ageKind.isEmpty() ? status : root.equals(code) ? "Mã gốc" : "Biến thể của " + root));
         }
         Map<Integer, LinkedHashSet<String>> epChars = new java.util.TreeMap<>(), epLocs = new java.util.TreeMap<>();
         for (Map<String, String> r : rowsUnder(wb.getSheet("SCENE_MAP"), fmt, "EPISODE", "SCENE ID")) {
@@ -588,7 +649,14 @@ public final class KbSource {
     static final Pattern SC3 = Pattern.compile("^EP(\\d+)-SC(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
     // mẫu 6 (IDEA_01_09_12): nhãn kèm chú thích tiếng Việt "OPENING STATE — Vị trí ban đầu:", thêm "SPATIAL LAYOUT — Bố cục:" và "Trang phục / đạo cụ / lưu ý gốc:"
     // (ghi chú của cảnh; trước đây 150 dòng này bị đọc thành hành động trên hình)
-    private static final Pattern HEAD3 = Pattern.compile("^(TIMECODE / DURATION|STORY TIME|LOCATION|CHARACTERS|PROPS|VIDEO REFERENCE|OPENING STATE|SPATIAL LAYOUT|Trang phục / đạo cụ / lưu ý gốc)(?:\\s+[—–]\\s+[^:]{1,40})?\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+    // mẫu 7 (IDEA_01_10_12, 14/12/2026): "TIMECODE / STORY TIME: 00:00–00:45 | …", "SPATIAL LAYOUT & OPENING STATE — Bàn ăn…" (gạch ngang, không có dấu hai chấm)
+    private static final Pattern HEAD3 = Pattern.compile("^(TIMECODE / DURATION|TIMECODE / STORY TIME|STORY TIME|LOCATION|CHARACTERS|PROPS|VIDEO REFERENCE|SPATIAL LAYOUT & OPENING STATE|OPENING STATE|SPATIAL LAYOUT|Trang phục / đạo cụ / lưu ý gốc)(?:(?:\\s+[—–]\\s+[^:]{1,40})?\\s*:|\\s+[—–]\\s+)\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+    // mẫu 7: "PHẢN ỨNG BỔ SUNG (đúng nhịp hành động): Jasmine nhìn…" ở đầu cảnh = phản ứng của người nghe → hành động ở đầu beat REACTION của cảnh
+    private static final Pattern REACT = Pattern.compile("^PHẢN ỨNG BỔ SUNG(?:\\s*\\([^)]*\\))?\\s*:\\s*(.+)$");
+    // mẫu 7: phần nội bộ cuối cảnh, chữ thường (mẫu 4/5: Heading 2/3)
+    private static final Pattern CLOSING = Pattern.compile("^(CLOSING STATE|DURATION CHECK|QC & PRODUCTION)\\b.*", Pattern.CASE_INSENSITIVE);
+    // mẫu 7: dòng dưới tiêu đề tập "Chúc mừng sinh nhật mẹ | 02:00 dự toán | Ngày 1"
+    private static final Pattern TARGET7 = Pattern.compile("\\|\\s*(\\d{1,2}:\\d{2})\\s*dự toán");
     private static final Pattern SIMUL = Pattern.compile("^CÙNG LÚC\\s*(?:\\([^)]*\\))?\\s*:\\s*(.+)$");
     private static final Pattern BEAT3 = Pattern.compile("^BEAT\\s+\\d+\\s*[—–-].*$");
     private static final Pattern PAGE3 = Pattern.compile("^FORM \\d+\\s*/\\s*\\d+$");
@@ -614,6 +682,7 @@ public final class KbSource {
         if (n.matches("(?s).*\\bVOICE (OFF-SCREEN )?FROM (THE )?(VIDEO|TV|TELEVISION|BROADCAST)\\b.*")) return "TV";
         if (PHONE.matcher(note == null ? "" : note).find()) return "on phone";
         if (n.matches("(?s)^\\s*VOICE OFF-SCREEN\\b.*")) return "off-screen";
+        if (n.matches("(?s)^\\s*VOICE ONLY\\b.*")) return "off-screen"; // mẫu 7: "VOICE ONLY – không hiện hình, … ngoài khung" (qua điện thoại đã bắt ở trên)
         return "";
     }
 
@@ -640,6 +709,7 @@ public final class KbSource {
         boolean metaMode = false;
         int[] lineNo = {0}, blockNo = {0};
         boolean[] titleFixed = {false};
+        String[] reaction = {null}; // mẫu 7: "PHẢN ỨNG BỔ SUNG" của cảnh đang chờ beat REACTION
         List<String> lines = new ArrayList<>();
         List<Integer> levels = new ArrayList<>();
         for (Para p : paras)
@@ -655,6 +725,7 @@ public final class KbSource {
             Matcher m;
             // mẫu 3: tiêu đề tập không đồng nhất kiểu (Heading 1 / Heading 2 / chữ thường) — dòng EPISODE NN – TÊN viết hoa là tiêu đề tập dù kiểu gì
             if ((lv == 1 || upper(t)) && (m = EP.matcher(t)).matches()) {
+                flushReaction(block, reaction, lineNo);
                 ep = new Episode(Integer.parseInt(m.group(1)), m.group(2).split("\\s+\\|\\s+")[0].strip()); // mẫu 6: "THE BETRAYAL | Sự phản bội" → phần tiếng Anh
                 sc.episodes.add(ep);
                 scene = null; block = null; beforeFlash = null; metaMode = false;
@@ -671,6 +742,7 @@ public final class KbSource {
             // mẫu 4 (FORM 3): "EP01-SC02 – TÊN CẢNH" (Heading 2), rồi các dòng đầu cảnh TIMECODE / slugline / STORY TIME / LOCATION / CHARACTERS / PROPS /
             // VIDEO REFERENCE / OPENING STATE (ghi chú của cảnh, không phải beat); nội dung cảnh nằm dưới "KỊCH BẢN CHI TIẾT", phần "CLOSING STATE & HANDOFF" là nội bộ
             if (lv <= 3 && (m = SC3.matcher(t)).matches()) {
+                flushReaction(block, reaction, lineNo);
                 scene = new Scene(Integer.parseInt(m.group(2)), m.group(3) == null ? "" : m.group(3).strip());
                 ep.scenes.add(scene);
                 block = new Block("B" + (++blockNo[0]), "SCENE", "CẢNH " + scene.no + (scene.title.isEmpty() ? "" : " — " + scene.title));
@@ -680,6 +752,8 @@ public final class KbSource {
                 while (i + 1 < lines.size() && levels.get(i + 1) > 3) {
                     String nx = lines.get(i + 1);
                     Matcher h = HEAD3.matcher(nx);
+                    Matcher rx = REACT.matcher(nx);
+                    if (rx.matches()) { reaction[0] = rx.group(1).strip(); i++; continue; }
                     if (h.matches()) {
                         String label = h.group(1).toUpperCase(Locale.ROOT), val = h.group(2).strip();
                         if (label.startsWith("TIMECODE")) { Matcher tc = Pattern.compile("(\\d{1,2}:\\d{2})\\s*[–—-]\\s*(\\d{1,2}:\\d{2})").matcher(val); if (tc.find()) block.timing = tc.group(1) + "–" + tc.group(2); }
@@ -713,11 +787,20 @@ public final class KbSource {
             if (scene == null) { // phần đầu tập: tên phụ, thời lượng, nhân vật, bối cảnh, tiếp nối…
                 if ((m = TARGET.matcher(t)).find()) ep.target = m.group(2) != null ? m.group(2) : m.group(1); // khoảng "2:07–2:40": lấy mức trên
                 if ((m = TARGET3.matcher(t)).find()) ep.target = m.group(1); // mẫu 4: "Tập / thời lượng mục tiêu: 01/15 | 02:15"
+                if (ep.target.isEmpty() && (m = TARGET7.matcher(t)).find()) ep.target = m.group(1); // mẫu 7: "Tên VN | 02:00 dự toán | Ngày 1"
                 if (!t.matches("^Tập:\\s*\\d+\\s*/\\s*\\d+.*") && !t.startsWith("II. KỊCH BẢN")) ep.notes.add((lv <= 3 ? "### " : "") + t);
                 continue;
             }
             // mẫu 5: "KỊCH BẢN CHI TIẾT" / "CLOSING STATE & HANDOFF" / "QC & PRODUCTION HANDOFF" là Heading 2 (mẫu 4: Heading 3)
             if (lv == 3 || lv == 2 && t.matches("^(KỊCH BẢN CHI TIẾT|CLOSING STATE|QC\\b).*")) {
+                // mẫu 7: "BEAT 02 — REACTION / HANDOFF" là Heading 3 — nhãn beat, nội dung beat ngay dưới (trước đây cả cảnh rơi vào ghi chú: 0 câu thoại)
+                if (BEAT3.matcher(t).matches()) {
+                    metaMode = false;
+                    block.meta.add(t);
+                    if (t.toUpperCase(Locale.ROOT).contains("REACTION")) flushReaction(block, reaction, lineNo);
+                    continue;
+                }
+                if (t.matches("^(CLOSING STATE|QC\\b).*")) flushReaction(block, reaction, lineNo);
                 if (PART.matcher(t).matches()) {
                     block = new Block("B" + (++blockNo[0]), "PART", t);
                     scene.blocks.add(block);
@@ -728,7 +811,19 @@ public final class KbSource {
             }
             if (metaMode) { block.meta.add(t); continue; }
             if (META.matcher(t).matches()) { block.meta.add(t); continue; }
-            if (BEAT3.matcher(t).matches()) { block.meta.add(t); continue; } // mẫu 4: "BEAT 02 — TIN NHẮN PHẢN BỘI | 00:28–00:44 (16s dự kiến)"
+            if (BEAT3.matcher(t).matches()) { // mẫu 4: "BEAT 02 — TIN NHẮN PHẢN BỘI | 00:28–00:44 (16s dự kiến)"
+                block.meta.add(t);
+                if (t.toUpperCase(Locale.ROOT).contains("REACTION")) flushReaction(block, reaction, lineNo);
+                continue;
+            }
+            // mẫu 7: "CLOSING STATE & HANDOFF — Nội bộ: …" / "DURATION CHECK: …" (chữ thường) = phần nội bộ cuối cảnh
+            if (CLOSING.matcher(t).matches()) {
+                flushReaction(block, reaction, lineNo);
+                block.meta.add(t);
+                metaMode = true;
+                continue;
+            }
+            if ((m = REACT.matcher(t)).matches()) { reaction[0] = m.group(1).strip(); continue; }
             // mẫu 5: "CÙNG LÚC (diễn xuất): Vanessa giữ vai thả lỏng…" = diễn xuất đồng thời của những người khác trong beat → hành động (được dịch), không phải người nói "CÙNG LÚC"
             if ((m = SIMUL.matcher(t)).matches()) { block.lines.add(new Line("L" + (++lineNo[0]), Kind.ACTION, "Cùng lúc: " + m.group(1).strip(), "", "", false)); continue; }
             if (FLASH.matcher(t).matches()) {
@@ -858,6 +953,7 @@ public final class KbSource {
             }
             block.lines.add(new Line(id, t.startsWith("CẮT") ? Kind.TRANS : Kind.ACTION, t, "", "", false));
         }
+        flushReaction(block, reaction, lineNo);
         if (sc.episodes.isEmpty()) throw new IllegalArgumentException("Không thấy tiêu đề tập dạng “TẬP 1 — TÊN TẬP” hoặc “EPISODE 01 – TITLE” (kiểu Heading 1) trong file Word.");
         for (Episode e : sc.episodes) {
             if (e.scenes.isEmpty()) sc.warnings.add("Tập " + e.no + ": không có cảnh nào (tiêu đề “CẢNH 1 — …” kiểu Heading 2, hoặc “SCENE 1 – …” kiểu Heading 3).");
@@ -867,6 +963,13 @@ public final class KbSource {
     }
 
     static String clip(String s) { return s.length() > 90 ? s.substring(0, 90) + "…" : s; }
+
+    /** mẫu 7: phản ứng của người nghe ("PHẢN ỨNG BỔ SUNG") thành một câu hành động (được dịch) tại chỗ đang đọc — đầu beat REACTION, hoặc cuối cảnh */
+    private static void flushReaction(Block block, String[] reaction, int[] lineNo) {
+        if (reaction[0] == null) return;
+        if (block != null && !reaction[0].isBlank()) block.lines.add(new Line("L" + (++lineNo[0]), Kind.ACTION, reaction[0], "", "", false));
+        reaction[0] = null;
+    }
 
     // ------------------------------------------------------------------ mẫu 3: màn hình điện thoại / app (IDEA01 03/12/2026)
     private static final Pattern ON_SCREEN = Pattern.compile("^ON SCREEN\\b.*");
@@ -1006,13 +1109,20 @@ public final class KbSource {
             if (base == null) { out.add(p); continue; }
             String first = base.name().strip().split("\\s+")[0];
             String kind = m.group(2);
-            String name = switch (kind) {
+            String name0 = switch (kind) {
                 case "CHILD", "KID", "BABY", "LITTLE" -> "Little " + first;
                 case "TEEN" -> "Teen " + first;
                 case "PAST", "YOUNGER" -> "Younger " + first;
                 case "OLD", "OLDER", "ELDER" -> "Older " + first;
                 default -> "Young " + first;
             };
+            // hai bản khác tuổi cùng loại của một người: tên thứ hai khác đi (nhãn người nói không được trùng)
+            String name = name0;
+            for (String alt : List.of("Younger ", "Past ", "Earlier ")) {
+                String n0 = name;
+                if (out.stream().noneMatch(x -> norm(x.name()).equals(norm(n0)))) break;
+                name = alt + first;
+            }
             Set<String> baseNames = new LinkedHashSet<>();
             for (String a : base.aliases()) baseNames.add(norm(a));
             baseNames.add(norm(base.name()));

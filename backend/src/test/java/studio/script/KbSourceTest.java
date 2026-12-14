@@ -504,6 +504,74 @@ class KbSourceTest {
         assertEquals("", cat.person("CHAR-MC-1").age(), "“Chưa nêu” không phải tuổi");
     }
 
+    /**
+     * Mẫu 7 (IDEA_01_10_12, THE PRICE OF BEING FAMILY, 14/12/2026): Excel "DENISE CARTER (38 → 43)", biến thể chỉ ghi "Denise" + "38 tuổi; đồ tang";
+     * Word: BEAT là Heading 3, "TIMECODE / STORY TIME:", "SPATIAL LAYOUT & OPENING STATE — …", "PHẢN ỨNG BỔ SUNG (…):", "CLOSING STATE & HANDOFF" chữ thường.
+     * Bản cũ: 40 người (danh mục tiếng Anh bị cắt, "cue DENISE is used twice") và 0 câu thoại.
+     */
+    @Test
+    void form3Sample7VariantsAndHeading3Beats() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "TONG_QUAN", new String[]{"DANH MỤC"}, new String[]{"Mô tả"}, new String[]{""},
+                new String[]{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                new String[]{"@CHAR-DENISE-1", "CHAR", "DENISE CARTER (38 → 43)", "DENISE CARTER (38 → 43): mẹ đơn thân, thợ may. | Ngoại hình/trang phục chưa khóa.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-LORRAINE-1", "CHAR", "LORRAINE CARTER / HAYES (42)", "LORRAINE CARTER / HAYES (42): chị gái Denise.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-DENISE-2", "CHAR", "Denise", "38 tuổi; đồ tang", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-DENISE-6", "CHAR", "Denise", "Denise 19 tuổi; hồi tưởng, trang phục chưa khóa", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-DENISE-7", "CHAR", "Denise", "Denise 29 tuổi; hồi tưởng", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-JASMINE-1", "CHAR", "JASMINE (19 → 24)", "JASMINE (19 → 24): con gái Denise.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-JASMINE-5", "CHAR", "Jasmine", "Jasmine 10 tuổi; hồi tưởng", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-CUSTOMER-2", "CHAR", "Khách đòi hoàn cọc", "Khách đòi hoàn cọc qua điện thoại", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-CUSTOMER-1", "CHAR", "Khách hàng", "Khách hàng; khác khách tiệm may", "NEW", "EP01-SC01", "1"},
+                new String[]{"@LOC-01", "LOC", "INT. Phòng ăn Carter", "INT. Phòng ăn Carter — bàn ăn", "NEW", "EP01-SC01", "1"});
+        rows(wb, "Scene_Map", new String[]{"MAPPING 45 CẢNH"}, new String[]{""}, new String[]{""},
+                new String[]{"Episode", "Scene ID", "Tên cảnh", "Timecode / duration", "Story time", "CHAR", "EXTRAS", "LOC", "PROP", "VIDEO", "Lưu ý"},
+                new String[]{"EP01", "EP01-SC01", "Đuổi khỏi nhà", "00:00–00:45", "Ngày 1", "@CHAR-DENISE-1", "", "@LOC-01", "", "", ""});
+        Path x = tmp.resolve("FORM7.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals("Denise Carter", cat.person("CHAR-DENISE-1").name());
+        assertEquals("38 → 43", cat.person("CHAR-DENISE-1").age());
+        assertEquals("Lorraine Carter / Hayes", cat.person("CHAR-LORRAINE-1").name());
+        assertEquals("CHAR-DENISE-1", cat.rootCode("CHAR-DENISE-2"), "“Denise” + 38 tuổi = trang phục của Denise");
+        assertEquals("CHAR-DENISE-1", cat.rootCode("CHAR-DENISE-7"), "29 tuổi (chênh 9) = vẫn là Denise");
+        assertEquals("38 tuổi; đồ tang", cat.person("CHAR-DENISE-2").wear());
+        assertEquals("CHAR-DENISE-YOUNG", cat.engineId("CHAR-DENISE-6"), "19 tuổi = bản khác tuổi, người riêng");
+        assertEquals("CHAR-JASMINE-CHILD", cat.engineId("CHAR-JASMINE-5"));
+        assertNotEquals(cat.engineId("CHAR-CUSTOMER-1"), cat.engineId("CHAR-CUSTOMER-2"), "hai vai khách khác nhau");
+        assertEquals(7, cat.wears().stream().map(w -> cat.engineId(w.code())).distinct().count(), "Denise, Young Denise, Lorraine, Jasmine, Little Jasmine, 2 khách");
+
+        List<KbSource.Para> ps = new ArrayList<>(List.of(
+                new KbSource.Para("Heading 1", "EPISODE 01 — HAPPY BIRTHDAY, MOM"),
+                new KbSource.Para("", "Chúc mừng sinh nhật mẹ | 02:00 dự toán | Ngày 1"),
+                new KbSource.Para("Heading 2", "EP01-SC01 — Đuổi khỏi nhà"),
+                new KbSource.Para("", "INT. PHÒNG ĂN NHÀ CARTER – CHIỀU"),
+                new KbSource.Para("", "TIMECODE / STORY TIME: 00:00–00:45 | 45s dự toán; Ngày 1"),
+                new KbSource.Para("", "LOCATION: @LOC-01"),
+                new KbSource.Para("", "SPATIAL LAYOUT & OPENING STATE — Bàn ăn, bánh ở giữa."),
+                new KbSource.Para("", "PHẢN ỨNG BỔ SUNG (đúng nhịp hành động): Jasmine nhìn sang Lorraine, nụ cười tắt."),
+                new KbSource.Para("Heading 3", "KỊCH BẢN CHI TIẾT"),
+                new KbSource.Para("Heading 3", "BEAT 01 — ACTION / HOOK"),
+                new KbSource.Para("", "Lorraine đặt bản định giá trước mặt mẹ."),
+                new KbSource.Para("", "LORRAINE (nhếch môi, nhìn và nói với Denise cùng lúc): “You've got until the end of the month.”"),
+                new KbSource.Para("Heading 3", "BEAT 02 — REACTION / HANDOFF"),
+                new KbSource.Para("", "DENISE (môi mím, nhìn và nói với Lorraine cùng lúc): “It's her birthday.”"),
+                new KbSource.Para("", "JUDGE (VOICE ONLY – không hiện hình, giọng nghiêm, ngoài khung): “Sentenced.”"),
+                new KbSource.Para("", "CLOSING STATE & HANDOFF — Nội bộ: Denise đặt dao xuống."),
+                new KbSource.Para("", "DURATION CHECK: 12 từ thoại.")));
+        KbSource.Script s = KbSource.parse(ps, l -> true);
+        assertEquals("02:00", s.episodes.get(0).target);
+        KbSource.Block b = s.episodes.get(0).scenes.get(0).blocks.get(0);
+        assertEquals("00:00–00:45", b.timing);
+        assertEquals(List.of(KbSource.Kind.ACTION, KbSource.Kind.CUE, KbSource.Kind.ACTION, KbSource.Kind.CUE, KbSource.Kind.CUE),
+                b.lines.stream().map(l -> l.kind).toList(), b.lines.toString());
+        assertEquals("Jasmine nhìn sang Lorraine, nụ cười tắt.", b.lines.get(2).text, "phản ứng ở đầu beat REACTION");
+        assertEquals("off-screen", b.lines.get(4).channel);
+        assertTrue(b.meta.stream().anyMatch(m -> m.startsWith("SPATIAL LAYOUT")) && b.meta.stream().anyMatch(m -> m.startsWith("CLOSING STATE"))
+                && b.meta.stream().anyMatch(m -> m.startsWith("DURATION CHECK")), b.meta.toString());
+        assertTrue(s.warnings.isEmpty(), s.warnings.toString());
+    }
+
     /** Mẫu 5 (THE PRICE OF A FREE LUNCH): Excel TONG_QUAN (tiêu đề cột ở dòng 4) + SCENE_MAP; Word FORM 3 có "CÙNG LÚC (diễn xuất):", "KỊCH BẢN CHI TIẾT" / "CLOSING STATE" là Heading 2. */
     @Test
     void form3RegisterLayout() throws Exception {
