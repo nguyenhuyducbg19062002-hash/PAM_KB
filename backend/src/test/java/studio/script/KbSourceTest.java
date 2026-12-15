@@ -505,6 +505,38 @@ class KbSourceTest {
     }
 
     /**
+     * Mẫu 8 (IDEA_11_12_01 SECRET BRIDE, 15/12/2026): sheet "Tong_Quan", tên "Victoria Hale • 44 • 1,69 m", mô tả một dòng
+     * "Mã gốc: @CHAR-VICTORIA-1 | Nhận diện: … | Trang phục / phụ kiện: …". Bản cũ: 48 mã thành 48 người → Nhập 2/4 hỏng sau 3 lượt.
+     */
+    @Test
+    void form3RegisterSample8BulletLabelsAndBarDesc() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "Tong_Quan", new String[]{"DANH MỤC TẤT CẢ 148 MÃ TÀI NGUYÊN"}, new String[]{"Nguồn"},
+                new String[]{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                new String[]{"@CHAR-VICTORIA-1", "CHAR", "Victoria Hale • 44 • 1,69 m", "Nhận diện: Da nâu ấm, mắt nâu. | Trang phục / phụ kiện: đồng phục buồng phòng navy.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-GUARD-1", "CHAR", "Vệ sĩ A & B • 32–38 • 1,85–1,90 m", "Nhận diện: A da sáng. | Trang phục / phụ kiện: vệ sĩ A, suit đen.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-VICTORIA-2", "CHAR", "Victoria Hale • 44 • 1,69 m", "Mã gốc: @CHAR-VICTORIA-1 | Nhận diện: Da nâu ấm, mắt nâu. | Trang phục / phụ kiện: cardigan be.", "NEW", "EP02-SC01", "1"},
+                new String[]{"@CHAR-CLERK-1", "CHAR", "Viên chức/chủ lễ • 45 • 1,68 m", "Nhận diện: Thân thiện. | Trang phục / phụ kiện: suit trung tính.", "NEW", "EP03-SC02", "1"},
+                new String[]{"@LOC-01", "LOC", "Grand Sterling – VIP corridor / INT", "thảm đỏ", "NEW", "EP01-SC01", "1"});
+        rows(wb, "Scene_Map", new String[]{"MAPPING 48 CẢNH"}, new String[]{""},
+                new String[]{"Episode", "Scene ID", "Tên cảnh", "Timecode / duration", "Story time", "CHAR", "EXTRAS", "LOC", "PROP", "VIDEO", "Lưu ý"},
+                new String[]{"EP01", "EP01-SC01", "THE WRONG GUEST", "00:00–00:55", "Ngày 1", "@CHAR-VICTORIA-1", "", "@LOC-01", "", "", ""});
+        Path x = tmp.resolve("FORM8.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals("CHAR-VICTORIA-1", cat.rootCode("CHAR-VICTORIA-2"), "Mã gốc: @mã → biến thể");
+        assertEquals(3, cat.wears().stream().map(w -> cat.engineId(w.code())).distinct().count(), "Victoria, vệ sĩ, viên chức");
+        KbSource.Person v1 = cat.person("CHAR-VICTORIA-1");
+        assertEquals("Victoria Hale", v1.name());
+        assertEquals("44", v1.age());
+        assertTrue(v1.look().startsWith("Da nâu ấm, mắt nâu.") && v1.look().contains("1,69 m"), v1.look());
+        assertEquals("đồng phục buồng phòng navy.", v1.wear());
+        assertEquals("cardigan be.", cat.person("CHAR-VICTORIA-2").wear());
+        assertEquals("Viên chức/chủ lễ", cat.person("CHAR-CLERK-1").name());
+        assertEquals("32–38", cat.person("CHAR-GUARD-1").age());
+    }
+
+    /**
      * Mẫu 7 (IDEA_01_10_12, THE PRICE OF BEING FAMILY, 14/12/2026): Excel "DENISE CARTER (38 → 43)", biến thể chỉ ghi "Denise" + "38 tuổi; đồ tang";
      * Word: BEAT là Heading 3, "TIMECODE / STORY TIME:", "SPATIAL LAYOUT & OPENING STATE — …", "PHẢN ỨNG BỔ SUNG (…):", "CLOSING STATE & HANDOFF" chữ thường.
      * Bản cũ: 40 người (danh mục tiếng Anh bị cắt, "cue DENISE is used twice") và 0 câu thoại.

@@ -135,6 +135,20 @@ public final class KbSource {
         return String.join(" — ", java.util.Arrays.stream(parts).filter(x -> x != null && !x.isBlank()).map(String::strip).toList());
     }
 
+    /** mẫu 8: "Mã gốc: @X | Nhận diện: … | Trang phục / phụ kiện: …" → "Gốc: @X\n…\n…" (khuôn mẫu 6); mô tả khác giữ nguyên */
+    static String barDesc(String desc) {
+        if (desc == null || !desc.contains("|") || !desc.matches("(?is).*Nhận diện\\s*:.*")) return desc;
+        List<String> out = new ArrayList<>();
+        for (String part : desc.split("\\s*\\|\\s*")) {
+            String p = part.strip();
+            if (p.isEmpty()) continue;
+            if (p.matches("(?is)^Mã gốc\\s*:.*")) p = "Gốc: " + p.replaceFirst("(?is)^Mã gốc\\s*:\\s*", "");
+            else p = p.replaceFirst("(?is)^(?:Nhận diện|Trang phục(?:\\s*/\\s*phụ kiện)?)\\s*:\\s*", "");
+            out.add(p);
+        }
+        return String.join("\n", out);
+    }
+
     private static String code1(String s) {
         List<String> c = codes(s);
         return c.isEmpty() ? "" : c.get(0);
@@ -430,6 +444,9 @@ public final class KbSource {
             String raw = col(r, "ID").replace("@", "").strip();
             String kind = norm(col(r, "LOAI"));
             String label = col(r, "TEN"), desc = col(r, "MO TA"), range = col(r, "CANH THEO"), status = col(r, "TRANG THAI");
+            // mẫu 8 (IDEA_11_12_01 SECRET BRIDE, 15/12/2026): mô tả một dòng "Mã gốc: @CHAR-VICTORIA-1 | Nhận diện: … | Trang phục / phụ kiện: …".
+            // Bản cũ không thấy "Mã gốc" → 48 mã thành 48 người: danh mục tiếng Anh bị cắt + 48 lỗi "wardrobe code … does not belong to this person".
+            if (kind.equals("CHAR")) desc = barDesc(desc);
             if (kind.equals("EXTRAS")) {
                 if (!label.isBlank()) extras.add(new Extra(label, raw.toUpperCase(Locale.ROOT), range, desc.replaceAll("\\s*\\n\\s*", " — "), ""));
                 continue;
@@ -449,6 +466,19 @@ public final class KbSource {
             List<String> rest = new ArrayList<>();
             // mẫu 7 (IDEA_01_10_12, 14/12/2026): "DENISE CARTER (38 → 43)", "LORRAINE CARTER / HAYES (42)" — tên rồi tuổi trong ngoặc
             Matcher pa = REG_PAREN.matcher(label);
+            if (label.contains("•")) {
+                // mẫu 8: "Victoria Hale • 44 • 1,69 m", "Vệ sĩ A & B • 32–38 • 1,85–1,90 m", "Viên chức/chủ lễ • 45 • 1,68 m"
+                String[] parts = label.split("\\s*•\\s*");
+                name = parts[0].strip();
+                for (int k = 1; k < parts.length; k++) {
+                    String q = parts[k].strip();
+                    if (q.matches("\\d{1,3}(?:\\s*[–-]\\s*\\d{1,3})?") && age.isEmpty()) age = q.replaceAll("\\s+", "");
+                    else if (REG_HEIGHT.matcher(q).matches() && height.isEmpty()) height = q;
+                    else if (!q.isEmpty()) rest.add(q);
+                }
+                if (!rest.isEmpty()) height = join(height, String.join(", ", rest));
+                rest.clear();
+            } else
             if (pa.matches()) {
                 name = titled(pa.group(1).strip());
                 age = pa.group(2) + (pa.group(3) == null ? "" : " → " + pa.group(3));
