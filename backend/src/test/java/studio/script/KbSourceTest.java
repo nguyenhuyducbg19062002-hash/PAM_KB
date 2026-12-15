@@ -536,6 +536,33 @@ class KbSourceTest {
         assertEquals("32–38", cat.person("CHAR-GUARD-1").age());
     }
 
+    /** Mẫu 8 Word: beat "EP01-SC01-B01 • HOOK | 00:00–00:25" (Heading 3) là nhãn beat trong cảnh, không phải cảnh mới (bản cũ: "Tập 1 B1: thiếu địa điểm"). */
+    @Test
+    void form3Sample8BeatHeadingsStayInScene() {
+        KbSource.Script s = KbSource.parse(List.of(
+                new KbSource.Para("Heading 1", "EP01 – THE MAN IN ROOM 1808"),
+                new KbSource.Para("normal", "Tập / thời lượng dự kiến:  01/22 | 02:00 • Mục tiêu riêng / sau đọc thử: chưa chốt"),
+                new KbSource.Para("Heading 1", "EP01-SC01 – THE WRONG GUEST"),
+                new KbSource.Para("normal", "TIMECODE / DURATION:  00:00–00:55 | 55s"),
+                new KbSource.Para("normal", "INT. GRAND STERLING – VIP CORRIDOR"),
+                new KbSource.Para("normal", "LOCATION:  @LOC-01"),
+                new KbSource.Para("Heading 2", "KỊCH BẢN CHI TIẾT — Nội dung nhìn thấy / nghe thấy"),
+                new KbSource.Para("Heading 3", "EP01-SC01-B01  •  HOOK / THREAT  |  00:00–00:25 (25s)"),
+                new KbSource.Para("normal", "Thang máy mở."),
+                new KbSource.Para("normal", "SCARLETT (giọng gấp; nhìn và nói với VICTORIA): “Get him inside.”"),
+                new KbSource.Para("Heading 3", "EP01-SC01-B02  •  DANGER / CHOICE  |  00:25–00:55 (30s)"),
+                new KbSource.Para("normal", "Victoria tiến đến cửa."),
+                new KbSource.Para("Heading 2", "CLOSING STATE & HANDOFF — Nội bộ, không lên hình"),
+                new KbSource.Para("normal", "Continuity:  Victoria đứng gần Martin.")), l -> true);
+        KbSource.Episode e = s.episodes.get(0);
+        assertEquals("02:00", e.target);
+        assertEquals(1, e.scenes.size(), "beat không thành cảnh mới");
+        assertEquals(1, e.blocks().size());
+        KbSource.Block b = e.blocks().get(0);
+        assertEquals("INT. GRAND STERLING – VIP CORRIDOR", b.place);
+        assertEquals(3, b.lines.size(), b.lines.toString());
+    }
+
     /**
      * Mẫu 7 (IDEA_01_10_12, THE PRICE OF BEING FAMILY, 14/12/2026): Excel "DENISE CARTER (38 → 43)", biến thể chỉ ghi "Denise" + "38 tuổi; đồ tang";
      * Word: BEAT là Heading 3, "TIMECODE / STORY TIME:", "SPATIAL LAYOUT & OPENING STATE — …", "PHẢN ỨNG BỔ SUNG (…):", "CLOSING STATE & HANDOFF" chữ thường.

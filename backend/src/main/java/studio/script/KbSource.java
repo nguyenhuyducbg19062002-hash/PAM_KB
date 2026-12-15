@@ -676,7 +676,8 @@ public final class KbSource {
     private static final Pattern SC = Pattern.compile("^(?:CẢNH|SCENE)\\s+(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
     private static final Pattern PART = Pattern.compile("^PHÂN ĐOẠN\\s+\\d+.*$");
     // mẫu 4 (FORM 3, THE SECOND FACE 07/12/2026)
-    static final Pattern SC3 = Pattern.compile("^EP(\\d+)-SC(\\d+)\\s*(?:[—–:-]\\s*(.*))?$");
+    // mẫu 8 (IDEA_11_12_01, 15/12/2026): beat "EP01-SC01-B01  •  HOOK / THREAT  |  00:00–00:25 (25s)" (Heading 3) không phải cảnh mới
+    static final Pattern SC3 = Pattern.compile("^EP(\\d+)-SC(\\d+)(?!\\s*-\\s*B\\d)\\s*(?:[—–:-]\\s*(.*))?$");
     // mẫu 6 (IDEA_01_09_12): nhãn kèm chú thích tiếng Việt "OPENING STATE — Vị trí ban đầu:", thêm "SPATIAL LAYOUT — Bố cục:" và "Trang phục / đạo cụ / lưu ý gốc:"
     // (ghi chú của cảnh; trước đây 150 dòng này bị đọc thành hành động trên hình)
     // mẫu 7 (IDEA_01_10_12, 14/12/2026): "TIMECODE / STORY TIME: 00:00–00:45 | …", "SPATIAL LAYOUT & OPENING STATE — Bàn ăn…" (gạch ngang, không có dấu hai chấm)
@@ -688,10 +689,11 @@ public final class KbSource {
     // mẫu 7: dòng dưới tiêu đề tập "Chúc mừng sinh nhật mẹ | 02:00 dự toán | Ngày 1"
     private static final Pattern TARGET7 = Pattern.compile("\\|\\s*(\\d{1,2}:\\d{2})\\s*dự toán");
     private static final Pattern SIMUL = Pattern.compile("^CÙNG LÚC\\s*(?:\\([^)]*\\))?\\s*:\\s*(.+)$");
-    private static final Pattern BEAT3 = Pattern.compile("^BEAT\\s+\\d+\\s*[—–-].*$");
+    private static final Pattern BEAT3 = Pattern.compile("^(?:BEAT\\s+\\d+\\s*[—–-]|EP\\d+-SC\\d+-B\\d+\\b).*$");
     private static final Pattern PAGE3 = Pattern.compile("^FORM \\d+\\s*/\\s*\\d+$");
     // mẫu 6: "Tập / thời lượng:  01/15 | Dự kiến 01:38 (chưa đọc thử)"
-    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng(?: mục tiêu)?:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(?:Dự kiến\\s*)?(\\d{1,2}:\\d{2})");
+    // mẫu 8: "Tập / thời lượng dự kiến:  01/22 | 02:00 • Mục tiêu riêng / sau đọc thử: chưa chốt"
+    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng(?: mục tiêu| dự kiến)?:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(?:Dự kiến\\s*)?(\\d{1,2}:\\d{2})");
     private static final Pattern TIMING = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[–—-]\\s*(\\d{1,2}:\\d{2})\\s*\\|\\s*(.+)$");
     private static final Pattern SLUG = Pattern.compile("^(?:INT|EXT|I/E|INT\\./EXT|EXT\\./INT)\\.\\s*\\S.*$");
     private static final Pattern TARGET = Pattern.compile("^Thời lượng (?:mục tiêu|dự kiến):\\s*(\\d{1,2}:\\d{2})(?:\\s*[–—-]\\s*(\\d{1,2}:\\d{2}))?");
