@@ -1,0 +1,86 @@
+{
+  "schema": "scene-notes/1",
+  "notes": [
+    {
+      "scene": "EP01-S1",
+      "kind": "geometry",
+      "text": "Seen from the master camera (it stands in the corner of the camera-side wall below the dresser end and looks across the room toward the window and the porch door): the window and white sink at the back, the porch door on the right wall, the tall blue plate dresser on the left wall, the long oak table across the middle. Elena stays at the dresser end of the table until she leaves. Maeve comes in through the porch door and stops at the near side of the table, just past its middle toward the door end, so the table runs between the sisters and every camera stays on the near (range) side of them. Elena leaves along the near side of the table, past Maeve, to the porch door."
+    },
+    {
+      "scene": "EP01-S1",
+      "kind": "state",
+      "text": "The silver photo frame stands upright on the windowsill above the sink for the whole scene; nobody touches it. The place cards stand in a row along the table; Elena holds one card from beat 5 and lays it down when she pockets the envelope (inferred). The gold ring with the small green stone is on Elena's left ring finger for the whole scene. Maeve's coat and hair are wet from the rain."
+    },
+    {
+      "scene": "EP01-S1",
+      "kind": "state",
+      "beats": [
+        6,
+        17
+      ],
+      "text": "The envelope stays SEALED: slapped flat on the centre of the table with the J. facing up (beat 6), pushed along the table to Elena's end (beat 14), slipped still sealed into the RIGHT front pocket of Elena's yellow raincoat (beat 17). It is never opened in this scene."
+    },
+    {
+      "scene": "EP01-S1",
+      "kind": "state",
+      "beats": [
+        18,
+        19
+      ],
+      "text": "The porch door slams behind Elena at beat 19; the slam is the sound bridge to the next scene (a knock of wood on wood). Maeve stays at the table, alone, through the end of the scene."
+    },
+    {
+      "scene": "EP01-S2",
+      "kind": "geometry",
+      "text": "Seen from the master camera (it stands in the corner of the camera-side wall at the rocking-chair end and looks across the room toward the pegboard and the barn doors): the barn doors on the left, the workbench in the middle under its hanging lamp with its one drawer in the side that faces the camera, the half-finished rocking chair on the dust sheet on the right. Elena and Jonah stand at the near (drawer) side of the bench, Elena on the barn-door side, Jonah on the rocking-chair side, an arm's length apart; every camera stays on that near side. When Elena turns toward the barn doors (beat 14) she takes two steps toward them and stops with her back to Jonah; at beat 18 she comes back to the same place at the bench."
+    },
+    {
+      "scene": "EP01-S2",
+      "kind": "state",
+      "beats": [
+        11,
+        29
+      ],
+      "text": "The ring: Elena twists it off her left ring finger (beat 11) and sets it on the bench beside the envelope (beat 12); it lies there until Jonah picks it up (inferred, between beats 25 and 26) and holds it out on his open palm (beat 26); Elena closes his fingers over it (beat 27); he slips it into the chest pocket of his denim shirt (beat 29). From beat 11 Elena's left hand is bare."
+    },
+    {
+      "scene": "EP01-S2",
+      "kind": "state",
+      "beats": [
+        18,
+        31
+      ],
+      "text": "Elena tears the envelope open along its top edge (beat 18); the cheque slides out (no readable words or numbers on it), the folded note behind it; she unfolds the note (beat 20) and keeps it in her hand to the end. The torn envelope and the cheque lie on the bench from beat 19 to the end of the scene, and are still there in EP01-S6. The drawer stays pulled open and empty from beat 7 (inferred)."
+    },
+    {
+      "scene": "EP01-S3",
+      "kind": "state",
+      "text": "No one speaks. Elena holds the folded note in her hand throughout and unfolds it on the swing (beat 5): the only readable words are LEAVE HER. — W. Her left hand is bare (no ring); at beat 4 a faint pale line shows on her ring finger where the ring sat. The man's cough at beat 7 is a sound from behind the shut kitchen door; nobody is seen. She sits on the swing from beat 3 to beat 8, stands up in front of it at beat 9, crosses to the door at beat 10, lays her palm flat on the shut door at beat 11, breathes in close to it at beat 12 and pushes it open at beat 13. The boards are wet but no rain falls."
+    },
+    {
+      "scene": "EP01-S4",
+      "kind": "geometry",
+      "text": "Walter sits at the far (window) side of the table facing the room; Maeve stands at the sink behind him, toward the porch-door end; Elena comes in through the porch door and stands at the near side of the table across from Walter, slightly toward the door end. Cameras stay on the dresser side of the line between Elena and Walter. At beat 14 Walter rises and steps back from his chair straight to the window; Maeve steps aside toward the porch-door end of the sink. At beat 20 he comes back to his place at the table and lays the frame face down there. At beat 21 Maeve walks behind the table to the porch door; at beat 23 Elena follows along the near side."
+    },
+    {
+      "scene": "EP01-S4",
+      "kind": "state",
+      "text": "The note lies flat on the table in front of Walter from beat 4 to the end of the scene; Walter reads it where it lies and does not pick it up (inferred). The silver photo frame is on the windowsill until Walter lifts it at beat 15; from beat 20 it lies face down on the oak table. The place cards are untouched. Elena's left hand is bare (no ring). The porch door bangs shut behind Elena at the end of beat 23."
+    },
+    {
+      "scene": "EP01-S5",
+      "kind": "geometry",
+      "text": "The swing hangs at the far end of the porch from the kitchen door. Maeve sits on the half of the swing away from the door; Elena comes out of the kitchen door and sits beside her on the half nearer the door. Both face the yard and the steps and stay seated through beat 14 (Maeve's head on Elena's shoulder from beat 9; she lifts it to laugh at beat 12, inferred). At beat 15 Elena gets up and runs down the three centre steps into the dark yard; Maeve stays on the swing (inferred)."
+    },
+    {
+      "scene": "EP01-S6",
+      "kind": "geometry",
+      "text": "Jonah sits on the low stool at the near (drawer) side of the bench until beat 16, when he stands up at the bench; Elena comes in through the barn doors and stands close beside him on the barn-door side; for the forehead to forehead (beat 12) she bends down to him. Walter stays in the doorway of the barn doors from beat 14 to the end: he does not walk in. At beat 17 Elena steps a little toward the doorway so she stands between Jonah and her father, facing Walter, and keeps that place to the end; Walter holds the frame out toward her across the workshop (beat 23)."
+    },
+    {
+      "scene": "EP01-S6",
+      "kind": "state",
+      "text": "The torn envelope and the cheque lie on the bench from the start. Jonah takes the ring from his shirt pocket (beat 5) and slides it onto Elena's left ring finger (beat 7); from then on it stays there to the end. Elena picks up the cheque and tears it in half (beat 9), then drops the two halves on the bench (inferred, beat 10); they lie there to the end, and Walter looks at them at beat 20. The barn doors open at beat 3, swing to behind Elena, and creak open again at beat 13 for Walter. Grey dawn light at the doors; the bench lamp still on."
+    }
+  ]
+}

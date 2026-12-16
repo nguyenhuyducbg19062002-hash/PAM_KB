@@ -1,0 +1,1385 @@
+{
+  "schema": "scene-staging/1",
+  "scenes": [
+    {
+      "scene": "EP01-S1",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Elena stands at the left end of the table, setting out place cards.",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "standing at the end of the long oak table by the blue dresser, setting out place cards",
+          "at": "TABLE-DRESSER-END",
+          "facing": "east",
+          "holding": "a small stack of blank white place cards"
+        }
+      ],
+      "items": [
+        {
+          "what": "a row of white place cards",
+          "at": "OAK-TABLE"
+        },
+        {
+          "what": "the small silver photo frame on the windowsill",
+          "propId": "PROP-PHOTO-FRAME",
+          "at": [
+            3.75,
+            4.95
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "PORCH-DOOR",
+          "state": "open",
+          "beat": 3
+        },
+        {
+          "id": "PORCH-DOOR",
+          "state": "closed",
+          "beat": 4
+        },
+        {
+          "id": "PORCH-DOOR",
+          "state": "open",
+          "beat": 18
+        },
+        {
+          "id": "PORCH-DOOR",
+          "state": "closed",
+          "beat": 19
+        }
+      ],
+      "design": {
+        "audience": "The night before her wedding @CHAR-ELENA is laying out the happy table; the audience should feel the room turn the moment @CHAR-MAEVE bangs in, and wait on one question: will she open the envelope?",
+        "reveal": "The calm table and the place cards first, the rain on the black window. The door bangs before @CHAR-MAEVE is seen. The accusation is heard before the envelope is seen; the J. is read in an insert before the amount is said. The ring is seen only after @CHAR-ELENA has said nothing, so it answers for her.",
+        "space": "The long oak table lies between the sisters for the whole scene: @CHAR-ELENA at the dresser end, @CHAR-MAEVE comes in from the porch door and stops at the near side of the table, just past its middle. The envelope travels along the table toward @CHAR-ELENA. @CHAR-ELENA leaves along the near side, past her sister, to the porch door.",
+        "light": "Night: warm amber light from the brass pendant lamp pooled on the table and the cards; the window above the sink is black and streaked with rain; the open porch door lets in a cold blue gust of the wet night when @CHAR-MAEVE enters.",
+        "setting": "Rain beats on the window glass; a row of white place cards along the table; @CHAR-MAEVE drips rain from her coat onto the floorboards by the door.",
+        "emotion": "@CHAR-ELENA brings quiet happiness; @CHAR-MAEVE brings urgency and an old wound. It peaks when @CHAR-ELENA says no and pockets the envelope sealed: the cost is on @CHAR-MAEVE, left standing at the table.",
+        "turns": [
+          {
+            "beat": 4,
+            "change": "information",
+            "what": "Dad paid him: the wedding table becomes a question."
+          },
+          {
+            "beat": 7,
+            "change": "information",
+            "what": "The sealed envelope with one letter, J.: the proof is real and unopened."
+          },
+          {
+            "beat": 13,
+            "change": "emotion",
+            "what": "@CHAR-MAEVE lets slip that she once believed in love too."
+          },
+          {
+            "beat": 16,
+            "change": "power",
+            "what": "@CHAR-ELENA refuses to open it: she will hear it from him."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole kitchen: the long table, the woman at its dresser end, the black rain-streaked window, the porch door",
+            "at": [
+              0.6,
+              0.4
+            ],
+            "looks": "north-east",
+            "height": "at eye level"
+          },
+          {
+            "id": "B",
+            "shows": "@CHAR-ELENA at her end of the table, the blue dresser behind her",
+            "at": "CHAR-ELENA",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at eye level",
+            "beat": 6
+          },
+          {
+            "id": "C",
+            "shows": "@CHAR-MAEVE at the table, the porch door behind her",
+            "at": "CHAR-MAEVE",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at eye level",
+            "beat": 6
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-ELENA facing her sister across the length of the table",
+            "over": "CHAR-MAEVE",
+            "shoulder": "left",
+            "toward": "CHAR-ELENA",
+            "height": "at shoulder height",
+            "beat": 6
+          },
+          {
+            "id": "E",
+            "shows": "@CHAR-MAEVE leaning over the table toward her sister",
+            "over": "CHAR-ELENA",
+            "shoulder": "right",
+            "toward": "CHAR-MAEVE",
+            "height": "at shoulder height",
+            "beat": 6
+          },
+          {
+            "id": "F",
+            "shows": "the table top: the envelope, the place cards, a hand",
+            "at": "OAK-TABLE",
+            "side": "south",
+            "looks": "north",
+            "height": "high, looking down onto the table top"
+          }
+        ],
+        "strategy": "The scene belongs to @CHAR-ELENA, who has to choose. The wide holds the table between the sisters; singles and over-the-shoulder pairs stay on the near side of the table so the line between them is never crossed; the envelope and the ring get their own inserts, because the objects say what she will not.",
+        "end": "The porch door slamming behind @CHAR-ELENA, @CHAR-MAEVE alone at the table with the place cards.",
+        "closest": {
+          "beat": 5,
+          "size": "close",
+          "why": "the accusation lands on her face before she can say a word"
+        },
+        "details": [
+          {
+            "beat": 7,
+            "what": "the sealed cream envelope with the single handwritten J.",
+            "why": "the letter names the man before anyone says his name"
+          },
+          {
+            "beat": 11,
+            "what": "her left hand flat on the table, the gold ring with the small green stone",
+            "why": "the ring answers for her while she has no words"
+          },
+          {
+            "beat": 17,
+            "what": "the sealed envelope sliding into the pocket of the yellow raincoat",
+            "why": "keeping it sealed is her decision, shown by her hand"
+          }
+        ]
+      }
+    },
+    {
+      "scene": "EP01-S1",
+      "beat": 3,
+      "origin": "ai",
+      "why": "the script says Maeve strides in through the porch door and slaps the envelope onto the centre of the table, but not where she stops: the lead put her at the near side of the table just past its middle (door end), so the table stays between the sisters and the line between them keeps every camera on the range side; Elena leaves along that near side, past her sister, to the door",
+      "positions": [
+        {
+          "who": "CHAR-MAEVE",
+          "place": "just inside the porch door, soaked from the rain",
+          "at": "DOOR-FLOOR",
+          "facing": "CHAR-ELENA",
+          "holding": "a sealed cream envelope"
+        }
+      ],
+      "items": [
+        {
+          "what": "the cream envelope",
+          "propId": "PROP-ENVELOPE",
+          "at": "CHAR-MAEVE",
+          "moves": [
+            {
+              "beat": 6,
+              "to": [
+                3,
+                2.45
+              ]
+            },
+            {
+              "beat": 14,
+              "to": [
+                2.05,
+                2.45
+              ]
+            },
+            {
+              "beat": 17,
+              "to": "CHAR-ELENA"
+            }
+          ]
+        }
+      ],
+      "moves": [
+        {
+          "beat": 3,
+          "who": "CHAR-MAEVE",
+          "to": [
+            3.4,
+            1.55
+          ],
+          "via": [
+            4.6,
+            1.4
+          ],
+          "facing": "CHAR-ELENA"
+        },
+        {
+          "beat": 18,
+          "who": "CHAR-ELENA",
+          "to": [
+            2.2,
+            1.1
+          ],
+          "facing": "east"
+        },
+        {
+          "beat": 18,
+          "who": "CHAR-ELENA",
+          "to": "DOOR-FLOOR",
+          "via": [
+            4.6,
+            0.95
+          ],
+          "facing": "east"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Jonah kneels beside the rocking chair on the right, sanding its curved arm.",
+      "positions": [
+        {
+          "who": "CHAR-JONAH",
+          "place": "kneeling on the dust sheet beside the half-finished rocking chair, sanding its curved arm",
+          "at": [
+            6.7,
+            2.85
+          ],
+          "facing": "ROCKING-CHAIR",
+          "holding": "a sanding block"
+        }
+      ],
+      "doors": [
+        {
+          "id": "BARN-DOORS",
+          "state": "open",
+          "beat": 3
+        },
+        {
+          "id": "BARN-DOORS",
+          "state": "closed",
+          "beat": 31
+        }
+      ],
+      "design": {
+        "audience": "@CHAR-ELENA comes to hear it from @CHAR-JONAH himself; the audience should fear his yes, then feel the floor turn twice: the empty drawer, and the note that says the opposite of what everyone believed.",
+        "reveal": "His smile is seen fading before we see why. The empty drawer is seen before he says yes. The cheque comes out before the note; the words LEAVE HER. — W. are read in an insert before @CHAR-ELENA says what they mean.",
+        "space": "She comes in through the barn doors and stops at the near side of the workbench, on the door side; he rises from the rocking chair and comes to the near side of the bench, on the chair side, about an arm's length from her. When she gives up she turns a few steps toward the open doors, back to him; she comes back to the same place to tear the envelope. She leaves through the doors.",
+        "light": "Night: one hard warm pool of tungsten light from the enamel lamp over the bench, faces lit from above, deep brown shadow in the rafters; the open barn doors a cold blue-black rectangle of night.",
+        "setting": "Sawdust on the dust sheet around the rocking chair; the bench clear in the middle; the barn doors open on the dark night once she has come in.",
+        "emotion": "@CHAR-ELENA brings dread held still; @CHAR-JONAH brings shame and stubborn love. It peaks at the note, when her certainty turns over; the cost is paid by both, and he pays it standing still.",
+        "turns": [
+          {
+            "beat": 7,
+            "change": "information",
+            "what": "The drawer is empty: the envelope really was his."
+          },
+          {
+            "beat": 10,
+            "change": "relationship",
+            "what": "He says yes; she gives back the ring."
+          },
+          {
+            "beat": 20,
+            "change": "information",
+            "what": "LEAVE HER. — W.: he was paid to leave, not to marry."
+          },
+          {
+            "beat": 27,
+            "change": "relationship",
+            "what": "She closes his fingers over the ring: not over, not yet."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole workshop: the barn doors, the bench under its lamp, the man kneeling at the rocking chair",
+            "at": [
+              8.5,
+              0.4
+            ],
+            "looks": "north-west",
+            "height": "at eye level"
+          },
+          {
+            "id": "B",
+            "shows": "@CHAR-ELENA at the bench, the open barn doors behind her",
+            "at": "CHAR-ELENA",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at eye level",
+            "beat": 9
+          },
+          {
+            "id": "C",
+            "shows": "@CHAR-JONAH at the bench, the rocking chair behind him",
+            "at": "CHAR-JONAH",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at eye level",
+            "beat": 9
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-ELENA facing him at the bench",
+            "over": "CHAR-JONAH",
+            "shoulder": "left",
+            "toward": "CHAR-ELENA",
+            "height": "at shoulder height",
+            "beat": 9
+          },
+          {
+            "id": "E",
+            "shows": "@CHAR-JONAH facing her at the bench",
+            "over": "CHAR-ELENA",
+            "shoulder": "right",
+            "toward": "CHAR-JONAH",
+            "height": "at shoulder height",
+            "beat": 9
+          },
+          {
+            "id": "F",
+            "shows": "the bench top: the envelope, the drawer, the ring, the cheque, the note, the hands",
+            "at": "WORKBENCH",
+            "side": "south",
+            "looks": "north",
+            "height": "high, looking down onto the bench top"
+          },
+          {
+            "id": "G",
+            "shows": "@CHAR-ELENA small in the open barn doors, far across the workshop, as he sees her from the rocking chair",
+            "at": [
+              8.2,
+              2.3
+            ],
+            "looks": "BARN-DOORS",
+            "height": "low, at the height of a kneeling man",
+            "beat": 4
+          }
+        ],
+        "strategy": "The scene belongs to @CHAR-ELENA: she came to look him in the face. The wide gives the distance from the doors to him; once they stand at the bench, singles and over-the-shoulder pairs from the near side hold one line; the drawer, the ring, the cheque and the note each get their own insert, because the objects carry the reversals.",
+        "end": "The barn doors swinging shut behind her; the torn envelope and the cheque left on the bench under the lamp.",
+        "closest": {
+          "beat": 21,
+          "size": "close",
+          "why": "everything she believed turns over on her face after the note"
+        },
+        "details": [
+          {
+            "beat": 7,
+            "what": "the empty workbench drawer pulled open",
+            "why": "the empty drawer confirms the envelope was his"
+          },
+          {
+            "beat": 12,
+            "what": "the ring set down on the bench beside the envelope",
+            "why": "giving back the ring is her answer without words"
+          },
+          {
+            "beat": 20,
+            "what": "the unfolded note in shaky handwriting: LEAVE HER. — W.",
+            "why": "the three words reverse the whole story"
+          },
+          {
+            "beat": 27,
+            "what": "her fingers closing his fingers over the ring on his palm",
+            "why": "her hands say not yet instead of no"
+          }
+        ]
+      }
+    },
+    {
+      "scene": "EP01-S2",
+      "beat": 3,
+      "origin": "ai",
+      "why": "the script puts the envelope in the middle of the bench and the drawer in its front but not where the two stand: the lead put both at the drawer side of the bench, Elena on the barn-door side and Jonah on the rocking-chair side, an arm's length apart, so the barn doors stay on the left and the chair on the right of every camera on that side; her turn toward the doors is two steps, then back to the same place",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "standing in the open doorway of the barn doors",
+          "at": "DOORWAY",
+          "facing": "CHAR-JONAH",
+          "holding": "the sealed cream envelope"
+        }
+      ],
+      "items": [
+        {
+          "what": "the cream envelope",
+          "propId": "PROP-ENVELOPE",
+          "at": "CHAR-ELENA",
+          "moves": [
+            {
+              "beat": 5,
+              "to": [
+                4.5,
+                3.45
+              ]
+            },
+            {
+              "beat": 18,
+              "to": "CHAR-ELENA"
+            },
+            {
+              "beat": 19,
+              "to": [
+                4.3,
+                3.45
+              ]
+            }
+          ]
+        }
+      ],
+      "moves": [
+        {
+          "beat": 5,
+          "who": "CHAR-ELENA",
+          "to": [
+            3.9,
+            2.6
+          ],
+          "facing": "CHAR-JONAH"
+        },
+        {
+          "beat": 7,
+          "who": "CHAR-JONAH",
+          "to": [
+            5.1,
+            2.6
+          ],
+          "facing": "CHAR-ELENA"
+        },
+        {
+          "beat": 14,
+          "who": "CHAR-ELENA",
+          "to": [
+            2.6,
+            2.75
+          ],
+          "facing": "west"
+        },
+        {
+          "beat": 18,
+          "who": "CHAR-ELENA",
+          "to": [
+            3.9,
+            2.6
+          ],
+          "facing": "north"
+        },
+        {
+          "beat": 22,
+          "who": "CHAR-ELENA",
+          "to": [
+            3.9,
+            2.6
+          ],
+          "facing": "CHAR-JONAH"
+        },
+        {
+          "beat": 30,
+          "who": "CHAR-ELENA",
+          "to": "DOORWAY",
+          "facing": "west"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S3",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Elena climbs the three steps, the folded note in her hand.",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "at the foot of the three wooden steps, coming up from the yard",
+          "at": "STEPS",
+          "side": "south",
+          "facing": "north",
+          "holding": "the folded note"
+        }
+      ],
+      "items": [
+        {
+          "what": "the handwritten note",
+          "propId": "PROP-NOTE",
+          "at": "CHAR-ELENA"
+        }
+      ],
+      "moves": [
+        {
+          "beat": 2,
+          "who": "CHAR-ELENA",
+          "to": "TOP-OF-STEPS",
+          "facing": "north"
+        },
+        {
+          "beat": 3,
+          "who": "CHAR-ELENA",
+          "to": "SWING",
+          "facing": "south",
+          "place": "sitting on the swing"
+        },
+        {
+          "beat": 9,
+          "who": "CHAR-ELENA",
+          "to": "SWING",
+          "side": "south",
+          "dist": 0.3,
+          "facing": "east",
+          "place": "standing up in front of the swing"
+        },
+        {
+          "beat": 10,
+          "who": "CHAR-ELENA",
+          "to": "KITCHEN-DOOR",
+          "side": "south",
+          "dist": 0.45,
+          "facing": "north"
+        }
+      ],
+      "doors": [
+        {
+          "id": "KITCHEN-DOOR",
+          "state": "open",
+          "beat": 13
+        }
+      ],
+      "design": {
+        "audience": "Alone, with no one to perform for, @CHAR-ELENA reads her father's three words again; the audience should feel how much this costs her, and dread the door with him behind it.",
+        "reveal": "The note in her hand from the first frame; her bare hand with the pale line before the handwriting; the cough is heard before anyone could be seen, and nobody is: the door stays shut until she opens it.",
+        "space": "She comes up the centre steps, crosses to the swing at the far end from the door and sits; the lit door is across the porch from her the whole time. Then she crosses the whole porch to it.",
+        "light": "Night after rain: the lantern by the door glows warm amber on the wet boards and fades toward the swing, where she sits half in shadow under a faint blue-grey sky; when the door opens, warm kitchen light spills across her face.",
+        "setting": "The porch boards wet and shining after the rain, drops falling from the roof edge; no rain falling now; crickets faint in the yard.",
+        "emotion": "She brings shock turned inward; it peaks when her lips tremble over the handwriting, and she pays it alone before she wipes her cheeks and goes in.",
+        "turns": [
+          {
+            "beat": 4,
+            "change": "emotion",
+            "what": "Her bare hand, the pale line where the ring sat: what she has already given up."
+          },
+          {
+            "beat": 7,
+            "change": "information",
+            "what": "The cough: he is right behind that door."
+          },
+          {
+            "beat": 9,
+            "change": "emotion",
+            "what": "She wipes her cheeks and stands: grief turns into resolve."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole porch from the yard: the steps in the middle, the swing at one end, the lantern-lit door at the other",
+            "at": "S",
+            "looks": "north",
+            "height": "at eye level"
+          },
+          {
+            "id": "B",
+            "shows": "@CHAR-ELENA alone on the swing, the note in her hands",
+            "at": "CHAR-ELENA",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at seated eye level",
+            "beat": 6
+          },
+          {
+            "id": "C",
+            "shows": "her hands and the note in her lap",
+            "at": "CHAR-ELENA",
+            "side": "south",
+            "dist": 1,
+            "looks": "north",
+            "height": "high, looking down at her hands",
+            "beat": 6
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-ELENA walking from the swing toward the lantern-lit door, the camera leading her",
+            "at": "CHAR-ELENA",
+            "side": "east",
+            "dist": 1.5,
+            "looks": "west",
+            "height": "at eye level",
+            "beat": 10
+          },
+          {
+            "id": "E",
+            "shows": "her face close to the door, then the warm light reaching it as it opens",
+            "at": [
+              7.6,
+              6.4
+            ],
+            "looks": "CHAR-ELENA",
+            "height": "at eye level",
+            "beat": 12
+          }
+        ],
+        "strategy": "A silent scene told by her hands and her face; the wide shows how far the door is from her, the one move follows her crossing to it.",
+        "end": "Warm kitchen light spilling across her face in the open doorway.",
+        "closest": {
+          "beat": 6,
+          "size": "extreme-close",
+          "why": "her thumb on her father's handwriting is the whole scene"
+        },
+        "details": [
+          {
+            "beat": 4,
+            "what": "her bare left hand on her knee, a faint pale line where the ring sat",
+            "why": "the missing ring tells what the night has cost her"
+          },
+          {
+            "beat": 6,
+            "what": "her thumb tracing the shaky handwriting LEAVE HER. — W.",
+            "why": "the touch says what she cannot say aloud"
+          },
+          {
+            "beat": 11,
+            "what": "her palm laid flat against the wooden door",
+            "why": "the hand gathers the courage before the face shows it"
+          }
+        ]
+      }
+    },
+    {
+      "scene": "EP01-S4",
+      "beat": 1,
+      "origin": "ai",
+      "why": "the script says Walter sits at the far side of the table and Maeve stands at the sink, but not where along the sink: the lead put Maeve at the porch-door end of the sink, behind her father's shoulder, so she is in the background of the shots of Walter and has room to step aside toward the dresser when he goes to the window",
+      "positions": [
+        {
+          "who": "CHAR-WALTER",
+          "place": "sitting alone in a ladder-back chair at the far side of the oak table, facing the room",
+          "at": "TABLE-FAR-SIDE",
+          "facing": "south",
+          "holding": "nothing; hands flat on the table"
+        },
+        {
+          "who": "CHAR-MAEVE",
+          "place": "standing at the sink with her arms folded, behind her father",
+          "at": [
+            4.2,
+            4.1
+          ],
+          "facing": "CHAR-WALTER",
+          "holding": "nothing; arms folded"
+        }
+      ],
+      "items": [
+        {
+          "what": "a row of white place cards",
+          "at": "OAK-TABLE"
+        },
+        {
+          "what": "the small silver photo frame on the windowsill",
+          "propId": "PROP-PHOTO-FRAME",
+          "at": [
+            3.75,
+            4.95
+          ],
+          "moves": [
+            {
+              "beat": 15,
+              "to": "CHAR-WALTER"
+            },
+            {
+              "beat": 20,
+              "to": [
+                3.3,
+                2.8
+              ]
+            }
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "PORCH-DOOR",
+          "state": "open",
+          "beat": 3
+        },
+        {
+          "id": "PORCH-DOOR",
+          "state": "closed",
+          "beat": 4
+        },
+        {
+          "id": "PORCH-DOOR",
+          "state": "open",
+          "beat": 21
+        }
+      ],
+      "design": {
+        "audience": "@CHAR-ELENA brings the note to the man who wrote it; the audience should watch him lose his authority, then be caught off guard when the wound turns out to be @CHAR-MAEVE's too, and his reason older than both of them.",
+        "reveal": "@CHAR-WALTER is seen waiting before the note is laid down; his face reads it before he speaks. @CHAR-MAEVE's folded arms are seen dropping before she says why. The photo is seen in the insert before he speaks about their mother.",
+        "space": "The table is the line: @CHAR-WALTER seated at the far side, @CHAR-ELENA standing at the near side across from him; @CHAR-MAEVE at the sink behind his shoulder. When he goes to the window @CHAR-MAEVE steps away toward the dresser; he comes back to lay the frame face down. @CHAR-MAEVE leaves behind the table to the porch door; @CHAR-ELENA follows along the near side.",
+        "light": "Night: the brass pendant lamp pooled warm over the table and the note; the window above the sink black, the sink and @CHAR-MAEVE half in shadow; when @CHAR-WALTER stands at the window his face is lit only from the side by the lamp.",
+        "setting": "The same kitchen an hour later: the place cards untouched in their row, the window black, no rain on the glass now.",
+        "emotion": "@CHAR-ELENA brings cold calm; @CHAR-WALTER brings control that drains; @CHAR-MAEVE brings old anger that turns into grief. It peaks when her arms drop: she pays the most.",
+        "turns": [
+          {
+            "beat": 5,
+            "change": "power",
+            "what": "He reads his own words: the father is caught."
+          },
+          {
+            "beat": 10,
+            "change": "information",
+            "what": "@CHAR-MAEVE learns the money was never taken: her own fiancé took it."
+          },
+          {
+            "beat": 17,
+            "change": "information",
+            "what": "Their mother left for a man with sawdust on his hands: the reason under it all."
+          },
+          {
+            "beat": 21,
+            "change": "relationship",
+            "what": "@CHAR-MAEVE walks out without a word, and @CHAR-ELENA goes with her."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole kitchen past @CHAR-ELENA's back: the father seated across the table, the sister at the sink behind him",
+            "at": [
+              3,
+              0.4
+            ],
+            "looks": "north",
+            "height": "at eye level",
+            "beat": 5
+          },
+          {
+            "id": "C",
+            "shows": "@CHAR-ELENA standing across the table from him, the porch door behind her",
+            "over": "CHAR-WALTER",
+            "shoulder": "right",
+            "toward": "CHAR-ELENA",
+            "height": "at seated shoulder height",
+            "beat": 5
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-WALTER alone at the table, the black window behind him",
+            "at": [
+              1.4,
+              1.6
+            ],
+            "looks": "CHAR-WALTER",
+            "height": "at seated eye level",
+            "beat": 5
+          },
+          {
+            "id": "E",
+            "shows": "@CHAR-ELENA alone, standing at the table",
+            "at": [
+              1.9,
+              3.9
+            ],
+            "looks": "CHAR-ELENA",
+            "height": "at eye level",
+            "beat": 5
+          },
+          {
+            "id": "F",
+            "shows": "@CHAR-MAEVE at the sink, arms folded",
+            "at": [
+              1.6,
+              3.6
+            ],
+            "looks": "CHAR-MAEVE",
+            "height": "at eye level",
+            "beat": 8
+          },
+          {
+            "id": "G",
+            "shows": "the table top: the note, the place cards, the face-down frame",
+            "at": "OAK-TABLE",
+            "side": "south",
+            "looks": "north",
+            "height": "high, looking down onto the table top",
+            "beat": 5
+          },
+          {
+            "id": "H",
+            "shows": "the silver frame in his hands at the black window, the photo toward him",
+            "over": "CHAR-WALTER",
+            "shoulder": "right",
+            "toward": "WINDOW",
+            "height": "at shoulder height",
+            "beat": 15
+          },
+          {
+            "id": "I",
+            "shows": "@CHAR-WALTER at the window turned to his daughters, the frame in his hands",
+            "at": "CHAR-WALTER",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at eye level",
+            "beat": 18
+          }
+        ],
+        "strategy": "The scene belongs to @CHAR-ELENA, who brings the proof, but its turn belongs to @CHAR-MAEVE. The wide shows the three in their places; over-the-shoulder pairs across the table carry the confrontation from the dresser side of the line; the close-ups are spent on what the script names: his face reading, her arms dropping, @CHAR-ELENA's last look.",
+        "end": "@CHAR-WALTER alone with the face-down frame and the note on the table, the porch door banging shut.",
+        "closest": {
+          "beat": 10,
+          "size": "close",
+          "why": "her folded arms drop: she learns her own fiancé was the one who took the money"
+        },
+        "details": [
+          {
+            "beat": 4,
+            "what": "the note laid flat on the table in front of him",
+            "why": "his own handwriting is put in front of him"
+          },
+          {
+            "beat": 16,
+            "what": "the photo in the silver frame: a smiling auburn-haired woman holding a little girl",
+            "why": "the mother is seen once, and she looks like @CHAR-ELENA"
+          },
+          {
+            "beat": 20,
+            "what": "the silver frame laid face down on the oak table",
+            "why": "he shuts the past the way he shuts a door"
+          }
+        ]
+      }
+    },
+    {
+      "scene": "EP01-S4",
+      "beat": 3,
+      "origin": "script",
+      "quote": "Elena enters through the porch door on the right.",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "just inside the porch door",
+          "at": "DOOR-FLOOR",
+          "facing": "CHAR-WALTER",
+          "holding": "the folded note"
+        }
+      ],
+      "items": [
+        {
+          "what": "the handwritten note",
+          "propId": "PROP-NOTE",
+          "at": "CHAR-ELENA",
+          "moves": [
+            {
+              "beat": 4,
+              "to": [
+                3,
+                2.85
+              ]
+            }
+          ]
+        }
+      ],
+      "moves": [
+        {
+          "beat": 4,
+          "who": "CHAR-ELENA",
+          "to": [
+            3.6,
+            1.55
+          ],
+          "via": [
+            4.8,
+            1.6
+          ],
+          "facing": "CHAR-WALTER"
+        },
+        {
+          "beat": 14,
+          "who": "CHAR-MAEVE",
+          "to": [
+            5,
+            3.8
+          ],
+          "facing": "CHAR-WALTER"
+        },
+        {
+          "beat": 14,
+          "who": "CHAR-WALTER",
+          "to": [
+            3,
+            4.15
+          ],
+          "facing": "north"
+        },
+        {
+          "beat": 17,
+          "who": "CHAR-WALTER",
+          "to": [
+            3,
+            4.15
+          ],
+          "facing": "CHAR-ELENA"
+        },
+        {
+          "beat": 20,
+          "who": "CHAR-WALTER",
+          "to": "TABLE-FAR-SIDE",
+          "facing": "south"
+        },
+        {
+          "beat": 21,
+          "who": "CHAR-MAEVE",
+          "to": "DOOR-FLOOR",
+          "facing": "east"
+        },
+        {
+          "beat": 23,
+          "who": "CHAR-ELENA",
+          "to": "DOOR-FLOOR",
+          "side": "west",
+          "dist": 0.6,
+          "via": [
+            4.8,
+            1.6
+          ],
+          "facing": "east"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S5",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Maeve sits on the swing on the left, her face in her hands.",
+      "positions": [
+        {
+          "who": "CHAR-MAEVE",
+          "place": "sitting on the old wooden swing, her face in her hands",
+          "at": "SWING",
+          "side": "west",
+          "dist": 0.35,
+          "facing": "south",
+          "holding": "nothing; her face in her hands"
+        }
+      ],
+      "doors": [
+        {
+          "id": "KITCHEN-DOOR",
+          "state": "open",
+          "beat": 3
+        },
+        {
+          "id": "KITCHEN-DOOR",
+          "state": "closed",
+          "beat": 4
+        }
+      ],
+      "design": {
+        "audience": "The hard sister finally breaks; the audience should feel ten years of believing she was not worth staying for, and feel the sisters become each other's family again.",
+        "reveal": "Her face hidden in her hands first; her eyes filling is the reveal, held close before @CHAR-ELENA answers.",
+        "space": "Side by side on the swing, @CHAR-ELENA on the door side of @CHAR-MAEVE; the gap closes until @CHAR-MAEVE's head rests on her sister's shoulder. At the end @CHAR-ELENA leaves down the centre steps and @CHAR-MAEVE stays on the swing.",
+        "light": "Night: the lantern by the door glows warm amber across the boards and reaches the swing faintly; the yard beyond the steps is blue-black; soft cold sky light on their faces.",
+        "setting": "Crickets in the dark yard; the boards still damp; the swing rocking slowly on its chains.",
+        "emotion": "@CHAR-MAEVE brings guilt and an old shame; @CHAR-ELENA brings tenderness. It peaks when @CHAR-MAEVE's face breaks; she is the one who pays, and the comfort is @CHAR-ELENA's answer.",
+        "turns": [
+          {
+            "beat": 6,
+            "change": "information",
+            "what": "@CHAR-MAEVE believed she was not worth staying for."
+          },
+          {
+            "beat": 9,
+            "change": "relationship",
+            "what": "She rests her head on her sister's shoulder: the sisters are together."
+          },
+          {
+            "beat": 12,
+            "change": "emotion",
+            "what": "@CHAR-MAEVE laughs through her tears: the old wound can be joked about."
+          },
+          {
+            "beat": 14,
+            "change": "power",
+            "what": "She sends @CHAR-ELENA to him: the older sister protects again."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole porch from the yard: the swing with the sisters, the lantern-lit door, the steps",
+            "at": "S",
+            "looks": "north",
+            "height": "at eye level",
+            "beat": 4
+          },
+          {
+            "id": "B",
+            "shows": "the two sisters side by side on the swing",
+            "at": "SWING",
+            "side": "south",
+            "dist": 1.3,
+            "looks": "north",
+            "height": "at seated eye level",
+            "beat": 4
+          },
+          {
+            "id": "C",
+            "shows": "@CHAR-MAEVE's face",
+            "at": "CHAR-MAEVE",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at seated eye level",
+            "beat": 4
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-ELENA's face",
+            "at": "CHAR-ELENA",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at seated eye level",
+            "beat": 4
+          }
+        ],
+        "strategy": "The scene belongs to @CHAR-MAEVE. The two-shot on the swing holds the sisters together; singles only when a face changes; the wide returns for @CHAR-ELENA's run down the steps.",
+        "end": "@CHAR-MAEVE alone on the slowly rocking swing as @CHAR-ELENA runs down the steps into the dark yard.",
+        "closest": {
+          "beat": 7,
+          "size": "close",
+          "why": "her grey eyes fill and her hard face finally breaks"
+        }
+      }
+    },
+    {
+      "scene": "EP01-S5",
+      "beat": 3,
+      "origin": "ai",
+      "why": "the script says Elena sits beside Maeve on the swing but not on which side: the lead put her on the half of the swing nearer the kitchen door she came out of",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "coming out of the kitchen door onto the porch",
+          "at": "DOOR-FRONT",
+          "facing": "CHAR-MAEVE",
+          "holding": "nothing"
+        }
+      ],
+      "moves": [
+        {
+          "beat": 3,
+          "who": "CHAR-ELENA",
+          "to": "SWING",
+          "side": "east",
+          "dist": 0.35,
+          "facing": "south",
+          "place": "sitting on the swing beside her sister"
+        },
+        {
+          "beat": 15,
+          "who": "CHAR-ELENA",
+          "to": "YARD",
+          "via": "TOP-OF-STEPS",
+          "facing": "south"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S6",
+      "beat": 1,
+      "origin": "script",
+      "quote": "Jonah sits on a stool at the workbench, asleep on his folded arms.",
+      "positions": [
+        {
+          "who": "CHAR-JONAH",
+          "place": "sitting on the stool at the workbench, asleep with his head on his folded arms",
+          "at": "BENCH-STOOL",
+          "facing": "north",
+          "holding": "nothing; the ring in his shirt pocket"
+        }
+      ],
+      "items": [
+        {
+          "what": "the torn envelope",
+          "propId": "PROP-ENVELOPE",
+          "at": [
+            4.85,
+            3.45
+          ]
+        },
+        {
+          "what": "the uncashed cheque",
+          "propId": "PROP-CHEQUE",
+          "at": [
+            4.2,
+            3.45
+          ],
+          "moves": [
+            {
+              "beat": 9,
+              "to": "CHAR-ELENA"
+            },
+            {
+              "beat": 10,
+              "to": [
+                3.95,
+                3.3
+              ]
+            }
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "BARN-DOORS",
+          "state": "open",
+          "beat": 3
+        },
+        {
+          "id": "BARN-DOORS",
+          "state": "closed",
+          "beat": 4
+        },
+        {
+          "id": "BARN-DOORS",
+          "state": "open",
+          "beat": 13
+        }
+      ],
+      "design": {
+        "audience": "After the night of truth, @CHAR-ELENA comes back to choose him; the audience should feel the ring go home and the wedding live again, then be knocked off balance by the father in the doorway with a truth bigger than the one that came before.",
+        "reveal": "Him asleep at the bench first, the torn envelope and the cheque still there; her bare hand before the ring; the photo frame in @CHAR-WALTER's arms before he speaks; his last line lands on her face, not his.",
+        "space": "He sits on the stool at the near side of the bench; she comes from the barn doors and stands close beside him on the door side. When @CHAR-WALTER appears in the doorway he stays there; @CHAR-JONAH stands up at the bench and @CHAR-ELENA steps between him and her father, facing the doorway: the length of the workshop lies between father and daughter.",
+        "light": "Dawn: cold grey-blue light falls in at the barn doors and through their gaps; the enamel lamp over the bench is still on, a small warm pool on the bench and on their faces; the corners still dark.",
+        "setting": "Early dawn, the lamp left on all night; the torn envelope and the cheque on the bench where they were left; the rocking chair on its dust sheet.",
+        "emotion": "@CHAR-ELENA brings certainty and tears of relief; @CHAR-JONAH brings quiet joy. It peaks at the ring and the forehead; then @CHAR-WALTER's confession lands, and the cost is @CHAR-ELENA's.",
+        "turns": [
+          {
+            "beat": 7,
+            "change": "relationship",
+            "what": "The ring goes back on her finger: they are engaged again."
+          },
+          {
+            "beat": 9,
+            "change": "power",
+            "what": "She tears the cheque in half: her father's money is void."
+          },
+          {
+            "beat": 14,
+            "change": "information",
+            "what": "@CHAR-WALTER in the doorway with the photo frame: the night is not over."
+          },
+          {
+            "beat": 17,
+            "change": "power",
+            "what": "@CHAR-ELENA steps between @CHAR-JONAH and her father: she protects him now."
+          },
+          {
+            "beat": 24,
+            "change": "information",
+            "what": "Their mother never left; he sent her away. And she is still alive."
+          }
+        ],
+        "setups": [
+          {
+            "id": "A",
+            "shows": "the whole workshop at dawn: the grey barn doors, the man asleep at the bench under the lamp, the rocking chair",
+            "at": [
+              8.5,
+              0.4
+            ],
+            "looks": "north-west",
+            "height": "at eye level"
+          },
+          {
+            "id": "B",
+            "shows": "the two of them close together at the bench, side by side in profile",
+            "at": [
+              4.1,
+              1.2
+            ],
+            "looks": "north",
+            "height": "at eye level",
+            "beat": 5
+          },
+          {
+            "id": "C",
+            "shows": "@CHAR-JONAH on the stool looking up at her",
+            "at": "CHAR-JONAH",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at seated eye level",
+            "beat": 5
+          },
+          {
+            "id": "D",
+            "shows": "@CHAR-ELENA's face",
+            "at": "CHAR-ELENA",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at face height",
+            "beat": 5
+          },
+          {
+            "id": "E",
+            "shows": "their hands: the ring, the torn cheque",
+            "at": "CHAR-ELENA",
+            "side": "south",
+            "looks": "north",
+            "height": "at hand height, looking down at the hands",
+            "beat": 5
+          },
+          {
+            "id": "F",
+            "shows": "@CHAR-WALTER in the doorway with the frame, far across the workshop",
+            "over": "CHAR-ELENA",
+            "shoulder": "left",
+            "toward": "CHAR-WALTER",
+            "height": "at shoulder height",
+            "beat": 18
+          },
+          {
+            "id": "G",
+            "shows": "@CHAR-WALTER alone in the grey doorway, the frame held to his chest",
+            "at": "CHAR-WALTER",
+            "side": "south-east",
+            "looks": "north-west",
+            "height": "at eye level",
+            "beat": 18
+          },
+          {
+            "id": "H",
+            "shows": "@CHAR-ELENA's face turned to her father",
+            "at": "CHAR-ELENA",
+            "side": "west",
+            "looks": "east",
+            "height": "at face height",
+            "beat": 18
+          },
+          {
+            "id": "I",
+            "shows": "@CHAR-JONAH seeing her father in the doorway, his shoulders stiffening",
+            "at": "CHAR-JONAH",
+            "side": "south-west",
+            "looks": "north-east",
+            "height": "at seated eye level",
+            "beat": 15
+          }
+        ],
+        "strategy": "The scene belongs to @CHAR-ELENA. Close two-shots and the hands for the ring and the cheque; the wide returns when the doors creak and @CHAR-WALTER stands in them, so the distance between father and daughter is felt; the film ends on her face.",
+        "end": "@CHAR-ELENA's ringed hand rising slowly to her mouth, then black.",
+        "closest": {
+          "beat": 25,
+          "size": "close",
+          "why": "her mother is alive, and the shock is on her face and her ringed hand"
+        },
+        "details": [
+          {
+            "beat": 7,
+            "what": "the gold ring with the small green stone sliding back onto her finger",
+            "why": "the ring going home is the wedding saved"
+          },
+          {
+            "beat": 9,
+            "what": "the cheque torn in half in her hands",
+            "why": "tearing it voids her father's price with her own hands"
+          },
+          {
+            "beat": 20,
+            "what": "the two torn halves of the cheque on the workbench",
+            "why": "he sees his price refused without a word"
+          }
+        ]
+      }
+    },
+    {
+      "scene": "EP01-S6",
+      "beat": 3,
+      "origin": "ai",
+      "why": "the script has Elena step in and hold out her hand to Jonah, who sits at the bench, but not where she stands: the lead put her close beside his stool on the barn-door side; he stays seated until he stands at beat 16, and when she steps between him and her father (beat 17) she moves a step toward the doorway on the same line",
+      "positions": [
+        {
+          "who": "CHAR-ELENA",
+          "place": "just inside the barn doors",
+          "at": "DOORWAY",
+          "facing": "CHAR-JONAH",
+          "holding": "nothing; her left hand bare"
+        }
+      ],
+      "moves": [
+        {
+          "beat": 3,
+          "who": "CHAR-JONAH",
+          "to": "BENCH-STOOL",
+          "facing": "CHAR-ELENA",
+          "place": "sitting on the stool at the bench, lifting his head"
+        },
+        {
+          "beat": 4,
+          "who": "CHAR-ELENA",
+          "to": "CHAR-JONAH",
+          "side": "west",
+          "dist": 0.8,
+          "facing": "CHAR-JONAH"
+        }
+      ]
+    },
+    {
+      "scene": "EP01-S6",
+      "beat": 14,
+      "origin": "script",
+      "quote": "Walter stands in the doorway on the left, the silver photo frame held to his chest.",
+      "positions": [
+        {
+          "who": "CHAR-WALTER",
+          "place": "standing in the doorway of the open barn doors",
+          "at": "DOORWAY",
+          "facing": "CHAR-ELENA",
+          "holding": "the silver photo frame held to his chest"
+        }
+      ],
+      "items": [
+        {
+          "what": "the small silver photo frame",
+          "propId": "PROP-PHOTO-FRAME",
+          "at": "CHAR-WALTER"
+        }
+      ],
+      "moves": [
+        {
+          "beat": 14,
+          "who": "CHAR-ELENA",
+          "to": "CHAR-JONAH",
+          "side": "west",
+          "dist": 0.8,
+          "facing": "CHAR-WALTER"
+        },
+        {
+          "beat": 14,
+          "who": "CHAR-JONAH",
+          "to": "BENCH-STOOL",
+          "facing": "CHAR-WALTER",
+          "place": "sitting on the stool at the bench, turned toward the doorway"
+        },
+        {
+          "beat": 16,
+          "who": "CHAR-JONAH",
+          "to": "BENCH-FRONT",
+          "facing": "CHAR-WALTER"
+        },
+        {
+          "beat": 17,
+          "who": "CHAR-ELENA",
+          "to": "CHAR-JONAH",
+          "side": "west",
+          "dist": 1.3,
+          "facing": "CHAR-WALTER"
+        }
+      ]
+    }
+  ]
+}

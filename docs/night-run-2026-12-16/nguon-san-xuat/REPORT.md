@@ -1,0 +1,53 @@
+# Báo cáo chạy pipeline — LEAVE HER
+
+- Thư mục kết quả: `output/leave-her/` (6 file). Thư mục làm việc: `production-leave-her/`. Input đã dùng: `input-leave-her/` (bản gốc trong `original/`).
+- File gốc: kịch bản `final script.md`, nhân vật `characters.md`.
+- Ngôn ngữ kịch bản: en.
+- Đọc input: 1 tập · 6 cảnh · 128 beat · 45 lượt thoại/giọng · 4 nhân vật; dòng bị bỏ qua có chủ đích: {"preface":1} (chi tiết: `production-leave-her/source/normalized-input.json` → readerReport).
+- Kết quả: 30 segment, 30 qua đủ 25 gate; tổng thời lượng sinh 387 giây.
+- Tham chiếu cần tạo ảnh: 12 (xem `reference-id-list.txt`, `reference-prompts.txt`). Chưa có ảnh nào; prompt vẫn đầy đủ.
+- Thoại làm ngoài hình (voice-overlay): 0 dòng, mỗi dòng có tag cảm xúc ElevenLabs v3/v4 (source/voice-tags.json).
+- Cột "Tóm tắt segment (tiếng Việt)" của all-video-prompts.xlsx (giữa Reference IDs và Chú thích ID nhân vật): 30 segment, mỗi segment tóm tắt cả thoại/thoại nội tâm/lời dẫn (source/segment-summaries-vi.json).
+
+## Cảnh báo của bộ đọc
+
+
+## Vị trí nhân vật (khóa vị trí)
+
+- Khóa vị trí BẬT: 22/30 segment mở đúng bằng ảnh kết của segment trước (1 theo từng mệnh đề, 2 mở đầu của tác giả đã bị thay); 7 mở cảnh/nhảy/đổi diện mạo riêng; 0 giữ mở đầu của tác giả vì dàn nhân vật không cho phép chép.
+- Bảng vị trí: 12 (7 lấy từ kịch bản, 5 do AI chọn vì kịch bản im lặng).
+- **AI chọn (giả định, cần người dùng duyệt; sửa trong `source/scene-staging.json` rồi chạy lại):**
+  - EP01-S1 (từ beat 3): CHAR-MAEVE just inside the porch door, soaked from the rain, quay về CHAR-ELENA — the script says Maeve strides in through the porch door and slaps the envelope onto the centre of the table, but not where she stops: the lead put her at the near side of the table just past its middle (door end), so the table stays between the sisters and the line between them keeps every camera on the range side; Elena leaves along that near side, past her sister, to the door
+  - EP01-S2 (từ beat 3): CHAR-ELENA standing in the open doorway of the barn doors, quay về CHAR-JONAH — the script puts the envelope in the middle of the bench and the drawer in its front but not where the two stand: the lead put both at the drawer side of the bench, Elena on the barn-door side and Jonah on the rocking-chair side, an arm's length apart, so the barn doors stay on the left and the chair on the right of every camera on that side; her turn toward the doors is two steps, then back to the same place
+  - EP01-S4: CHAR-WALTER sitting alone in a ladder-back chair at the far side of the oak table, facing the room, quay về south; CHAR-MAEVE standing at the sink with her arms folded, behind her father, quay về CHAR-WALTER — the script says Walter sits at the far side of the table and Maeve stands at the sink, but not where along the sink: the lead put Maeve at the porch-door end of the sink, behind her father's shoulder, so she is in the background of the shots of Walter and has room to step aside toward the dresser when he goes to the window
+  - EP01-S5 (từ beat 3): CHAR-ELENA coming out of the kitchen door onto the porch, quay về CHAR-MAEVE — the script says Elena sits beside Maeve on the swing but not on which side: the lead put her on the half of the swing nearer the kitchen door she came out of
+  - EP01-S6 (từ beat 3): CHAR-ELENA just inside the barn doors, quay về CHAR-JONAH — the script has Elena step in and hold out her hand to Jonah, who sits at the bench, but not where she stands: the lead put her close beside his stool on the barn-door side; he stays seated until he stands at beat 16, and when she steps between him and her father (beat 17) she moves a step toward the doorway on the same line
+
+## Ý đồ đạo diễn cấp cảnh (AI chọn, cần người dùng duyệt)
+
+- 6 khối design trong `source/scene-staging.json` (không in vào prompt; plan triển khai qua các trường cut; cut đi khác khối ghi lý do ở `note`).
+- EP01-S1: **audience** The night before her wedding @CHAR-ELENA is laying out the happy table; the audience should feel the room turn the moment @CHAR-MAEVE bangs in, and wait on one question: will she open the envelope? · **space** The long oak table lies between the sisters for the whole scene: @CHAR-ELENA at the dresser end, @CHAR-MAEVE comes in from the porch door and stops at the near side of the table, just past its middle. The envelope trave… · **light** Night: warm amber light from the brass pendant lamp pooled on the table and the cards; the window above the sink is black and streaked with rain; the open porch door lets in a cold blue gust of the wet night when @CHAR-…
+- EP01-S2: **audience** @CHAR-ELENA comes to hear it from @CHAR-JONAH himself; the audience should fear his yes, then feel the floor turn twice: the empty drawer, and the note that says the opposite of what everyone believed. · **space** She comes in through the barn doors and stops at the near side of the workbench, on the door side; he rises from the rocking chair and comes to the near side of the bench, on the chair side, about an arm's length from h… · **light** Night: one hard warm pool of tungsten light from the enamel lamp over the bench, faces lit from above, deep brown shadow in the rafters; the open barn doors a cold blue-black rectangle of night.
+- EP01-S3: **audience** Alone, with no one to perform for, @CHAR-ELENA reads her father's three words again; the audience should feel how much this costs her, and dread the door with him behind it. · **space** She comes up the centre steps, crosses to the swing at the far end from the door and sits; the lit door is across the porch from her the whole time. Then she crosses the whole porch to it. · **light** Night after rain: the lantern by the door glows warm amber on the wet boards and fades toward the swing, where she sits half in shadow under a faint blue-grey sky; when the door opens, warm kitchen light spills across h…
+- EP01-S4: **audience** @CHAR-ELENA brings the note to the man who wrote it; the audience should watch him lose his authority, then be caught off guard when the wound turns out to be @CHAR-MAEVE's too, and his reason older than both of them. · **space** The table is the line: @CHAR-WALTER seated at the far side, @CHAR-ELENA standing at the near side across from him; @CHAR-MAEVE at the sink behind his shoulder. When he goes to the window @CHAR-MAEVE steps away toward th… · **light** Night: the brass pendant lamp pooled warm over the table and the note; the window above the sink black, the sink and @CHAR-MAEVE half in shadow; when @CHAR-WALTER stands at the window his face is lit only from the side …
+- EP01-S5: **audience** The hard sister finally breaks; the audience should feel ten years of believing she was not worth staying for, and feel the sisters become each other's family again. · **space** Side by side on the swing, @CHAR-ELENA on the door side of @CHAR-MAEVE; the gap closes until @CHAR-MAEVE's head rests on her sister's shoulder. At the end @CHAR-ELENA leaves down the centre steps and @CHAR-MAEVE stays o… · **light** Night: the lantern by the door glows warm amber across the boards and reaches the swing faintly; the yard beyond the steps is blue-black; soft cold sky light on their faces.
+- EP01-S6: **audience** After the night of truth, @CHAR-ELENA comes back to choose him; the audience should feel the ring go home and the wedding live again, then be knocked off balance by the father in the doorway with a truth bigger than the… · **space** He sits on the stool at the near side of the bench; she comes from the barn doors and stands close beside him on the door side. When @CHAR-WALTER appears in the doorway he stays there; @CHAR-JONAH stands up at the bench… · **light** Dawn: cold grey-blue light falls in at the barn doors and through their gaps; the enamel lamp over the bench is still on, a small warm pool on the bench and on their faces; the corners still dark.
+- 2 segment bị thay mở đầu (xem planning/POSITION-LOCK-REPORT.md): lời `blocking` của chúng được viết theo mở đầu cũ, người điều phối đã/cần đọc lại.
+
+## Cỡ cảnh theo cường độ cảm xúc (AI chọn, cần người dùng duyệt)
+
+- Bảng cỡ cảnh và cường độ của từng cut, theo từng cảnh: `planning/FRAME-PROGRESSION-REPORT.md`. Cảnh báo không chặn; không đếm góc hay cỡ cảnh.
+- EP01-S1: máy đến gần nhất ở beat 5 (close) — the accusation lands on her face before she can say a word; chi tiết cần cận: beat 7 the sealed cream envelope with the single handwritten J., beat 11 her left hand flat on the table, the gold ring with the sma…, beat 17 the sealed envelope sliding into the pocket of the yellow r…; không có cảnh báo.
+- EP01-S2: máy đến gần nhất ở beat 21 (close) — everything she believed turns over on her face after the note; chi tiết cần cận: beat 7 the empty workbench drawer pulled open, beat 12 the ring set down on the bench beside the envelope, beat 20 the unfolded note in shaky handwriting: LEAVE HER. — W., beat 27 her fingers closing his fingers over the ring on his palm; 1 cảnh báo:
+  - EP01-S2: the design asks to see her fingers closing his fingers over the ring on his palm close at beat 27 (her hands say not yet instead of no), but the cuts that play it are E01-10#3 medium: give it a close or extreme-close cut (a split part of the cut is enough), or take it out of design.details
+- EP01-S3: máy đến gần nhất ở beat 6 (extreme-close) — her thumb on her father's handwriting is the whole scene; chi tiết cần cận: beat 4 her bare left hand on her knee, a faint pale line where the…, beat 6 her thumb tracing the shaky handwriting LEAVE HER. — W., beat 11 her palm laid flat against the wooden door; không có cảnh báo.
+- EP01-S4: máy đến gần nhất ở beat 10 (close) — her folded arms drop: she learns her own fiancé was the one who took the money; chi tiết cần cận: beat 4 the note laid flat on the table in front of him, beat 16 the photo in the silver frame: a smiling auburn-haired woma…, beat 20 the silver frame laid face down on the oak table; không có cảnh báo.
+- EP01-S5: máy đến gần nhất ở beat 7 (close) — her grey eyes fill and her hard face finally breaks; không có cảnh báo.
+- EP01-S6: máy đến gần nhất ở beat 25 (close) — her mother is alive, and the shock is on her face and her ringed hand; chi tiết cần cận: beat 7 the gold ring with the small green stone sliding back onto …, beat 9 the cheque torn in half in her hands, beat 20 the two torn halves of the cheque on the workbench; không có cảnh báo.
+Không có.
+
+## Chưa được kiểm chứng
+
+- Pipeline kiểm bằng gate và audit xác định; KHÔNG chứng minh Omni Flash render đúng diễn xuất/chữ. Quyết định cuối là bản render thử.
+- Ngoại hình, trang phục, địa điểm kịch bản không nêu là quyết định thiết kế (mục `inferred` trong spec): người dùng nên duyệt trước khi tạo ảnh.
+

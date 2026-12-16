@@ -1,0 +1,21 @@
+{
+  "schema": "wardrobe-states/1",
+  "note": "Source-supported wardrobe states. A character reference image carries ONE outfit and the WARDROBE CONTINUITY LOCK keeps it; only a wardrobe the SOURCE itself states may replace it. Each entry: character id, span of scenes (inclusive), the state in plain words, verbatim source evidence. For a lasting per-scene outfit prefer an outfit variant (spec-characters.mjs `outfits`).",
+  "states": [
+    {
+      "id": "MAEVE-RAIN-SOAKED",
+      "character": "CHAR-MAEVE",
+      "span": {
+        "from": "EP01-S1",
+        "to": "EP01-S1"
+      },
+      "state": "her same long charcoal-grey wool coat over the burgundy turtleneck, black jeans and black flat boots, the coat dark and heavy with rain at the shoulders, the jet-black bob wet and flattened, drops on her face",
+      "evidence": [
+        {
+          "scene": "EP01-S1",
+          "quote": "Maeve strides in, soaked."
+        }
+      ]
+    }
+  ]
+}

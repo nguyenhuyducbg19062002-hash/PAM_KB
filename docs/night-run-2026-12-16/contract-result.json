@@ -1,0 +1,66 @@
+{
+ "errors": [],
+ "warnings": [
+  "prompt 5: block 1 có từ chỉ vị trí mơ hồ: 'somewhere'",
+  "prompt 7: block 4 có từ chỉ vị trí mơ hồ: 'near the'",
+  "prompt 19: block 3 có từ chỉ vị trí mơ hồ: 'near the'",
+  "prompt 16: vào bối cảnh LOC-2 mà block đầu không phải cỡ rộng (thiếu mỏ neo không gian)",
+  "prompt 25: vào bối cảnh LOC-1 mà block đầu không phải cỡ rộng (thiếu mỏ neo không gian)"
+ ],
+ "stats": {
+  "prompts": 30,
+  "references": 12,
+  "seconds": 387,
+  "closeup_segments": 26,
+  "max_chars": 11910,
+  "over_chars": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29
+  ],
+  "silent_segments": [
+   4,
+   5,
+   11,
+   12,
+   13,
+   14,
+   15,
+   24,
+   30
+  ],
+  "scene_openers": [
+   1,
+   5,
+   13,
+   16,
+   21,
+   25
+  ]
+ }
+}

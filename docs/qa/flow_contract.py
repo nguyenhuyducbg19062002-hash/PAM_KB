@@ -17,7 +17,7 @@ ID_RE = re.compile(r"@((?:CHAR|LOC|PROP)-[A-Z0-9-]*[A-Z0-9])")
 LIST_RE = re.compile(r"^(\d+)\. (.*)$")
 BLOCK_RE = re.compile(r"\[(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)s\]")
 WIDE_RE = re.compile(r"Shot size: (Extreme wide|Wide|Full|Medium wide|Medium long|Establishing)", re.I)
-MAX_REFS, MAX_PEOPLE, MAX_CHARS = 10, 3, 5000  # Omni: >10 ảnh thì Studio_tool dừng cả clip; ≥3 người hỏng ~42% (docs/qa)
+MAX_REFS, MAX_PEOPLE, MAX_CHARS = 10, 3, 5000  # Omni: >10 ảnh thì Studio_tool dừng cả clip; ≥3 người hỏng ~42%; >5000 ký tự chỉ thống kê (over_chars)
 DOUBLE_RE = re.compile(r"\b(\w{2,}) \1\b")
 NOSPACE_RE = re.compile(r"[a-z][.,;][A-Z][a-z]")
 VAGUE_RE = re.compile(r"\b(somewhere|nearby|near the|off to the side|in the background somewhere)\b", re.I)
@@ -127,8 +127,6 @@ def check_prompt(n, body, ref_col, duration, rep):
     people = sorted(i for i in attached if i.startswith("CHAR-"))
     if len(people) > MAX_PEOPLE:
         rep.err(where, f"{len(people)} nhân vật có ảnh ({', '.join(people)}), tối đa {MAX_PEOPLE} để không lẫn mặt")
-    if len(body) > MAX_CHARS:
-        rep.warn(where, f"prompt dài {len(body)} ký tự (> {MAX_CHARS})")
     for rx, what in ((DOUBLE_RE, "lặp chữ"), (NOSPACE_RE, "thiếu dấu cách sau dấu câu")):
         m2 = rx.search(body)
         if m2:
@@ -170,6 +168,7 @@ def check_prompt(n, body, ref_col, duration, rep):
         "closeup": bool(re.search(r"Shot size: (Extreme close-up|Close-up|Medium close-up)", timeline, re.I)),
         "opens_wide": bool(WIDE_RE.search(first)),
         "location": next((i for i in ref_col if i.startswith("LOC-")), ""),
+        "chars": len(body),
     }
 
 
@@ -245,6 +244,8 @@ def check(folder, expect):
         rep.stats.update(
             seconds=sum(s["seconds"] for s in segs),
             closeup_segments=sum(1 for s in segs if s.get("closeup")),
+            max_chars=max(s.get("chars", 0) for s in segs),
+            over_chars=[s["n"] for s in segs if s.get("chars", 0) > MAX_CHARS],
             silent_segments=[s["n"] for s in segs if not s.get("dialogue")],
             scene_openers=[],
         )

@@ -1,0 +1,8 @@
+{
+  "segmentLength": 1,
+  "maxSegmentSeconds": 15,
+  "maxContentSeconds": 14,
+  "wholeSeconds": true,
+  "renderSeconds": [4, 6, 8, 10, 15],
+  "reason": "PAM Studio: chạy full từ ý tưởng, tối đa 15s mỗi prompt video (nội dung 14s + giữ cuối). renderSeconds: Vidora chỉ tạo video 4/6/8/10/15s, nên khung giữ cuối được kéo dài cho segment dài đúng một mức đó (không còn phần thừa để model bịa cảnh). Chốt trước khi viết plan."
+}

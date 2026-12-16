@@ -1,0 +1,151 @@
+{
+  "schema": "production-trial-props/1",
+  "selectionRule": "A prop is extracted only if the script has a character hold / hand over / open / read / tear it, or it carries story information, AND it needs a stable look across scenes or across many segments. Generic props, single-moment objects and set dressing are not extracted; the video prompt describes them in words.",
+  "props": [
+    {
+      "id": "PROP-ENVELOPE",
+      "name": "the cream envelope with a handwritten J on the front",
+      "aliases": [
+        "envelope",
+        "sealed envelope",
+        "torn envelope",
+        "sealed cream envelope"
+      ],
+      "scale": "envelope about 16 cm by 11 cm",
+      "why": "slapped on the table in EP01-S1, carried to the workshop and torn open in EP01-S2, still on the workbench in EP01-S6; carries the story (the letter J.)",
+      "scriptFacts": [
+        {
+          "src": "EP01-S1",
+          "quote": "Maeve slaps a sealed cream envelope onto the centre of the table."
+        },
+        {
+          "src": "EP01-S1",
+          "quote": "The sealed envelope. One letter on the front: J."
+        },
+        {
+          "src": "EP01-S2",
+          "quote": "Elena lays the sealed envelope flat in the middle of the workbench."
+        },
+        {
+          "src": "EP01-S2",
+          "quote": "Elena returns to the workbench and tears the envelope open."
+        },
+        {
+          "src": "EP01-S6",
+          "quote": "The torn envelope and the cheque still lie on the workbench in the centre."
+        }
+      ],
+      "inferredForReference": [
+        "size, paper weight, pointed back flap and the black-ink handwriting style of the J. are design decisions",
+        "the sheet shows it sealed; torn open along the top edge is its state from the middle of EP01-S2 on (source/prop-persistence.json)"
+      ]
+    },
+    {
+      "id": "PROP-CHEQUE",
+      "name": "the uncashed cheque",
+      "aliases": [
+        "cheque"
+      ],
+      "scale": "cheque about 18 cm by 8 cm",
+      "why": "slides out of the envelope in EP01-S2, lies on the workbench and is torn in half by Elena in EP01-S6",
+      "scriptFacts": [
+        {
+          "src": "EP01-S2",
+          "quote": "A cheque slides out, never cashed."
+        },
+        {
+          "src": "EP01-S6",
+          "quote": "Elena picks up the cheque and tears it in half."
+        }
+      ],
+      "inferredForReference": [
+        "a plain fictional cheque with no bank name, no logo and no readable words or numbers (pale green paper, faint guilloche pattern, blurred handwritten lines)",
+        "the amount is told by the dialogue (\"Twenty thousand dollars\"), never written legibly on the cheque"
+      ]
+    },
+    {
+      "id": "PROP-NOTE",
+      "name": "the handwritten note signed W",
+      "aliases": [
+        "note",
+        "folded note"
+      ],
+      "scale": "note about 15 cm by 10 cm unfolded",
+      "why": "found behind the cheque in EP01-S2, carried by Elena to the porch in EP01-S3 and laid before Walter in EP01-S4; the words carry the story",
+      "scriptFacts": [
+        {
+          "src": "EP01-S2",
+          "quote": "The unfolded note, in shaky handwriting: LEAVE HER. — W."
+        },
+        {
+          "src": "EP01-S3",
+          "quote": "Elena climbs the three steps, the folded note in her hand."
+        },
+        {
+          "src": "EP01-S4",
+          "quote": "She lays the note flat on the table in front of Walter."
+        }
+      ],
+      "inferredForReference": [
+        "a small sheet of plain off-white writing paper folded once in half; the words in black ink on two lines (LEAVE HER. above, — W. below) are a layout decision"
+      ]
+    },
+    {
+      "id": "PROP-RING",
+      "name": "the gold ring with a small green stone",
+      "aliases": [
+        "ring"
+      ],
+      "scale": "ring about 2 cm across",
+      "why": "Elena's engagement ring: glints in EP01-S1, taken off and left on the workbench in EP01-S2, kept in Jonah's shirt pocket and slid back onto her finger in EP01-S6",
+      "scriptFacts": [
+        {
+          "src": "EP01-S1",
+          "quote": "Her gold ring with a small green stone glints."
+        },
+        {
+          "src": "EP01-S2",
+          "quote": "Elena twists the ring off her finger."
+        },
+        {
+          "src": "EP01-S6",
+          "quote": "Jonah slides the ring back onto her finger."
+        }
+      ],
+      "inferredForReference": [
+        "a thin plain yellow-gold band with one small round emerald-green stone in a simple four-claw setting is a design decision following characters.md"
+      ]
+    },
+    {
+      "id": "PROP-PHOTO-FRAME",
+      "name": "the small silver photo frame",
+      "aliases": [
+        "photo frame",
+        "silver photo frame"
+      ],
+      "scale": "frame about 13 cm by 18 cm",
+      "why": "stands on the kitchen windowsill in EP01-S1 and EP01-S4, lifted by Walter and laid face down on the table in EP01-S4, carried to the workshop and held out in EP01-S6; its photo carries the story",
+      "scriptFacts": [
+        {
+          "src": "EP01-S1",
+          "quote": "Back wall: a window above a white sink, a small silver photo frame on the windowsill."
+        },
+        {
+          "src": "EP01-S4",
+          "quote": "Walter lifts the silver photo frame from the windowsill."
+        },
+        {
+          "src": "EP01-S4",
+          "quote": "The photo: a smiling auburn-haired woman holding a little girl."
+        },
+        {
+          "src": "EP01-S6",
+          "quote": "Walter stands in the doorway on the left, the silver photo frame held to his chest."
+        }
+      ],
+      "inferredForReference": [
+        "a plain tarnished silver frame, portrait format, with a fold-out easel stand at the back; the photo is an old warm-toned print of a fictional smiling auburn-haired young woman holding a little girl of about four (not a character of the film, no real person)"
+      ]
+    }
+  ]
+}

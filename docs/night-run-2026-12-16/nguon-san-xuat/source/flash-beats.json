@@ -1,0 +1,5 @@
+{
+  "flashBeats": 1,
+  "beats": [],
+  "reason": "2026-11-07: a beat with 'years ago' or 'flashback' in its first 80 characters is read as a jump in time, even when it is only a flash of memory or a photograph from years ago, and the film The Woman They Erased had to change its script to pass. The lead lists such a beat here: { \"scene\": \"EP01-S32\", \"quote\": \"verbatim words of the beat\", \"why\": \"a flash inside the moment\" }. planning/JUMP-BEATS-REPORT.md lists every beat read as a jump. Part of the cut skeleton: decide before the authors start."
+}
