@@ -1,2 +1,3 @@
 engines/** -text
 docs/patches/** -text
+docs/night-run-*/output/** -text
