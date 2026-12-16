@@ -1,0 +1,134 @@
+# Kiến trúc PAM Studio
+
+> **Luật đồng bộ:** mọi thay đổi code / luồng / schema / prompt / test / cấu trúc thư mục phải cập nhật file này **trong cùng thay đổi**.
+> `ArchitectureMapTest` (chạy trong `build.bat` / `mvnw package`) làm build hỏng khi một đường dẫn trong **Bản đồ code** không còn,
+> hoặc có thư mục module mới mà bản đồ chưa nhắc tới.
+
+Vận hành, chế độ chạy: `HUONG-DAN.md`. Luật code bắt buộc (R-DEV / R-BIZ / R-DIR): `docs/YEU-CAU-VA-LUAT-CODE.md`.
+
+## 1. Kiến trúc
+
+```mermaid
+flowchart LR
+  UI["frontend (Vue 3, Vite)<br/>api.js → /api"] -->|HTTP :8097| API["ApiController"]
+  API --> JR["JobRegistry / Job<br/>(job nền, log, Dừng)"]
+  JR --> WPS["WriterPipelineService"]
+  JR --> BR["BridgeService"]
+  JR --> PS["PipelineService (Omni)"]
+  JR --> SD["Seedance (nhánh phụ)"]
+  WPS & BR & PS & SD --> CS["ClaudeService / ClaudeCli<br/>(cổng Claude duy nhất)"]
+  CS --> CL["CostLedger<br/>cost-ledger.jsonl"]
+  PS -->|node, khóa hash| OM["engines/omni-flash-b"]
+  WPS -->|đọc RUN_PROMPT| WP["engines/writer-pipeline"]
+  SD -->|node| S25["engines/seedance25"]
+  API --> ST["ProjectStore · SettingsStore · RulesStore<br/>data/"]
+```
+
+Engine (`engines/`) là bản gốc của sếp, khóa bằng `engines/MANIFEST.sha256` + `PATCH-DAO-DIEN.sha256` (R-DEV-1, R-DEV-9): không sửa.
+Node / Python đi kèm ở `tools/` (không vào git), `Paths2` tìm thư mục gốc app.
+
+## 2. Luồng dữ liệu
+
+```mermaid
+flowchart TD
+  I["IDEA (tự nhập / gợi ý / cải biên)<br/>IdeaService"] --> W["Writer Pipeline<br/>thiết kế → chia tập → viết → thời lượng → đóng băng draft-1"]
+  W --> Q["Người đọc QC độc lập → QC-REPORT<br/>(tùy chọn 1 vòng sửa → draft-2)"]
+  Q --> A{"Chủ dự án duyệt"}
+  K["Kịch bản có sẵn<br/>Word + Excel (KbImportService)"] --> B
+  A --> B["Cầu nối BridgeService<br/>kịch bản + characters.md → input Omni"]
+  B --> F["ForecastService<br/>dự báo segment / $ → xác nhận"]
+  F --> O["Omni Nhánh B: run-pipeline.mjs<br/>EXIT 10 → Claude làm STAGE → chạy lại"]
+  O --> S["TRANSLATE · INPUT · SPEAKERS · SPECS · BRIEF · STAGING<br/>PLANS · FIX · CONFLICTS · VOICETAGS · SUMMARIES"]
+  S --> X["EXPORT / VERIFY → EXIT 0"]
+  X --> D["deliver(): DialogueLock + FidelityCheck + QualityReports"]
+  D --> G["Thư mục giao: 6 file<br/>FINAL_VIDEO_PROMPTS.txt · all-video-prompts.xlsx<br/>reference-id-list.txt · reference-prompts.txt/.xlsx · voice-overlay.xlsx<br/>+ Ảnh tham chiếu/ (tên file = ID)"]
+  G --> C["docs/qa/flow_contract.py: kiểm contract 6 file<br/>(số prompt, ID ảnh khai báo = đính kèm, LOC mỗi segment,<br/>4/6/8/10/15s, ≤3 người, ≤10 ảnh) → giao nguyên tử + MANIFEST"]
+  C --> T["Studio_tool: đọc thư mục giao, render Google Flow / Seedance"]
+  G --> R["RenderLedger: bảng render (tab ④)"]
+```
+
+Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác vào `Tài liệu phụ/` (`PipelineService.EXTRA_DIR`, `DeliveryTidyTest`).
+
+## 3. Bản đồ code (Codebase Map)
+
+| Đường dẫn | Vai trò |
+|---|---|
+| `HUONG-DAN.md` | Hướng dẫn chạy, ba luồng nghiệp vụ, khác app cũ |
+| `build.bat` | Build giao diện + jar, chạy toàn bộ test (luật lint) |
+| `start.bat` | Mở app trong cửa sổ riêng (cổng 8097) |
+| `build-package.bat` | Đóng gói bản cài (dùng `packaging/`) |
+| `packaging/` | Tệp đóng gói bản phát hành |
+| `docs/` | Kế hoạch, báo cáo, hướng dẫn |
+| `docs/YEU-CAU-VA-LUAT-CODE.md` | Yêu cầu theo vai + bảng luật lint |
+| `docs/patches/engine-tong-hop.patch` | Mọi sửa đổi engine so với bản gốc (một file) |
+| `docs/patches/make-engine-patch.mjs` | Sinh lại patch tổng hợp (R-DEV-9) |
+| `docs/qa/` | Script kiểm chất lượng thủ công |
+| `docs/qa/flow_contract.py` | Kiểm contract 6 file trước Studio_tool/Flow; `--deliver` chỉ chép khi đạt (test: `test_flow_contract.py`) |
+| `docs/ablation/` | Thử nghiệm ablation engine |
+| `docs/huong-dan/` | Nguồn hướng dẫn HTML/PDF |
+| `data/rules.json` | Bộ quy chuẩn nội dung (quy chế làm video) |
+| `backend/pom.xml` | Maven, Spring Boot, jar `pam-studio.jar` |
+| `backend/src/main/java/studio/script/` | Toàn bộ backend (một package phẳng) |
+| `backend/src/main/java/studio/script/ScriptStudioApplication.java` | Điểm vào Spring Boot, cổng, mở cửa sổ |
+| `backend/src/main/java/studio/script/ApiController.java` | Toàn bộ REST `/api` (dự án, Writer, cầu nối, Omni, render, chi phí) |
+| `backend/src/main/java/studio/script/JobRegistry.java` | Chạy job nền duy nhất (R-DEV-3), xử lý tạm dừng hạn mức |
+| `backend/src/main/java/studio/script/Job.java` | Một job: log, trạng thái, `addUsage` ghi chi phí |
+| `backend/src/main/java/studio/script/ClaudeService.java` | Cổng gọi Claude chung, chọn model theo bước, phanh chi phí |
+| `backend/src/main/java/studio/script/ClaudeCli.java` | Chạy `claude.exe -p`, tắt auto-memory |
+| `backend/src/main/java/studio/script/Steps.java` | Khóa bước của mọi lượt gọi Claude |
+| `backend/src/main/java/studio/script/CostLedger.java` | Sổ chi phí `cost-ledger.jsonl` |
+| `backend/src/main/java/studio/script/IdeaService.java` | Ba nguồn IDEA |
+| `backend/src/main/java/studio/script/WriterPipelineService.java` | Writer Pipeline: viết → draft-1 → QC độc lập → draft-2 |
+| `backend/src/main/java/studio/script/BridgeService.java` | Cầu nối Writer → input Omni |
+| `backend/src/main/java/studio/script/KbImportService.java` | Nhập kịch bản có sẵn (Word + Excel) thành input Omni |
+| `backend/src/main/java/studio/script/KbSource.java` | Bộ đọc Word/Excel của biên kịch |
+| `backend/src/main/java/studio/script/KbCodes.java` | Giữ mã ảnh tham chiếu của biên kịch tới 6 file |
+| `backend/src/main/java/studio/script/WriterProps.java` | Danh mục đạo cụ (mã PROP) cho bước SPECS |
+| `backend/src/main/java/studio/script/CastGuard.java` | Giữ đủ dàn nhân vật trước khi sang Omni |
+| `backend/src/main/java/studio/script/CastLook.java` | Kiểm tạo hình nhân vật theo thị trường |
+| `backend/src/main/java/studio/script/Acting.java` | Hồ sơ diễn xuất theo tính cách |
+| `backend/src/main/java/studio/script/ForecastService.java` | Dự báo segment / chi phí trước Omni |
+| `backend/src/main/java/studio/script/PipelineService.java` | Chạy Omni (vòng EXIT 10 → Claude), song song STAGING/PLANS, `deliver()` 6 file |
+| `backend/src/main/java/studio/script/AgentTools.java` | Công cụ file/shell cho Claude, khóa trong thư mục pipeline |
+| `backend/src/main/java/studio/script/AutoPilot.java` | Chế độ tự động: trả lời câu hỏi, chạy tiếp có giới hạn |
+| `backend/src/main/java/studio/script/DialogueLock.java` | Khóa thoại nguyên văn trước khi giao (R-DIR-8) |
+| `backend/src/main/java/studio/script/FidelityCheck.java` | Độ phủ kịch bản trong prompt đã giao |
+| `backend/src/main/java/studio/script/QualityReports.java` | Báo cáo KIEM-TRA-* khi giao |
+| `backend/src/main/java/studio/script/EditorSheets.java` | Bảng "Cho dựng" |
+| `backend/src/main/java/studio/script/ScriptDocx.java` | Xuất `Kịch bản.docx` |
+| `backend/src/main/java/studio/script/RenderLedger.java` | Sổ render từng segment (tab ④) |
+| `backend/src/main/java/studio/script/EpisodeMetaService.java` | Metadata phát hành theo tập (sau bước Duyệt) |
+| `backend/src/main/java/studio/script/VisualBible.java` | Visual Bible theo series |
+| `backend/src/main/java/studio/script/Seedance.java` | Nhánh Seedance: chuẩn bị input, đọc PENDING.md |
+| `backend/src/main/java/studio/script/SeedanceScript.java` | Đổi kịch bản sang định dạng Seedance |
+| `backend/src/main/java/studio/script/RulesStore.java` | Quy chuẩn nội dung, `rules.block` nạp vào prompt |
+| `backend/src/main/java/studio/script/ProjectStore.java` | Lưu `project.json` |
+| `backend/src/main/java/studio/script/SettingsStore.java` | Cài đặt app |
+| `backend/src/main/java/studio/script/Paths2.java` | Thư mục gốc app (không gắn cứng đường dẫn) |
+| `backend/src/main/java/studio/script/Engines.java` | Chọn thư mục engine Writer / Omni |
+| `backend/src/main/resources/application.properties` | Cổng 8097, cấu hình Spring |
+| `backend/src/main/resources/dialogue-lock.mjs` | Script Node so thoại với kịch bản (DialogueLock) |
+| `backend/src/main/resources/fidelity.mjs` | Script Node đo độ phủ (FidelityCheck) |
+| `backend/src/main/resources/seedance-fidelity.mjs` | Độ phủ cho nhánh Seedance |
+| `backend/src/test/java/studio/script/ProjectRulesTest.java` | Luật lint R-DEV / R-BIZ / R-DIR |
+| `backend/src/test/java/studio/script/ArchitectureMapTest.java` | Kiểm bản đồ này còn khớp cây thư mục |
+| `backend/src/test/java/studio/script/DialogueLockTest.java` | Chạy thật khóa thoại |
+| `backend/src/test/java/studio/script/DeliveryTidyTest.java` | Thư mục giao chỉ chứa cái Studio_tool đọc |
+| `frontend/vite.config.js` | Dev server + proxy `/api` |
+| `frontend/src/api.js` | Cổng gọi server duy nhất (R-DEV-7) |
+| `frontend/src/App.vue` | Khung app, danh sách dự án |
+| `frontend/src/components/` | Các tab/panel giao diện |
+| `frontend/src/components/ProjectView.vue` | Màn hình một dự án (các bước ①–④) |
+| `frontend/src/components/WriterPanel.vue` | Bước Writer / duyệt |
+| `frontend/src/components/ScriptInput.vue` | Nhập kịch bản có sẵn |
+| `frontend/src/components/OmniPanel.vue` | Dự báo + chạy Omni |
+| `frontend/src/components/RenderBoard.vue` | Bảng render, kiểm ảnh trước render |
+| `frontend/src/components/SettingsDialog.vue` | Cài đặt, model theo bước (R-BIZ-2) |
+| `engines/MANIFEST.sha256` | Hash khóa engine gốc |
+| `engines/PATCH-DAO-DIEN.sha256` | Hash các file engine đã vá có duyệt |
+| `engines/omni-flash-b/` | Omni Nhánh B 15s (không sửa) |
+| `engines/omni-flash-b/run-pipeline.mjs` | Điểm vào Omni, mã thoát 0/10/2/3/1 |
+| `engines/omni-flash-b/CLAUDE.md` | Định nghĩa các STAGE của Omni |
+| `engines/writer-pipeline/` | Writer Pipeline v0.1 (không sửa) |
+| `engines/writer-pipeline/writer-pipeline-v0.1/RUN_PROMPT.md` | Phương pháp viết, đọc nguyên văn |
+| `engines/seedance25/` | Engine Seedance25 (không sửa) |
