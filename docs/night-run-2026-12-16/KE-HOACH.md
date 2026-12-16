@@ -18,7 +18,7 @@ Nhánh: `night-run/pam-studio-drama-30prompts-20261216` (PAM_KB và Studio_tool)
 | 4a | Studio_tool → Flow, IDEA 38, lỗi vặt cũ, tài liệu Veo/Flow | Agent 3 | báo cáo có trích file:dòng + URL |
 | 4b | Thử ≥ 3 cách viết plan/prompt không gian cho cảnh pilot, chấm mù, giữ cách thắng | Agent 4 (+ 1 giám khảo mù) | biến thể thắng qua mọi gate; lý do bỏ/giữ ghi lại |
 | 5a | Kịch bản drama gốc 6 cảnh (~30 segment) | Agent 5 | đúng INPUT-FORMAT, đủ cận mặt / chuyển cảnh / đoạn không thoại |
-| 5b | Cài app: setup-check + selftest engine + test bộ kiểm contract | Lead | SELFTEST PASSED; 11/11 test |
+| 5b | Cài app: setup-check + selftest engine + test bộ kiểm contract | Lead | SELFTEST PASSED; test bộ kiểm (cuối ca: 22/22) |
 | 5c | Chạy pipeline Omni tới EXIT 0, đủ 30 segment, xuất 6 file, kiểm contract `--expect 30`, giao | Lead + Agent 6 (plan các cảnh còn lại) | flow_contract ĐẠT |
 | 6 | Kiểm thử: unit, selftest, contract, chạy lại (idempotency) | Agent 7 | có lệnh + output |
 | 7 | Chấm chéo kỹ thuật: code/test/sơ đồ/quy chuẩn/git | Agent 8 | danh sách lỗi đã sửa |

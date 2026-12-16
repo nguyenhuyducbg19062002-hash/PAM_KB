@@ -82,19 +82,107 @@ class FlowContractTest(unittest.TestCase):
         segs = [(["CHAR-ANNA-1"], 10, True, "Wide shot")] + GOOD
         self.assertTrue(any("không có ảnh bối cảnh" in e for e in self.errors(segs)))
 
-    def test_undeclared_id_used(self):
-        make(self.dir, GOOD)
+    def _edit_prompt(self, n, old, new):
+        """sửa prompt n ở CẢ txt và xlsx (để chỉ luật cần thử bị vi phạm)"""
         p = os.path.join(self.dir, "FINAL_VIDEO_PROMPTS.txt")
-        s = open(p, encoding="utf-8").read().replace("Action: @CHAR-ANNA-1 turns", "Action: @CHAR-ZED-1 turns", 1)
-        open(p, "w", encoding="utf-8").write(s)
+        with open(p, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        lines[n - 1] = lines[n - 1].replace(old, new, 1)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        x = os.path.join(self.dir, "all-video-prompts.xlsx")
+        wb = openpyxl.load_workbook(x); ws = wb.active
+        ws.cell(n + 1, 2).value = ws.cell(n + 1, 2).value.replace(old, new, 1); wb.save(x)
+
+    def _replace_txt(self, old, new):
+        p = os.path.join(self.dir, "FINAL_VIDEO_PROMPTS.txt")
+        with open(p, encoding="utf-8") as f:
+            s = f.read()
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, new, 1))
+
+    def _set_cell(self, f, row, col, value):
+        x = os.path.join(self.dir, f)
+        wb = openpyxl.load_workbook(x); ws = wb.active
+        ws.cell(row, col).value = value; wb.save(x)
+
+    def test_used_but_not_declared(self):
+        make(self.dir, GOOD)
+        self._edit_prompt(1, "Action: @CHAR-ANNA-1 turns", "Action: @CHAR-ZED-1 turns")
+        errs = fc.check(self.dir, 4).errors
+        self.assertTrue(any("@CHAR-ZED-1 được dùng nhưng không khai báo" in e for e in errs), errs)
+
+    def test_lowercase_id(self):
+        make(self.dir, GOOD)
+        self._edit_prompt(1, "Action: @CHAR-ANNA-1 turns", "Action: @CHAR-Anna-1 turns")
+        self.assertTrue(any("@CHAR-Anna-1 có chữ thường" in e for e in fc.check(self.dir, 4).errors))
+
+    def test_declared_not_attached_and_duplicate_ref(self):
+        make(self.dir, GOOD)
+        self._set_cell("all-video-prompts.xlsx", 2, 3, "LOC-1; LOC-1")
+        errs = " | ".join(fc.check(self.dir, 4).errors)
+        self.assertIn("có mã lặp", errs)
+        self.assertIn("@CHAR-ANNA-1 khai báo nhưng không có trong cột Reference IDs", errs)
+
+    def test_too_many_refs(self):
+        many = ["CHAR-ANNA-1", "LOC-1"] + [f"PROP-{i}" for i in range(1, 10)]
+        global IDS
+        saved = IDS[:]
+        IDS[:] = ["CHAR-ANNA-1", "LOC-1"] + [f"PROP-{i}" for i in range(1, 10)]
+        try:
+            errs = self.errors([(many, 10, True, "Wide shot")])
+        finally:
+            IDS[:] = saved
+        self.assertTrue(any("11 ảnh đính kèm" in e for e in errs), errs)
+
+    def test_duration_mismatch_and_timeline(self):
+        make(self.dir, GOOD)
+        self._edit_prompt(1, "Requested duration: 10 seconds", "Requested duration: 15 seconds")
+        self._edit_prompt(2, "[4-14s]", "[5-14s]")
+        self._edit_prompt(3, "[final hold]", "[end]")
+        self._edit_prompt(4, "Shot size: Close-up", "Size: Close-up")
+        self._edit_prompt(4, "Action: @CHAR-CY-1 looks down", "@CHAR-CY-1 looks down")
+        errs = " | ".join(fc.check(self.dir, 4).errors)
+        for want in ("khác cột Thời lượng", "không nối liền", "thiếu [final hold]", "thiếu 'Shot size:'", "thiếu 'Action:'"):
+            self.assertIn(want, errs)
+
+    def test_header_and_voice_sheet(self):
+        make(self.dir, GOOD)
+        self._set_cell("all-video-prompts.xlsx", 1, 3, "Refs")
+        x = os.path.join(self.dir, "voice-overlay.xlsx")
+        wb = openpyxl.load_workbook(x); wb.active.title = "khac"; wb.save(x)
+        errs = " | ".join(fc.check(self.dir, 4).errors)
+        self.assertIn("tiêu đề cột", errs)
+        self.assertIn("thiếu sheet 'voice-overlay'", errs)
+
+    def test_too_few_closeups(self):
+        make(self.dir, GOOD)
+        for n in range(1, 5):
+            for _ in range(2):  # prompt 2 có 2 block cận cảnh
+                self._edit_prompt(n, "Shot size: Close-up", "Shot size: Wide shot")
+        self.assertTrue(any("segment có cận mặt" in e for e in fc.check(self.dir, 4).errors))
+
+    def test_deliver_refuses_foreign_content_and_nesting(self):
+        make(self.dir, GOOD)
+        dest = os.path.join(self.tmp, "giao")
+        os.makedirs(os.path.join(dest, "Ảnh tham chiếu"))
+        with open(os.path.join(dest, "Ảnh tham chiếu", "CHAR-ANNA-1.jpg"), "wb") as f:
+            f.write(b"x")
+        self.assertEqual(fc.main([self.dir, "--expect", "4", "--deliver", dest]), 3)
+        self.assertTrue(os.path.isfile(os.path.join(dest, "Ảnh tham chiếu", "CHAR-ANNA-1.jpg")))
+        self.assertEqual(fc.main([self.dir, "--expect", "4", "--deliver", self.dir]), 3)
+        self.assertEqual(fc.main([self.dir, "--expect", "4", "--deliver", os.path.join(self.dir, "con")]), 3)
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "voice-overlay.xlsx")))
+
+    def test_txt_differs_from_xlsx(self):
+        make(self.dir, GOOD)
+        self._replace_txt("Action: @CHAR-ANNA-1 turns", "Action: @CHAR-ZED-1 turns")
         errs = fc.check(self.dir, 4).errors
         self.assertTrue(any("nội dung prompt khác" in e for e in errs))  # txt ≠ xlsx
 
     def test_gap_in_numbering(self):
         make(self.dir, GOOD)
-        p = os.path.join(self.dir, "FINAL_VIDEO_PROMPTS.txt")
-        s = open(p, encoding="utf-8").read().replace("\n2. ", "\n5. ", 1)
-        open(p, "w", encoding="utf-8").write(s)
+        self._replace_txt("\n2. ", "\n5. ")
         self.assertTrue(any("số thứ tự 5, cần 2" in e for e in fc.check(self.dir, 4).errors))
 
     def test_too_many_people(self):
@@ -103,13 +191,7 @@ class FlowContractTest(unittest.TestCase):
 
     def test_typo_warnings(self):
         make(self.dir, GOOD)
-        for f in ("FINAL_VIDEO_PROMPTS.txt",):
-            p = os.path.join(self.dir, f)
-            s = open(p, encoding="utf-8").read().replace("eye level Action", "high high eye level.Action", 1)
-            open(p, "w", encoding="utf-8").write(s)
-        import openpyxl as ox
-        x = os.path.join(self.dir, "all-video-prompts.xlsx"); wb = ox.load_workbook(x); ws = wb.active
-        ws.cell(2, 2).value = ws.cell(2, 2).value.replace("eye level Action", "high high eye level.Action", 1); wb.save(x)
+        self._edit_prompt(1, "eye level Action", "high high eye level.Action")
         w = " | ".join(fc.check(self.dir, 4).warnings)
         self.assertIn("lặp chữ: 'high high'", w)
         self.assertIn("thiếu dấu cách", w)
@@ -134,9 +216,9 @@ class FlowContractTest(unittest.TestCase):
         make(self.dir, GOOD)
         dest = os.path.join(self.tmp, "giao")
         self.assertEqual(fc.main([self.dir, "--expect", "4", "--deliver", dest]), 0)
-        first = open(os.path.join(dest, "MANIFEST.sha256"), encoding="utf-8").read()
+        first = fc.sha256(os.path.join(dest, "MANIFEST.sha256"))
         self.assertEqual(fc.main([self.dir, "--expect", "4", "--deliver", dest]), 0)
-        self.assertEqual(open(os.path.join(dest, "MANIFEST.sha256"), encoding="utf-8").read(), first)
+        self.assertEqual(fc.sha256(os.path.join(dest, "MANIFEST.sha256")), first)
         self.assertEqual(sorted(os.listdir(dest)), sorted(fc.FILES + ["MANIFEST.sha256"]))
         self.assertFalse(os.path.exists(dest + ".tmp"))
         self.assertEqual(fc.main([self.dir, "--expect", "30", "--deliver", os.path.join(self.tmp, "x")]), 1)

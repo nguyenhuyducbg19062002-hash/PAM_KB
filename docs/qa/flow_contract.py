@@ -13,7 +13,7 @@ VIDEO_HEADER = ["STT segment", "Nội dung prompt của segment", "Reference IDs
                 "Tóm tắt segment (tiếng Việt)"]
 REF_HEADER = ["STT", "Reference ID", "Prompt tạo reference"]
 RENDER_SECONDS = {4, 6, 8, 10, 15}          # độ dài Flow/Vidora tạo được (PipelineService.RENDER_SECONDS)
-ID_RE = re.compile(r"@((?:CHAR|LOC|PROP)-[A-Z0-9-]*[A-Z0-9])")
+ID_RE = re.compile(r"@((?:CHAR|LOC|PROP)-[A-Za-z0-9-]*[A-Za-z0-9])")  # bắt cả chữ thường để báo lỗi, Studio_tool phân biệt hoa thường
 LIST_RE = re.compile(r"^(\d+)\. (.*)$")
 BLOCK_RE = re.compile(r"\[(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)s\]")
 WIDE_RE = re.compile(r"Shot size: (Extreme wide|Wide|Full|Medium wide|Medium long|Establishing)", re.I)
@@ -113,8 +113,10 @@ def check_prompt(n, body, ref_col, duration, rep):
     binding = body.split("SCENE STATE")[0] if "SCENE STATE" in body else ""
     if "REFERENCE BINDING" not in body or not binding:
         rep.err(where, "thiếu REFERENCE BINDING / SCENE STATE")
-    declared = set(re.findall(r"@((?:CHAR|LOC|PROP)-[A-Z0-9-]*[A-Z0-9]) = ", binding))
+    declared = set(re.findall(ID_RE.pattern + " = ", binding))
     used = set(ID_RE.findall(body))
+    for i in sorted(x for x in used if x != x.upper()):
+        rep.err(where, f"@{i} có chữ thường (tên ảnh/mã của Studio_tool phân biệt hoa thường)")
     attached = set(ref_col)
     for i in sorted(used - declared):
         rep.err(where, f"@{i} được dùng nhưng không khai báo trong REFERENCE BINDING")
@@ -154,7 +156,7 @@ def check_prompt(n, body, ref_col, duration, rep):
         c = c.split("[final hold]")[0]
         if "Shot size:" not in c:
             rep.err(where, f"block {k} thiếu 'Shot size:'")
-        if "Action:" not in c and "Subject:" not in c:
+        if "Action:" not in c:
             rep.err(where, f"block {k} thiếu 'Action:' (cảnh không thoại phải có hành động đọc được)")
         rp = near_repeat(c)
         if rp:
@@ -217,6 +219,8 @@ def check(folder, expect):
             if k <= len(prompts) and not same(r[1], f"{k}. {prompts[k - 1]}"):
                 rep.err(where, "nội dung prompt khác FINAL_VIDEO_PROMPTS.txt")
             refs = [x.strip() for x in r[2].split(";") if x.strip()]
+            if len(set(refs)) != len(refs):
+                rep.err(where, f"Reference IDs có mã lặp ({r[2]}): Studio_tool gửi trùng ảnh, lệch thứ tự ảnh")
             for x in refs:
                 if x not in ids:
                     rep.err(where, f"Reference ID {x} không có trong reference-id-list.txt")
@@ -269,11 +273,27 @@ def sha256(path):
     return h.hexdigest()
 
 
+class DeliverRefused(Exception):
+    pass
+
+
 def deliver(src, dest):
-    dest = os.path.abspath(dest)
-    tmp = dest + ".tmp"
-    if os.path.exists(tmp):
-        shutil.rmtree(tmp)
+    """Thư mục đích chỉ chứa 6 file + MANIFEST. Không bao giờ xóa thứ khác (vd `Ảnh tham chiếu/` của thư mục giao PAM):
+    đích trùng / lồng nguồn hoặc có file lạ → từ chối. Thay bằng đổi tên: đích cũ → .old, .tmp → đích, rồi xóa .old."""
+    src, dest = os.path.realpath(src), os.path.realpath(dest)
+    if os.path.normcase(src) == os.path.normcase(dest) or \
+            os.path.normcase(dest).startswith(os.path.normcase(src) + os.sep) or \
+            os.path.normcase(src).startswith(os.path.normcase(dest) + os.sep):
+        raise DeliverRefused(f"đích {dest} trùng hoặc lồng với nguồn {src}")
+    own = set(FILES) | {"MANIFEST.sha256"}
+    if os.path.exists(dest):
+        foreign = sorted(set(os.listdir(dest)) - own)
+        if foreign:
+            raise DeliverRefused(f"đích {dest} có thứ khác 6 file + MANIFEST ({', '.join(foreign[:5])}) — chọn thư mục riêng")
+    tmp, old = dest + ".tmp", dest + ".old"
+    for d in (tmp, old):
+        if os.path.exists(d):
+            shutil.rmtree(d)
     os.makedirs(tmp)
     for f in FILES:
         shutil.copyfile(os.path.join(src, f), os.path.join(tmp, f))
@@ -281,8 +301,10 @@ def deliver(src, dest):
         for f in FILES:
             m.write(f"{sha256(os.path.join(tmp, f))}  {f}\n")
     if os.path.exists(dest):
-        shutil.rmtree(dest)
+        os.replace(dest, old)
     os.replace(tmp, dest)
+    if os.path.exists(old):
+        shutil.rmtree(old)
     return dest
 
 
@@ -312,7 +334,11 @@ def main(argv=None):
         print(f"KHÔNG ĐẠT: {len(rep.errors)} lỗi contract", file=sys.stderr)
         return 1
     if a.deliver:
-        print("ĐÃ GIAO", deliver(a.folder, a.deliver))
+        try:
+            print("ĐÃ GIAO", deliver(a.folder, a.deliver))
+        except DeliverRefused as e:
+            print(f"KHÔNG GIAO: {e}", file=sys.stderr)
+            return 3
     print(f"ĐẠT: {rep.stats.get('prompts')} prompt, {rep.stats.get('references')} reference")
     return 0
 

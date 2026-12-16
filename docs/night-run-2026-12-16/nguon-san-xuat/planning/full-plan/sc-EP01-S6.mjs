@@ -126,12 +126,11 @@ export default [
       {
         beats: [9, 10], seconds: 3, size: 'close', camera: 'static', stability: 'stable', lens: '50mm',
         setup: 'E', purpose: `she voids her father's price with her own hands`, turn: 9, cutReason: `the question waits on him`,
-        composition: `@CHAR-ELENA in the centre at the bench with @PROP-CHEQUE held up between both hands, @PROP-RING glinting on her left hand, @CHAR-JONAH on the stool at the right edge, the pegboard behind`,
-        characters: ['CHAR-ELENA', 'CHAR-JONAH'], incidentals: [], props: ['PROP-CHEQUE', 'PROP-RING'],
-        action: `@CHAR-ELENA picks up the cheque and tears it in half with two clean pulls as she asks him, then drops the halves on the bench.`,
+        composition: `@CHAR-ELENA from the chest up in the centre at the bench, @PROP-CHEQUE held up between both hands at the bottom of the frame, @PROP-RING glinting on her left hand, the pegboard soft behind her`,
+        characters: ['CHAR-ELENA'], incidentals: [], props: ['PROP-CHEQUE', 'PROP-RING'],
+        action: `@CHAR-ELENA tears @PROP-CHEQUE in half with one clean pull as she asks him.`,
         performance: [
-          { who: 'CHAR-ELENA', level: 9, stimulus: `the cheque lying where she left it`, reaction: `a bright fierce smile as she tears it`, shift: `joy becomes decision`, response: `she drops the halves and looks at him` },
-          { who: 'CHAR-JONAH', partial: true, level: 7, stimulus: `the paper tearing`, reaction: `his shoulders lift as he straightens on the stool`, shift: `care becomes hope`, response: `he turns toward her` },
+          { who: 'CHAR-ELENA', level: 9, stimulus: `the cheque lying where she left it`, reaction: `a bright fierce smile as she tears it`, shift: `joy becomes decision`, response: `she looks straight at him with the two halves in her hands` },
         ],
         dialogueIntent: { 10: 'proposes the wedding again and asks him to choose her' },
         dialogueDelivery: { 10: 'bright and quick, almost laughing, stress on ‘Noon’, then a pause and the pitch rising on ‘want me’ because she is afraid of the answer' },
