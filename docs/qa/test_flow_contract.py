@@ -114,6 +114,12 @@ class FlowContractTest(unittest.TestCase):
         self.assertIn("lặp chữ: 'high high'", w)
         self.assertIn("thiếu dấu cách", w)
 
+    def test_near_repeat_engine_slim_bug(self):
+        bug = "the oak table, the gold ring with a small green stone gold with its small green stone glinting"
+        self.assertEqual(fc.near_repeat(bug), "small green stone gold with its small green stone")
+        self.assertIsNone(fc.near_repeat("@LOC-ROWE-FARMHOUSE-KITCHEN = Rowe farmhouse kitchen. In Rowe farmhouse kitchen at night."))
+        self.assertIsNone(fc.near_repeat("Maeve goes to the porch door and reaches the porch door before the shot ends"))
+
     def test_scene_opener_close_up_warns(self):
         make(self.dir, [(["CHAR-ANNA-1", "LOC-1"], 10, True, "Close-up")] + GOOD[1:])
         self.assertTrue(any("không phải cỡ rộng" in w for w in fc.check(self.dir, 0).warnings))

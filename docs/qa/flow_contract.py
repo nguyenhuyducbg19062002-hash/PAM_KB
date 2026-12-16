@@ -77,6 +77,28 @@ def check_header(rows, want, where, rep):
     return True
 
 
+STOP = {"the", "a", "an", "of", "on", "in", "at", "to", "and", "her", "his", "their", "with", "from", "into", "over",
+        "frame", "shot", "camera", "same", "side", "left", "right", "centre", "center", "edge", "foreground", "background"}
+
+
+def near_repeat(text, window=6):
+    """Cụm 3 từ có ≥ 2 từ nội dung lặp lại sau ≤ 3 từ chen giữa — dấu vết bước rút gọn của engine
+    ("the gold ring with a small green stone gold with its small green stone glinting").
+    Bỏ mã @ID và mẫu cố ý "goes to X and reaches X"."""
+    for sentence in re.split(r"[.;:!?]", ID_RE.sub(" ", text)):  # lỗi nằm trong một câu
+        words = re.findall(r"[A-Za-z']+", sentence.lower())
+        seen = {}
+        for i in range(len(words) - 2):
+            tri = tuple(words[i:i + 3])
+            if sum(1 for w in tri if w not in STOP and len(w) > 3) < 2:
+                continue
+            j = seen.get(tri)
+            if j is not None and 3 <= i - j <= window and "reaches" not in words[j:i]:
+                return " ".join(words[j:i + 3])
+            seen[tri] = i
+    return None
+
+
 def check_prompt(n, body, ref_col, duration, rep):
     """Luật trong 1 prompt video: thời lượng, ID khai báo/đính kèm, timeline liền mạch, block có cỡ cảnh + hành động."""
     where = f"prompt {n}"
@@ -136,6 +158,9 @@ def check_prompt(n, body, ref_col, duration, rep):
             rep.err(where, f"block {k} thiếu 'Shot size:'")
         if "Action:" not in c and "Subject:" not in c:
             rep.err(where, f"block {k} thiếu 'Action:' (cảnh không thoại phải có hành động đọc được)")
+        rp = near_repeat(c)
+        if rp:
+            rep.warn(where, f"block {k} lặp cụm từ (câu hỏng?): '{rp}'")
         if VAGUE_RE.search(c):
             rep.warn(where, f"block {k} có từ chỉ vị trí mơ hồ: '{VAGUE_RE.search(c).group(0)}'")
     first = chunks[0] if chunks else ""

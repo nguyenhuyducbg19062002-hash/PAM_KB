@@ -1,0 +1,496 @@
+########## SEGMENT 1 of 4 (E01-01) ##########
+
+GENERATION GOAL
+
+Cinematic live-action video.
+16:9.
+Fast-paced Western micro-drama.
+Requested duration: 15 seconds.
+Use the supplied images as authoritative visual references, not as literal starting frames.
+
+
+REFERENCE BINDING
+@CHAR-ELENA = Elena (woman, 32 years old): fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+@CHAR-MAEVE = Maeve (woman, 38 years old): pale skin, sleek jaw-length jet-black bob with a straight blunt fringe at the brows, glossy and very straight; wearing long charcoal-grey wool coat to the knee, worn open, over a fitted burgundy turtleneck sweater, slim black jeans and black flat leather ankle boots.
+@LOC-ROWE-FARMHOUSE-KITCHEN = Rowe farmhouse kitchen.
+@PROP-ENVELOPE = the cream envelope marked J..
+@PROP-PHOTO-FRAME = the small silver photo frame.
+Elena and Maeve are two different women; never swap or blend their faces, hair or clothes.
+Elena:  Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.
+Maeve: Authoritative identity reference. Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.
+Authoritative environment reference; preserve architecture, materials, layout.
+Authoritative object reference. Preserve shape, scale, material, color and markings.
+
+
+SCENE STATE
+
+In Rowe farmhouse kitchen at night.
+Dramatic intent: Maeve bursts in and accuses the groom to force Elena to stop the wedding.
+Opening state: Elena at the dresser end of the oak table, setting out place cards, the porch door shut.
+
+
+TIMELINE
+
+[0-2.5s]
+Shot size: Wide shot — night, dark windows
+Lens: 28mm
+Camera position: high, looking down onto the table top, by the long oak table with ladder-back chairs, looking toward the window wall above the white sink
+Composition: place cards on the oak table, the rainy black window with the small silver photo frame on the sill; a row of white place cards on the long oak table with ladder-back chairs, in the middle of the frame close to the camera; the small silver photo frame on the windowsill on the white ceramic farmhouse sink under the window, in the middle of the frame
+Camera movement: Static locked-off shot
+Action: Rain runs down the window above the lamp-lit table.
+Eyeline: no one in frame
+Lighting: warm pendant lamp, black window
+Sound: rain
+
+[2.5-5s]
+Shot size: Wide shot — night, dark windows
+Lens: 24mm
+Camera position: eye level, near painted cupboards around an old cream enamel range, looking toward the window wall above the white sink; the wooden porch door with an iron latch, shut, on the right of the frame in the background; the wall with the wooden porch door with an iron latch on the right
+Composition: Elena at the end of the table, the small silver photo frame on the sill; positions in this shot: Elena on the left of the frame by the tall blue plate dresser, in profile, facing frame right; the small silver photo frame on the windowsill on the white ceramic farmhouse sink under the window, on the left of the frame; a row of white place cards on the long oak table with ladder-back chairs, in the middle of the frame
+Camera movement: Static locked-off shot
+Action: Elena sets out a place card.
+Performance:
+- Elena: a happy smile at the cards
+Eyeline: Elena looks at the cards
+Sound: rain
+
+[5-8s]
+Shot size: Wide shot — night, dark windows
+Lens: 35mm
+Camera position: eye level, by the tall blue plate dresser, looking toward the wooden porch door with an iron latch, shut; the corner where the window wall above the white sink meets the wall with the wooden porch door with an iron latch on the left of the frame
+Composition: the porch door flung open, Maeve striding in soaked, Elena out of the frame; the small silver photo frame out of the frame; positions in this shot: Maeve walks from the wooden porch door with an iron latch to the long oak table with ladder-back chairs, moving from the centre to the right of the frame, walking toward the camera; a row of white place cards on the long oak table with ladder-back chairs, on the left of the frame
+Camera movement: Static locked-off shot
+Action: Maeve strides in with the cream envelope marked J., speaking.
+Who moves: only Maeve moves in this shot: Maeve goes to the near side of the table and reaches the near side of the table before the shot ends.
+Performance:
+- Maeve: a furious stare
+Dialogue:
+- Maeve, accuses the groom to stop the wedding; voice fast and urgent, hard on ‘marry’, then lower on ‘paid him’: "Don't marry him tomorrow. Dad paid him."
+Eyeline: Maeve looks at her sister
+Sound: door bang, rain
+
+[8-10.5s]
+Shot size: Close-up — night, dark windows
+Lens: 85mm
+Camera position: at eye level, a step from Elena, looking at Elena, the wall with the tall blue plate dresser in the background
+Composition: Elena face, a place card at her chest
+Subject: Elena, the same person as declared: fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+Camera movement: Static locked-off shot
+Action: Elena stops dead, card in hand.
+Who moves: nobody walks or runs in this shot; Elena stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).
+Performance:
+- Elena: shock in her eyes
+Eyeline: Elena looks at her sister, frame right
+Sound: rain
+
+[10.5-13s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: at eye level, a step from Maeve, looking at Maeve, the wall with the wooden porch door with an iron latch in the background
+Composition: Maeve leaning over the table; the small silver photo frame out of the frame; positions in this shot: Maeve in the centre of the frame by the long oak table with ladder-back chairs, in profile, facing frame left; hands: Maeve puts down the sealed cream envelope during the shot; the sealed cream envelope, held by Maeve when the shot starts
+Camera movement: Static locked-off shot
+Action: Maeve slaps the cream envelope marked J. onto the table and keeps her palm on it.
+Performance:
+- Maeve: a grim defiant look
+Eyeline: Maeve looks at her sister, frame left
+Sound: slap of paper on oak
+
+[final hold]
+Held composition: Maeve leaning on the sealed envelope.
+Hold this last shot to the very end of the video: the same camera, framing, set and people; no new cut, action, dialogue or camera movement; only subtle breathing.
+
+
+PERFORMANCE
+
+Play each line as what it is, aimed at the person it answers; the face agrees with the voice (one readable expression, held until something in the scene changes it). Volume follows each line's direction. Speakers sound different from one another, and the same person changes with the listener and the moment. No comedy or mugging.
+
+
+CAMERA
+
+Grounded cinematic framing at the size each shot states; a face that carries the moment stays readable. Use only the cuts, actions and speech written here; each block is a hard cut; add nothing else.
+
+
+AUDIO
+
+Natural diegetic ambience, no music, narration or internal voice. Each line is spoken once, by its speaker only; the directions are never read aloud. Anyone without a line does not speak, lip-sync or mouth words (breathing allowed).
+Each spoken line follows the voice direction written for it: its attitude, rhythm, pitch, force and marked stress, with audible contrast between speakers and between turns.
+Scene ambience: Rain on the window, then the porch door banging.
+Vocal acoustics: A close dry voice in a small wooden kitchen under rain.
+
+
+CONSTRAINTS
+
+Keep each reference's face, hair, body and complete outfit exactly, no wardrobe change; do not swap or merge people or invent characters.
+No subtitles or overlaid text; text physically on a prop or screen may appear.
+Maintain supplied prop identity.
+
+Source-supported wardrobe for Maeve in this video: soaked by the rain: the long charcoal-grey wool coat dark and heavy with water at the shoulders, the jet-black bob wet and flattened, drops on her face. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.
+
+Elena does not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.
+Outside the explicitly written dialogue, Maeve does not add speech or silent mouthing.
+
+
+########## SEGMENT 2 of 4 (E01-02) ##########
+
+GENERATION GOAL
+
+Cinematic live-action video.
+16:9.
+Fast-paced Western micro-drama.
+Requested duration: 15 seconds.
+Use the supplied images as authoritative visual references, not as literal starting frames.
+
+
+REFERENCE BINDING
+@CHAR-ELENA = Elena (woman, 32 years old): fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+@CHAR-MAEVE = Maeve (woman, 38 years old): pale skin, sleek jaw-length jet-black bob with a straight blunt fringe at the brows, glossy and very straight; wearing long charcoal-grey wool coat to the knee, worn open, over a fitted burgundy turtleneck sweater, slim black jeans and black flat leather ankle boots.
+@LOC-ROWE-FARMHOUSE-KITCHEN = Rowe farmhouse kitchen.
+@PROP-ENVELOPE = the cream envelope marked J..
+@PROP-PHOTO-FRAME = the small silver photo frame.
+Elena and Maeve are two different women; never swap or blend their faces, hair or clothes.
+Elena:  Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.
+Maeve: Authoritative identity reference. Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.
+Authoritative environment reference; preserve architecture, materials, layout.
+Authoritative object reference. Preserve shape, scale, material, color and markings.
+
+
+SCENE STATE
+
+In Rowe farmhouse kitchen.
+Dramatic intent: Maeve presses the proof on Elena, who probes its source.
+Opening state: Maeve at the near side of the table, palm on the cream envelope marked J.; Elena at the dresser end, staring at her.
+
+
+TIMELINE
+
+[0-2.5s]
+Shot size: Extreme close-up — night, dark windows
+Lens: 100mm
+Camera position: high, looking down onto the table top, by the long oak table with ladder-back chairs, looking toward the window wall above the white sink
+Composition: The cream envelope marked J. sealed on the table, the letter J. on its front, the small silver photo frame blurred far behind
+Camera movement: Static locked-off shot
+Action: The cream envelope marked J. lies sealed under the lamp.
+Eyeline: no one in frame
+Lighting: warm lamp
+Sound: rain
+
+[2.5-5.5s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: at shoulder height, over-the-shoulder shot over Elena's right shoulder toward Maeve; Elena in the left foreground, the wall with the wooden porch door with an iron latch in the background; the wooden porch door with an iron latch, shut, on the left of the frame in the background
+Composition: over the shoulder of Elena toward Maeve, the cream envelope marked J. under her fingers; the small silver photo frame out of the frame; positions in this shot: Maeve in the centre of the frame by the long oak table with ladder-back chairs; a row of white place cards on the long oak table with ladder-back chairs, at the left edge of the frame; the sealed cream envelope on the long oak table with ladder-back chairs, at the left edge of the frame
+Clothes in this shot: Elena with wavy auburn hair, in mustard-yellow hooded raincoat to mid-thigh, brown leather ankle boots with low heels; Maeve with sleek jaw-length jet-black bob with, in long charcoal-grey wool coat to the knee, slim black jeans and black flat leather ankle boots; each keeps their own hair and clothes for the whole shot.
+Foreground figure: the shoulder and back of the head in the foreground, at the left edge of the frame, are Elena's, the same person as the Elena reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; Elena is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame. The right side of the frame is open: it shows only the room behind the person the shot looks at.
+Camera movement: Static locked-off shot
+Action: Maeve taps the cream envelope marked J. as she speaks.
+Performance:
+- Maeve: a hard stare
+- Elena: her shoulders rise (seen only from behind: this shows in the shoulders, the back of the head and the hands; the face stays turned away from the lens)
+Dialogue:
+- Maeve, presses the amount on her sister; voice fast and clipped, stress on ‘Twenty’, then harder on ‘all in there’: "Twenty thousand dollars. It's all in there."
+Eyeline: Maeve looks at Elena
+Sound: tap on paper
+
+[5.5-8s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: at shoulder height, over-the-shoulder shot over Maeve's left shoulder toward Elena; Maeve in the right foreground, the wall with the tall blue plate dresser in the background
+Composition: over the shoulder of Maeve toward Elena; the cream envelope marked J. out of the frame; the small silver photo frame out of the frame; positions in this shot: Elena in the centre of the frame by the tall blue plate dresser
+One person, once: Elena appears in this shot only as described here; the back and shoulder that were in the foreground of the shot before are gone.
+Foreground figure: the shoulder and back of the head in the foreground, at the right edge of the frame, are Maeve's, the same person as the Maeve reference in that reference's outfit; it is not a new person and nobody else stands in the foreground; Maeve is seen only from behind there, never turns the face to the lens and appears nowhere else in the frame. The left side of the frame is open: it shows only the room behind the person the shot looks at.
+Camera movement: Static locked-off shot
+Action: Elena asks, eyes level.
+Performance:
+- Elena: a searching look
+- Maeve: her shoulders square (seen only from behind: this shows in the shoulders, the back of the head and the hands; the face stays turned away from the lens)
+Dialogue:
+- Elena, probes her sister; voice soft and slow on purpose, pause before ‘get’, falling at the end: "Where did you get this?"
+Eyeline: Elena looks at Maeve
+Sound: rain
+
+[8-11s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: at eye level, a step from Maeve, looking at Maeve, the wall with the wooden porch door with an iron latch in the background
+Composition: Maeve braced on the table; the cream envelope marked J. out of the frame; the small silver photo frame out of the frame; positions in this shot: Maeve in the centre of the frame by the long oak table with ladder-back chairs, in profile, facing frame left
+One person, once: Maeve appears in this shot only as described here; the back and shoulder that were in the foreground of the shot before are gone, and nobody stands between the camera and Maeve.
+Camera movement: Static locked-off shot
+Action: Maeve answers, hands on the table edge.
+Performance:
+- Maeve: a grim knowing look
+Dialogue:
+- Maeve, shuts down the question; voice low and fast as a verdict, pause after ‘workshop’, then hard on ‘drawer’: "His workshop. The drawer of his workbench."
+Eyeline: Maeve looks at her sister, frame left
+Sound: rain
+
+[final hold]
+Held composition: Maeve braced on the table, eyes on her sister.
+Hold this last shot to the very end of the video: the same camera, framing, set and people; no new cut, action, dialogue or camera movement; only subtle breathing.
+
+
+PERFORMANCE
+
+Play each line as what it is, aimed at the person it answers; the face agrees with the voice (one readable expression, held until something in the scene changes it). Volume follows each line's direction. Speakers sound different from one another, and the same person changes with the listener and the moment. No comedy or mugging.
+
+
+CAMERA
+
+Grounded cinematic framing at the size each shot states; a face that carries the moment stays readable. Use only the cuts, actions and speech written here; each block is a hard cut; add nothing else.
+
+
+AUDIO
+
+Natural diegetic ambience, no music, narration or internal voice. Each line is spoken once, by its speaker only; the directions are never read aloud. Anyone without a line does not speak, lip-sync or mouth words (breathing allowed).
+Each spoken line follows the voice direction written for it: its attitude, rhythm, pitch, force and marked stress, with audible contrast between speakers and between turns.
+Speakers take turns in the written order and never talk over one another.
+Scene ambience: Rain on the window, dripping water.
+Vocal acoustics: Two close voices in a small wooden kitchen.
+
+
+CONSTRAINTS
+
+Keep each reference's face, hair, body and complete outfit exactly, no wardrobe change; do not swap or merge people or invent characters.
+No subtitles or overlaid text; text physically on a prop or screen may appear.
+Maintain supplied prop identity.
+
+Source-supported wardrobe for Maeve in this video: soaked by the rain: the long charcoal-grey wool coat dark and heavy with water at the shoulders, the jet-black bob wet and flattened, drops on her face. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.
+
+Outside the explicitly written dialogue, Elena and Maeve do not add speech or silent mouthing.
+
+
+########## SEGMENT 3 of 4 (E01-03) ##########
+
+GENERATION GOAL
+
+Cinematic live-action video.
+16:9.
+Fast-paced Western micro-drama.
+Requested duration: 15 seconds.
+Use the supplied images as authoritative visual references, not as literal starting frames.
+
+
+REFERENCE BINDING
+@CHAR-ELENA = Elena (woman, 32 years old): fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+@CHAR-MAEVE = Maeve (woman, 38 years old): pale skin, sleek jaw-length jet-black bob with a straight blunt fringe at the brows, glossy and very straight; wearing long charcoal-grey wool coat to the knee, worn open, over a fitted burgundy turtleneck sweater, slim black jeans and black flat leather ankle boots.
+@LOC-ROWE-FARMHOUSE-KITCHEN = Rowe farmhouse kitchen.
+@PROP-ENVELOPE = the cream envelope marked J..
+@PROP-PHOTO-FRAME = the small silver photo frame.
+@PROP-RING = the gold ring with a small green stone.
+Elena and Maeve are two different women; never swap or blend their faces, hair or clothes.
+Elena:  Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.
+Maeve: Authoritative identity reference. Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.
+Authoritative environment reference; preserve architecture, materials, layout.
+Authoritative object reference. Preserve shape, scale, material, color and markings.
+
+
+SCENE STATE
+
+In Rowe farmhouse kitchen.
+Dramatic intent: Elena defends her love; Maeve warns her and demands she open it.
+Opening state: Maeve at the table beside the cream envelope marked J.; Elena at the dresser end, shaken.
+
+
+TIMELINE
+
+[0-4s]
+Shot size: Close-up — night, dark windows
+Lens: 85mm
+Camera position: low at the table edge, looking up past her hand
+Composition: the left hand of Elena on the table with the gold ring with a small green stone, her face above
+Subject: Elena, the same person as declared: fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+Camera movement: Static locked-off shot
+Action: Elena rests her ringed hand on the table as she speaks.
+Performance:
+- Elena: a defiant look
+Dialogue:
+- Elena, rebuts her sister; voice soft because she is defending him, stress on ‘loves’, then firmer on ‘know’: "He loves me. I know what love looks like."
+Eyeline: Elena looks at her sister, frame right
+Lighting: warm lamp
+Sound: rain
+
+[4-6s]
+Shot size: Close-up — night, dark windows
+Lens: 85mm
+Camera position: at eye level, a step from Maeve, looking at Maeve, the wall with the wooden porch door with an iron latch in the background
+Composition: Maeve face, the porch door behind
+Subject: Maeve, the same person as declared: pale skin, sleek jaw-length jet-black bob with a straight blunt fringe at the brows, glossy and very straight; wearing long charcoal-grey wool coat to the knee, worn open, over a fitted burgundy turtleneck sweater, slim black jeans and black flat leather ankle boots.
+Camera movement: Static locked-off shot
+Action: Maeve answers, eyes dropping.
+Performance:
+- Maeve: a hurt look
+Dialogue:
+- Maeve, warns her sister; voice low and dry, hurt, pause before ‘once’: "So did I, once."
+Eyeline: Maeve looks at her sister, frame left
+Sound: rain
+
+[6-9s]
+Shot size: Wide shot — night, dark windows
+Lens: 28mm
+Camera position: at eye level, near painted cupboards around an old cream enamel range, looking toward the window wall above the white sink; the wooden porch door with an iron latch, shut, on the right of the frame in the background; the wall with the wooden porch door with an iron latch on the right
+Composition: the sisters at the table, the cream envelope marked J. between them, the small silver photo frame on the sill; positions in this shot: Elena on the left of the frame by the tall blue plate dresser, in profile, facing frame right; Maeve on the right of the frame by the long oak table with ladder-back chairs; the small silver photo frame on the windowsill on the white ceramic farmhouse sink under the window, on the left of the frame; a row of white place cards on the long oak table with ladder-back chairs, in the middle of the frame; the sealed cream envelope, on the long oak table with ladder-back chairs, in the middle of the frame when the shot starts and on the long oak table with ladder-back chairs, on the left of the frame when it ends
+Clothes in this shot: Elena with wavy auburn hair, in mustard-yellow hooded raincoat to mid-thigh, brown leather ankle boots with low heels; Maeve with sleek jaw-length jet-black bob with, in long charcoal-grey wool coat to the knee, slim black jeans and black flat leather ankle boots; each keeps their own hair and clothes for the whole shot.
+Camera movement: Static locked-off shot
+Action: Maeve pushes the cream envelope marked J. to her sister as she speaks.
+Performance:
+- Maeve: a fierce stare
+- Elena: a wary look
+Dialogue:
+- Maeve, demands she open it; voice hard and quick, sharp on ‘Open’: "Open it."
+Eyeline: Maeve looks at Elena
+Sound: paper on oak
+
+[9-13s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: at eye level, a step from Elena, looking at Elena, the wall with the tall blue plate dresser in the background
+Composition: Elena at the dresser end; the cream envelope marked J. out of the frame; the small silver photo frame out of the frame; positions in this shot: Elena in the centre of the frame by the tall blue plate dresser, facing the camera
+Camera movement: Static locked-off shot
+Action: Elena answers, eyes level on her sister.
+Performance:
+- Elena: a calm level look
+Dialogue:
+- Elena, refuses and sets her terms; voice quiet and clipped as a verdict, stop after ‘No’, then slow on ‘in front’: "No. He can open it in front of me."
+Eyeline: Elena looks at her sister, frame right
+Sound: rain
+
+[final hold]
+Held composition: Elena level-eyed, facing her sister.
+Hold this last shot to the very end of the video: the same camera, framing, set and people; no new cut, action, dialogue or camera movement; only subtle breathing.
+
+
+PERFORMANCE
+
+Play each line as what it is, aimed at the person it answers; the face agrees with the voice (one readable expression, held until something in the scene changes it). Volume follows each line's direction. Speakers sound different from one another, and the same person changes with the listener and the moment. No comedy or mugging.
+
+
+CAMERA
+
+Grounded cinematic framing at the size each shot states; a face that carries the moment stays readable. Use only the cuts, actions and speech written here; each block is a hard cut; add nothing else.
+
+
+AUDIO
+
+Natural diegetic ambience, no music, narration or internal voice. Each line is spoken once, by its speaker only; the directions are never read aloud. Anyone without a line does not speak, lip-sync or mouth words (breathing allowed).
+Each spoken line follows the voice direction written for it: its attitude, rhythm, pitch, force and marked stress, with audible contrast between speakers and between turns.
+Speakers take turns in the written order and never talk over one another.
+Scene ambience: Rain on the window.
+Vocal acoustics: Two close voices in a small wooden kitchen.
+
+
+CONSTRAINTS
+
+Keep each reference's face, hair, body and complete outfit exactly, no wardrobe change; do not swap or merge people or invent characters.
+No subtitles or overlaid text; text physically on a prop or screen may appear.
+Maintain supplied prop identity.
+
+Source-supported wardrobe for Maeve in this video: soaked by the rain: the long charcoal-grey wool coat dark and heavy with water at the shoulders, the jet-black bob wet and flattened, drops on her face. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.
+
+Outside the explicitly written dialogue, Elena and Maeve do not add speech or silent mouthing.
+
+
+########## SEGMENT 4 of 4 (E01-04) ##########
+
+GENERATION GOAL
+
+Cinematic live-action video.
+16:9.
+Fast-paced Western micro-drama.
+Requested duration: 10 seconds.
+Use the supplied images as authoritative visual references, not as literal starting frames.
+
+
+REFERENCE BINDING
+@CHAR-ELENA = Elena (woman, 32 years old): fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+@CHAR-MAEVE = Maeve (woman, 38 years old): pale skin, sleek jaw-length jet-black bob with a straight blunt fringe at the brows, glossy and very straight; wearing long charcoal-grey wool coat to the knee, worn open, over a fitted burgundy turtleneck sweater, slim black jeans and black flat leather ankle boots.
+@LOC-ROWE-FARMHOUSE-KITCHEN = Rowe farmhouse kitchen.
+@PROP-ENVELOPE = the cream envelope marked J..
+@PROP-PHOTO-FRAME = the small silver photo frame.
+Elena and Maeve are two different women; never swap or blend their faces, hair or clothes.
+Elena:  Authoritative identity reference; preserve face, hair, body proportions and the complete current outfit (garments, colours, fabric, layers, fit, accessories, shoes) exactly; each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away, and nobody wears those of another person.
+Maeve: Authoritative identity reference. Preserve face, facial proportions, apparent age, hair and body proportions; the wardrobe is the source-supported state stated in CONSTRAINTS. Each person keeps the clothes and head covering of their own reference in every shot, also seen from behind or far away; nobody wears those of another person.
+Authoritative environment reference; preserve architecture, materials, layout.
+Authoritative object reference. Preserve shape, scale, material, color and markings.
+
+
+SCENE STATE
+
+In Rowe farmhouse kitchen.
+Dramatic intent: Elena refuses her sister by pocketing the proof and leaves Maeve alone.
+Opening state: Elena at the dresser end, the cream envelope marked J. before her; Maeve at the table, watching her.
+
+
+TIMELINE
+
+[0-2.5s]
+Shot size: Close-up — night, dark windows
+Lens: 85mm
+Camera position: at hip height, on her right coat pocket
+Composition: the right pocket of the yellow raincoat of Elena, the cream envelope marked J. going in; hands: Elena picks up the sealed cream envelope during the shot
+Subject: Elena, the same person as declared: fair skin with light freckles across the nose, wavy auburn hair to the shoulders, worn loose with a side part, a natural copper-red shine; wearing mustard-yellow hooded raincoat to mid-thigh, worn unbuttoned, with two deep front patch pockets.
+Camera movement: Static locked-off shot
+Action: Elena slips the cream envelope marked J. into her right pocket.
+Performance:
+- Elena: her eyes level on her sister
+Eyeline: Elena looks at her sister out of frame
+Lighting: warm lamp
+Sound: paper into a pocket
+
+[2.5-5s]
+Shot size: Wide shot — night, dark windows
+Lens: 24mm
+Camera position: eye level, near painted cupboards around an old cream enamel range, looking toward the window wall above the white sink; the wooden porch door with an iron latch, shut, on the right of the frame in the background; the wall with the wooden porch door with an iron latch on the right
+Composition: Elena walking past Maeve to the porch door, the small silver photo frame on the sill; positions in this shot: Elena walks, moving from the left to the right of the frame, walking away from the camera; Maeve on the right of the frame by the long oak table with ladder-back chairs, facing the camera; the small silver photo frame on the windowsill on the white ceramic farmhouse sink under the window, on the left of the frame; a row of white place cards on the long oak table with ladder-back chairs, in the middle of the frame
+Clothes in this shot: Elena with wavy auburn hair, in mustard-yellow hooded raincoat to mid-thigh, brown leather ankle boots with low heels; Maeve with sleek jaw-length jet-black bob with, in long charcoal-grey wool coat to the knee, slim black jeans and black flat leather ankle boots; each keeps their own hair and clothes for the whole shot.
+Camera movement: Static locked-off shot
+Action: Elena walks past her sister to the porch door.
+Who moves: only Elena moves in this shot: Elena goes to the porch door and reaches the porch door before the shot ends; Maeve stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).
+Performance:
+- Elena: a calm set face
+- Maeve: a stung look
+Eyeline: Elena looks at the door; Maeve watches her
+Sound: footsteps, rain
+
+[5-8s]
+Shot size: Medium shot — night, dark windows
+Lens: 50mm
+Camera position: eye level, by the old cream enamel range cooker, looking at Maeve, the wall with the tall blue plate dresser in the background
+Composition: Maeve alone at the table; the small silver photo frame out of the frame; positions in this shot: Maeve in the centre of the frame by the long oak table with ladder-back chairs, facing the camera; a row of white place cards on the long oak table with ladder-back chairs, at the right edge of the frame
+Camera movement: Static locked-off shot
+Action: The door slams off the frame; Maeve flinches.
+Who moves: nobody walks or runs in this shot; Maeve stays on that spot and does not walk, run or come toward anyone (turning, rising or sitting in place is allowed).
+Performance:
+- Maeve: she flinches
+Eyeline: Maeve looks down at the cards
+Sound: door slam into a knock of wood on wood
+
+[final hold]
+Held composition: Maeve alone, eyes lowered.
+Hold this last shot to the very end of the video: the same camera, framing, set and people; no new cut, action, dialogue or camera movement; only subtle breathing.
+
+
+PERFORMANCE
+
+Play each line as what it is, aimed at the person it answers; the face agrees with the voice (one readable expression, held until something in the scene changes it). Volume follows each line's direction. Speakers sound different from one another, and the same person changes with the listener and the moment. No comedy or mugging.
+
+
+CAMERA
+
+Grounded cinematic framing at the size each shot states; a face that carries the moment stays readable. Use only the cuts, actions and speech written here; each block is a hard cut; add nothing else.
+
+
+AUDIO
+
+Natural diegetic ambience, no music, narration or internal voice. Each line is spoken once, by its speaker only; the directions are never read aloud. Anyone without a line does not speak, lip-sync or mouth words (breathing allowed).
+No one speaks in this clip: no words, whispers or sobbed phrases.
+Scene ambience: Rain, footsteps, the door slamming.
+
+
+CONSTRAINTS
+
+Keep each reference's face, hair, body and complete outfit exactly, no wardrobe change; do not swap or merge people or invent characters.
+No subtitles or overlaid text; text physically on a prop or screen may appear.
+Maintain supplied prop identity.
+
+Source-supported wardrobe for Maeve in this video: soaked by the rain: the long charcoal-grey wool coat dark and heavy with water at the shoulders, the jet-black bob wet and flattened, drops on her face. This replaces the outfit shown in the reference image; keep this exact wardrobe unchanged from the first frame to the last, and keep face, hair and body from the reference.
+
+Elena and Maeve do not speak. Do not lip-sync or silently mouth words. Breathing, swallowing and involuntary facial movement are allowed.
