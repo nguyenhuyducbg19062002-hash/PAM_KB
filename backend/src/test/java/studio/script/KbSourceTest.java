@@ -536,6 +536,52 @@ class KbSourceTest {
         assertEquals("32–38", cat.person("CHAR-GUARD-1").age());
     }
 
+    /**
+     * Mẫu 9 (IDEA_12_12_01 TWELVE YEARS AWAY, 16/12/2026): nhãn "Grace / 43 tuổi (mốc gốc)", biến thể chỉ ghi "Giữ nhận diện nhân vật gốc."
+     * (không kèm mã) rồi "Trang phục / biến thể: …". Bản cũ: 37 mã thành 37 người → Nhập 2/4 hỏng ("cue ADWOA is used twice").
+     */
+    @Test
+    void form3RegisterSample9KeepIdentityWithoutCode() throws Exception {
+        XSSFWorkbook wb = new XSSFWorkbook();
+        rows(wb, "Tong_Quan", new String[]{"DANH MỤC TẤT CẢ 139 MÃ TÀI NGUYÊN"}, new String[]{"Nguồn"}, new String[]{""},
+                new String[]{"ID", "Loại", "Tên / nhãn gốc", "Mô tả / quy định", "Trạng thái nguồn", "Cảnh theo metadata", "Số cảnh"},
+                new String[]{"@CHAR-GRACE-1", "CHAR", "Grace / 43 tuổi (mốc gốc)", "người giúp việc, 12 năm ở Mỹ.\nTrang phục / biến thể: Đồng phục chăm sóc.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-GRACE-2", "CHAR", "Grace / 43 tuổi (mốc gốc)", "Giữ nhận diện nhân vật gốc.\nTrang phục / biến thể: Đồng phục dọn vệ sinh cũ.", "NEW", "EP04-SC01", "1"},
+                new String[]{"@CHAR-GRACE-7", "CHAR", "Grace / 31 tuổi", "Giữ nhận diện nhân vật gốc.\nTrang phục / biến thể: Năm 2014, váy vàng nhạt.", "NEW", "EP08-SC03", "1"},
+                new String[]{"@CHAR-ESI-1", "CHAR", "Esi / 14 → 15 → 17 tuổi (mốc gốc)", "con gái Grace.\nTrang phục / biến thể: Áo phông.", "NEW", "EP01-SC01", "1"},
+                new String[]{"@CHAR-ESI-5", "CHAR", "Esi / 15 tuổi", "Giữ nhận diện nhân vật gốc.\nTrang phục / biến thể: Sơ mi trắng, váy xanh đậm.", "NEW", "EP09-SC02", "1"},
+                new String[]{"@CHAR-ROSA-1", "CHAR", "Rosa", "đồng nghiệp dọn vệ sinh.\nTrang phục / biến thể: Chưa khóa.", "NEW", "EP04-SC01", "1"},
+                new String[]{"@CHAR-ROSA-2", "CHAR", "Rosa", "Giữ nhận diện nhân vật gốc.\nTrang phục / biến thể: Áo len màu mận.", "NEW", "EP15-SC04", "1"},
+                new String[]{"@LOC-01", "LOC", "INT. Phòng ngủ Evelyn", "Giường, bàn cạnh giường", "NEW", "EP01-SC01", "1"});
+        rows(wb, "Scene_Map", new String[]{"MAPPING 48 CẢNH"}, new String[]{""}, new String[]{""},
+                new String[]{"Episode", "Scene ID", "Tên cảnh", "Timecode / duration", "Story time", "CHAR", "EXTRAS", "LOC", "PROP", "VIDEO", "Lưu ý"},
+                new String[]{"EP01", "EP01-SC01", "Đừng trở về", "00:00–01:05 | 65s", "", "@CHAR-GRACE-1; @CHAR-ESI-1", "", "@LOC-01", "", "", ""});
+        Path x = tmp.resolve("FORM9.xlsx");
+        try (OutputStream o = Files.newOutputStream(x)) { wb.write(o); }
+        KbSource.Catalog cat = KbSource.readCatalog(x);
+        assertEquals("CHAR-GRACE-1", cat.rootCode("CHAR-GRACE-2"));
+        assertEquals("CHAR-ESI-1", cat.rootCode("CHAR-ESI-5"));
+        assertEquals("15", cat.person("CHAR-ESI-5").age(), "tuổi theo nhãn của biến thể");
+        assertEquals("CHAR-ROSA-1", cat.rootCode("CHAR-ROSA-2"));
+        assertEquals("43", cat.person("CHAR-GRACE-1").age());
+        assertEquals("Đồng phục dọn vệ sinh cũ.", cat.person("CHAR-GRACE-2").wear());
+        assertEquals("Áo len màu mận.", cat.person("CHAR-ROSA-2").wear());
+        // Grace 31 tuổi (hồi tưởng 2014) kém 12 tuổi: bản khác tuổi, người riêng (cùng nét mặt) như mẫu 7
+        assertEquals(4, cat.wears().stream().map(w -> cat.engineId(w.code())).distinct().count(), "Grace, Grace trẻ, Esi, Rosa");
+    }
+
+    /** Mẫu 9 Word: "Tập / thời lượng mục tiêu — 01/15 | 02:50 • …" (gạch dài thay dấu hai chấm). */
+    @Test
+    void form3Sample9EpisodeTargetWithDash() {
+        KbSource.Script s = KbSource.parse(List.of(
+                new KbSource.Para("Heading 1", "EPISODE 01 – DON'T COME BACK"),
+                new KbSource.Para("normal", "Tập / thời lượng mục tiêu — 01/15 | 02:50 • Dự kiến sau rà thoại: xem kiểm tra từng cảnh"),
+                new KbSource.Para("Heading 1", "EP01-SC01 – Đừng trở về"),
+                new KbSource.Para("normal", "LOCATION:  @LOC-01"),
+                new KbSource.Para("normal", "Grace ngồi cạnh giường.")), l -> true);
+        assertEquals("02:50", s.episodes.get(0).target);
+    }
+
     /** Mẫu 8 Word: beat "EP01-SC01-B01 • HOOK | 00:00–00:25" (Heading 3) là nhãn beat trong cảnh, không phải cảnh mới (bản cũ: "Tập 1 B1: thiếu địa điểm"). */
     @Test
     void form3Sample8BeatHeadingsStayInScene() {

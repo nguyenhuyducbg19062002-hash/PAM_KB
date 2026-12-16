@@ -490,6 +490,9 @@ public final class KbSource {
                     for (String q0 : parts[k].split("\\s*;\\s*")) {
                         String q = q0.strip();
                         if (q.matches("\\d{1,3}") && age.isEmpty()) age = q;
+                        // mẫu 9 (IDEA_12_12_01): "Grace / 43 tuổi (mốc gốc)", "Esi / 14 → 15 → 17 tuổi (mốc gốc)"
+                        else if (q.matches("(?i)^\\d{1,3}(?:\\s*→\\s*\\d{1,3})*\\s*tuổi\\b.*") && age.isEmpty())
+                            age = q.replaceFirst("(?i)\\s*tuổi\\b.*$", "").replaceAll("\\s+", " ");
                         else if (REG_HEIGHT.matcher(q).matches() && height.isEmpty()) height = q;
                         else if (k == 0 && name.isEmpty()) name = q;
                         else if (!q.isEmpty() && !q.matches("(?i)^Chưa nêu$")) rest.add(q);
@@ -506,6 +509,7 @@ public final class KbSource {
             // mô tả: dòng đầu = nhận diện (hoặc "Giữ nhận diện @mã gốc"), phần sau = trang phục; vai không tên: dòng cuối là vai trò ("dược sĩ.")
             String[] seg = desc.split("\\s*\\n\\s*");
             String look = seg[0].strip(), wear = seg.length > 1 ? String.join(" ", java.util.Arrays.copyOfRange(seg, 1, seg.length)).strip() : "";
+            wear = wear.replaceFirst("(?i)^Trang phục\\s*/\\s*biến thể\\s*:\\s*", ""); // mẫu 9
             // mẫu 6: biến thể ghi "Gốc: @CHAR-EVELYN-1" ở dòng đầu, rồi dòng nhận diện, rồi trang phục (bản cũ coi 77 mã là 77 người: bước dịch danh mục
             // xin Claude ~70.000 token, câu trả lời bị cắt, báo 125 lỗi "person … is missing")
             boolean goc = look.matches("(?i)^Gốc\\s*:.*") && !code1(look).isEmpty();
@@ -533,12 +537,17 @@ public final class KbSource {
                 Person first = null;
                 for (Person x : people) if (x.code().replaceFirst("-\\d+$", "").equals(stem) && !x.note().startsWith(AGE_TAG)) { first = x; break; }
                 String bare = norm(label.replaceAll("(?i)\\d{1,3}\\s*tuổi", ""));
-                if (first != null && !bare.isEmpty() && bare.equals(norm(first.name()).split(" ")[0])) {
-                    Matcher am = AGE_VI.matcher(label + " " + desc);
+                // mẫu 9 (IDEA_12_12_01 TWELVE YEARS AWAY, 16/12/2026): biến thể ghi "Giữ nhận diện nhân vật gốc." KHÔNG kèm mã, nhãn
+                // "Grace / 43 tuổi (mốc gốc)" — bản cũ coi 37 mã là 37 người: danh mục bị cắt + "cue ADWOA is used twice".
+                boolean keep9 = look.matches("(?i)^Giữ nhận diện nhân vật gốc\\.?$");
+                if (first != null && (keep9 || !bare.isEmpty() && bare.equals(norm(first.name()).split(" ")[0]))) {
+                    if (keep9) desc = wear;
+                    Matcher am = AGE_VI.matcher(keep9 ? (AGE_VI.matcher(desc).lookingAt() ? desc : label) : label + " " + desc);
                     int va = am.find() ? Integer.parseInt(am.group(1)) : -1, ra = firstInt(first.age());
                     wear = desc.replaceAll("\\s*\\n\\s*", " ").strip();
                     name = first.name();
-                    if (va >= 0 && (va < 16 || ra > 0 && ra - va >= 10)) {
+                    // mẫu 9: người gốc đã là thiếu niên (Esi 14 → biến thể 15 / 17 tuổi) = trang phục, không phải người khác tuổi
+                    if (va >= 0 && (va < 16 && !(keep9 && ra > 0 && va >= ra) || ra > 0 && ra - va >= 10)) {
                         ageKind = va < 13 ? "CHILD" : "YOUNG";
                         age = String.valueOf(va);
                         look = "Cùng một người với " + first.name() + " (" + first.code() + ") nhưng lúc " + va + " tuổi — cùng nét mặt, trẻ hơn";
@@ -693,7 +702,8 @@ public final class KbSource {
     private static final Pattern PAGE3 = Pattern.compile("^FORM \\d+\\s*/\\s*\\d+$");
     // mẫu 6: "Tập / thời lượng:  01/15 | Dự kiến 01:38 (chưa đọc thử)"
     // mẫu 8: "Tập / thời lượng dự kiến:  01/22 | 02:00 • Mục tiêu riêng / sau đọc thử: chưa chốt"
-    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng(?: mục tiêu| dự kiến)?:\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(?:Dự kiến\\s*)?(\\d{1,2}:\\d{2})");
+    // mẫu 9: "Tập / thời lượng mục tiêu — 01/15 | 02:50 • Dự kiến sau rà thoại: …" (gạch dài thay dấu hai chấm)
+    private static final Pattern TARGET3 = Pattern.compile("^Tập\\s*/\\s*thời lượng(?: mục tiêu| dự kiến)?\\s*[:—–]\\s*\\d+\\s*/\\s*\\d+\\s*\\|\\s*(?:Dự kiến\\s*)?(\\d{1,2}:\\d{2})");
     private static final Pattern TIMING = Pattern.compile("^(\\d{1,2}:\\d{2})\\s*[–—-]\\s*(\\d{1,2}:\\d{2})\\s*\\|\\s*(.+)$");
     private static final Pattern SLUG = Pattern.compile("^(?:INT|EXT|I/E|INT\\./EXT|EXT\\./INT)\\.\\s*\\S.*$");
     private static final Pattern TARGET = Pattern.compile("^Thời lượng (?:mục tiêu|dự kiến):\\s*(\\d{1,2}:\\d{2})(?:\\s*[–—-]\\s*(\\d{1,2}:\\d{2}))?");
