@@ -65,6 +65,8 @@ public class Project {
     public String deliveredTo = "";
     /** thư mục lưu kết quả người dùng chọn; trống = mặc định (xem deliverDest) */
     public String deliverDir = "";
+    /** Omni / Seedance xong thì tự viết lại prompt theo khuôn ngắn đã test (FlowConvertService) vào "<thư mục giao> - FLOW" */
+    public boolean flowAfterOmni = true;
     /** thư mục IDEA / kịch bản đã nhập (để mặc định lưu kết quả ngay trong đó) */
     public String sourceDir = "";
 

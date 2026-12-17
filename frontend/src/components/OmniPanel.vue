@@ -56,6 +56,9 @@
     <div class="card">
       <div class="row">
         <el-checkbox v-if="!project.film" v-model="accept">Tôi đã xem dự báo và muốn chạy</el-checkbox>
+        <el-tooltip content="Omni / Seedance xong thì app tự viết lại prompt theo khuôn đã test (≤15s, ≤5 cú, FIXED STAGING khóa trái/phải, cận ghi nửa khung + hướng nhìn, không chữ chồng hình) vào thư mục “… - FLOW” cạnh thư mục giao — mở thư mục đó trong Studio_tool. Khoảng $0,17/prompt; chạy lại không tốn lại.">
+          <el-checkbox :model-value="project.flowAfterOmni !== false" @update:model-value="(v) => { project.flowAfterOmni = v; save() }">Tự viết lại prompt khuôn ngắn (khóa trái/phải) khi xong</el-checkbox>
+        </el-tooltip>
         <span class="grow"></span>
         <el-popconfirm v-if="project.film" title="Chạy lại TỪ ĐẦU (tạo phim mới trong engine từ input/ hiện tại)? Phim cũ trong engine vẫn còn." @confirm="run(true)">
           <template #reference><el-button :disabled="running">Chạy lại từ đầu</el-button></template>

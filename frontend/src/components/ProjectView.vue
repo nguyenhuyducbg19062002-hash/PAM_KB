@@ -199,7 +199,7 @@ async function saveAll() {
     name: p.value.name, mode: p.value.mode, ...(p.value.day ? { day: p.value.day } : {}), ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
     promptStyle: p.value.promptStyle, segmentSeconds: p.value.segmentSeconds || 15, autoRun: !!p.value.autoRun, autoApprove: !!p.value.autoApprove,
-    casting: p.value.casting || 'market', fullAuto: !!p.value.fullAuto, fidelityAccept: !!p.value.fidelityAccept,
+    casting: p.value.casting || 'market', fullAuto: !!p.value.fullAuto, fidelityAccept: !!p.value.fidelityAccept, flowAfterOmni: p.value.flowAfterOmni !== false,
     videoEngine: p.value.videoEngine || 'OMNI', ...(engine.value !== 'OMNI' ? { clipSeconds: p.value.clipSeconds || ENG_MAX[engine.value] } : {}),
   })
   if (r.project) Object.assign(p.value, { autoRun: r.project.autoRun, autoApprove: r.project.autoApprove, film: r.project.film, omniStage: r.project.omniStage, clipSeconds: r.project.clipSeconds })

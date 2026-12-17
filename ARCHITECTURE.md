@@ -48,6 +48,7 @@ flowchart TD
   G --> R["RenderLedger: bảng render (tab ④)"]
   SX["Bộ Seedance 2 file Excel<br/>(clip 17–45s, nhánh Seedance hoặc IDEA tải về)"] --> FV["FlowConvertService: mỗi clip 1 lượt Claude<br/>(flow-convert-rules.md) → FlowSpec.validate<br/>(≤15s, ≤5 cú, khóa trái/phải, không chữ chồng hình; sai → Claude sửa ≤2 lượt)"]
   FV --> FO["Thư mục kết quả: 2 file Excel cùng định dạng + PROMPTS.txt<br/>.flow-convert/ (kết quả từng clip, chạy lại dùng lại)"]
+  G -->|"flowAfterOmni (mặc định bật): tự chạy sau khi giao"| FV
   FO --> T
 ```
 

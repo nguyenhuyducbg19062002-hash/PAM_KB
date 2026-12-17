@@ -176,6 +176,16 @@ class FlowSpecTest {
         assertTrue(Files.exists(out.resolve("all-video-prompts.xlsx")), "giữ tên file nguồn");
     }
 
+    /** Luật trái/phải đã kiểm bằng render nằm trong bộ Omni luôn nạp (bước viết plan), và app tự chuyển khuôn ngắn sau Omni. */
+    @Test
+    void omniPlansGetTheFrameSideRulesAndAutoRewriteIsOnByDefault() {
+        String lock = RulesStore.defaults().stream().filter(r -> r.id.equals(RulesStore.OMNI_ALWAYS)).findFirst().orElseThrow().rules;
+        assertTrue(lock.contains("NỬA TRÁI") && lock.contains("frame left / frame right of the lens"), "luật cận ghi nửa khung + hướng nhìn");
+        assertTrue(lock.contains("một hướng máy"), "luật trong xe một hướng máy");
+        assertTrue(new Project().flowAfterOmni, "dự án mới bật tự viết lại khuôn ngắn");
+        assertEquals(Path.of("X", "KET QUA PAM - A - FLOW"), ApiController.flowOut(Path.of("X", "KET QUA PAM - A")));
+    }
+
     @Test
     void outputInsideSourceIsRefused(@TempDir Path tmp) {
         FlowConvertService svc = new FlowConvertService(null, null, null);

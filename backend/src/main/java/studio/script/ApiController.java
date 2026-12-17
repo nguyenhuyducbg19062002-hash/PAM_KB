@@ -178,6 +178,12 @@ public class ApiController {
     private void afterOmni(String id, Job done) throws Exception {
         Project p = store.get(id);
         autoTries.keySet().removeIf(k -> k.startsWith(id + "|"));
+        if (p.flowAfterOmni && p.deliveredTo != null && !p.deliveredTo.isBlank() && Files.isDirectory(Path.of(p.deliveredTo))) {
+            // khuôn prompt ngắn đã test (≤5 cú, FIXED STAGING, khóa trái/phải) — chạy lại thì clip đã chuyển được dùng lại
+            Path src = Path.of(p.deliveredTo), out = flowOut(src);
+            done.log("info", "⏭ Viết lại prompt theo khuôn ngắn (Flow Omni) → " + out);
+            jobs.start(id, "flow", job -> flow.run(job, p, src, out, 0));
+        }
         if (!p.fullAuto) return;
         java.nio.file.Path dest = p.deliverDest(settings.get().deliverRoot);
         AutoPilot.note(store.dir(id), "✅ Omni xong, đã giao bộ 6 file.");
@@ -407,6 +413,7 @@ public class ApiController {
         if (b.get("writerIdea") instanceof String v) p.writerIdea = v;
         if (b.get("writerTarget") instanceof String v) p.writerTarget = v;
         if (b.get("deliverDir") instanceof String v) p.deliverDir = v.trim();
+        if (b.get("flowAfterOmni") instanceof Boolean v) p.flowAfterOmni = v;
         if (b.get("writerScenes") instanceof Number v) p.writerScenes = Math.max(0, Math.min(400, v.intValue()));
         if (b.get("ruleIds") instanceof List<?> v) p.ruleIds = new ArrayList<>(v.stream().map(String::valueOf).toList());
         if (b.get("casting") instanceof String v && Project.CASTINGS.contains(v)) p.casting = v; // N3: tạo hình theo kịch bản / theo luật thị trường
@@ -1160,10 +1167,15 @@ public class ApiController {
         String src = p.deliveredTo == null ? "" : p.deliveredTo;
         Map<String, Object> m = new HashMap<>();
         m.put("src", src);
-        m.put("out", src.isBlank() ? "" : Path.of(src).resolveSibling(Path.of(src).getFileName() + " - FLOW OMNI").toString());
+        m.put("out", src.isBlank() ? "" : flowOut(Path.of(src)).toString());
         Job j = jobs.latestFor(id, "flow");
         m.put("jobId", j == null ? "" : j.id);
         return m;
+    }
+
+    /** Thư mục kết quả khuôn ngắn cạnh thư mục giao: "<thư mục giao> - FLOW". */
+    static Path flowOut(Path delivered) {
+        return delivered.resolveSibling(delivered.getFileName() + " - FLOW");
     }
 
     /** Chuyển bộ 2 file Excel Seedance (clip dài) thành prompt Google Flow Omni ≤15s (FlowConvertService). limit &gt; 0 = chạy thử N clip đầu. */

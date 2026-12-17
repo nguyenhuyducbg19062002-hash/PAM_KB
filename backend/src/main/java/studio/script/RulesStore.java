@@ -58,7 +58,8 @@ public class RulesStore {
     private static final java.util.Set<String> OLD_DEFAULTS = java.util.Set.of("60e8190a4ebb18e420250628c5f99e8ac40dea56e541cbbd3272cdc2730f10ad",
             "97a734ac53fe888b9ab0d9eba2de1f149162b703da1aad3ae5726d449431999c", // bản 25/11 sáng (theo bảng góc máy, đã bỏ)
             "0cd52dc1e32221a559609485a8b12f867092a12e863ca1f008744090bfd4ee63", // market-us bản 30/11 sáng (trước khi có đủ thị trường)
-            "438ca3f60643e6e684129c93b6e7b13029ce480f5165edfc819152ef3f045661"); // technique-i2v-space-lock bản cũ trước tối ưu ngữ cảnh & space.mjs
+            "438ca3f60643e6e684129c93b6e7b13029ce480f5165edfc819152ef3f045661", // technique-i2v-space-lock bản cũ trước tối ưu ngữ cảnh & space.mjs
+            "e077218a181168c6c332d2658c1c3275159664c589f86bdbb74efee6bc6e9386"); // technique-i2v-space-lock bản trước luật trái/phải đã kiểm bằng render (17/12/2026)
 
     static String sha(String s) {
         try {
@@ -301,6 +302,11 @@ public class RulesStore {
                 - [Kinh nghiệm] Biên độ chuyển động máy nhỏ: tránh arc, pan nhanh hoặc tracking quanh đồ vật quan trọng; giữ máy cố định khi diễn xuất hoặc bố cục đã mang beat.
                 - [Kinh nghiệm] Vị trí phòng, phía trái/phải khung hình, hướng mặt và trục 180° do STAGING + engine (`space.mjs`) tính và khóa: luôn chọn `setup` (hoặc `view{}`) khớp STAGING, không tự bịa trái/phải ngược tọa độ; trường `eyeline` ghi rõ người/vật được nhìn để giữ trục.
                 - [Kinh nghiệm] Ảnh reference địa điểm & đạo cụ: bố cục có mốc cố định rõ ràng, đồ vật chính tách bạch khỏi nền để khi ghép vào Google Flow không bị lẫn hoặc nhảy chỗ.
+                - [Đã kiểm bằng render 17/12/2026] Mỗi cut cận, cận vừa hoặc qua vai của một người: `composition` ghi rõ người đó ở NỬA TRÁI hay NỬA PHẢI khung, quay mặt về phía nào, người kia ở ngoài khung phía nào (vd. "Nora in the right half of the frame, turned toward frame left where Ray sits off-screen"); `eyeline` luôn kèm "frame left / frame right of the lens" — KỂ CẢ khi nhân vật nhìn xuống đồ vật. Cut chỉ ghi "looks down at her mug" từng bị model lật phía (vai người kia hiện bên sai).
+                - [Đã kiểm] Mỗi cảnh chọn MỘT phía máy và giữ cả cảnh: người A luôn bên trái khung, người B luôn bên phải, cận của ai cũng nằm đúng nửa đó. Hai người ngồi đối diện thì chỉ MỘT người có thể quay lưng về cửa sổ — không viết "the window behind her/him" cho cả hai.
+                - [Đã kiểm] Trong xe, ca-bin, quầy… nơi có "mặt trước": cả cảnh chỉ một hướng máy — không trộn cú nhìn từ trước kính chắn gió (tài xế hiện bên PHẢI) với cú trong ca-bin nhìn ra trước (tài xế bên TRÁI).
+                - [Đã kiểm] Cut qua vai: ghi người tiền cảnh ở mép trái hay mép phải; người tiền cảnh hay bị vẽ sai màu áo — khi không cần thiết, dùng cú hai người ngang bàn (đã render ổn định) thay cho qua vai.
+                - [Đã kiểm] Cut mở của một bối cảnh: ghi rõ cửa ra vào / mốc lớn ở đâu so với máy (vd. "the front door is behind the camera, out of the frame"), nếu không model tự đặt cửa sau lưng nhân vật rồi cú sau lại cho nhân vật nhìn ra cửa.
                 """));
         l.add(rs("genre-ads", "Quảng cáo / giới thiệu sản phẩm", "genre", "Video bán hàng, review.",
                 """

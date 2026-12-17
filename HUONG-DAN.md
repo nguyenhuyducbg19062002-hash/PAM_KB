@@ -131,6 +131,8 @@ Tab ③, thẻ **🎬 Chuyển sang Google Flow Omni**: đưa vào một thư m�
 - Mỗi clip 1 lượt Claude (bước **flow** trong Cài đặt), code kiểm (`FlowSpec`), sai thì gửi lại Claude sửa tối đa 2 lượt, vẫn sai thì dừng và báo clip nào. Kết quả từng clip lưu ở `<kết quả>/.flow-convert/` — chạy lại chỉ gọi Claude cho clip chưa có / đã đổi. Có phanh chi phí như các bước khác.
 - **Chạy thử N clip đầu** (mặc định 3) để render kiểm trước, rồi đặt 0 để chuyển cả phim. Thư mục kết quả phải nằm ngoài thư mục nguồn (không ghi đè bộ gốc).
 
+**Tự động sau Omni (17/12/2026):** ô “Tự viết lại prompt khuôn ngắn (khóa trái/phải) khi xong” ở tab ③ (mặc định bật): Omni / Seedance giao xong thì app tự chạy bước chuyển này vào `<thư mục giao> - FLOW` — mở thư mục đó trong Studio_tool. Bước viết plan của Omni cũng nhận thêm luật trái/phải đã kiểm bằng render (bộ “Giữ bối cảnh, vị trí đồ vật và hướng nhìn”: cận ghi nửa khung + hướng nhìn, mỗi cảnh một phía máy, trong xe một hướng máy, qua vai ghi mép, cut mở ghi chỗ cửa). Bản rules.json chưa sửa tay được nâng cấp tự động.
+
 ## Chưa làm / cần biết
 
 - Chưa chạy trọn một phim thật từ IDEA tới 6 file trong app mới. Đã chạy thật vòng Omni (SPEAKERS → INPUT → SPECS rồi bấm Dừng) và các API không tốn token. Luồng Writer giữ nguyên logic của app cũ (chỉ sửa phần nạp nghiên cứu và phần xử lý tạm dừng).
