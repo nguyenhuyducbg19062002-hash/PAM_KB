@@ -16,7 +16,8 @@ flowchart LR
   JR --> BR["BridgeService"]
   JR --> PS["PipelineService (Omni)"]
   JR --> SD["Seedance (nhánh phụ)"]
-  WPS & BR & PS & SD --> CS["ClaudeService / ClaudeCli<br/>(cổng Claude duy nhất)"]
+  JR --> FC["FlowConvertService<br/>Seedance → Flow Omni ≤15s"]
+  WPS & BR & PS & SD & FC --> CS["ClaudeService / ClaudeCli<br/>(cổng Claude duy nhất)"]
   CS --> CL["CostLedger<br/>cost-ledger.jsonl"]
   PS -->|node, khóa hash| OM["engines/omni-flash-b"]
   WPS -->|đọc RUN_PROMPT| WP["engines/writer-pipeline"]
@@ -45,6 +46,9 @@ flowchart TD
   G --> C["docs/qa/flow_contract.py: kiểm contract 6 file<br/>(số prompt, ID ảnh khai báo = đính kèm, LOC mỗi segment,<br/>4/6/8/10/15s, ≤3 người, ≤10 ảnh) → giao nguyên tử + MANIFEST"]
   C --> T["Studio_tool: đọc thư mục giao, render Google Flow / Seedance"]
   G --> R["RenderLedger: bảng render (tab ④)"]
+  SX["Bộ Seedance 2 file Excel<br/>(clip 17–45s, nhánh Seedance hoặc IDEA tải về)"] --> FV["FlowConvertService: mỗi clip 1 lượt Claude<br/>(flow-convert-rules.md) → FlowSpec.validate<br/>(≤15s, ≤5 cú, khóa trái/phải, không chữ chồng hình; sai → Claude sửa ≤2 lượt)"]
+  FV --> FO["Thư mục kết quả: 2 file Excel cùng định dạng + PROMPTS.txt<br/>.flow-convert/ (kết quả từng clip, chạy lại dùng lại)"]
+  FO --> T
 ```
 
 Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác vào `Tài liệu phụ/` (`PipelineService.EXTRA_DIR`, `DeliveryTidyTest`).
@@ -101,6 +105,9 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/VisualBible.java` | Visual Bible theo series |
 | `backend/src/main/java/studio/script/Seedance.java` | Nhánh Seedance: chuẩn bị input, đọc PENDING.md |
 | `backend/src/main/java/studio/script/SeedanceScript.java` | Đổi kịch bản sang định dạng Seedance |
+| `backend/src/main/java/studio/script/FlowConvertService.java` | Chuyển bộ prompt Seedance (clip dài) sang Google Flow Omni ≤15s: đọc 2 file Excel, Claude viết lại từng clip, xuất cùng định dạng |
+| `backend/src/main/java/studio/script/FlowSpec.java` | Một prompt Flow Omni: luật kiểm bằng code (≤15s, ≤5 cú, trái/phải, chữ cấm) + khuôn chữ cố định |
+| `backend/src/main/resources/flow-convert-rules.md` | Luật chuyển đổi gửi Claude (rút từ render thật 17/12/2026) |
 | `backend/src/main/java/studio/script/RulesStore.java` | Quy chuẩn nội dung, `rules.block` nạp vào prompt |
 | `backend/src/main/java/studio/script/ProjectStore.java` | Lưu `project.json` |
 | `backend/src/main/java/studio/script/SettingsStore.java` | Cài đặt app |
@@ -114,6 +121,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/test/java/studio/script/ArchitectureMapTest.java` | Kiểm bản đồ này còn khớp cây thư mục |
 | `backend/src/test/java/studio/script/DialogueLockTest.java` | Chạy thật khóa thoại |
 | `backend/src/test/java/studio/script/DeliveryTidyTest.java` | Thư mục giao chỉ chứa cái Studio_tool đọc |
+| `backend/src/test/java/studio/script/FlowSpecTest.java` | Luật FlowSpec, đọc / xuất Excel Seedance → Flow (không gọi Claude) |
 | `frontend/vite.config.js` | Dev server + proxy `/api` |
 | `frontend/src/api.js` | Cổng gọi server duy nhất (R-DEV-7) |
 | `frontend/src/App.vue` | Khung app, danh sách dự án |

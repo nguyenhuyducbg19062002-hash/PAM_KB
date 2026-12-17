@@ -18,9 +18,11 @@ public final class Steps {
     public static final String META = "meta";
     /** kiểm độ phủ kịch bản (FidelityCheck): chấm prompt so với kịch bản gốc */
     public static final String FIDELITY = "fidelity";
+    /** chuyển prompt Seedance (clip dài) sang Google Flow Omni ≤15s (FlowConvertService) */
+    public static final String FLOW = "flow";
 
     /** Bước của app (chữ thường). */
-    public static final List<String> APP = List.of(WRITER, READER, BRIDGE, IDEA, META, FIDELITY);
+    public static final List<String> APP = List.of(WRITER, READER, BRIDGE, IDEA, META, FIDELITY, FLOW);
 
     /** STAGE của Omni (chữ hoa, theo CLAUDE.md của engine) mà Cài đặt cho chọn model riêng. */
     public static final List<String> OMNI = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX",

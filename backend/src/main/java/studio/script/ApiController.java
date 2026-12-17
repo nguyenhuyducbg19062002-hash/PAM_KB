@@ -44,11 +44,13 @@ public class ApiController {
     private final ImportService importer;
     private final DialogHost dialogs;
     private final KbImportService kb;
+    private final FlowConvertService flow;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
                          RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
-                         ImportService importer, DialogHost dialogs, KbImportService kb) {
+                         ImportService importer, DialogHost dialogs, KbImportService kb, FlowConvertService flow) {
+        this.flow = flow;
         this.kb = kb;
         this.dialogs = dialogs;
         this.importer = importer;
@@ -1147,6 +1149,33 @@ public class ApiController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
                 .body(new FileSystemResource(f));
+    }
+
+    // ------------------------------------------------------------------ chuyển Seedance → Flow Omni ≤15s
+
+    /** Thư mục nguồn mặc định (bộ Seedance vừa giao) và thư mục kết quả gợi ý. */
+    @GetMapping("/projects/{id}/flow-convert")
+    public Map<String, Object> flowConvertInfo(@PathVariable String id) throws Exception {
+        Project p = store.get(id);
+        String src = p.deliveredTo == null ? "" : p.deliveredTo;
+        Map<String, Object> m = new HashMap<>();
+        m.put("src", src);
+        m.put("out", src.isBlank() ? "" : Path.of(src).resolveSibling(Path.of(src).getFileName() + " - FLOW OMNI").toString());
+        Job j = jobs.latestFor(id, "flow");
+        m.put("jobId", j == null ? "" : j.id);
+        return m;
+    }
+
+    /** Chuyển bộ 2 file Excel Seedance (clip dài) thành prompt Google Flow Omni ≤15s (FlowConvertService). limit &gt; 0 = chạy thử N clip đầu. */
+    @PostMapping("/projects/{id}/flow-convert")
+    public Map<String, Object> flowConvert(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+        Project p = store.get(id);
+        String src = String.valueOf(b.getOrDefault("src", "")).strip();
+        String out = String.valueOf(b.getOrDefault("out", "")).strip();
+        int limit = b.get("limit") instanceof Number n ? n.intValue() : 0;
+        if (src.isEmpty() || out.isEmpty()) throw new IllegalArgumentException("Chọn thư mục nguồn (bộ Seedance) và thư mục kết quả.");
+        FlowConvertService.read(Path.of(src)); // báo lỗi ngay nếu thư mục không đúng bộ Seedance
+        return jobs.start(id, "flow", job -> flow.run(job, p, Path.of(src), Path.of(out), limit)).summary();
     }
 
     @PostMapping("/projects/{id}/open-folder")

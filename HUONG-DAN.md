@@ -123,6 +123,14 @@ Luồng Seedance (tab ③ Prompt Seedance): app đổi kịch bản trong `input
 - Ảnh tham chiếu bạn để vào `Ảnh tham chiếu` của thư mục giao (tên `<ID>.png/.jpg`) được chép vào phim ở lần chạy sau.
 - Chi phí Seedance chưa có số hiệu chỉnh — dự báo lấy hệ số Omni nhân độ dài segment.
 
+## Chuyển bộ Seedance sang Google Flow Omni ≤15s (17/12/2026)
+
+Tab ③, thẻ **🎬 Chuyển sang Google Flow Omni**: đưa vào một thư mục có 2 file Excel của Seedance (`*-video-prompts.xlsx` sheet `seedance` + `*-reference-prompts.xlsx`) — bộ nhánh Seedance vừa giao hoặc một IDEA tải về — app viết lại từng clip 17–45s thành các prompt **≤15s** cho Flow (omi-1.2), xuất **cùng định dạng 2 file** (Studio_tool mở thẳng, chọn VEO → omi-1.2) + `PROMPTS.txt` để đọc.
+
+- Luật (rút từ render thật, `docs/test-render-2026-12-17/GHI-CHU.md`): mỗi prompt 4/6/8/10/15s, 1–5 cú, mỗi cú ≥1,5s, khung giữ cuối 1–5s; khối **FIXED STAGING** ghi ánh sáng + ai ở đâu + phía khung (LEFT/RIGHT); cận / qua vai luôn ghi nửa khung và hướng nhìn; trong xe một hướng máy; hồi tưởng khác bối cảnh tách prompt riêng, dùng ảnh đúng trang phục (ID@biến thể); bỏ chữ chồng hình (liệt kê ở sheet “Ghi chú” để thêm khi dựng); giữ nguyên thoại.
+- Mỗi clip 1 lượt Claude (bước **flow** trong Cài đặt), code kiểm (`FlowSpec`), sai thì gửi lại Claude sửa tối đa 2 lượt, vẫn sai thì dừng và báo clip nào. Kết quả từng clip lưu ở `<kết quả>/.flow-convert/` — chạy lại chỉ gọi Claude cho clip chưa có / đã đổi. Có phanh chi phí như các bước khác.
+- **Chạy thử N clip đầu** (mặc định 3) để render kiểm trước, rồi đặt 0 để chuyển cả phim. Thư mục kết quả phải nằm ngoài thư mục nguồn (không ghi đè bộ gốc).
+
 ## Chưa làm / cần biết
 
 - Chưa chạy trọn một phim thật từ IDEA tới 6 file trong app mới. Đã chạy thật vòng Omni (SPEAKERS → INPUT → SPECS rồi bấm Dừng) và các API không tốn token. Luồng Writer giữ nguyên logic của app cũ (chỉ sửa phần nạp nghiên cứu và phần xử lý tạm dừng).

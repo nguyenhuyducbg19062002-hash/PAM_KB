@@ -71,6 +71,19 @@
       <JobLog :job-id="jobId" height="420px" @update="onUpdate" @finished="onFinished" />
     </div>
 
+    <div class="card">
+      <div class="row"><b>🎬 Chuyển sang Google Flow Omni (≤15s)</b><span class="muted">— viết lại bộ prompt Seedance (clip 17–45s) thành prompt ≤15s, ≤5 cú, khóa trái/phải, không chữ chồng hình</span></div>
+      <div class="muted" style="margin: 6px 0">Nguồn: thư mục có 2 file Excel của Seedance (<code>*-video-prompts.xlsx</code> + <code>*-reference-prompts.xlsx</code>), ví dụ bộ vừa giao hoặc một IDEA tải về. Kết quả cùng định dạng — Studio_tool mở thẳng, chọn <b>VEO → omi-1.2</b>. Mỗi clip 1 lượt Claude (bước “flow” trong Cài đặt); chạy lại thì clip đã chuyển được dùng lại.</div>
+      <div class="row"><span style="width: 110px">Thư mục nguồn</span><el-input v-model="flow.src" size="small" class="grow" placeholder="D:\...\IDEA 38" /></div>
+      <div class="row" style="margin-top: 4px"><span style="width: 110px">Thư mục kết quả</span><el-input v-model="flow.out" size="small" class="grow" placeholder="phải nằm ngoài thư mục nguồn" /></div>
+      <div class="row" style="margin-top: 6px">
+        <span>Chạy thử</span><el-input-number v-model="flow.limit" :min="0" size="small" style="width: 110px" /><span class="muted">clip đầu (0 = tất cả)</span>
+        <span class="grow"></span>
+        <el-button type="primary" :loading="flowRunning" :disabled="flowRunning || !flow.src || !flow.out || !(project.ruleIds || []).length" @click="runFlow">▶ Chuyển sang Flow Omni</el-button>
+      </div>
+      <div v-if="flowJob" style="margin-top: 8px"><JobLog :job-id="flowJob" height="260px" @finished="flowRunning = false" /></div>
+    </div>
+
     <div v-if="info.workspace" class="card">
       <el-tabs v-model="tab">
         <el-tab-pane :label="info.report ? 'REPORT.md (quyết định cần duyệt)' : 'REPORT.md (chưa có)'" name="report">
@@ -127,6 +140,24 @@ const jobId = ref('')
 const running = ref(false)
 const accept = ref(false)
 const tab = ref('report')
+const flow = ref({ src: '', out: '', limit: 3 })
+const flowJob = ref('')
+const flowRunning = ref(false)
+async function loadFlow() {
+  const f = await api.get(`/projects/${props.id}/flow-convert`)
+  if (!flow.value.src) flow.value.src = f.src
+  if (!flow.value.out) flow.value.out = f.out
+  if (f.jobId) flowJob.value = f.jobId
+}
+async function runFlow() {
+  flowRunning.value = true
+  try {
+    const j = await api.post(`/projects/${props.id}/flow-convert`, flow.value)
+    flowJob.value = j.id
+  } catch (e) {
+    flowRunning.value = false
+  }
+}
 
 const stageIdx = computed(() => STAGES.value.indexOf(props.project.omniStage))
 const stageClass = (i) => (stageIdx.value > i || props.project.omniStage === 'DONE' ? 'done' : stageIdx.value === i ? 'now' : '')
@@ -160,7 +191,7 @@ async function onFinished(j) {
 
 async function open(which) { await api.post(`/projects/${props.id}/open-folder`, { which }) }
 
-onMounted(load)
+onMounted(() => { load(); loadFlow() })
 defineExpose({ load })
 </script>
 

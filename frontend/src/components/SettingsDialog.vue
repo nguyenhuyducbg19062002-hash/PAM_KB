@@ -139,6 +139,7 @@ const STEPS = [
   { key: 'CONFLICTS', label: 'Omni CONFLICTS — mâu thuẫn trong kịch bản' },
   { key: 'TRANSLATE', label: 'Omni TRANSLATE — dịch kịch bản sang tiếng Anh' },
   { key: 'INPUT', label: 'Omni INPUT — sửa đầu vào bộ đọc báo lỗi' },
+  { key: 'flow', label: 'Chuyển Seedance → Flow Omni ≤15s (viết lại từng clip)' },
   { key: 'fidelity', label: 'Kiểm độ phủ kịch bản — chấm prompt so với kịch bản (Sonnet là đủ)' },
 ]
 
