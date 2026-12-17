@@ -72,8 +72,8 @@
     </div>
 
     <div class="card">
-      <div class="row"><b>🎬 Chuyển sang Google Flow Omni (≤15s)</b><span class="muted">— viết lại bộ prompt Seedance (clip 17–45s) thành prompt ≤15s, ≤5 cú, khóa trái/phải, không chữ chồng hình</span></div>
-      <div class="muted" style="margin: 6px 0">Nguồn: thư mục có 2 file Excel của Seedance (<code>*-video-prompts.xlsx</code> + <code>*-reference-prompts.xlsx</code>), ví dụ bộ vừa giao hoặc một IDEA tải về. Kết quả cùng định dạng — Studio_tool mở thẳng, chọn <b>VEO → omi-1.2</b>. Mỗi clip 1 lượt Claude (bước “flow” trong Cài đặt); chạy lại thì clip đã chuyển được dùng lại.</div>
+      <div class="row"><b>🎬 Chuyển sang Google Flow Omni (≤15s)</b><span class="muted">— viết lại prompt theo khuôn đã test (≤15s, ≤5 cú, khóa trái/phải, không chữ chồng hình, ~3 nghìn ký tự)</span></div>
+      <div class="muted" style="margin: 6px 0">Nguồn: thư mục kết quả <b>Omni</b> (6 file, mỗi segment thành đúng 1 prompt cùng thời lượng, chép kèm ảnh tham chiếu đã duyệt) hoặc bộ <b>Seedance</b> 2 file Excel (<code>*-video-prompts.xlsx</code> + <code>*-reference-prompts.xlsx</code>, clip dài được tách ≤15s). Kết quả cùng định dạng — Studio_tool mở thẳng, chọn <b>VEO → omi-1.2</b>. Mỗi clip 1 lượt Claude (bước “flow” trong Cài đặt); chạy lại thì clip đã chuyển được dùng lại.</div>
       <div class="row"><span style="width: 110px">Thư mục nguồn</span><el-input v-model="flow.src" size="small" class="grow" placeholder="D:\...\IDEA 38" /></div>
       <div class="row" style="margin-top: 4px"><span style="width: 110px">Thư mục kết quả</span><el-input v-model="flow.out" size="small" class="grow" placeholder="phải nằm ngoài thư mục nguồn" /></div>
       <div class="row" style="margin-top: 6px">

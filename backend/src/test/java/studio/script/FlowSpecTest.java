@@ -148,6 +148,35 @@ class FlowSpecTest {
     }
 
     @Test
+    void readsOmniDeliveryOneSegmentPerPromptAndCopiesApprovedImages(@TempDir Path tmp) throws Exception {
+        Path src = Files.createDirectories(tmp.resolve("KET QUA PAM"));
+        xlsx(src.resolve("all-video-prompts.xlsx"), "video-prompts",
+                new String[]{"STT segment", "Nội dung prompt của segment", "Reference IDs", "Thời lượng (giây)", "Tóm tắt segment (tiếng Việt)"},
+                new String[]{"1", "1. GENERATION GOAL long Omni text", "CHAR-ROSE-1; LOC-2; PROP-1", "15", "tóm tắt"},
+                new String[]{"12", "12. GENERATION GOAL", "CHAR-ROSE-1; LOC-2", "8", ""});
+        xlsx(src.resolve("reference-prompts.xlsx"), "reference-prompts", new String[]{"STT", "Reference ID", "Prompt tạo reference", "Chú thích ID nhân vật"},
+                new String[]{"1", "CHAR-ROSE-1", "Photorealistic character reference sheet", ""},
+                new String[]{"2", "LOC-2", "a bakery", ""}, new String[]{"3", "PROP-1", "an envelope", ""});
+        Files.createDirectories(src.resolve("Ảnh tham chiếu"));
+        Files.writeString(src.resolve("Ảnh tham chiếu/CHAR-ROSE-1.jpg"), "img");
+        FlowConvertService.Source s = FlowConvertService.read(src);
+        assertEquals(List.of("SEG-001", "SEG-012"), s.clips().stream().map(FlowConvertService.Clip::id).toList());
+        assertEquals(List.of("CHAR-ROSE-1", "LOC-2", "PROP-1"), s.clips().get(0).refs());
+        assertEquals(15, FlowConvertService.keepAs(s.clips().get(0)));
+        assertEquals(8, FlowConvertService.keepAs(s.clips().get(1)));
+        assertNull(FlowConvertService.keepAs(new FlowConvertService.Clip("1", "EP01-S1-A", "26", List.of(), "x")), "clip Seedance dài thì được tách");
+
+        FlowSpec.Prompt a = good();
+        a.id = "SEG-001-1";
+        a.refs = List.of("CHAR-ROSE-1", "LOC-2");
+        a.roles = Map.of("CHAR-ROSE-1", "Rose", "LOC-2", "bakery");
+        Path out = tmp.resolve("OUT");
+        FlowConvertService.export(s, List.of(a), List.of(), out, "1/2");
+        assertEquals("img", Files.readString(out.resolve("Ảnh tham chiếu/CHAR-ROSE-1.jpg")), "ảnh đã duyệt được chép kèm");
+        assertTrue(Files.exists(out.resolve("all-video-prompts.xlsx")), "giữ tên file nguồn");
+    }
+
+    @Test
     void outputInsideSourceIsRefused(@TempDir Path tmp) {
         FlowConvertService svc = new FlowConvertService(null, null, null);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,

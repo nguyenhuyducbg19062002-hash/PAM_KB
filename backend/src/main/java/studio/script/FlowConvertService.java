@@ -44,6 +44,20 @@ public class FlowConvertService {
     static final int FIX_ROUNDS = 2;
     private static final Pattern BIND = Pattern.compile("@Image\\s*(\\d+)\\s*=\\s*([A-Za-z0-9@_.-]+)");
     static final String CACHE = ".flow-convert";
+    /** cột của all-video-prompts.xlsx (bộ 6 file Omni) */
+    static final String OMNI_ID = "STT segment", OMNI_PROMPT = "Nội dung prompt của segment", OMNI_REFS = "Reference IDs", OMNI_DUR = "Thời lượng (giây)";
+    /** thư mục ảnh tham chiếu Studio_tool dùng (chép sang thư mục kết quả để khỏi tạo lại ảnh) */
+    static final String REF_DIR = "Ảnh tham chiếu";
+
+    /** Nguồn đã ≤15s (segment Omni): giữ đúng một prompt, đúng thời lượng — chỉ viết lại theo khuôn. */
+    static Integer keepAs(Clip c) {
+        try {
+            int d = Integer.parseInt(c.duration().strip());
+            return FlowSpec.DURATIONS.contains(d) ? d : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     private final ClaudeService claude;
     private final RulesStore rules;
@@ -71,12 +85,15 @@ public class FlowConvertService {
             for (Path f : s.filter(x -> x.getFileName().toString().toLowerCase().endsWith(".xlsx")
                     && !x.getFileName().toString().startsWith("~$")).sorted().toList()) {
                 List<String> h = header(f);
-                if (video == null && h.contains("ID reference") && h.stream().anyMatch(c -> c.startsWith("Prompt"))
-                        && (h.contains("Clip ID") || h.contains("Segment ID"))) video = f;
+                boolean seedance = h.contains("ID reference") && h.stream().anyMatch(c -> c.startsWith("Prompt"))
+                        && (h.contains("Clip ID") || h.contains("Segment ID"));
+                boolean omni = h.contains(OMNI_ID) && h.contains(OMNI_PROMPT) && h.contains(OMNI_REFS);
+                if (video == null && (seedance || omni)) video = f;
                 else if (ref == null && h.contains("Reference ID")) ref = f;
             }
         }
-        if (video == null) throw new IllegalArgumentException("Không thấy file prompt video dạng Seedance (sheet có cột “Clip ID”/“Segment ID”, “ID reference”, “Prompt …”) trong " + dir);
+        if (video == null) throw new IllegalArgumentException("Không thấy file prompt video dạng Seedance (cột “Clip ID”/“Segment ID”, “ID reference”, “Prompt …”) "
+                + "hoặc dạng Omni (all-video-prompts.xlsx: “" + OMNI_ID + "”, “" + OMNI_PROMPT + "”, “" + OMNI_REFS + "”) trong " + dir);
         if (ref == null) throw new IllegalArgumentException("Không thấy file prompt ảnh tham chiếu (cột “Reference ID”) trong " + dir);
         return new Source(video, ref, clips(video), refs(ref));
     }
@@ -114,6 +131,15 @@ public class FlowConvertService {
     static List<Clip> clips(Path video) throws IOException {
         List<Clip> out = new ArrayList<>();
         for (Map<String, String> m : rows(video)) {
+            if (m.containsKey(OMNI_ID)) { // bộ 6 file của Omni: một dòng = một segment ≤15s
+                String stt = m.get(OMNI_ID).strip(), prompt = m.getOrDefault(OMNI_PROMPT, "");
+                if (stt.isEmpty() || prompt.isBlank()) throw new IllegalArgumentException("Dòng segment " + stt + " thiếu số thứ tự hoặc prompt");
+                List<String> refs = new ArrayList<>();
+                for (String r : m.getOrDefault(OMNI_REFS, "").split("[;,\\s]+")) if (!r.isBlank()) refs.add(r.strip());
+                String id = "SEG-" + "0".repeat(Math.max(0, 3 - stt.length())) + stt;
+                out.add(new Clip(stt, id, m.getOrDefault(OMNI_DUR, "15").strip(), refs, prompt));
+                continue;
+            }
             String id = m.getOrDefault("Clip ID", m.getOrDefault("Segment ID", "")).strip();
             String prompt = m.entrySet().stream().filter(e -> e.getKey().startsWith("Prompt")).map(Map.Entry::getValue).findFirst().orElse("");
             if (id.isEmpty() || prompt.isBlank()) throw new IllegalArgumentException("Dòng STT " + m.getOrDefault("STT", "?") + " thiếu Clip ID hoặc prompt");
@@ -222,7 +248,11 @@ public class FlowConvertService {
     private Converted convert(Job job, String system, Clip c, Map<String, Ref> all) throws Exception {
         StringBuilder u = new StringBuilder("REFERENCE CATALOG (the only IDs you may bind; summary of each image):\n");
         for (Ref r : catalog(c, all)) u.append("- ").append(r.id()).append(r.base().isEmpty() ? "" : " (edit of " + r.base() + ")").append(": ").append(r.summary()).append('\n');
+        Integer keep = keepAs(c);
         u.append("\nSOURCE CLIP ").append(c.id()).append(" (").append(c.duration()).append(" s), images bound in the source: ").append(c.refs()).append("\n\n").append(c.prompt());
+        if (keep != null)
+            u.append("\n\nTHIS SOURCE IS ALREADY ONE FLOW PROMPT OF ").append(keep).append(" s: return exactly ONE prompt, id ").append(c.id()).append("-1, duration ")
+             .append(keep).append(", the same story moments, lines and images, rewritten in the required format (it will replace the source prompt one for one).");
         List<MessageParam> msgs = new ArrayList<>(List.of(MessageParam.ofUser(u.toString())));
         List<String> last = List.of();
         for (int round = 0; round <= FIX_ROUNDS; round++) {
@@ -235,6 +265,8 @@ public class FlowConvertService {
                 List<String> e = new ArrayList<>(errors(conv.prompts, all.keySet()));
                 for (FlowSpec.Prompt x : conv.prompts)
                     if (x.id == null || !x.id.startsWith(c.id())) e.add("id prompt “" + x.id + "” phải bắt đầu bằng " + c.id());
+                if (keep != null && (conv.prompts.size() != 1 || conv.prompts.get(0).duration != keep))
+                    e.add("nguồn đã là một prompt " + keep + "s: phải trả đúng 1 prompt, duration " + keep);
                 last = e;
             } catch (IllegalArgumentException bad) {
                 conv = null;
@@ -316,6 +348,17 @@ public class FlowConvertService {
         Path refTmp = out.resolve(s.refXlsx().getFileName() + ".tmp");
         Files.copy(s.refXlsx(), refTmp, StandardCopyOption.REPLACE_EXISTING);
         Files.move(refTmp, out.resolve(s.refXlsx().getFileName()), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        // ảnh tham chiếu đã duyệt của nguồn: chép sang (cùng ID) để Studio_tool khỏi tạo lại; không ghi đè ảnh đã có ở đích
+        Path refDir = s.videoXlsx().getParent().resolve(REF_DIR);
+        if (Files.isDirectory(refDir)) {
+            Path dst = Files.createDirectories(out.resolve(REF_DIR));
+            try (Stream<Path> imgs = Files.list(refDir)) {
+                for (Path img : imgs.filter(Files::isRegularFile).toList()) {
+                    Path to = dst.resolve(img.getFileName().toString());
+                    if (!Files.exists(to)) Files.copy(img, to);
+                }
+            }
+        }
     }
 
     private static void writeAtomic(Path f, byte[] data) throws IOException {
