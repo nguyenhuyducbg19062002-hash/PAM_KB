@@ -33,3 +33,14 @@ Sửa trong plan (không sửa engine): mọi cận Nora ghi "nửa phải khung
 Render lại 5 clip đó: kiểm từng cú — Ray luôn bên trái, Nora luôn bên phải, cận ai cũng nhìn đúng về phía người kia, áo Ray đúng màu. Phim ghép: `THE-WINDOW-BOOTH-full-v2.mp4`; bản 1 giữ ở `Videos-v1/`.
 
 **Luật rút ra cho plan:** mỗi cú cận/đơn phải ghi người đó nằm nửa nào của khung, quay về phía nào, người kia ở ngoài khung phía nào, và hướng nhìn luôn kèm "frame left/right of the lens" — kể cả khi nhân vật nhìn xuống đồ vật.
+
+## THE LAST BUS (anh render 17/12) — lỗi lật phía trong xe
+Cú nhìn qua kính chắn gió từ phía trước (tài xế hiện bên PHẢI khung) trộn với cú từ phía sau/bên hông (tài xế bên TRÁI) → hai anh em đổi phía liên tục. Lỗi do kịch bản ghi "WIDE SHOT - Through the windshield". **Luật:** trong xe chỉ chọn MỘT hướng máy cho cả cảnh (hoặc luôn từ trước kính, hoặc luôn từ trong ca-bin nhìn ra trước), không trộn.
+
+## IDEA 38 — viết lại 4 clip đầu cho Flow Omni
+Prompt gốc (pipeline Seedance): clip 24–30s (Flow chỉ nhận ≤15s), 9–11 cú/clip, cú cận ghi "at Adrian's eye line" không nói trái/phải, chữ chồng lên hình, cảnh xưởng dùng ảnh Nicole mặc váy cưới.
+`idea38/make_idea38_test.py` viết lại EP01-S1-A, EP01-S2-A/B/C thành 9 prompt (8–15s, 2–5 cú, 2,3–3,5 nghìn ký tự):
+- khối FIXED STAGING mỗi prompt: ai đứng đâu, máy luôn ở phía khách → Nicole luôn trái, Adrian luôn phải; cận ai cũng ghi nửa khung + hướng nhìn;
+- tách hồi tưởng xưởng (đèn đêm / ngày 2029) khỏi đám cưới; xưởng dùng ảnh CHAR-NICOLE@everyday, CHAR-ADRIAN@studio;
+- bỏ 3 chữ chồng hình (thêm khi dựng); chữ trong cảnh giữ ngắn (THE BRIDE — BY ADRIAN VALE, CARTER, chương trình cưới).
+Thư mục render: `D:\Dev\PAM-render\idea38-test\` (Studio_tool quét: đọc được, không lỗi).
