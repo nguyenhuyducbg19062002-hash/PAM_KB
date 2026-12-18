@@ -18,12 +18,24 @@ const sceneOf = new Map(script.scenes.map((s) => [s.key, s]));
 const exp = join(FILM, 'export', 'image-en');
 const promptOf = new Map(); const clipOf = new Map();
 const readPrompt = (d) => { const f = join(d, 'prompt.txt'); return existsSync(f) ? readFileSync(f, 'utf8').trim() : null; };
+// Clip ghép nhiều segment (18/12/2026): prompt có từng khối "SCENE n — …" theo thứ tự segment. Người chấm chỉ xem khối của segment
+// mình, không thì cảnh của segment kia trong cùng clip bị chấm nhầm thành "thêm sự việc" (phim test-test: 3 chỗ báo nhầm, app dừng).
+function sceneParts(t, n) {
+  // "SCENE 1 — …" mở clip; các cảnh sau mở bằng "HARD CUT at 8s to …: SCENE 2 — …"
+  const marks = [...t.matchAll(/^(?:HARD CUT[^\n]*?: )?SCENE (\d+) [—-]/gm)];
+  if (marks.length !== n) return null;
+  return marks.map((m, i) => t.slice(m.index, i + 1 < n ? marks[i + 1].index : t.length).trim());
+}
 // clips.json là danh sách clip hiện hành (thư mục clips/ có thể còn prompt cũ của lần gộp trước)
 const clipList = existsSync(join(FILM, 'clips.json')) ? (readJson(join(FILM, 'clips.json')).clips ?? []) : null;
 if (clipList) for (const c of clipList) {
   const t = readPrompt(join(exp, 'clips', c.clip)) ?? (c.segments.length === 1 ? readPrompt(join(exp, c.clip)) : null);
   if (t == null) continue;
-  for (const seg of c.segments) { promptOf.set(seg, t); clipOf.set(seg, c.clip); }
+  const parts = c.segments.length > 1 ? sceneParts(t, c.segments.length) : null;
+  c.segments.forEach((seg, i) => {
+    promptOf.set(seg, parts ? `(Part ${i + 1} of packed clip ${c.clip}: only this segment's own scene; the clip's other scenes belong to the other segments.)\n${parts[i]}` : t);
+    clipOf.set(seg, c.clip);
+  });
 }
 else if (existsSync(join(exp, 'clips'))) for (const c of readdirSync(join(exp, 'clips'))) {
   const t = readPrompt(join(exp, 'clips', c));

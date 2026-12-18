@@ -3,7 +3,7 @@
 
 #define AppName "PAM Studio Seedance 3D"
 #ifndef AppVersion
-  #define AppVersion "2.4.1"
+  #define AppVersion "2.4.2"
 #endif
 #define Src "..\dist\PAM-Studio"
 
