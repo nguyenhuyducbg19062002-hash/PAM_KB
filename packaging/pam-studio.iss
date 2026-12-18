@@ -1,9 +1,9 @@
-; Bộ cài PAM Studio Seedance 3D (Inno Setup 6; AppId và thư mục riêng, cài song song với PAM Studio cũ). Dựng từ dist\PAM-Studio (make-package.mjs) → dist\PAM-Studio-Setup.exe
-; Cài cho riêng người dùng (không cần quyền admin) vào %LOCALAPPDATA%\Programs\PAM-Studio; gỡ trong Settings → Apps.
+﻿; Bá»™ cÃ i PAM Studio Seedance 3D (Inno Setup 6; AppId vÃ  thÆ° má»¥c riÃªng, cÃ i song song vá»›i PAM Studio cÅ©). Dá»±ng tá»« dist\PAM-Studio (make-package.mjs) â†’ dist\PAM-Studio-Setup.exe
+; CÃ i cho riÃªng ngÆ°á»i dÃ¹ng (khÃ´ng cáº§n quyá»n admin) vÃ o %LOCALAPPDATA%\Programs\PAM-Studio; gá»¡ trong Settings â†’ Apps.
 
 #define AppName "PAM Studio Seedance 3D"
 #ifndef AppVersion
-  #define AppVersion "2.4.0"
+  #define AppVersion "2.4.1"
 #endif
 #define Src "..\dist\PAM-Studio"
 
@@ -29,28 +29,28 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=no
 
 [Tasks]
-Name: "desktopicon"; Description: "Tạo lối tắt trên Desktop"; GroupDescription: "Lối tắt:"
+Name: "desktopicon"; Description: "Táº¡o lá»‘i táº¯t trÃªn Desktop"; GroupDescription: "Lá»‘i táº¯t:"
 
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "data\*"
-; quy chuẩn mặc định: chỉ chép khi chưa có (cài lại / nâng cấp không ghi đè bộ quy chuẩn người dùng đã sửa)
+; quy chuáº©n máº·c Ä‘á»‹nh: chá»‰ chÃ©p khi chÆ°a cÃ³ (cÃ i láº¡i / nÃ¢ng cáº¥p khÃ´ng ghi Ä‘Ã¨ bá»™ quy chuáº©n ngÆ°á»i dÃ¹ng Ä‘Ã£ sá»­a)
 Source: "{#Src}\data\rules.json"; DestDir: "{app}\data"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "files\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
-; dọn bản cũ khi cập nhật (giữ data\ và phim đã chạy) — chỉ giải nén tạm, không cài
+; dá»n báº£n cÅ© khi cáº­p nháº­t (giá»¯ data\ vÃ  phim Ä‘Ã£ cháº¡y) â€” chá»‰ giáº£i nÃ©n táº¡m, khÃ´ng cÃ i
 Source: "files\don-ban-cu.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
-Name: "{group}\Đăng nhập Claude (lần đầu)"; Filename: "{app}\Dang-nhap-Claude.bat"; WorkingDir: "{app}"
-Name: "{group}\Hướng dẫn sử dụng (PDF)"; Filename: "{app}\HuongDan-PAMStudio.pdf"
-Name: "{group}\Hướng dẫn nhanh"; Filename: "{app}\HUONG-DAN-DONG-NGHIEP.md"
-Name: "{group}\Gỡ cài đặt {#AppName}"; Filename: "{uninstallexe}"
+Name: "{group}\ÄÄƒng nháº­p Claude (láº§n Ä‘áº§u)"; Filename: "{app}\Dang-nhap-Claude.bat"; WorkingDir: "{app}"
+Name: "{group}\HÆ°á»›ng dáº«n sá»­ dá»¥ng (PDF)"; Filename: "{app}\HuongDan-PAMStudio.pdf"
+Name: "{group}\HÆ°á»›ng dáº«n nhanh"; Filename: "{app}\HUONG-DAN-DONG-NGHIEP.md"
+Name: "{group}\Gá»¡ cÃ i Ä‘áº·t {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Dang-nhap-Claude.bat"; Description: "Cài / đăng nhập Claude Code (bắt buộc lần đầu trên máy này)"; Flags: postinstall shellexec; Check: NeedClaude
-Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Description: "Mở {#AppName}"; Flags: postinstall nowait skipifsilent; Check: not NeedClaude
-Filename: "{app}\HuongDan-PAMStudio.pdf"; Description: "Mở hướng dẫn sử dụng (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\Dang-nhap-Claude.bat"; Description: "CÃ i / Ä‘Äƒng nháº­p Claude Code (báº¯t buá»™c láº§n Ä‘áº§u trÃªn mÃ¡y nÃ y)"; Flags: postinstall shellexec; Check: NeedClaude
+Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Description: "Má»Ÿ {#AppName}"; Flags: postinstall nowait skipifsilent; Check: not NeedClaude
+Filename: "{app}\HuongDan-PAMStudio.pdf"; Description: "Má»Ÿ hÆ°á»›ng dáº«n sá»­ dá»¥ng (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\engines"
@@ -67,7 +67,7 @@ begin
     and (FileSearch('claude.exe', GetEnv('PATH')) = '');
 end;
 
-{ tắt app đang chạy từ thư mục cài (javaw của chính gói này) trước khi cài đè / gỡ }
+{ táº¯t app Ä‘ang cháº¡y tá»« thÆ° má»¥c cÃ i (javaw cá»§a chÃ­nh gÃ³i nÃ y) trÆ°á»›c khi cÃ i Ä‘Ã¨ / gá»¡ }
 procedure StopRunningApp();
 var rc: Integer; dir: String;
 begin
@@ -76,7 +76,7 @@ begin
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
-{ cập nhật: xóa bản cũ (mã app, tools, mã engine) rồi mới chép bản mới; giữ data\ và phim đã chạy }
+{ cáº­p nháº­t: xÃ³a báº£n cÅ© (mÃ£ app, tools, mÃ£ engine) rá»“i má»›i chÃ©p báº£n má»›i; giá»¯ data\ vÃ  phim Ä‘Ã£ cháº¡y }
 procedure RemoveOldVersion();
 var rc: Integer;
 begin
@@ -100,7 +100,7 @@ begin
   if CurUninstallStep = usUninstall then StopRunningApp();
   if CurUninstallStep = usPostUninstall then
     if DirExists(ExpandConstant('{app}\data')) then
-      if SuppressibleMsgBox('Xóa luôn dữ liệu dự án (thư mục data: dự án, kịch bản, sổ chi phí, cài đặt)?' #13#10 +
-                'Chọn No để giữ lại, cài lại app sẽ thấy đủ dự án cũ.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      if SuppressibleMsgBox('XÃ³a luÃ´n dá»¯ liá»‡u dá»± Ã¡n (thÆ° má»¥c data: dá»± Ã¡n, ká»‹ch báº£n, sá»• chi phÃ­, cÃ i Ä‘áº·t)?' #13#10 +
+                'Chá»n No Ä‘á»ƒ giá»¯ láº¡i, cÃ i láº¡i app sáº½ tháº¥y Ä‘á»§ dá»± Ã¡n cÅ©.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
         DelTree(ExpandConstant('{app}'), True, True, True);
 end;
