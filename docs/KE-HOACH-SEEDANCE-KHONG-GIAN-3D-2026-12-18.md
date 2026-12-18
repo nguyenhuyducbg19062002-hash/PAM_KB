@@ -1,0 +1,85 @@
+# Kế hoạch: luồng Seedance riêng + dựng không gian 3D + nâng cấp tạo ảnh Studio Tool (bản 2, 18/12/2026)
+
+Nhánh `seedance-khong-gian-3d` (tách từ `nang-cap-seedance-2026-12-13`), thư mục làm việc `D:\Dev\PAM_KB-seedance`.
+
+## 0. Đã chốt (18/12/2026)
+
+| # | Câu hỏi | Chốt |
+|---|---|---|
+| 1 | Phạm vi | Chỉ luồng Seedance. **888API và Happywan sửa như nhau** (chung code, cùng cấu trúc làm AI); khác nhau chỉ ở route trong `config/routes.json`. Omni giữ nguyên. |
+| 2 | Tách luồng | Seedance là luồng riêng: sửa Seedance không chạm Omni. |
+| 3 | Duyệt ảnh không gian | **Chạy tự động**, không dừng chờ người duyệt. |
+| 4 | Studio Tool | Thêm chế độ mới "PAM Seedance", không sửa luồng tạo ảnh cũ. |
+
+## 1. Ý tưởng
+
+Dựng không gian 3D của mỗi địa điểm **trước**, rồi mới "đặt máy" vào đúng không gian đó để tạo ảnh từng góc quay. Mỗi địa điểm có một bản gốc duy nhất, nên các cảnh khớp nhau: đồ vật không đổi chỗ, trái/phải không đảo.
+
+Hướng này khớp cách làm đang được nghiên cứu cho video AI: dựng hoặc tái tạo cảnh 3D trước rồi chọn góc máy bên trong nó; tạo các khung "neo" nhất quán nhiều góc trước khi tạo video (VideoFrom3D, CineScene, 3D Scene Prompting).
+
+## 2. Engine đã có sẵn (mở rộng, không làm lại — Charter 07)
+
+| Có sẵn | Ở đâu |
+|---|---|
+| Bảng nhân vật 5 góc (char-board-5/v1), đổi trang phục bằng ảnh sửa | `src/references.mjs` |
+| Bảng địa điểm 2 góc (env-board-2/v1), `layout.landmarks` có tọa độ | `src/references.mjs` |
+| Mặt bằng tính bằng mét (`ground`), vị trí máy (`shots[].cam`), tính ai thấy ai / trái phải | `src/camera.mjs` |
+| Bảng đạo cụ | `src/references.mjs` |
+
+**Còn thiếu:** ảnh 3D toàn cảnh của địa điểm; ống kính / tiêu cự cho từng shot; kiểm trục 180° và lệch góc 30° giữa hai shot; ảnh tham chiếu theo từng góc quay; kiến thức đặt máy cho Claude.
+
+## 3. Quy trình mới (cả 888API và Happywan)
+
+1. **Đầu vào**: kịch bản, ảnh đồ vật, ảnh nhân vật (người dùng đưa hoặc app tự tạo).
+2. **Dựng không gian**: Claude ghi `ground` cho **mọi** địa điểm (hiện chỉ bắt buộc với nơi nhiều tầng / nhiều vùng). Thêm 1 ảnh **3D nhìn chéo từ trên xuống (isometric)** của căn phòng không người, cùng 2 góc env-board sẵn có. Ảnh isometric làm ảnh gốc; các ảnh góc khác sửa từ nó.
+3. **Bảng nhân vật**: giữ char-board-5/v1 như hiện tại.
+4. **Đặt máy**: Claude chọn vị trí máy, độ cao, **tiêu cự**, cỡ cảnh cho từng shot theo card `knowledge/cards/camera-placement.md`. Code tính: ai bên trái / phải, ai tiền cảnh, phía sau là gì; báo **cảnh báo** (không chặn) khi vượt trục 180° hoặc lệch dưới 30°.
+5. **Ảnh góc quay**: mỗi góc máy chính có 1 prompt ảnh = ảnh isometric + vị trí máy + tiêu cự + bảng nhân vật. Ảnh này làm tham chiếu cho Seedance trong giới hạn ảnh của route (30 / 50). Vượt giới hạn thì cắt theo thứ tự: giữ ảnh không gian gốc và bảng nhân vật → giữ góc quay của shot chính → bỏ góc phụ.
+
+Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` bật cho phim mới. Phim cũ, phim khóa, phim đối chứng: prompt giữ nguyên từng byte.
+
+## 4. Đầu ra PAM → Studio Tool
+
+`reference-prompts.xlsx` thêm cột:
+
+| Cột | Ý nghĩa |
+|---|---|
+| Route | `888api-30img` / `happywan-45s` |
+| Đợt | 1 = đồ vật / nhân vật, 2 = không gian, 3 = góc quay |
+| Ảnh dùng làm tham chiếu | mã ảnh phải có trước (vd. `LOC-01-iso`, `CHAR-A`) |
+| Tỉ lệ khung | 16:9 cho góc quay |
+| Tên file ra | `references/<ID>.png` (như hiện tại) |
+
+## 5. Studio Tool (`D:\Dev\Studio_tool`)
+
+1. Chế độ mới "PAM Seedance", tách khỏi chỗ nhập ảnh cũ.
+2. Đọc Excel mới (cột Đợt, Ảnh dùng làm tham chiếu, Tỉ lệ khung, Route).
+3. Chạy theo đợt 1 → 2 → 3; ảnh của đợt trước tự gắn làm tham chiếu cho đợt sau. Không dừng chờ duyệt (chốt #3).
+4. Chỉ dùng model nhận nhiều ảnh tham chiếu (dòng Nano Banana); kiểm số ảnh tối đa của từng model trên Flow / 888API.
+5. Giữ giới hạn luồng: Flow 10 video / 30 ảnh mỗi tài khoản, tổng 50; 888API không giới hạn.
+6. Trả ảnh về `references/<ID>.png`.
+7. Phát hành: bump-version + publish-release (GitHub Releases).
+
+## 6. Thứ tự làm
+
+| GĐ | Việc | Kiểm | Trạng thái |
+|---|---|---|---|
+| 1 | Tách luồng Seedance (`SeedanceRun.java`, luật R-DEV-11); card `camera-placement.md` | Test app + engine đạt, Omni không đổi | **Xong 18/12** |
+| 2 | Bước 2–3: `ground` cho mọi địa điểm + prompt ảnh isometric | Chạy 1 kịch bản mẫu, xem prompt ảnh không gian | |
+| 3 | Bước 4–5: tiêu cự trong `cam`, kiểm 180°/30°, prompt ảnh góc quay, Excel mới | Test engine; phim cũ byte-identical | |
+| 4 | Studio Tool chế độ PAM Seedance | Chạy trọn 3 đợt với Excel của GĐ3 | |
+| 5 | Chạy thử 1 kịch bản trên cả 888API và Happywan tới video | So với cách cũ: không gian đồng bộ hơn không | |
+
+## 7. Ghi chép GĐ1
+
+- `backend/.../SeedanceRun.java`: toàn bộ vòng chạy Seedance (trước nằm trong `PipelineService.runSeedance` / `deliverSeedance`). `PipelineService` chỉ còn 1 dòng rẽ nhánh. Hành vi không đổi.
+- `ProjectRulesTest.rDev11_seedanceIsItsOwnFlow`: canh không cho code Seedance quay lại file chung, không cho `SeedanceRun` dùng phần của Omni.
+- `engines/seedance25/knowledge/cards/camera-placement.md`: kiến thức đặt máy (trục 180°, 30°, cỡ cảnh ↔ tiêu cự, độ cao máy, coverage hội thoại, chọn hậu cảnh). Chưa nối vào bộ chọn card (`src/knowledge.mjs`), nên chưa đổi prompt nào; nối ở GĐ3 sau cờ `space3d`.
+- Đã ghi file mới vào `engines/PATCH-DAO-DIEN.sha256` và sinh lại `docs/patches/engine-tong-hop.patch` (R-DEV-1, R-DEV-9).
+
+## Nguồn tham khảo
+
+- 30-degree rule: https://en.wikipedia.org/wiki/30-degree_rule
+- Tiêu cự và cảm xúc: https://www.premiumbeat.com/blog/filmmaking-conveying-emotions-with-lenses , https://wolfcrow.com/what-is-focal-length-in-cinematography/
+- Một cảnh 3D, nhiều góc máy cho video AI: https://forums.unrealengine.com/t/one-3d-scene-multiple-camera-angles-a-workflow-for-ai-video/2880133
+- VideoFrom3D: https://arxiv.org/html/2509.17985v1 ; CineScene: https://www.arxiv.org/pdf/2602.06959 ; 3D Scene Prompting: https://arxiv.org/html/2510.14945v1

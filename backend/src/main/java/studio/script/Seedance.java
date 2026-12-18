@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 /**
  * Nhánh Seedance (13/12/2026, yêu cầu của sếp): engine engines/seedance25 (gói Seedance25-Pipeline v4 + route happywan-45s, không trần ký tự,
  * tối đa 4 cảnh / clip, clip nối qua tập). Lớp này chỉ làm phần code (không gọi Claude, không tạo luồng): chuẩn bị đầu vào, đọc PENDING.md,
- * đồng bộ ảnh, chép bộ giao. Vòng Claude nằm ở PipelineService.runSeedance (luật R-DEV-2/3).
+ * đồng bộ ảnh, chép bộ giao. Vòng Claude nằm ở SeedanceRun.run (luật R-DEV-2/3).
  */
 public final class Seedance {
     private Seedance() {}
