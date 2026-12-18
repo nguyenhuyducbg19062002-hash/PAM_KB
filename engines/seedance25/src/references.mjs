@@ -8,7 +8,7 @@
 import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape, plateKey, cameraView } from './camera.mjs';
+import { groundShape, plateKey, cameraView, camPeople } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 import { promptV1On } from './objstate.mjs';
@@ -1289,17 +1289,26 @@ ${table.join('\n')}
 
 // ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
 // Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
-// stand where the segment starts (only an over-the-shoulder or eye-line camera depends on them).
+// stand where that shot's camera sees them (camPeople, as the compiler writes the camera sentence): a person who
+// enters during the segment is placed too. The first use whose camera resolves on the ground plan gives the view;
+// every bound view then has its row (2026-12-18: 16 views were bound in prompts with no row to make them).
 export function cameraSetupsOf(spec, sceneResults) {
   const out = new Map();
   for (const r of sceneResults || []) {
     const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
-    for (const p of r.plans || []) (p.plan?.shots || []).forEach((s, k) => {
-      if (!s.cam || s.place) return;
-      const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
-      if (out.has(key)) { out.get(key).uses.push(use); return; }
-      out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people: p.slice?.start?.people || {}, uses: [use] });
-    });
+    for (const p of r.plans || []) {
+      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
+      (p.plan?.shots || []).forEach((s, k) => {
+        if (!s.cam || s.place) return;
+        const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
+        const st = p.expected?.shots?.[k];
+        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
+        const ok = () => !!cameraView({ loc: l, cam: s.cam, people, props: {}, shotType: s.shot_type })?.C;
+        const had = out.get(key);
+        if (had) { had.uses.push(use); if (!had.ok && ok()) Object.assign(had, { people, shotType: s.shot_type, ok: true }); return; }
+        out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people, uses: [use], ok: ok() });
+      });
+    }
   }
   return [...out.values()];
 }

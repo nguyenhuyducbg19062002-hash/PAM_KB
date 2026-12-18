@@ -9096,7 +9096,7 @@ index 6ac1a518963a3bcd599cceebf5042ab788b3f993..661b4fb643cd3404e34d995f35291e0f
    // ---- Spatial repair 2026-11-27 -------------------------------------------------------------------------
    // L5 (V1.1): the V1 rule "side_in_two_shots" read from the data V1.1 keeps. A position phrase "at <Y>'s left
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index cdae28b0f92f8f43e24d528a6f3135677b4296c7..be85101adc74143471c28cb9751c863894a66724 100644
+index cdae28b0f92f8f43e24d528a6f3135677b4296c7..933c0bfa55dcc27ae82e5960c9fc38cb847eb5ca 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -8,7 +8,8 @@
@@ -9104,7 +9104,7 @@ index cdae28b0f92f8f43e24d528a6f3135677b4296c7..be85101adc74143471c28cb9751c8638
  import { rmSync, readFileSync } from 'node:fs';
  import { boardGate } from './resolver.mjs';
 -import { groundShape } from './camera.mjs';
-+import { groundShape, plateKey, cameraView } from './camera.mjs';
++import { groundShape, plateKey, cameraView, camPeople } from './camera.mjs';
 +import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
  import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
  import { promptV1On } from './objstate.mjs';
@@ -9226,24 +9226,33 @@ index cdae28b0f92f8f43e24d528a6f3135677b4296c7..be85101adc74143471c28cb9751c8638
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1243,3 +1286,45 @@ ${table.join('\n')}
+@@ -1243,3 +1286,54 @@ ${table.join('\n')}
  `);
    return notes;
  }
 +
 +// ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
 +// Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
-+// stand where the segment starts (only an over-the-shoulder or eye-line camera depends on them).
++// stand where that shot's camera sees them (camPeople, as the compiler writes the camera sentence): a person who
++// enters during the segment is placed too. The first use whose camera resolves on the ground plan gives the view;
++// every bound view then has its row (2026-12-18: 16 views were bound in prompts with no row to make them).
 +export function cameraSetupsOf(spec, sceneResults) {
 +  const out = new Map();
 +  for (const r of sceneResults || []) {
 +    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
-+    for (const p of r.plans || []) (p.plan?.shots || []).forEach((s, k) => {
-+      if (!s.cam || s.place) return;
-+      const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
-+      if (out.has(key)) { out.get(key).uses.push(use); return; }
-+      out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people: p.slice?.start?.people || {}, uses: [use] });
-+    });
++    for (const p of r.plans || []) {
++      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
++      (p.plan?.shots || []).forEach((s, k) => {
++        if (!s.cam || s.place) return;
++        const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
++        const st = p.expected?.shots?.[k];
++        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
++        const ok = () => !!cameraView({ loc: l, cam: s.cam, people, props: {}, shotType: s.shot_type })?.C;
++        const had = out.get(key);
++        if (had) { had.uses.push(use); if (!had.ok && ok()) Object.assign(had, { people, shotType: s.shot_type, ok: true }); return; }
++        out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people, uses: [use], ok: ok() });
++      });
++    }
 +  }
 +  return [...out.values()];
 +}
@@ -9273,7 +9282,7 @@ index cdae28b0f92f8f43e24d528a6f3135677b4296c7..be85101adc74143471c28cb9751c8638
 +  ].join(' ');
 +}
 diff --git a/engines/seedance25/src/resolver.mjs b/engines/seedance25/src/resolver.mjs
-index 93e9c7e8e867681c61fa86ba6d21d9b45b0f2f6a..8aeac016420a4bfccd2b97025aebcce4ddd54806 100644
+index 93e9c7e8e867681c61fa86ba6d21d9b45b0f2f6a..8a47363be93842ca227fe261286843febbf21a08 100644
 --- a/engines/seedance25/src/resolver.mjs
 +++ b/engines/seedance25/src/resolver.mjs
 @@ -14,6 +14,7 @@
@@ -9293,22 +9302,33 @@ index 93e9c7e8e867681c61fa86ba6d21d9b45b0f2f6a..8aeac016420a4bfccd2b97025aebcce4
    const segId = slice?.segment ?? plan?.segment;
    const ov = overridesFor(overrides, segId);
    const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
-@@ -320,6 +321,15 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -320,6 +321,16 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
        else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
      }
    }
-+  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of a shot's setup (plateKey), only when its file
-+  //     exists: never a missing image, never a blocker. Class optional, so it is the first file given up over the limit.
++  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of each shot's setup (plateKey) is part of the
++  //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
++  //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
++  //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
 +  if (space3d && locId) for (const [k, s] of shots.entries()) {
 +    if (!s.cam || s.place) continue;
 +    const key = plateKey(locId, s.cam); const had = bindings.find((b) => b.id === key);
 +    if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
-+    if (!findImage(key)) continue;
-+    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d); bound only when its image exists', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
++    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
 +  }
    // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
    //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
    // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
+@@ -359,6 +370,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+     b.override = overrideTrace(o); b.forced_text = true;
+   }
+ 
++  // Camera views (3b) take the last slots: the prompt declares them after every person, place and object, so the
++  // slots stay in order of appearance (L1).
++  if (bindings.some((b) => b.kind === 'camera')) { const rest = bindings.filter((b) => b.kind !== 'camera'); const cams = bindings.filter((b) => b.kind === 'camera'); bindings.length = 0; bindings.push(...rest, ...cams); }
+   // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
+   //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
+   //    changes neither the count nor the prompt.
 diff --git a/engines/seedance25/src/run-v11.mjs b/engines/seedance25/src/run-v11.mjs
 index 5e48810fc95c2a53c734f7b535becde57611d406..afd1c8a02f6bb9f762e840cd5ef8eb81a0edc416 100644
 --- a/engines/seedance25/src/run-v11.mjs

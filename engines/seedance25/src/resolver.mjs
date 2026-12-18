@@ -321,14 +321,15 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
       else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
     }
   }
-  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of a shot's setup (plateKey), only when its file
-  //     exists: never a missing image, never a blocker. Class optional, so it is the first file given up over the limit.
+  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of each shot's setup (plateKey) is part of the
+  //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
+  //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
+  //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
   if (space3d && locId) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
     const key = plateKey(locId, s.cam); const had = bindings.find((b) => b.id === key);
     if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
-    if (!findImage(key)) continue;
-    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d); bound only when its image exists', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
+    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
   }
   // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
   //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
@@ -369,6 +370,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     b.override = overrideTrace(o); b.forced_text = true;
   }
 
+  // Camera views (3b) take the last slots: the prompt declares them after every person, place and object, so the
+  // slots stay in order of appearance (L1).
+  if (bindings.some((b) => b.kind === 'camera')) { const rest = bindings.filter((b) => b.kind !== 'camera'); const cams = bindings.filter((b) => b.kind === 'camera'); bindings.length = 0; bindings.push(...rest, ...cams); }
   // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
   //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
   //    changes neither the count nor the prompt.
