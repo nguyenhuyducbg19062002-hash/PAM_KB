@@ -191,9 +191,12 @@ public final class Seedance {
                 Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(name);
                 if (!m.matches()) continue;
                 String id = m.group(1).strip().toUpperCase(Locale.ROOT);
-                Path dst = filmRefs.resolve(id + ".png");
+                // bước trung gian của bảng địa điểm (ảnh 3D toàn cảnh .space, góc .primary / .secondary): engine đọc ở board-work/
+                Matcher step = Pattern.compile("(?i)^(.+)\\.(space|primary|secondary)$").matcher(id);
+                Path dst = step.matches() ? filmRefs.resolveSibling("board-work").resolve(step.group(1) + "." + step.group(2).toLowerCase(Locale.ROOT) + ".png")
+                        : filmRefs.resolve(id + ".png");
                 if (Files.exists(dst) && Files.getLastModifiedTime(dst).compareTo(Files.getLastModifiedTime(f)) >= 0) continue;
-                Files.createDirectories(filmRefs);
+                Files.createDirectories(dst.getParent());
                 if (m.group(2).equalsIgnoreCase("png")) Files.copy(f, dst, StandardCopyOption.REPLACE_EXISTING);
                 else {
                     if (python == null || python.isBlank()) { job.log("error", "Ảnh " + name + ": cần Python + Pillow để đổi sang .png — bỏ qua."); continue; }

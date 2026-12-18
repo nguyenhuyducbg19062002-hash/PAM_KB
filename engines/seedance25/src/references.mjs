@@ -9,6 +9,7 @@ import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape } from './camera.mjs';
+import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 import { promptV1On } from './objstate.mjs';
 
@@ -783,26 +784,49 @@ function deltaEchoes(l, st, spec) {
 // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
 // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
 const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
-export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec))) {
+export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec)), { space = null, sheetN = 1 } = {}) {
   const v = l.views?.primary || {}; const base = baseState(l); const imgOf = finder(imgs);
   const st = stateLines(base, spec, imgOf);
   return [
     `${LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}`,
-    l.board?.source_sheet ? SHEET_SOURCE(1, 'ESTABLISHING') : '',
+    space ? SPACE_SOURCE(space) : '',
+    l.board?.source_sheet ? SHEET_SOURCE(sheetN, 'ESTABLISHING') : '',
     designOnly(imgs),
+    space ? framed(l, 'primary') : '',
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
     `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
     [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
     `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
   ].filter(Boolean).join(' ');
 }
+// Space first (space3d v1, src/space3d.mjs): the 3D overview of the empty place, made before any camera view. A real
+// built set with its two near walls removed, photographed from a crane above the south-west corner: the floor plan in
+// one picture, with every landmark where layout puts it. Image 1 of the primary view; the secondary sees the far side
+// from it. The compass words come from the numbers (cellWords), never from the camera of a view.
+const SPACE_SOURCE = (n) => `SPACE SOURCE: image ${n} is the approved 3D overview of this very place, empty, seen from high above one corner. It is the one source of the architecture and of where every door, window and fixed object stands and how far apart they are; build this camera view of that same space. Take nothing of its high camera, its cut-away walls or its missing ceiling.`;
+export function envSpacePrompt(l, spec, imgs = []) {
+  const size = spaceSize(l); const base = baseState(l); const imgOf = finder(imgs);
+  const st = stateLines(base, spec, imgOf); const outdoor = !!l.layout?.outdoor;
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, base)].map((m) => `${noDot(m.what)}${m.where ? ` (${noDot(m.where)})` : ''}: ${cellWords(size, m.at)}`);
+  const zones = (l.anchors || []).filter((a) => Array.isArray(a.at)).map((a) => `${noDot(a.desc || a.id.replace(/-/g, ' '))}: ${cellWords(size, a.at)}`);
+  return [
+    `Photorealistic 3D overview of one real place for a live-action film: ${outdoor ? 'the whole area' : 'a real, fully built and dressed film set of this room'}, photographed from a crane high above its south-west corner, looking north-east and down at about 40 degrees, with a moderate wide lens and no fisheye. ${outdoor ? 'The whole area and its edges are in frame.' : 'The north wall runs along the back-left of the picture and the east wall along the back-right; the west and south walls (near-left and near-right) are cut away to knee height and there is no ceiling, so the whole floor and everything on it is visible.'} ONE image, landscape 16:9; the place fills the frame with a little margin.`,
+    designOnly(imgs),
+    `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
+    `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
+    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
+    `Each landmark appears exactly once. No people, no figures, no text, labels, arrows, measurements, grid or floor-plan lines; not a drawing, a diagram, a miniature model or a CGI render. AVOID: ${LOC_AVOID.replace('a floor plan, ', '')}.`,
+  ].filter(Boolean).join(' ');
+}
 // The second view is made FROM the approved primary view, never as a new place; image 1 carries every object.
-export function envSecondaryPrompt(l, spec) {
+export function envSecondaryPrompt(l, spec, { space = null } = {}) {
   const v = l.views?.secondary || {}; const base = baseState(l);
   const same = finder(stateImageProps(base, spec).map((id) => ({ n: 1, id, same: true })));
   return [
     `Image-to-image from the supplied approved PRIMARY view of ${l.id} (image 1). Make the SECONDARY view of the very same place at the same moment: camera ${noDot(v.camera)}; this view must show ${(v.visible_anchors || []).join(', ')}.`,
     l.board?.source_sheet ? `Image 2 is the existing location sheet of this place: its REVERSE panel shows what this side of the place looks like; take only that, never its camera, grid, captions or labels, and where it differs from image 1, image 1 wins.` : '',
+    space ? `Image ${space} is the 3D overview of this whole place (empty, seen from high above one corner): use it for every part of the place this camera sees that image 1 does not show; never its high camera or its cut-away walls. Where image 1 shows a thing, image 1 wins.` : '',
+    space ? framed(l, 'secondary') : '',
     `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
     [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
     `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
@@ -1108,7 +1132,7 @@ function settle(jobs) {
 const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, l.board.source_sheet)) : null, required: true,
   role: `design source: the existing location sheet of ${l.id} (old layout, not a board); it sets the architecture, materials, colours and every door, window and fixed object and their places`,
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null } = {}) {
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, space = false } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1168,12 +1192,21 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
     const base = baseState(l) || states[0];
     const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
     const sheet = sheetInput(ctx, l);
-    const bp = [...(sheet ? [{ n: 1, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + (sheet ? 1 : 0), id))];
-    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id)) }));
+    // Space first (space3d v1): the 3D overview of the empty place is made first and is image 1 of the primary view.
+    const sp = space && spaceSize(l) ? { n: 1, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the approved 3D overview of ${l.id}; it sets the architecture and where every door, window and fixed object stands`,
+      keep: 'the architecture, every landmark and fixed object with its place, size and distance, the materials and the light', notFrom: 'its high corner camera, cut-away walls and missing ceiling' } : null;
+    if (sp) {
+      const spIn = stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1, id));
+      out.push(job({ id: `${l.id} (3D space)`, image: null, kind: 'environment space (3D overview)', ...work(`${l.id}.space`), method: METHOD(spIn), inputs: spIn, prompt: envSpacePrompt(l, spec, spIn) }));
+    }
+    const off = sp ? 1 : 0;
+    const bp = [...(sp ? [sp] : []), ...(sheet ? [{ n: 1 + off, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + off + (sheet ? 1 : 0), id))];
+    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id && i.id !== `${l.id}.space`), sp ? { space: 1, sheetN: 1 + off } : {}) }));
     const pIn = { n: 1, id: `${l.id}.primary`, ...locate(ctx, `${l.id}.primary`, true), required: true, role: `the place: the approved base PRIMARY view of ${l.id}; it sets every landmark and object, their design, place and distances, the materials and the light`,
       keep: 'every landmark and object with its design, place and distance; materials, time of day, light and weather', notFrom: 'its camera position, framing and frame-left/right (this is a second camera at another place, never a mirror)' };
     const sIn = [pIn, ...(sheet ? [{ n: 2, ...sheet, role: `the far side of the place: the REVERSE panel of the existing location sheet of ${l.id}`, keep: 'what the far side of the place looks like', notFrom: 'its camera, grid, captions and labels; where it differs from image 1, image 1 wins' }] : [])];
-    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec) }));
+    if (sp) sIn.push({ ...sp, n: sIn.length + 1, role: `the far side of the place: the 3D overview of ${l.id}`, keep: 'what the parts of the place that image 1 does not show look like and where they stand', notFrom: 'its high corner camera, cut-away walls and missing ceiling; where it differs from image 1, image 1 wins' });
+    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec, sp ? { space: sIn.length } : {}) }));
     for (const st of states.filter((s) => s.key !== 'base')) {
       const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
       const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
@@ -1205,7 +1238,7 @@ const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_i
 function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null });
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, space: space3dOn(film) });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number

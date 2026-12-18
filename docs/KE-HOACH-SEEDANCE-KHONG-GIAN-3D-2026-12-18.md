@@ -65,7 +65,7 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 | GĐ | Việc | Kiểm | Trạng thái |
 |---|---|---|---|
 | 1 | Tách luồng Seedance (`SeedanceRun.java`, luật R-DEV-11); card `camera-placement.md` | Test app + engine đạt, Omni không đổi | **Xong 18/12** |
-| 2 | Bước 2–3: `ground` cho mọi địa điểm + prompt ảnh isometric | Chạy 1 kịch bản mẫu, xem prompt ảnh không gian | |
+| 2 | Bước 2–3: `layout` + `ground` bắt buộc cho mọi địa điểm + prompt ảnh 3D toàn cảnh | Chạy 1 kịch bản mẫu, xem prompt ảnh không gian | **Xong 18/12** |
 | 3 | Bước 4–5: tiêu cự trong `cam`, kiểm 180°/30°, prompt ảnh góc quay, Excel mới | Test engine; phim cũ byte-identical | |
 | 4 | Studio Tool chế độ PAM Seedance | Chạy trọn 3 đợt với Excel của GĐ3 | |
 | 5 | Chạy thử 1 kịch bản trên cả 888API và Happywan tới video | So với cách cũ: không gian đồng bộ hơn không | |
@@ -83,3 +83,12 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 - Tiêu cự và cảm xúc: https://www.premiumbeat.com/blog/filmmaking-conveying-emotions-with-lenses , https://wolfcrow.com/what-is-focal-length-in-cinematography/
 - Một cảnh 3D, nhiều góc máy cho video AI: https://forums.unrealengine.com/t/one-3d-scene-multiple-camera-angles-a-workflow-for-ai-video/2880133
 - VideoFrom3D: https://arxiv.org/html/2509.17985v1 ; CineScene: https://www.arxiv.org/pdf/2602.06959 ; 3D Scene Prompting: https://arxiv.org/html/2510.14945v1
+
+## 8. Ghi chép GĐ2 (18/12/2026)
+
+- Cờ `film.json "space3d": "v1"`: `tools/production_preset.mjs` bật cho mọi phim mới, cả `888api-30img` và `happywan-45s`. Không có cờ thì brief và prompt giữ nguyên từng byte (đã so với bản trước bằng script).
+- `engines/seedance25/src/space3d.mjs`: công tắc, phần dặn Claude trong brief ("Space first"), bước kiểm SP3D: mỗi địa điểm phải có `layout.size` (mét), ≥ 2 mốc có tọa độ, 2 vị trí máy, `ground` với `at` cho mọi anchor; mọi điểm nằm trong phòng; không dùng `one-pass`.
+- `src/references.mjs`: bước mới **ảnh 3D toàn cảnh** (`board-work/<LOC>.space.png`), tạo trước mọi góc nhìn. Ảnh chụp như một phim trường thật bị cắt 2 bức tường gần, máy đặt cao trên góc tây-nam nhìn chéo xuống; mỗi mốc ghi vị trí bằng hướng la bàn + khoảng cách tới tường, tính từ tọa độ. Ảnh này là ảnh 1 của góc chính và là ảnh cuối của góc phụ (để góc phụ vẽ đúng phía bên kia của phòng). Hai góc nhìn in thêm "trong khung từ trái sang phải có gì", tính từ `layout.cameras`.
+- App (`Seedance.java`): ảnh người dùng đặt tên `LOC-X.space` / `.primary` / `.secondary` giờ được chép vào `board-work/` (trước đây chép nhầm vào `references/`).
+- Chạy thử trên bản sao engine với một kịch bản nhỏ (nhánh Happywan): preset bật cờ → brief có phần Space first → `references.json` mẫu qua bước kiểm → prompt theo thứ tự 04 ảnh 3D → 05 góc chính (chờ hàng 4) → 06 góc phụ (chờ hàng 4, 5) → Excel xuất PASS. Cột "ID reference" của Excel đã cho Studio Tool biết thứ tự tạo ảnh.
+- Chưa làm (GĐ3): đưa ảnh 3D vào ảnh tham chiếu của video; tiêu cự trong `shots[].cam`; kiểm 180°/30°; nối card `camera-placement`; ảnh từng góc quay.

@@ -22,6 +22,7 @@ import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, wri
 import { loadRoutes } from './routes.mjs';
 import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
 import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds } from './references.mjs';
+import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
 import { checkScript, intakeReport } from './intake.mjs';
 import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
 import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
@@ -97,7 +98,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   const specPath = join(filmDir, film.references.spec);
   let spec = null; let specReady = true;
   if (!exists(specPath)) {
-    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec }) + (os ? SPEC_OBJECT_STATE_BRIEF : ''));
+    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec }) + (os ? SPEC_OBJECT_STATE_BRIEF : '') + (space3dOn(film) ? space3dBrief() : ''));
     pending.owed.push({ file: film.references.spec, brief: 'briefs/references.md', step: 'Reference spec (LLM; schema "references/2")' });
     specReady = false;
   } else {
@@ -107,6 +108,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     const rv = validateReferenceSpecV2(spec, { sourceText: srcText, speakers });
     pending.notes.push(...rv.warnings.map((w) => `[${w.rule}] ${w.msg}`));
     if (rv.errors.length) { pending.errors.push(...rv.errors); specReady = false; }
+    // Space first (film.json "space3d": "v1", src/space3d.mjs): every location is one measured space.
+    if (space3dOn(film)) { const s3 = validateSpace3d(spec); pending.notes.push(...s3.warnings.map((w) => `[${w.rule}] ${w.where}: ${w.msg}`)); if (s3.errors.length) { pending.errors.push(...s3.errors); specReady = false; } }
     if (os) { const sv = checkSpecObjectState(spec, POSTURES); if (sv.errors.length) { pending.errors.push(...sv.errors.map((e) => ({ ...e, where: `${film.references.spec} ${e.where}` }))); specReady = false; } }
   }
   // C3 Performance DNA (film.json "performance": "dna/1"): references/performance.json, written in the reference pass

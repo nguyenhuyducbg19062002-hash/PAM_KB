@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 59 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 63 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -8832,6 +8832,24 @@ index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c
        ok(/Camera position: [^.]*over-the-shoulder shot over Liam's right shoulder toward Clara; Liam in the (?:left|right) foreground/.test(finalTxt) && !/looking at (?:Liam|Clara|Lucas), [^.]*over-the-shoulder|over-the-shoulder[^.]*looking at (?:Liam|Clara|Lucas)/.test(finalTxt), 'an over-the-shoulder camera reaches the video prompt as whose shoulder, toward whom and on which side of the frame, never as "looking at" that person');
      }
      if (wantMode === 'lean') ok(readJson(join(ws, 'video-full', 'input.json')).promptMode === 'lean' && /Authoritative identity reference; preserve face, hair, body proportions/.test(finalTxt) && !/Authoritative identity references\.|WARDROBE CONTINUITY LOCK|Stability: Stable|Closing state:|Hard cut from the previous shot\.|Dialogue: none|\bVISUAL\b/.test(finalTxt) && /Held composition: /.test(finalTxt) && /\bACTING\b|PERFORMANCE Play each line as what it is/.test(finalTxt), 'the exported prompts are the lean ones: one short identity / environment line, no long wardrobe lock, no VISUAL section, no constant Stability line, the closing state as the held composition');
+diff --git a/engines/seedance25/README.md b/engines/seedance25/README.md
+index 7ec8b58c40f3478f2b54772fdb4da3e4e4d99461..74246c9baf541bd24772d2ee174cab50c7c76020 100644
+--- a/engines/seedance25/README.md
++++ b/engines/seedance25/README.md
+@@ -215,6 +215,13 @@ Only a film with the flag runs this path (`src/run-v11.mjs`); every other film r
+ - **Prompt budget:** `node tools/measure_prompts.mjs films/<slug> [--old films/<old>]` reads only the compiler's `prompt.ir.json` (refuses a prompt that is not its IR's text).
+ - **Location board prompts (`reference-prompts/`):** `locations[].board.generation` `"chain"` (default) or `"one-pass"`. A one-pass board can choose `board.template: "env-master/v2"` (Environment Board Master Template V2.0, Owner 2026-11-27): ONE landscape 16:9 image, two full-width panoramic panels stacked, TOP = view A = `views.primary`, BOTTOM = view B = `views.secondary`, one thin white divider, no labels. Image 1 is `board.source_sheet` (old sheet, design source only) or, for a state with `edit_of`, the approved board of that state; each `reference_required` prop the board must show follows as image 2, 3… and sets only its own look. A place with no image is designed by its `place`, `light` and `plan`; anchors are named in words in the view that must show them. Optional spec-level `setting` (era and region) fills the first line; film.json `style_line` fills VISUAL STYLE. Without the field nothing changes. Video prompts do not read it. **Spatial lock** (optional `locations[].layout`, read only by env-master/v2): `{landmarks: [{id, short?, what, where, at: [x, y]}], cameras: {primary: {at, look, fov?}, secondary: {at, look, fov?}}}` (x east, y north, metres; fov default 100°). The prompt then gives ONE ground plan (`what: where`, once) and, per panel, the landmarks in frame left to right with their depth, the ones out of frame or at the camera, and the landmarks both panels share; it replaces the plan text and the frame guide, and an old sheet's views are said to be one place that is never recombined. Choose view B for landmarks it shares with view A, not as a default reverse; keep `views.*.label` and `visible_anchors` true (the video prompts read them). A layout whose panels share nothing is a warning in `BOARD-PROMPTS.json`. A state with `edit_of` keeps the cameras of its approved board and ignores the layout. `python -I tools/check_board.py env <board>` checks the 16:9 two-panel layout of a made board (ratio, one thin gap, equal panel heights, no side margins); a static PASS does not prove the same place in both panels.
+ 
++## Space first (film.json `"space3d": "v1"`, PAM Studio 2026-12-18)
++
++Set by `tools/production_preset.mjs` for every new film, on both routes (888api-30img, happywan-45s); locked and control films keep their film.json, and without the flag every brief and prompt is byte-identical.
++- Every location is one measured space: `layout` {size {width, depth}, outdoor?, landmarks [{id, what, where, at}], cameras {primary, secondary}} and `ground` (every anchor `at`) are required, in the same metres (x east from the west side, y north from the south side). `src/space3d.mjs` checks them (SP3D) and adds the brief section.
++- The location chain starts with the 3D overview of the empty place (`board-work/<LOC>.space.png`: a built set with its two near walls cut away, from a crane above the south-west corner, every landmark placed in compass words from its numbers). It is image 1 of the primary view and the last image of the secondary view, which also print what is in frame from `layout.cameras`.
++- Camera knowledge for shot plans: `knowledge/cards/camera-placement.md` (not routed yet).
++
+ ## Rules that the code enforces
+ 
+ - Dialogue is quoted by beat + sentence number and printed verbatim; L2 checks every sentence appears once, in order.
 diff --git a/engines/seedance25/config/routes.json b/engines/seedance25/config/routes.json
 index c9d237ce721fc9b9233bf09161f1c985fb0bed53..0961e430813cf766c220bf340f637d607957cae9 100644
 --- a/engines/seedance25/config/routes.json
@@ -8889,8 +8907,210 @@ index 0000000000000000000000000000000000000000..6e9f9dbe5bfedd5e43255b63e9e59c5a
 +Coverage of a dialogue: one wide that shows the geography, then over-the-shoulder A and B, then singles; close-ups are kept for the turn of the scene. A reverse sits opposite on the same side of the line with the matching size and lens.
 +Background: choose the camera spot for what stands behind the face (a door that matters, the window light, the other person); never a blank wall by accident.
 +Use these as defaults that serve the acting. A deliberate break is fine when the scene asks for it; say why in the shot's note.
+diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
+index cdae28b0f92f8f43e24d528a6f3135677b4296c7..5eb9dd56991859acbe638c0fa89622bbc45c165f 100644
+--- a/engines/seedance25/src/references.mjs
++++ b/engines/seedance25/src/references.mjs
+@@ -9,6 +9,7 @@ import { isAbsolute, resolve, relative, sep } from 'node:path';
+ import { rmSync, readFileSync } from 'node:fs';
+ import { boardGate } from './resolver.mjs';
+ import { groundShape } from './camera.mjs';
++import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
+ import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
+ import { promptV1On } from './objstate.mjs';
+ 
+@@ -783,26 +784,49 @@ function deltaEchoes(l, st, spec) {
+ // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
+ // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
+ const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
+-export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec))) {
++export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec)), { space = null, sheetN = 1 } = {}) {
+   const v = l.views?.primary || {}; const base = baseState(l); const imgOf = finder(imgs);
+   const st = stateLines(base, spec, imgOf);
+   return [
+     `${LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}`,
+-    l.board?.source_sheet ? SHEET_SOURCE(1, 'ESTABLISHING') : '',
++    space ? SPACE_SOURCE(space) : '',
++    l.board?.source_sheet ? SHEET_SOURCE(sheetN, 'ESTABLISHING') : '',
+     designOnly(imgs),
++    space ? framed(l, 'primary') : '',
+     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
+     `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
+     [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
+     `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
+   ].filter(Boolean).join(' ');
+ }
++// Space first (space3d v1, src/space3d.mjs): the 3D overview of the empty place, made before any camera view. A real
++// built set with its two near walls removed, photographed from a crane above the south-west corner: the floor plan in
++// one picture, with every landmark where layout puts it. Image 1 of the primary view; the secondary sees the far side
++// from it. The compass words come from the numbers (cellWords), never from the camera of a view.
++const SPACE_SOURCE = (n) => `SPACE SOURCE: image ${n} is the approved 3D overview of this very place, empty, seen from high above one corner. It is the one source of the architecture and of where every door, window and fixed object stands and how far apart they are; build this camera view of that same space. Take nothing of its high camera, its cut-away walls or its missing ceiling.`;
++export function envSpacePrompt(l, spec, imgs = []) {
++  const size = spaceSize(l); const base = baseState(l); const imgOf = finder(imgs);
++  const st = stateLines(base, spec, imgOf); const outdoor = !!l.layout?.outdoor;
++  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, base)].map((m) => `${noDot(m.what)}${m.where ? ` (${noDot(m.where)})` : ''}: ${cellWords(size, m.at)}`);
++  const zones = (l.anchors || []).filter((a) => Array.isArray(a.at)).map((a) => `${noDot(a.desc || a.id.replace(/-/g, ' '))}: ${cellWords(size, a.at)}`);
++  return [
++    `Photorealistic 3D overview of one real place for a live-action film: ${outdoor ? 'the whole area' : 'a real, fully built and dressed film set of this room'}, photographed from a crane high above its south-west corner, looking north-east and down at about 40 degrees, with a moderate wide lens and no fisheye. ${outdoor ? 'The whole area and its edges are in frame.' : 'The north wall runs along the back-left of the picture and the east wall along the back-right; the west and south walls (near-left and near-right) are cut away to knee height and there is no ceiling, so the whole floor and everything on it is visible.'} ONE image, landscape 16:9; the place fills the frame with a little margin.`,
++    designOnly(imgs),
++    `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
++    `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
++    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
++    `Each landmark appears exactly once. No people, no figures, no text, labels, arrows, measurements, grid or floor-plan lines; not a drawing, a diagram, a miniature model or a CGI render. AVOID: ${LOC_AVOID.replace('a floor plan, ', '')}.`,
++  ].filter(Boolean).join(' ');
++}
+ // The second view is made FROM the approved primary view, never as a new place; image 1 carries every object.
+-export function envSecondaryPrompt(l, spec) {
++export function envSecondaryPrompt(l, spec, { space = null } = {}) {
+   const v = l.views?.secondary || {}; const base = baseState(l);
+   const same = finder(stateImageProps(base, spec).map((id) => ({ n: 1, id, same: true })));
+   return [
+     `Image-to-image from the supplied approved PRIMARY view of ${l.id} (image 1). Make the SECONDARY view of the very same place at the same moment: camera ${noDot(v.camera)}; this view must show ${(v.visible_anchors || []).join(', ')}.`,
+     l.board?.source_sheet ? `Image 2 is the existing location sheet of this place: its REVERSE panel shows what this side of the place looks like; take only that, never its camera, grid, captions or labels, and where it differs from image 1, image 1 wins.` : '',
++    space ? `Image ${space} is the 3D overview of this whole place (empty, seen from high above one corner): use it for every part of the place this camera sees that image 1 does not show; never its high camera or its cut-away walls. Where image 1 shows a thing, image 1 wins.` : '',
++    space ? framed(l, 'secondary') : '',
+     `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
+     [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
+     `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
+@@ -1108,7 +1132,7 @@ function settle(jobs) {
+ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, l.board.source_sheet)) : null, required: true,
+   role: `design source: the existing location sheet of ${l.id} (old layout, not a board); it sets the architecture, materials, colours and every door, window and fixed object and their places`,
+   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
+-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null } = {}) {
++export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, space = false } = {}) {
+   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
+   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
+   for (const c of spec.characters || []) {
+@@ -1168,12 +1192,21 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+     const base = baseState(l) || states[0];
+     const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
+     const sheet = sheetInput(ctx, l);
+-    const bp = [...(sheet ? [{ n: 1, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + (sheet ? 1 : 0), id))];
+-    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id)) }));
++    // Space first (space3d v1): the 3D overview of the empty place is made first and is image 1 of the primary view.
++    const sp = space && spaceSize(l) ? { n: 1, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the approved 3D overview of ${l.id}; it sets the architecture and where every door, window and fixed object stands`,
++      keep: 'the architecture, every landmark and fixed object with its place, size and distance, the materials and the light', notFrom: 'its high corner camera, cut-away walls and missing ceiling' } : null;
++    if (sp) {
++      const spIn = stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1, id));
++      out.push(job({ id: `${l.id} (3D space)`, image: null, kind: 'environment space (3D overview)', ...work(`${l.id}.space`), method: METHOD(spIn), inputs: spIn, prompt: envSpacePrompt(l, spec, spIn) }));
++    }
++    const off = sp ? 1 : 0;
++    const bp = [...(sp ? [sp] : []), ...(sheet ? [{ n: 1 + off, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + off + (sheet ? 1 : 0), id))];
++    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id && i.id !== `${l.id}.space`), sp ? { space: 1, sheetN: 1 + off } : {}) }));
+     const pIn = { n: 1, id: `${l.id}.primary`, ...locate(ctx, `${l.id}.primary`, true), required: true, role: `the place: the approved base PRIMARY view of ${l.id}; it sets every landmark and object, their design, place and distances, the materials and the light`,
+       keep: 'every landmark and object with its design, place and distance; materials, time of day, light and weather', notFrom: 'its camera position, framing and frame-left/right (this is a second camera at another place, never a mirror)' };
+     const sIn = [pIn, ...(sheet ? [{ n: 2, ...sheet, role: `the far side of the place: the REVERSE panel of the existing location sheet of ${l.id}`, keep: 'what the far side of the place looks like', notFrom: 'its camera, grid, captions and labels; where it differs from image 1, image 1 wins' }] : [])];
+-    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec) }));
++    if (sp) sIn.push({ ...sp, n: sIn.length + 1, role: `the far side of the place: the 3D overview of ${l.id}`, keep: 'what the parts of the place that image 1 does not show look like and where they stand', notFrom: 'its high corner camera, cut-away walls and missing ceiling; where it differs from image 1, image 1 wins' });
++    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec, sp ? { space: sIn.length } : {}) }));
+     for (const st of states.filter((s) => s.key !== 'base')) {
+       const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
+       const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
+@@ -1205,7 +1238,7 @@ const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_i
+ function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
+   const notes = []; const style = characterStyle(film);
+   const saveDir = film.references.sources?.[0]?.dir || 'references';
+-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null });
++  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, space: space3dOn(film) });
+   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
+   const jobs = rows.filter((r) => r.prompt);
+   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
+diff --git a/engines/seedance25/src/run-v11.mjs b/engines/seedance25/src/run-v11.mjs
+index 5e48810fc95c2a53c734f7b535becde57611d406..5cec6c9d0c61fd99b832e706d85d684a71b530b1 100644
+--- a/engines/seedance25/src/run-v11.mjs
++++ b/engines/seedance25/src/run-v11.mjs
+@@ -22,6 +22,7 @@ import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, wri
+ import { loadRoutes } from './routes.mjs';
+ import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
+ import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds } from './references.mjs';
++import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
+ import { checkScript, intakeReport } from './intake.mjs';
+ import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
+ import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
+@@ -97,7 +98,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+   const specPath = join(filmDir, film.references.spec);
+   let spec = null; let specReady = true;
+   if (!exists(specPath)) {
+-    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec }) + (os ? SPEC_OBJECT_STATE_BRIEF : ''));
++    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec }) + (os ? SPEC_OBJECT_STATE_BRIEF : '') + (space3dOn(film) ? space3dBrief() : ''));
+     pending.owed.push({ file: film.references.spec, brief: 'briefs/references.md', step: 'Reference spec (LLM; schema "references/2")' });
+     specReady = false;
+   } else {
+@@ -107,6 +108,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+     const rv = validateReferenceSpecV2(spec, { sourceText: srcText, speakers });
+     pending.notes.push(...rv.warnings.map((w) => `[${w.rule}] ${w.msg}`));
+     if (rv.errors.length) { pending.errors.push(...rv.errors); specReady = false; }
++    // Space first (film.json "space3d": "v1", src/space3d.mjs): every location is one measured space.
++    if (space3dOn(film)) { const s3 = validateSpace3d(spec); pending.notes.push(...s3.warnings.map((w) => `[${w.rule}] ${w.where}: ${w.msg}`)); if (s3.errors.length) { pending.errors.push(...s3.errors); specReady = false; } }
+     if (os) { const sv = checkSpecObjectState(spec, POSTURES); if (sv.errors.length) { pending.errors.push(...sv.errors.map((e) => ({ ...e, where: `${film.references.spec} ${e.where}` }))); specReady = false; } }
+   }
+   // C3 Performance DNA (film.json "performance": "dna/1"): references/performance.json, written in the reference pass
+diff --git a/b/engines/seedance25/src/space3d.mjs b/engines/seedance25/src/space3d.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..627ea25e4004a9870b8acc1a9d8c40caa7eb104e
+--- /dev/null
++++ b/engines/seedance25/src/space3d.mjs
+@@ -0,0 +1,58 @@
++// Space first (PAM Studio, 2026-12-18; film.json "space3d": "v1", set for every new film by tools/production_preset.mjs).
++// Every location is built as ONE measured space before any camera looks at it: references.json locations[].layout
++// (size in metres, landmarks at [x, y], the two board cameras) and ground (every anchor at [x, y]) are required, and
++// the board chain starts with a 3D overview of the empty place (board-work/<LOC>.space.png, envSpacePrompt in
++// references.mjs). The primary and secondary views are then made from that overview, so every later camera sees the
++// same room. Both Seedance routes (888api-30img, happywan-45s) use this unchanged. Without the flag nothing here runs
++// and every brief and prompt is byte-identical (locked and control films keep their film.json).
++const isPt = (p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && Number.isFinite(n));
++const pos = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0;
++
++export const space3dOn = (film) => film?.space3d === 'v1';
++
++// The size of a location's space: layout.size {width (west to east), depth (south to north)} in metres.
++export const spaceSize = (l) => (pos(l?.layout?.size?.width) && pos(l?.layout?.size?.depth) ? l.layout.size : null);
++
++// Where a point is in words: a cell of a 3x3 grid (compass words, never left/right) and its distance from two walls.
++export function cellWords(size, p) {
++  const col = p[0] < size.width / 3 ? 'west' : p[0] > (2 * size.width) / 3 ? 'east' : '';
++  const row = p[1] < size.depth / 3 ? 'south' : p[1] > (2 * size.depth) / 3 ? 'north' : '';
++  const cell = row || col ? `${row}${row && col ? '-' : ''}${col}` : 'centre';
++  const r = (n) => Math.round(n * 10) / 10;
++  return `${cell === 'centre' ? 'the centre' : `the ${cell} part`}, about ${r(p[0])} m from the west side and ${r(p[1])} m from the south side`;
++}
++
++// Errors in the shape of validateReferenceSpecV2 ({rule, where, msg}); warnings for what is legal but risky.
++export function validateSpace3d(spec) {
++  const errors = []; const warnings = [];
++  const at = (i, f) => `references/references.json locations[${i}]${f ? '.' + f : ''}`;
++  const inside = (size, p) => p[0] >= -0.5 && p[1] >= -0.5 && p[0] <= size.width + 0.5 && p[1] <= size.depth + 0.5;
++  for (const [i, l] of (spec?.locations || []).entries()) {
++    const err = (f, msg) => errors.push({ rule: 'SP3D', where: at(i, f), msg });
++    if (l.board?.generation === 'one-pass') err('board.generation', 'a space3d film builds every location by chain (3D overview first, then the two views): leave board.generation out');
++    if (!l.layout || typeof l.layout !== 'object') { err('layout', 'layout is required (space3d): {size: {width, depth}, outdoor?, landmarks: [{id, what, where, at: [x, y]}], cameras: {primary: {at, look, fov?}, secondary: {...}}}'); continue; }
++    const size = spaceSize(l);
++    if (!size) { err('layout.size', 'size: {width, depth} in metres (width west to east, depth south to north), the real size of the place'); continue; }
++    if ('outdoor' in l.layout && typeof l.layout.outdoor !== 'boolean') err('layout.outdoor', 'outdoor: true for a place with no walls and no ceiling (a street, a square), or leave it out');
++    const lms = Array.isArray(l.layout.landmarks) ? l.layout.landmarks : [];
++    if (lms.length < 2) err('layout.landmarks', 'at least two landmarks (every door, window and fixed object that sets the room)');
++    for (const [k, m] of lms.entries()) if (isPt(m?.at) && !inside(size, m.at)) err(`layout.landmarks[${k}].at`, `[${m.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
++    for (const v of ['primary', 'secondary']) { const c = l.layout.cameras?.[v]; if (isPt(c?.at) && !inside(size, c.at)) warnings.push({ rule: 'SP3D', where: at(i, `layout.cameras.${v}.at`), msg: 'the camera stands outside the place: only right for a view through a door or window' }); }
++    if (!('ground' in l)) err('ground', 'ground is required (space3d): {rise, cameras?, fixtures?} with at: [x, y] on every anchor, in the same metres as layout');
++    for (const [k, a] of (l.anchors || []).entries()) if (isPt(a?.at) && !inside(size, a.at)) err(`anchors[${k}].at`, `[${a.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
++    for (const [id, p] of Object.entries(l.ground?.fixtures || {})) if (isPt(p) && !inside(size, p)) err(`ground.fixtures.${id}`, `[${p}] is outside the place`);
++  }
++  return { errors, warnings };
++}
++
++export function space3dBrief() {
++  return `
++
++## Space first (film.json "space3d": "v1")
++Every location is one measured space; the pipeline makes a 3D overview of the empty place first and every camera view from it, so all shots of the place agree.
++- \`layout\` is required on every location: \`size\` {width, depth} (metres; width from the west side to the east side, depth from the south side to the north side; the real size of the place), \`outdoor\`? true (no walls, no ceiling), \`landmarks\` [{id, what, where, at: [x, y], short?}] (every door, window, stair and fixed object that sets the room, x east from the west side, y north from the south side; \`where\` in compass words, never left/right), \`cameras\` {primary: {at, look, fov?}, secondary: {at, look, fov?}} (the two board views; they must share at least one landmark; the secondary looks roughly the other way).
++- \`ground\` is required on every location (\`rise\` 0 for a flat place) and every anchor has \`at\`, in the same metres as \`layout\`; a fixed prop has its point in \`ground.fixtures\`.
++- \`views.primary.camera\` and \`views.secondary.camera\` describe the same two cameras as \`layout.cameras\`.
++- Leave \`board.generation\` out (chain): the overview comes first.
++`;
++}
 diff --git a/engines/seedance25/tools/production_preset.mjs b/engines/seedance25/tools/production_preset.mjs
-index 378fa94abfe067b6159b5bacb8b0cac573643273..7d7a07da4f813ac826f26f750781d80566228fe9 100644
+index 378fa94abfe067b6159b5bacb8b0cac573643273..e4455a0fb4a544bb93532a2baeb077a766eb3295 100644
 --- a/engines/seedance25/tools/production_preset.mjs
 +++ b/engines/seedance25/tools/production_preset.mjs
 @@ -15,6 +15,8 @@
@@ -8934,3 +9154,12 @@ index 378fa94abfe067b6159b5bacb8b0cac573643273..7d7a07da4f813ac826f26f750781d805
  film.world_state = true;
  film.continuity = 'v1.1';
  // The production architecture the header and README promise (2026-12-08: until now the message said so but the two
+@@ -62,5 +68,8 @@ film.performance = 'dna/1';
+ film.object_state = 'v1';
+ // Cut rhythm (Owner 2026-12-09, docs/CUT_TEST_ROOT_FIX.md): a new film is planned and compiled for the denser cut.
+ film.cut = 'v1';
++// Space first (PAM Studio 2026-12-18, both Seedance routes): every location is one measured space with a 3D overview
++// made before its camera views (src/space3d.mjs).
++film.space3d = 'v1';
+ writeJSON(filmPath, film);
+ console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, route ${ROUTE}`);
