@@ -291,6 +291,25 @@ Explain in shot_count_reasoning (2-4 sentences) where you cut a beat into severa
 const stateWords = (p) => [p.anchor ? `at ${p.anchor}${p.zone ? ` [zone ${p.zone}]` : ''}${p.phrase ? ` (${p.phrase})` : ''}` : null, p.posture, p.facing ? `facing ${p.facing}` : null,
   ...Object.entries(p.appearance || {}).map(([a, v]) => `${a}=${v}`)].filter(Boolean).join(', ');
 const toWords = (e) => (typeof e.to === 'object' && e.to ? `${e.to.holder}${e.to.at ? ` at ${e.to.at}` : ''}${e.to.state ? ` (${e.to.state})` : ''}` : e.attr === 'scene_presence' ? `${e.to === 'present' ? 'ENTERS' : 'EXITS'}${e.initial_state?.anchor ? ` to ${e.initial_state.anchor}` : ''}` : `${e.attr} -> ${e.to}`);
+// Script first (PAM Studio 2026-12-18): the plan is written from the script's own words, not only from the Rhythm Map's
+// summary, so the exported prompt plays every scripted action the first time and the after-export fidelity check has
+// nothing to send back. Off for older films (flag film.script_first).
+export const scriptFirstOn = (film) => film?.script_first === 'v1';
+export function scriptBeatsSection(seg, scene) {
+  const [from, to] = seg.beats;
+  const rows = (scene?.beats || []).filter((b) => b.n >= from && b.n <= to).map((b) => (b.kind === 'action'
+    ? `- beat ${b.n} ACTION: ${b.text}`
+    : `- beat ${b.n} LINE ${b.speakerLabel}${b.parenthetical ? ` (${b.parenthetical})` : ''}: see Lines`));
+  return `
+## Script beats ${from}-${to} (the user's script, word for word: source of truth; PAM checks the exported prompt against it)
+${rows.join('\n') || '- none'}
+- Every ACTION above is played in the \`action\` of the shot whose beats claim it, in script order: who does what, to whom, with what (entrances, exits, hand-overs, touches, props handled). An event the script shows happening is played happening, never reduced to an opening state, a look or a later result.
+- Words the script puts on a phone, screen, paper or sign are written word for word inside double quotes.
+- \`performance\` and dialogue \`emotion\` follow the parenthetical of that line: add detail, never contradict it; keep the face readable when the parenthetical is about the face or eyes.
+- Do not add a visible event the script does not have (staging, posture and camera are yours).
+`;
+}
+
 export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLog, ctx = {}) {
   const { slice, locSpec } = ctx;
   // A move the script does not write ([ai]/[director]) carries its reason and its trigger, so the plan stages it as
@@ -310,7 +329,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
 Give every shot \`cam\`: {from: a camera place, an anchor or a CHAR-id (that person's eye line) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ${CAM_HEIGHTS.join('|')}, level?: an anchor level (the camera stands at that height)}.
 Camera places: ${cams || 'none (use anchors)'}.
 With \`cam\`, \`framing\` is only the subject, the size and what else is in frame: no camera place, no angle words, no frame left/right between people at different places (the code says them; two people on one anchor keep their side in \`framing\`, e.g. "Grace at frame right"). The code refuses a camera that cannot see a cast member or sees the back of a face read (CAM1-CAM3); fix the camera, never move a person.
-` : '';
+${film?.space3d === 'v1' ? `Space first: add \`lens\` to every cam (mm, full-frame): wide 18-28, full or medium 32-40, medium close-up 50, close-up 65-85, extreme close-up 85-100; the camera-placement card says how to place cameras. The code warns when a camera crosses the line between two people (CAM4) and when two cuts in a row on one subject turn the camera by less than 30° (CAM5).
+` : ''}` : '';
   const views = ['primary', 'secondary'].map((v) => (locSpec?.views?.[v] ? `- ${v} (${v === 'primary' ? 'upper' : 'lower'} half of the board): ${locSpec.views[v].camera}; shows ${(locSpec.views[v].visible_anchors || []).join(', ')}` : null)).filter(Boolean);
   const boards = (ctx.boards || []).map((b) => `- ${nm(b.who)}: ${b.image ?? `NO BOARD (${b.needed})`}${b.phrase ? ` — "${b.phrase}"` : ''}`);
   const trans = (ctx.transitions || []).map((t) => `- ${t.entity}: this segment keeps ${t.start ?? 'the start board'}; the change${t.events?.length ? ` (${t.events.join(', ')})` : ''} is played by the action and printed by code as Now:; the next segment uses ${t.target ?? 'a new board'}`);
@@ -326,7 +346,7 @@ Required reactions: ${JSON.stringify(rhythm.required_reactions)}
 
 ## Lines (quote by beat + sentence number; never retype them)
 ${lines || '- none'}
-
+${scriptFirstOn(film) ? scriptBeatsSection(seg, scene) : ''}
 ## State at the segment start (code, from the World State; the compiler prints it as "Opening state:")
 Location: ${contract.location.desc}.
 ${present.join('\n') || '- nobody present'}

@@ -181,6 +181,22 @@ class ProjectRulesTest {
         report("R-DEV-3 tác vụ nền qua JobRegistry", v);
     }
 
+    /** R-DEV-12 (18/12/2026): luồng Seedance (888API + Happywan) tách riêng — PipelineService chỉ rẽ nhánh sang SeedanceRun, không chứa vòng chạy engine Seedance; SeedanceRun không đụng engine Omni. */
+    @Test
+    void rDev12_seedanceIsItsOwnFlow() throws Exception {
+        Map<String, String> f = javaFiles();
+        List<String> v = new ArrayList<>();
+        String ps = code(f.get("PipelineService.java"));
+        if (!ps.contains("new SeedanceRun(this).run(")) v.add("PipelineService phải rẽ nhánh Seedance sang SeedanceRun.run");
+        for (String bad : List.of("production_preset.mjs", "export_reference_xlsx.py", "export_video_xlsx.py", "Seedance.prepare(", "Seedance.deliver("))
+            if (ps.contains(bad)) v.add("PipelineService có code của luồng Seedance (" + bad + ") — chuyển sang SeedanceRun.java");
+        String sr = f.get("SeedanceRun.java") == null ? "" : code(f.get("SeedanceRun.java"));
+        if (sr.isEmpty()) v.add("thiếu SeedanceRun.java");
+        for (String bad : List.of("Engines.omni(", "omni-flash-b", "Steps.OMNI"))
+            if (sr.contains(bad)) v.add("SeedanceRun dùng phần của Omni (" + bad + ") — hai luồng không dùng chung");
+        report("R-DEV-12 luồng Seedance riêng", v);
+    }
+
     /** R-DEV-4: không gắn cứng đường dẫn máy build (app phải chạy được khi giải nén ở máy khác). */
     @Test
     void rDev4_noMachinePaths() throws Exception {

@@ -3,7 +3,7 @@
 
 #define AppName "PAM Studio"
 #ifndef AppVersion
-  #define AppVersion "2.3.1"
+  #define AppVersion "2.5.0"
 #endif
 #define Src "..\dist\PAM-Studio"
 

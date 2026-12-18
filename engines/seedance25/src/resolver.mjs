@@ -14,6 +14,7 @@
 //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
+import { plateKey } from './camera.mjs';
 import { lookImageId } from './references.mjs';
 import { issue } from './util.mjs';
 
@@ -227,7 +228,7 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -326,6 +327,24 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
       else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
     }
   }
+  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of each shot's setup (plateKey) is part of the
+  //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
+  //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
+  //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
+  if (space3d && locId) for (const [k, s] of shots.entries()) {
+    if (!s.cam || s.place) continue;
+    const key = plateKey(locId, s.cam); const had = bindings.find((b) => b.id === key);
+    if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
+    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
+  }
+  // 3c. Space first: the 3D cut-away model of the place (board-work/<LOC>.space.png) rides with the camera views as the
+  //     map of the whole room (Owner 2026-12-18, FB reel 1097753559526226: "dùng ảnh sơ đồ cảnh thu nhỏ làm tham chiếu
+  //     không gian tổng thể" next to the camera still and the people). Bound only when its file exists (it is made in
+  //     the first image round), never held as REFERENCE_MISSING; optional, after every camera view, and the first
+  //     file given up over the route limit (first_shot 999: the drop order takes the latest first).
+  if (space3d && locId && bindings.some((b) => b.kind === 'camera') && findImage(`${locId}.space`)) {
+    bindings.push({ id: `${locId}.space`, kind: 'space', image: `${locId}.space`, class: 'optional', class_trace: 'the 3D cut-away model of the measured space (space3d)', role: 0, first_shot: 999, shots: 0 });
+  }
   // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
   //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
   // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
@@ -367,6 +386,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     b.override = overrideTrace(o); b.forced_text = true;
   }
 
+  // Camera views (3b) and the space model (3c) take the last slots: the prompt declares them after every person, place and object, so the
+  // slots stay in order of appearance (L1).
+  if (bindings.some((b) => b.kind === 'camera' || b.kind === 'space')) { const rest = bindings.filter((b) => b.kind !== 'camera' && b.kind !== 'space'); const cams = bindings.filter((b) => b.kind === 'camera'); const sp = bindings.filter((b) => b.kind === 'space'); bindings.length = 0; bindings.push(...rest, ...cams, ...sp); }
   // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
   //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
   //    changes neither the count nor the prompt.

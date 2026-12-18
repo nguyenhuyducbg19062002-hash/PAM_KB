@@ -6,7 +6,8 @@ import { presentAt } from './contract.mjs';
 const MAX_EXTRA = 3;
 const MAX_BYTES = 6 * 1024;
 
-export function route(rhythm, seg, contract, cardsDir) {
+// always: cards loaded for every segment of a film on top of the 6 KB budget (space3d v1: camera-placement).
+export function route(rhythm, seg, contract, cardsDir, { always = [] } = {}) {
   const kinds = new Set((rhythm.beats || []).map((b) => b.kind));
   const nReq = Object.values(rhythm.required_reactions || {}).flat().length;
   const people = presentAt(contract, seg.beats[1]);
@@ -33,12 +34,14 @@ export function route(rhythm, seg, contract, cardsDir) {
   if (rhythm.scene_type !== 'one-take') cards.push('rhythm-and-cutting');
   if (signals.failure_flags.length) cards.push('failure-guards');
   cards.push(...extra.map((c) => c.card));
+  let budget = MAX_BYTES;
+  for (const c of always) { const p = join(cardsDir, `${c}.md`); if (exists(p)) { cards.splice(1, 0, c); budget += Buffer.byteLength(readText(p).trim()) + 2; } }
   let text = ''; const loaded = [];
   for (const c of cards) {
     const p = join(cardsDir, `${c}.md`);
     if (!exists(p)) { dropped.push({ card: c, why: 'card file missing' }); continue; }
     const t = readText(p).trim();
-    if (Buffer.byteLength(text + t) > MAX_BYTES) { dropped.push({ card: c, why: 'over the 6 KB budget' }); continue; }
+    if (Buffer.byteLength(text + t) > budget) { dropped.push({ card: c, why: 'over the 6 KB budget' }); continue; }
     text += (text ? '\n\n' : '') + t; loaded.push(c);
   }
   const notMatched = candidates.filter((c) => !c.when).map((c) => c.card);

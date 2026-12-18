@@ -6,10 +6,12 @@
 //    colours) is taken unchanged from the film's identity source; only the medium is replaced.
 // No network, no image generation: the Owner generates the images from the prompts.
 import { isAbsolute, resolve, relative, sep } from 'node:path';
-import { rmSync, readFileSync } from 'node:fs';
+import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape } from './camera.mjs';
+import { groundShape, plateKey, cameraView, camPeople } from './camera.mjs';
+import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
+import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
 
 export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
@@ -783,26 +785,53 @@ function deltaEchoes(l, st, spec) {
 // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
 // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
 const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
-export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec))) {
+export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseState(l), spec)), { space = null, sheetN = 1 } = {}) {
   const v = l.views?.primary || {}; const base = baseState(l); const imgOf = finder(imgs);
   const st = stateLines(base, spec, imgOf);
   return [
     `${LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}`,
-    l.board?.source_sheet ? SHEET_SOURCE(1, 'ESTABLISHING') : '',
+    space ? SPACE_SOURCE(space) : '',
+    l.board?.source_sheet ? SHEET_SOURCE(sheetN, 'ESTABLISHING') : '',
     designOnly(imgs),
+    space ? framed(l, 'primary') : '',
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
     `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
     [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
     `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
   ].filter(Boolean).join(' ');
 }
+// Space first (space3d v1, src/space3d.mjs): the 3D overview of the empty place, made before any camera view. A real
+// built set with its two near walls removed, photographed from a crane above the south-west corner: the floor plan in
+// one picture, with every landmark where layout puts it. Image 1 of the primary view; the secondary sees the far side
+// from it. The compass words come from the numbers (cellWords), never from the camera of a view.
+const SPACE_SOURCE = (n) => `SPACE SOURCE: image ${n} is the approved 3D cut-away model of this very place, empty, seen from high above its south side, with the compass letters N, S, W, E printed around it (north at the top of that image). It is the one source of the architecture and of where every door, window and fixed object stands and how far apart they are; build this camera view of that same space, reading every direction from its compass letters. Take nothing of its high camera, its cut-away walls, its missing ceiling, its white background or its letters.`;
+export function envSpacePrompt(l, spec, imgs = []) {
+  const size = spaceSize(l); const base = baseState(l); const imgOf = finder(imgs);
+  const st = stateLines(base, spec, imgOf); const outdoor = !!l.layout?.outdoor;
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, base)].map((m) => `${noDot(m.what)}${m.where ? ` (${noDot(m.where)})` : ''}: ${cellWords(size, m.at)}`);
+  const zones = (l.anchors || []).filter((a) => Array.isArray(a.at)).map((a) => `${noDot(a.desc || a.id.replace(/-/g, ' '))}: ${cellWords(size, a.at)}`);
+  return [
+    // Owner 2026-12-18 (sample: a dollhouse cut-away of the room on white with N/S/E/W around it): the overview is a
+    // highly detailed 3D cut-away model seen from above the south side, square to the room, with the four compass
+    // letters, so every camera view can be read from it by direction ("looking north" = toward the N side).
+    `Highly detailed photorealistic 3D cut-away model of ${outdoor ? 'this whole outdoor area, built as one block of ground' : 'this whole room, built like a full-size film set'}, isolated on a plain white background, seen from high above its south side, square to the room, looking north and down at about 50 degrees, with a moderate lens and no fisheye. ${outdoor ? 'The whole area and its edges are in frame, its ground cut off cleanly at the edges.' : 'The north wall runs straight across the back of the picture, the west wall along the left side and the east wall along the right side, each at full height with its top edge cut clean; the south wall in front is cut down to about knee height (its doors and windows still visible in that low wall) and there is no ceiling, so the whole floor and everything on it is visible.'} Every object at true scale and in its real place, real materials, warm even light. ONE image, landscape 16:9; the model fills the frame with a white margin around it.`,
+    `COMPASS (the only text in the image): large plain letters on the white background outside the model, "N" centred above the north wall, "S" centred below the south wall, "W" left of the west wall, "E" right of the east wall, and a small compass rose with N at the top in the top-right corner.`,
+    designOnly(imgs),
+    `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
+    `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
+    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
+    `Each landmark appears exactly once. No people, no figures; no text other than the four compass letters; no arrows, measurements, grid or floor-plan lines; not a flat drawing, a diagram or a sketch. AVOID: ${LOC_AVOID.replace('a floor plan, ', '').replace('plastic or CGI surfaces, ', 'plastic or toy-like surfaces, ').replace('extra text beyond the requested labels', 'any text beyond the four compass letters')}.`,
+  ].filter(Boolean).join(' ');
+}
 // The second view is made FROM the approved primary view, never as a new place; image 1 carries every object.
-export function envSecondaryPrompt(l, spec) {
+export function envSecondaryPrompt(l, spec, { space = null } = {}) {
   const v = l.views?.secondary || {}; const base = baseState(l);
   const same = finder(stateImageProps(base, spec).map((id) => ({ n: 1, id, same: true })));
   return [
     `Image-to-image from the supplied approved PRIMARY view of ${l.id} (image 1). Make the SECONDARY view of the very same place at the same moment: camera ${noDot(v.camera)}; this view must show ${(v.visible_anchors || []).join(', ')}.`,
     l.board?.source_sheet ? `Image 2 is the existing location sheet of this place: its REVERSE panel shows what this side of the place looks like; take only that, never its camera, grid, captions or labels, and where it differs from image 1, image 1 wins.` : '',
+    space ? `Image ${space} is the 3D cut-away model of this whole place (empty, seen from high above its south side, compass letters N, S, W, E around it, north at the top): use it for every part of the place this camera sees that image 1 does not show, reading directions from its letters; never its high camera, its cut-away walls, its white background or its letters. Where image 1 shows a thing, image 1 wins.` : '',
+    space ? framed(l, 'secondary') : '',
     `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
     [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
     `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
@@ -1110,7 +1139,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
 // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
 // kind matters) gets no board; the Resolver describes it in words.
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false } = {}) {
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false, space = false, cameraSetups = [] } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1170,12 +1199,21 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
     const base = baseState(l) || states[0];
     const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
     const sheet = sheetInput(ctx, l);
-    const bp = [...(sheet ? [{ n: 1, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + (sheet ? 1 : 0), id))];
-    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id)) }));
+    // Space first (space3d v1): the 3D overview of the empty place is made first and is image 1 of the primary view.
+    const sp = space && spaceSize(l) ? { n: 1, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the approved 3D overview of ${l.id}; it sets the architecture and where every door, window and fixed object stands`,
+      keep: 'the architecture, every landmark and fixed object with its place, size and distance, the materials and the light', notFrom: 'its high corner camera, cut-away walls and missing ceiling' } : null;
+    if (sp) {
+      const spIn = stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1, id));
+      out.push(job({ id: `${l.id} (3D space)`, image: null, kind: 'environment space (3D overview)', ...work(`${l.id}.space`), method: METHOD(spIn), inputs: spIn, prompt: envSpacePrompt(l, spec, spIn) }));
+    }
+    const off = sp ? 1 : 0;
+    const bp = [...(sp ? [sp] : []), ...(sheet ? [{ n: 1 + off, ...sheet }] : []), ...stateImageProps(base, spec).map((id, k) => propInput(ctx, k + 1 + off + (sheet ? 1 : 0), id))];
+    out.push(job({ id: `${l.id} (primary view)`, image: l.id, kind: 'environment master', ...work(`${l.id}.primary`), method: METHOD(bp), inputs: bp, prompt: envPrimaryPrompt(l, spec, bp.filter((i) => i.id !== l.id && i.id !== `${l.id}.space`), sp ? { space: 1, sheetN: 1 + off } : {}) }));
     const pIn = { n: 1, id: `${l.id}.primary`, ...locate(ctx, `${l.id}.primary`, true), required: true, role: `the place: the approved base PRIMARY view of ${l.id}; it sets every landmark and object, their design, place and distances, the materials and the light`,
       keep: 'every landmark and object with its design, place and distance; materials, time of day, light and weather', notFrom: 'its camera position, framing and frame-left/right (this is a second camera at another place, never a mirror)' };
     const sIn = [pIn, ...(sheet ? [{ n: 2, ...sheet, role: `the far side of the place: the REVERSE panel of the existing location sheet of ${l.id}`, keep: 'what the far side of the place looks like', notFrom: 'its camera, grid, captions and labels; where it differs from image 1, image 1 wins' }] : [])];
-    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec) }));
+    if (sp) sIn.push({ ...sp, n: sIn.length + 1, role: `the far side of the place: the 3D overview of ${l.id}`, keep: 'what the parts of the place that image 1 does not show look like and where they stand', notFrom: 'its high corner camera, cut-away walls and missing ceiling; where it differs from image 1, image 1 wins' });
+    out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec, sp ? { space: sIn.length } : {}) }));
     for (const st of states.filter((s) => s.key !== 'base')) {
       const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
       const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
@@ -1188,6 +1226,39 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
       out.push(job({ id: `${l.id}@${st.key} (primary view)`, image: `${l.id}@${st.key}`, kind: 'state edit', ...work(`${l.id}@${st.key}.primary`), method: METHOD(pInputs, true), inputs: pInputs, prompt: p.primary, warnings }));
       out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
     }
+  }
+  // Space first (space3d v1): the camera views, after every location (they are made from its board and its overview).
+  // FB reel 1097753559526226 (Owner 2026-12-18): each camera still goes with a camera plan (机位示意: where the camera
+  // stands and what it sees, drawn by PAM, no AI), and a side of the place the two board views barely show is made first
+  // as a wide fill view (空间补全), so no camera view has to imagine a hidden wall from the high model alone.
+  const stepOut = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
+  const camJobs = (space ? cameraSetups : []).map((c) => { const l = (spec.locations || []).find((x) => x.id === c.loc); const g = l && spaceSize(l) ? cameraGeom(l, c) : null; return g ? { c, l, g } : null; }).filter(Boolean);
+  const views = new Map(); // location id -> [{id, axis, words}]: the made views a camera view may start from
+  for (const l of spec.locations || []) {
+    const mine = camJobs.filter((j) => j.l === l); if (!mine.length) continue;
+    const list = ['primary', 'secondary'].map((v) => ({ v, lv: layoutView(l.layout, v) })).filter((x) => x.lv).map(({ v, lv }) => ({ id: `${l.id}.${v}`, axis: lv.axis, words: `${v} view` }));
+    for (const d of fillDirs(list.map((x) => x.axis), mine.map((j) => j.g.axis))) {
+      const fill = fillView(l, d); const id = `${l.id}.look-${'nesw'[d / 90]}`;
+      const near = [...list].sort((p, q) => Math.abs(wrapDeg(p.axis - d)) - Math.abs(wrapDeg(q.axis - d))).slice(0, 2);
+      const ins = near.map((x, k) => ({ n: k + 1, id: x.id, ...locate(ctx, x.id, true), required: true, role: `the place: the approved ${x.words} of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its camera: this camera looks at another side' }));
+      ins.push({ n: ins.length + 1, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart, above all on the side this camera faces', notFrom: 'its high camera, cut-away walls, white background and letters' });
+      out.push(job({ id: `${id} (fill view)`, image: null, kind: 'environment fill view', ...stepOut(id), method: METHOD(ins), inputs: ins, prompt: envFillPrompt(l, spec, fill, near.map((x) => x.words)) }));
+      list.push({ id, axis: d, words: `wide view looking ${COMPASS[d / 45]}` });
+    }
+    views.set(l.id, list);
+  }
+  for (const { c, l, g } of camJobs) {
+    const plan = `${c.key}.plan`;
+    out.push(job({ id: `${c.key} (camera plan)`, image: null, kind: 'camera plan (drawn by PAM, no AI)', ...stepOut(plan), method: 'Drawn by PAM from the measured plan (no AI): the file is in board-work/ and in the delivered Ảnh tham chiếu/', inputs: [], prompt: cameraPlanNote(l, c, g) }));
+    const list = views.get(l.id) || []; const byNear = [...list].sort((p, q) => Math.abs(wrapDeg(p.axis - g.axis)) - Math.abs(wrapDeg(q.axis - g.axis)));
+    const one = byNear[0]; const two = byNear.find((x) => x !== one && /\.(primary|secondary)$/.test(x.id));
+    const prompt = envCameraPrompt(l, c, spec, one && two ? { one: one.words, two: two.words, plan: true } : {}); if (!prompt) continue;
+    // Inputs: the made view closest to this camera's direction first, then a board view, the overview, the plan.
+    const view = (x, n) => ({ n, id: x.id, ...locate(ctx, x.id, true), required: true, role: `the place: the approved ${x.words} of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its camera: this is another camera' });
+    const spIn = { n: 3, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
+    const ins = one && two ? [view(one, 1), view(two, 2), spIn, { n: 4, id: plan, ...locate(ctx, plan, true), required: true, role: `the camera plan of ${c.key}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' }]
+      : [view({ id: `${l.id}.primary`, words: 'primary view' }, 1), view({ id: `${l.id}.secondary`, words: 'secondary view' }, 2), spIn];
+    out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD(ins), inputs: ins, prompt, note: `used by ${c.uses.join(', ')}` }));
   }
   for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
   const jobs = out.filter((r) => r.prompt);
@@ -1204,10 +1275,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
 }
 
 const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
-function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
+function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [] }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film) });
+  if (space3dOn(film)) notes.push(...writeCameraPlans(filmDir, spec, cameraSetups));
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film), space: space3dOn(film), cameraSetups });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
@@ -1244,4 +1316,108 @@ Save each board as \`<ID>.png\` in \`${saveDir}\`.
 ${table.join('\n')}
 `);
   return notes;
+}
+
+// ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
+// Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
+// stand where that shot's camera sees them (camPeople, as the compiler writes the camera sentence): a person who
+// enters during the segment is placed too. The first use whose camera resolves on the ground plan gives the view;
+// every bound view then has its row (2026-12-18: 16 views were bound in prompts with no row to make them).
+export function cameraSetupsOf(spec, sceneResults) {
+  const out = new Map();
+  for (const r of sceneResults || []) {
+    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
+    for (const p of r.plans || []) {
+      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
+      (p.plan?.shots || []).forEach((s, k) => {
+        if (!s.cam || s.place) return;
+        const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
+        const st = p.expected?.shots?.[k];
+        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
+        const ok = () => !!cameraView({ loc: l, cam: s.cam, people, props: {}, shotType: s.shot_type })?.C;
+        const had = out.get(key);
+        if (had) { had.uses.push(use); if (!had.ok && ok()) Object.assign(had, { people, shotType: s.shot_type, ok: true }); return; }
+        out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people, uses: [use], ok: ok() });
+      });
+    }
+  }
+  return [...out.values()];
+}
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const compassOf = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+// The camera view prompt: the empty place from one setup's camera (place, height, direction, lens), with what is in
+// frame from left to right, computed from layout like the board panels. No people: they come from their own boards.
+export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan = false } = {}) {
+  const size = spaceSize(l); const V = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType });
+  if (!size || !V?.C) return null;
+  const C = V.C; const fov = C.fov;
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
+    const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
+    return { what: noDot(m.short || m.what), rel, d };
+  });
+  const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
+  const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
+  const dist = (d) => `${Math.round(d * 10) / 10} m away`;
+  const height = Math.round(C.z * 10) / 10; const tilt = C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
+  const lens = setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
+  return [
+    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    one && two ? `INPUTS: image 1 is the approved ${one} of ${l.id}, the one closest to this camera's direction, and image 2 its approved ${two} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3).${plan ? ' Image 4 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees; it only says where the camera stands and which way it looks.' : ''} Take nothing of their cameras, the model's cut-away walls, its white background or its letters${plan ? ', and nothing at all of image 4 in the picture' : ''}.`
+      : `INPUTS: images 1 and 2 are the approved primary and secondary views of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3). Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
+    `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${compassOf(C.axis).split('-').map((w) => w[0].toUpperCase()).join('')} side of image 3), ${tilt}, with ${lens}. Put yourself inside the model of image 3 at that spot and height, and photograph what is in front of you.${plan ? ' Image 4 shows the same spot (red dot) and direction (red wedge).' : ''} ONE photograph, landscape 16:9.`,
+    inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
+    `The light, time of day and every object are exactly as in image 1. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
+  ].join(' ');
+}
+
+// Where a setup's camera stands, which way it looks (0 = north, 90 = east) and how wide; null when it does not resolve.
+export function cameraGeom(l, setup) {
+  const C = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
+  return C ? { at: C.at, axis: ((C.axis % 360) + 360) % 360, fov: C.fov } : null;
+}
+// 空间补全 (fill the hidden sides): the compass directions (0, 90, 180, 270) a fill view must be made for, so every
+// camera has a made view within 67.5 degrees of its own direction. covered: the board views' axes.
+export function fillDirs(covered, axes) {
+  const have = [...covered]; const out = [];
+  for (const a of axes) {
+    if (have.some((c) => Math.abs(wrapDeg(c - a)) <= 67.5)) continue;
+    const d = (Math.round(a / 90) * 90) % 360; if (!out.includes(d)) { out.push(d); have.push(d); }
+  }
+  return out;
+}
+// A wide fill view: standing near the wall behind, mid-way along it, at eye height, looking straight toward d.
+const FILL_FOV = 84; const FILL_LENS = 20;
+export function fillView(l, d) {
+  const size = spaceSize(l); const u = [Math.round(Math.sin((d * Math.PI) / 180)), Math.round(Math.cos((d * Math.PI) / 180))];
+  const half = u[0] ? size.width / 2 : size.depth / 2; const back = Math.max(0.3, Math.min(0.8, half * 0.15));
+  const c = [size.width / 2, size.depth / 2]; const at = [c[0] - u[0] * (half - back), c[1] - u[1] * (half - back)];
+  const look = [c[0] + u[0] * half, c[1] + u[1] * half];
+  return { d, at, look, fov: FILL_FOV, v: layoutView({ ...l.layout, cameras: { fill: { at, look, fov: FILL_FOV } } }, 'fill', fixtureMarks(l, baseState(l))) };
+}
+export function envFillPrompt(l, spec, f, words = ['primary view', 'secondary view']) {
+  const size = spaceSize(l); const dir = COMPASS[f.d / 45]; const letter = dir[0].toUpperCase();
+  return [
+    `A new photograph of the same place as images 1-${words.length + 1}, empty: a wide view looking ${dir}, made to show a side of the place that the approved views barely show. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `INPUTS: image 1 is the approved ${words[0]} of ${l.id}${words[1] ? ` and image 2 its approved ${words[1]}` : ''} (its look: architecture, materials, colours, light, every object's design); image ${words.length + 1} is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of that image). Build the ${dir} side from the model, in the look of the approved views. Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
+    `CAMERA: standing in ${cellWords(size, f.at)}, 1.6 m above the floor, looking ${dir} (toward the ${letter} side of the model), level, with a ${FILL_LENS} mm lens (full-frame; about ${f.fov} degrees across). ONE photograph, landscape 16:9.`,
+    f.v?.in.length ? `IN FRAME, from left to right: ${f.v.in.map((x) => `${x.what} (${x.side}, ${x.depth})`).join('; ')}. Everything else of the place is outside this frame.` : `The ${dir} wall of the place fills the back of the frame.`,
+    `The light, time of day and every object are exactly as in image 1. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
+  ].join(' ');
+}
+// The camera plan row of the reference workbook: the file is drawn by PAM; the text only says what it is.
+const cameraPlanNote = (l, c, g) => `CAMERA PLAN of ${c.key} (drawn by PAM from the measured plan of ${l.id}, not made by AI; the file is board-work/${c.key}.plan.png and Ảnh tham chiếu/${c.key}.plan.png): a flat diagram from straight above, north at the top, the camera in ${cellWords(spaceSize(l), g.at)}, looking ${compassOf(g.axis)}, about ${Math.round(g.fov)} degrees across. Do not generate it.`;
+const planMarks = (l) => [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at));
+// Draws board-work/<setup>.plan.png for every camera setup of a space3d film, only when the bytes change (a sync by
+// date never sees a "newer" file that is the same plan). Returns notes for the reference report.
+export function writeCameraPlans(filmDir, spec, setups) {
+  const dir = join(filmDir, 'board-work'); let made = 0;
+  for (const c of setups || []) {
+    const l = (spec?.locations || []).find((x) => x.id === c.loc); const size = l && spaceSize(l); if (!size) continue;
+    const g = cameraGeom(l, c); if (!g) continue;
+    const buf = cameraPlanPng(size, planMarks(l), g, { outdoor: !!l.layout?.outdoor });
+    const p = join(dir, `${c.key}.plan.png`);
+    if (exists(p) && Buffer.compare(readFileSync(p), buf) === 0) continue;
+    mkdirSync(dir, { recursive: true }); writeFileSync(p, buf); made++;
+  }
+  return made ? [`camera plans drawn: ${made} (board-work/*.plan.png)`] : [];
 }
