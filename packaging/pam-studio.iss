@@ -1,23 +1,23 @@
-; Bộ cài PAM Studio (Inno Setup 6). Dựng từ dist\PAM-Studio (make-package.mjs) → dist\PAM-Studio-Setup.exe
+; Bộ cài PAM Studio Seedance 3D (Inno Setup 6; AppId và thư mục riêng, cài song song với PAM Studio cũ). Dựng từ dist\PAM-Studio (make-package.mjs) → dist\PAM-Studio-Setup.exe
 ; Cài cho riêng người dùng (không cần quyền admin) vào %LOCALAPPDATA%\Programs\PAM-Studio; gỡ trong Settings → Apps.
 
-#define AppName "PAM Studio"
+#define AppName "PAM Studio Seedance 3D"
 #ifndef AppVersion
-  #define AppVersion "2.3.1"
+  #define AppVersion "2.4.0"
 #endif
 #define Src "..\dist\PAM-Studio"
 
 [Setup]
-AppId={{8D4F1A9E-3C2B-4E91-A72D-9C6E1B4F8D10}
+AppId={{5B7C2E41-9A3D-4F6B-8E12-3D4C5A6B7E90}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=PAM Studio
-DefaultDirName={localappdata}\Programs\PAM-Studio
+DefaultDirName={localappdata}\Programs\PAM-Studio-Seedance-3D
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=PAM-Studio-Setup
+OutputBaseFilename=PAM-Studio-Seedance-3D-Setup
 SetupIconFile=files\icon.ico
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName={#AppName}
