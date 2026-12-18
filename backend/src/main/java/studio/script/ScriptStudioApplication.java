@@ -14,8 +14,8 @@ import java.util.List;
 
 @SpringBootApplication
 public class ScriptStudioApplication {
-    /** 8097: Script-Studio-2 giữ 8096, hai app chạy song song được (luật R-DEV-10). Phải khớp server.port trong application.properties. */
-    static final int PORT = 8097;
+    /** 8098 (bản Seedance không gian 3D, chạy song song PAM cũ 8097): Script-Studio-2 giữ 8096, hai app chạy song song được (luật R-DEV-10). Phải khớp server.port trong application.properties. */
+    static final int PORT = 8098;
     /** /api/ping trả về mã này — để phân biệt PAM với app khác đang chiếm cổng */
     static final String APP_ID = "pam-studio";
     static final String URL = "http://localhost:" + PORT + "/";
@@ -116,7 +116,7 @@ public class ScriptStudioApplication {
     /** Trả về tiến trình cửa sổ (để chờ nó đóng), hoặc null nếu phải dùng trình duyệt mặc định. */
     private static Process openWindow() throws Exception {
         String local = System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home"));
-        Path profile = Path.of(local, "PAMStudio", "window");
+        Path profile = Path.of(local, "PAMStudioSeedance", "window"); // hồ sơ riêng: chạy cùng lúc với PAM cũ (PAMStudio)
         Files.createDirectories(profile);
         List<Path> browsers = new ArrayList<>();
         for (String pf : new String[]{System.getenv("ProgramFiles(x86)"), System.getenv("ProgramFiles"), local}) {
