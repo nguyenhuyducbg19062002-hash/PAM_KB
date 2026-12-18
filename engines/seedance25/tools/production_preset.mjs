@@ -71,5 +71,7 @@ film.cut = 'v1';
 // Space first (PAM Studio 2026-12-18, both Seedance routes): every location is one measured space with a 3D overview
 // made before its camera views (src/space3d.mjs).
 film.space3d = 'v1';
+// Script first (PAM Studio 2026-12-18): each shot brief carries its segment's script beats word for word (src/shots.mjs).
+film.script_first = 'v1';
 writeJSON(filmPath, film);
-console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, route ${ROUTE}`);
+console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, space3d, script_first, route ${ROUTE}`);

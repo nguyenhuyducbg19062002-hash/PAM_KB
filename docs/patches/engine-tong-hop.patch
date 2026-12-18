@@ -9380,10 +9380,36 @@ index 5e48810fc95c2a53c734f7b535becde57611d406..afd1c8a02f6bb9f762e840cd5ef8eb81
    const allExported = sceneResults.flatMap((r) => r.exported);
    const clipsOn = !!film.clips;
 diff --git a/engines/seedance25/src/shots.mjs b/engines/seedance25/src/shots.mjs
-index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..964721f67dd55ac4380f4e4091a2c8a19a8539bd 100644
+index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..882b7a976d06c8c6ceb9d1e7c1cb6d0f9ef83453 100644
 --- a/engines/seedance25/src/shots.mjs
 +++ b/engines/seedance25/src/shots.mjs
-@@ -310,7 +310,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
+@@ -291,6 +291,25 @@ Explain in shot_count_reasoning (2-4 sentences) where you cut a beat into severa
+ const stateWords = (p) => [p.anchor ? `at ${p.anchor}${p.zone ? ` [zone ${p.zone}]` : ''}${p.phrase ? ` (${p.phrase})` : ''}` : null, p.posture, p.facing ? `facing ${p.facing}` : null,
+   ...Object.entries(p.appearance || {}).map(([a, v]) => `${a}=${v}`)].filter(Boolean).join(', ');
+ const toWords = (e) => (typeof e.to === 'object' && e.to ? `${e.to.holder}${e.to.at ? ` at ${e.to.at}` : ''}${e.to.state ? ` (${e.to.state})` : ''}` : e.attr === 'scene_presence' ? `${e.to === 'present' ? 'ENTERS' : 'EXITS'}${e.initial_state?.anchor ? ` to ${e.initial_state.anchor}` : ''}` : `${e.attr} -> ${e.to}`);
++// Script first (PAM Studio 2026-12-18): the plan is written from the script's own words, not only from the Rhythm Map's
++// summary, so the exported prompt plays every scripted action the first time and the after-export fidelity check has
++// nothing to send back. Off for older films (flag film.script_first).
++export const scriptFirstOn = (film) => film?.script_first === 'v1';
++export function scriptBeatsSection(seg, scene) {
++  const [from, to] = seg.beats;
++  const rows = (scene?.beats || []).filter((b) => b.n >= from && b.n <= to).map((b) => (b.kind === 'action'
++    ? `- beat ${b.n} ACTION: ${b.text}`
++    : `- beat ${b.n} LINE ${b.speakerLabel}${b.parenthetical ? ` (${b.parenthetical})` : ''}: see Lines`));
++  return `
++## Script beats ${from}-${to} (the user's script, word for word: source of truth; PAM checks the exported prompt against it)
++${rows.join('\n') || '- none'}
++- Every ACTION above is played in the \`action\` of the shot whose beats claim it, in script order: who does what, to whom, with what (entrances, exits, hand-overs, touches, props handled). An event the script shows happening is played happening, never reduced to an opening state, a look or a later result.
++- Words the script puts on a phone, screen, paper or sign are written word for word inside double quotes.
++- \`performance\` and dialogue \`emotion\` follow the parenthetical of that line: add detail, never contradict it; keep the face readable when the parenthetical is about the face or eyes.
++- Do not add a visible event the script does not have (staging, posture and camera are yours).
++`;
++}
++
+ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLog, ctx = {}) {
+   const { slice, locSpec } = ctx;
+   // A move the script does not write ([ai]/[director]) carries its reason and its trigger, so the plan stages it as
+@@ -310,7 +329,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
  Give every shot \`cam\`: {from: a camera place, an anchor or a CHAR-id (that person's eye line) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ${CAM_HEIGHTS.join('|')}, level?: an anchor level (the camera stands at that height)}.
  Camera places: ${cams || 'none (use anchors)'}.
  With \`cam\`, \`framing\` is only the subject, the size and what else is in frame: no camera place, no angle words, no frame left/right between people at different places (the code says them; two people on one anchor keep their side in \`framing\`, e.g. "Grace at frame right"). The code refuses a camera that cannot see a cast member or sees the back of a face read (CAM1-CAM3); fix the camera, never move a person.
@@ -9393,6 +9419,15 @@ index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..964721f67dd55ac4380f4e4091a2c8a1
    const views = ['primary', 'secondary'].map((v) => (locSpec?.views?.[v] ? `- ${v} (${v === 'primary' ? 'upper' : 'lower'} half of the board): ${locSpec.views[v].camera}; shows ${(locSpec.views[v].visible_anchors || []).join(', ')}` : null)).filter(Boolean);
    const boards = (ctx.boards || []).map((b) => `- ${nm(b.who)}: ${b.image ?? `NO BOARD (${b.needed})`}${b.phrase ? ` — "${b.phrase}"` : ''}`);
    const trans = (ctx.transitions || []).map((t) => `- ${t.entity}: this segment keeps ${t.start ?? 'the start board'}; the change${t.events?.length ? ` (${t.events.join(', ')})` : ''} is played by the action and printed by code as Now:; the next segment uses ${t.target ?? 'a new board'}`);
+@@ -326,7 +346,7 @@ Required reactions: ${JSON.stringify(rhythm.required_reactions)}
+ 
+ ## Lines (quote by beat + sentence number; never retype them)
+ ${lines || '- none'}
+-
++${scriptFirstOn(film) ? scriptBeatsSection(seg, scene) : ''}
+ ## State at the segment start (code, from the World State; the compiler prints it as "Opening state:")
+ Location: ${contract.location.desc}.
+ ${present.join('\n') || '- nobody present'}
 diff --git a/b/engines/seedance25/src/space3d.mjs b/engines/seedance25/src/space3d.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..627ea25e4004a9870b8acc1a9d8c40caa7eb104e
@@ -9458,7 +9493,7 @@ index 0000000000000000000000000000000000000000..627ea25e4004a9870b8acc1a9d8c40ca
 +`;
 +}
 diff --git a/engines/seedance25/tools/production_preset.mjs b/engines/seedance25/tools/production_preset.mjs
-index 378fa94abfe067b6159b5bacb8b0cac573643273..e4455a0fb4a544bb93532a2baeb077a766eb3295 100644
+index 378fa94abfe067b6159b5bacb8b0cac573643273..8ded6ef05a901cbd0fe86c5d08eeabdadfd6404e 100644
 --- a/engines/seedance25/tools/production_preset.mjs
 +++ b/engines/seedance25/tools/production_preset.mjs
 @@ -15,6 +15,8 @@
@@ -9502,12 +9537,15 @@ index 378fa94abfe067b6159b5bacb8b0cac573643273..e4455a0fb4a544bb93532a2baeb077a7
  film.world_state = true;
  film.continuity = 'v1.1';
  // The production architecture the header and README promise (2026-12-08: until now the message said so but the two
-@@ -62,5 +68,8 @@ film.performance = 'dna/1';
+@@ -62,5 +68,10 @@ film.performance = 'dna/1';
  film.object_state = 'v1';
  // Cut rhythm (Owner 2026-12-09, docs/CUT_TEST_ROOT_FIX.md): a new film is planned and compiled for the denser cut.
  film.cut = 'v1';
 +// Space first (PAM Studio 2026-12-18, both Seedance routes): every location is one measured space with a 3D overview
 +// made before its camera views (src/space3d.mjs).
 +film.space3d = 'v1';
++// Script first (PAM Studio 2026-12-18): each shot brief carries its segment's script beats word for word (src/shots.mjs).
++film.script_first = 'v1';
  writeJSON(filmPath, film);
- console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, route ${ROUTE}`);
+-console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, route ${ROUTE}`);
++console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), world_state, continuity v1.1, performance dna/1, object_state v1, cut v1, space3d, script_first, route ${ROUTE}`);

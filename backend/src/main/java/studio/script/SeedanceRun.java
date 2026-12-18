@@ -19,9 +19,13 @@ final class SeedanceRun {
 
     SeedanceRun(PipelineService ps) { this.ps = ps; }
 
+    /** Kịch bản đi trước (18/12/2026): brief shot plan đã mang nguyên văn beat kịch bản (film.script_first), nên kiểm độ phủ sau khi xuất
+     *  chỉ còn là lưới an toàn — sửa tối đa 1 vòng (Omni vẫn 2), lần kiểm lại chỉ chấm cảnh có prompt đổi (cache theo cảnh). */
+    static final int FIX_ROUNDS = 1;
+
 
     static final String SEEDANCE_RULES = """
-            SCRIPT FIDELITY (PAM Studio, checked after export): every action beat of the script must be played in the shot plan of the segment that \
+            SCRIPT FIDELITY (PAM Studio, checked after export): each shot brief lists its segment's script beats word for word — write the plan from them. Every action beat of the script must be played in the shot plan of the segment that \
             owns that beat — who does what, to whom, with what: entrances, exits, hand-overs, kisses, touches, props handled. Never reduce an event \
             the script shows happening to an opening state, a look or a later result. Words the script puts on a phone / screen / paper / sign \
             (SUPER, TEXT, ON SCREEN, messages, emails) appear word for word in quotes. Acting follows the script's parenthetical for that line \
@@ -152,9 +156,9 @@ final class SeedanceRun {
                         FidelityCheck.write(fr, fd);
                         List<FidelityCheck.Problem> block = fr.blocking();
                         job.log(block.isEmpty() ? "info" : "error", "🎯 Độ phủ kịch bản: " + fr.summary());
-                        if (!block.isEmpty() && fidelityRounds < FidelityCheck.MAX_FIX_ROUNDS) {
+                        if (!block.isEmpty() && fidelityRounds < FIX_ROUNDS) {
                             fidelityRounds++;
-                            job.stage = "Sửa độ phủ kịch bản (vòng " + fidelityRounds + "/" + FidelityCheck.MAX_FIX_ROUNDS + ")";
+                            job.stage = "Sửa độ phủ kịch bản (vòng " + fidelityRounds + "/" + FIX_ROUNDS + ")";
                             int part = 0;
                             for (List<FidelityCheck.Problem> batch : FidelityCheck.fixBatches(block, 4)) {
                                 ps.checkCancel(job);
@@ -165,7 +169,7 @@ final class SeedanceRun {
                         }
                         if (!block.isEmpty() && strict && !p.fidelityAccept) {
                             job.status = Job.Status.PAUSED;
-                            job.message = "Độ phủ kịch bản: sau " + FidelityCheck.MAX_FIX_ROUNDS + " vòng sửa vẫn còn " + block.size()
+                            job.message = "Độ phủ kịch bản: sau " + FIX_ROUNDS + " vòng sửa vẫn còn " + block.size()
                                     + " chỗ prompt chưa khớp kịch bản có sẵn — chưa giao. Xem films/" + slug + "/" + FidelityCheck.MD
                                     + ". Bấm Tiếp tục để sửa thêm, hoặc bật \"Giao dù còn lệch\" của dự án.";
                             job.log("error", job.message);
