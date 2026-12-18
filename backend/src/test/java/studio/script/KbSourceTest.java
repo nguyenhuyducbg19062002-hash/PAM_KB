@@ -798,4 +798,26 @@ class KbSourceTest {
         assertTrue(lm.find(), r.out());
         assertEquals(b.spoken(), Integer.parseInt(lm.group(1)) + Integer.parseInt(lm.group(2)), "Omni phải đọc đúng " + b.spoken() + " câu (thoại + độc thoại V.O.): " + AgentTools.tail(r.out(), 1500));
     }
+
+    /** mẫu 10 (IDEA_18_12_01): mục "EPISODE MAP" liệt kê "EP01 – TÊN | 02:56" (chữ thường viết hoa) không được thành tập rỗng trùng số. */
+    @Test
+    void episodeMapLinesInThePrefaceAreNotEpisodes() {
+        KbSource.Script sc = KbSource.parse(List.of(
+                new KbSource.Para("Title", "THE MASTERPIECE THEY THREW AWAY"),
+                new KbSource.Para("Heading 2", "C. STORY TIMELINE & EPISODE MAP"),
+                new KbSource.Para("Normal", "EP01 – THIRTY DOLLARS FOR TRASH | 02:56"),
+                new KbSource.Para("Normal", "Bối cảnh: New York, mùa đông, tuyết rơi."),
+                new KbSource.Para("Normal", "EP02 – TEN YEARS IN HER SHADOW | 03:00"),
+                new KbSource.Para("Heading 1", "EPISODE 01 – THIRTY DOLLARS FOR TRASH"),
+                new KbSource.Para("Heading 1", "EP01-SC01 – PHIÊN CHỢ"),
+                new KbSource.Para("Normal", "EXT. WINTER CHARITY FAIR – DAY"),
+                new KbSource.Para("Normal", "Nora bước qua dãy gian hàng."),
+                new KbSource.Para("Heading 1", "EPISODE 02 – TEN YEARS IN HER SHADOW"),
+                new KbSource.Para("Heading 1", "EP02-SC01 – VĂN PHÒNG"),
+                new KbSource.Para("Normal", "INT. OFFICE – MORNING"),
+                new KbSource.Para("Normal", "Victoria đọc báo cáo.")), n -> false);
+        assertEquals(List.of(1, 2), sc.episodes.stream().map(e -> e.no).toList());
+        assertTrue(sc.episodes.stream().allMatch(e -> !e.scenes.isEmpty()));
+        assertTrue(sc.preface.stream().anyMatch(l -> l.contains("THIRTY DOLLARS FOR TRASH")), "dòng mục lục giữ ở phần đầu");
+    }
 }

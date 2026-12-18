@@ -996,6 +996,17 @@ public final class KbSource {
             block.lines.add(new Line(id, t.startsWith("CẮT") ? Kind.TRANS : Kind.ACTION, t, "", "", false));
         }
         flushReaction(block, reaction, lineNo);
+        // mẫu 10 (IDEA_18_12_01): mục "C. STORY TIMELINE & EPISODE MAP" liệt kê "EP01 – TÊN TẬP | 02:56" bằng chữ thường viết hoa → bị đọc thành
+        // tập rỗng, rồi tập thật cùng số → "episode EP01 appears twice". Tập không cảnh nào mà cùng số với một tập có cảnh = dòng mục lục: trả về phần đầu.
+        java.util.Set<Integer> real = new java.util.HashSet<>();
+        for (Episode e : sc.episodes) if (!e.scenes.isEmpty()) real.add(e.no);
+        for (java.util.Iterator<Episode> it = sc.episodes.iterator(); it.hasNext(); ) {
+            Episode e = it.next();
+            if (!e.scenes.isEmpty() || !real.contains(e.no)) continue;
+            sc.preface.add("EP" + String.format("%02d", e.no) + " – " + e.title);
+            sc.preface.addAll(e.notes);
+            it.remove();
+        }
         if (sc.episodes.isEmpty()) throw new IllegalArgumentException("Không thấy tiêu đề tập dạng “TẬP 1 — TÊN TẬP” hoặc “EPISODE 01 – TITLE” (kiểu Heading 1) trong file Word.");
         for (Episode e : sc.episodes) {
             if (e.scenes.isEmpty()) sc.warnings.add("Tập " + e.no + ": không có cảnh nào (tiêu đề “CẢNH 1 — …” kiểu Heading 2, hoặc “SCENE 1 – …” kiểu Heading 3).");
