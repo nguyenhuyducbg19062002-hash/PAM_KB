@@ -66,7 +66,7 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 |---|---|---|---|
 | 1 | Tách luồng Seedance (`SeedanceRun.java`, luật R-DEV-11); card `camera-placement.md` | Test app + engine đạt, Omni không đổi | **Xong 18/12** |
 | 2 | Bước 2–3: `layout` + `ground` bắt buộc cho mọi địa điểm + prompt ảnh 3D toàn cảnh | Chạy 1 kịch bản mẫu, xem prompt ảnh không gian | **Xong 18/12** |
-| 3 | Bước 4–5: tiêu cự trong `cam`, kiểm 180°/30°, prompt ảnh góc quay, Excel mới | Test engine; phim cũ byte-identical | |
+| 3 | Bước 4–5: tiêu cự trong `cam`, kiểm 180°/30°, prompt ảnh góc quay, Excel mới | Test engine; phim cũ byte-identical | **Xong 18/12** |
 | 4 | Studio Tool chế độ PAM Seedance | Chạy trọn 3 đợt với Excel của GĐ3 | |
 | 5 | Chạy thử 1 kịch bản trên cả 888API và Happywan tới video | So với cách cũ: không gian đồng bộ hơn không | |
 
@@ -92,3 +92,14 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 - App (`Seedance.java`): ảnh người dùng đặt tên `LOC-X.space` / `.primary` / `.secondary` giờ được chép vào `board-work/` (trước đây chép nhầm vào `references/`).
 - Chạy thử trên bản sao engine với một kịch bản nhỏ (nhánh Happywan): preset bật cờ → brief có phần Space first → `references.json` mẫu qua bước kiểm → prompt theo thứ tự 04 ảnh 3D → 05 góc chính (chờ hàng 4) → 06 góc phụ (chờ hàng 4, 5) → Excel xuất PASS. Cột "ID reference" của Excel đã cho Studio Tool biết thứ tự tạo ảnh.
 - Chưa làm (GĐ3): đưa ảnh 3D vào ảnh tham chiếu của video; tiêu cự trong `shots[].cam`; kiểm 180°/30°; nối card `camera-placement`; ảnh từng góc quay.
+
+## 9. Ghi chép GĐ3 (18/12/2026)
+
+- **Tiêu cự**: `cam.lens` (mm, full-frame, 14–200). Câu camera trong prompt ghi "85 mm lens"; phần hình học dùng góc nhìn của ống kính đó (50 mm ≈ 40°, 24 mm ≈ 74°) để kiểm ai nằm trong khung.
+- **Card đặt máy** `camera-placement.md` được nạp cho mọi segment của phim space3d, cộng thêm vào ngân sách 6 KB nên không đẩy các card diễn xuất ra ngoài. Brief viết shot dặn chọn tiêu cự theo cỡ cảnh.
+- **Kiểm trục / cắt** (chỉ cảnh báo, không chặn — theo "phim hay hơn không lỗi"): CAM4 máy vượt đường nối 2 người (đổi trái/phải); CAM5 hai shot liền nhau cùng chủ thể, cùng cỡ, máy xoay dưới 30° và dời dưới 1 m (jump cut).
+- **Ảnh góc quay**: mỗi kiểu đặt máy (địa điểm + vị trí + hướng + độ cao + tiêu cự) có 1 prompt `references/<LOC>.cam-<mã>.png`, tạo từ bảng địa điểm (ảnh 1) + ảnh 3D toàn cảnh (ảnh 2): căn phòng trống nhìn từ đúng máy đó, ghi vị trí máy bằng hướng la bàn + mét, tiêu cự, và "trong khung từ trái sang phải có gì" tính từ tọa độ. Nhiều shot dùng chung một máy thì dùng chung một ảnh.
+- **Gắn vào video**: ảnh góc quay nào đã có file thì được gắn vào clip như ảnh tham chiếu loại phụ (optional); câu camera của shot ghi "the view of @ImageN". Chưa có ảnh thì không gắn, **không chặn render**. Quá giới hạn ảnh của route (30 / 50) thì ảnh góc quay bị bỏ trước tiên, giữ nhân vật, địa điểm, đạo cụ.
+- Thứ tự ảnh trong Excel: nhân vật → đạo cụ → ảnh 3D → góc chính → góc phụ → ảnh góc quay. Ảnh góc quay chỉ có sau khi Claude viết xong shot (vòng ảnh thứ 2); cột "ID reference" ghi ảnh phải có trước.
+- Kiểm: script so với bản trước — phim không bật cờ thì prompt ảnh, bộ chọn ảnh, bộ chọn card y nguyên; các tình huống vượt trục / jump cut / không đổi máy đều báo đúng; chạy thử trên bản sao engine cả 2 route tới bước Scene Contract không lỗi. Test app 128 đạt.
+- **Chưa kiểm bằng video thật** (Charter 09): cần GĐ5 render thử để biết ảnh góc quay có giúp Seedance giữ không gian hơn không.

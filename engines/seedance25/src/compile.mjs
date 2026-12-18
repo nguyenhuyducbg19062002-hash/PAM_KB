@@ -532,6 +532,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     put(B, 'binding', board ? '(location only; take no people from it).' : '(location: architecture, materials and light only; take no people from it).', [`spec:layout ${img.layout ?? 'none'}`]);
   }
   for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${propDesc(img.bindings[0])} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
+  // Space first (space3d v1): a camera view image is the empty place from one shot's camera.
+  for (const img of resolution.images.filter((i) => i.kind === 'camera')) { const b = binding(img.bindings[0]); put(B, 'binding', `${SLOT(img.slot)} is the empty place seen from the camera of shot${b.cam_shots.length > 1 ? 's' : ''} ${b.cam_shots.join(', ')} (camera view: where everything stands and what is behind the people; take no people from it).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'space3d camera view']); }
   shortNames = cut;
   for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
 
@@ -891,6 +893,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       if (camParts) {
         const k = camSpots.get(camParts.where);
         if (k) spot = `same spot as shot ${k}`; else { camSpots.set(camParts.where, i + 1); spot = camParts.where; }
+        if (camParts.lens) spot = `${spot}, ${camParts.lens}`;
+        const view = resolution.images.find((q) => q.kind === 'camera' && binding(q.bindings[0])?.cam_shots?.includes(i + 1));
+        if (view) spot = `${spot}, the view of ${SLOT(view.slot)}`;
         const own = camParts.toward.every((tw) => String(tw).startsWith('CHAR-') && wordIn(callOf(tw), s.framing));
         const look = own ? (camParts.dir === 'at' ? '' : `looking ${camParts.dir.replace(/ at$/, '')}`) : `looking ${camParts.dir} ${camParts.target}`;
         spot = [spot, look].filter(Boolean).join(', ');

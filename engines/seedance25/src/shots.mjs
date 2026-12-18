@@ -310,7 +310,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
 Give every shot \`cam\`: {from: a camera place, an anchor or a CHAR-id (that person's eye line) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ${CAM_HEIGHTS.join('|')}, level?: an anchor level (the camera stands at that height)}.
 Camera places: ${cams || 'none (use anchors)'}.
 With \`cam\`, \`framing\` is only the subject, the size and what else is in frame: no camera place, no angle words, no frame left/right between people at different places (the code says them; two people on one anchor keep their side in \`framing\`, e.g. "Grace at frame right"). The code refuses a camera that cannot see a cast member or sees the back of a face read (CAM1-CAM3); fix the camera, never move a person.
-` : '';
+${film?.space3d === 'v1' ? `Space first: add \`lens\` to every cam (mm, full-frame): wide 18-28, full or medium 32-40, medium close-up 50, close-up 65-85, extreme close-up 85-100; the camera-placement card says how to place cameras. The code warns when a camera crosses the line between two people (CAM4) and when two cuts in a row on one subject turn the camera by less than 30° (CAM5).
+` : ''}` : '';
   const views = ['primary', 'secondary'].map((v) => (locSpec?.views?.[v] ? `- ${v} (${v === 'primary' ? 'upper' : 'lower'} half of the board): ${locSpec.views[v].camera}; shows ${(locSpec.views[v].visible_anchors || []).join(', ')}` : null)).filter(Boolean);
   const boards = (ctx.boards || []).map((b) => `- ${nm(b.who)}: ${b.image ?? `NO BOARD (${b.needed})`}${b.phrase ? ` — "${b.phrase}"` : ''}`);
   const trans = (ctx.transitions || []).map((t) => `- ${t.entity}: this segment keeps ${t.start ?? 'the start board'}; the change${t.events?.length ? ` (${t.events.join(', ')})` : ''} is played by the action and printed by code as Now:; the next segment uses ${t.target ?? 'a new board'}`);

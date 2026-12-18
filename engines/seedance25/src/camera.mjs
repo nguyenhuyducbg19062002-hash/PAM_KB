@@ -11,9 +11,10 @@
 // shots[].cam (optional): { from: camera id | anchor id | CHAR-id (that person's eye line), over?: CHAR-id (instead of
 //   from: just behind that person), toward: CHAR-id | anchor id | camera id | [CHAR-id, ...], height: ground|low|eye|high,
 //   level?: n (the camera stands at the height of anchor level n) }
+import { createHash } from 'node:crypto';
 const DEG = 180 / Math.PI;
 export const CAM_HEIGHTS = ['ground', 'low', 'eye', 'high'];
-const CAM_KEYS = ['from', 'over', 'toward', 'height', 'level'];
+const CAM_KEYS = ['from', 'over', 'toward', 'height', 'level', 'lens'];
 const LIFT = { ground: 0.25, low: 0.7, eye: 1.6, high: 2.5 }; // camera height above its floor (m)
 const EYE = 1.55; // eye height of a standing person (m)
 const FOV = { wide: 90, establishing: 90, group: 80, medium: 55, close: 35 };
@@ -42,6 +43,7 @@ export function cameraShape(cam, where, E, issue) {
   if (!cam.toward || (Array.isArray(cam.toward) && !cam.toward.length)) E.push(issue('SP11', where, 'cam.toward: the person, people or place the camera looks at'));
   if (!CAM_HEIGHTS.includes(cam.height) && !String(cam.from || '').startsWith('CHAR-')) E.push(issue('SP11', where, `cam.height must be ${CAM_HEIGHTS.join(' | ')}`));
   if ('level' in cam && typeof cam.level !== 'number') E.push(issue('SP11', where, 'cam.level: the anchor level whose height the camera stands at (a number)'));
+  if ('lens' in cam && !(typeof cam.lens === 'number' && cam.lens >= 14 && cam.lens <= 200)) E.push(issue('SP11', where, 'cam.lens: the focal length in mm, full-frame equivalent (14-200)'));
 }
 
 // The location's ground data, or null when it has none (then cam is not used for that location).
@@ -102,7 +104,8 @@ function resolve(G, cam, people, shotType) {
   if (!at || !look) return { errs };
   if (Math.hypot(look[0] - at[0], look[1] - at[1]) < 0.3) return { errs: [...errs, 'the camera stands where it looks'] };
   const z = eye ? floor + EYE : floor + LIFT[cam.height || 'eye'];
-  return { errs, C: { at, z, floor, look, words, eye, fov: FOV[shotType] || 55, axis: bearing(at, look) } };
+  // Space first (space3d v1, 2026-12-18): a shot with a lens has the field of view of that lens on a full-frame sensor.
+  return { errs, C: { at, z, floor, look, words, eye, fov: cam.lens ? lensFov(cam.lens) : FOV[shotType] || 55, axis: bearing(at, look) } };
 }
 
 // Every present named person, seen from the camera.
@@ -158,7 +161,8 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
   const tz = C.look[2] - C.z; const dir = tz > 0.4 ? 'up at' : tz < -0.4 ? 'down at' : 'at';
   const height = { ground: 'at ground level', low: 'low', eye: 'at eye level', high: 'high' }[cam.height] || 'at eye level';
   const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
-  let s = `Camera ${where}, looking ${dir} ${name(cam.toward)}`;
+  const lens = cam.lens ? `${cam.lens} mm lens` : '';
+  let s = `Camera ${where}${lens ? `, ${lens}` : ''}, looking ${dir} ${name(cam.toward)}`;
   // Frame sides: cast members in frame, at distinct places, who do not move in this shot.
   const cast = (shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== cam.from).map((c) => ({ c, o: V.seen.find((x) => x.who === c.who) })).filter((x) => x.o && !x.o.behind && (x.o.inFrame || x.o.edge) && !moving(x.c.who));
   const fg = cast.filter((x) => x.o.d < 2.2 && ['back', 'blurred'].includes(x.c.read)).map((x) => x.c.who);
@@ -176,7 +180,47 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
     if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
   }
   for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
-  if (asParts) return { where, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts };
+  if (asParts) return { where, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts, ...(lens ? { lens } : {}) };
   if (parts.length) s += `; ${parts.join(', ')}`;
   return `${s}.`;
+}
+
+// ---- Space first (space3d v1, PAM Studio 2026-12-18): axis and cut notes (warnings, never a refusal) -------------
+// Horizontal field of view of a full-frame lens (36 mm wide sensor).
+export function lensFov(mm) { return Math.round(2 * Math.atan(18 / mm) * DEG); }
+// views: [{k, shot, V (cameraView), people}] of one segment in shot order. CAM4: two people seen together (a two-shot
+// or over a shoulder) from the other side of the line between them than an earlier shot of the same pair: they swap
+// frame sides. CAM5: two shots in a row on the same subject, same size, with the camera turned by less than 30 degrees
+// and moved less than a metre: it reads as a jump cut. A deliberate break is allowed (camera-placement card).
+export function axisNotes(views, { nameOf, where }) {
+  const W = []; const sideOf = new Map();
+  const ptOf = (v, w) => { const p = v.people?.[w]; const a = p && v.V?.G?.anchors.get(p.anchor); return a ? a.at : null; };
+  for (const v of views) {
+    if (!v.V?.C) continue;
+    const cast = (v.shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== v.shot.cam?.from).map((c) => c.who);
+    const pair = [...new Set([...(v.shot.cam?.over ? [v.shot.cam.over] : []), ...cast])].sort();
+    if (pair.length !== 2) continue;
+    const A = ptOf(v, pair[0]); const B = ptOf(v, pair[1]);
+    if (!A || !B || Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.3) continue;
+    const C = v.V.C.at; const cross = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+    if (Math.abs(cross) < 0.3) continue; // on the line: a neutral shot
+    const key = pair.join('|'); const side = Math.sign(cross); const first = sideOf.get(key);
+    if (!first) sideOf.set(key, { side, k: v.k });
+    else if (first.side !== side) W.push({ rule: 'CAM4', where: where(v.k), msg: `the camera crosses the line between ${nameOf(pair[0])} and ${nameOf(pair[1])} (shot ${first.k + 1} sees them from the other side): they swap frame sides; keep the camera on one side, or cross only on screen when the scene turns and say why in the shot's note` });
+  }
+  for (let i = 1; i < views.length; i++) {
+    const a = views[i - 1]; const b = views[i];
+    if (!a.V?.C || !b.V?.C || b.k !== a.k + 1) continue;
+    if (JSON.stringify(a.shot.cam?.toward) !== JSON.stringify(b.shot.cam?.toward) || a.shot.shot_type !== b.shot.shot_type || (a.shot.cam?.lens ?? 0) !== (b.shot.cam?.lens ?? 0)) continue;
+    const turn = Math.abs(wrap(b.V.C.axis - a.V.C.axis)); const moved = Math.hypot(b.V.C.at[0] - a.V.C.at[0], b.V.C.at[1] - a.V.C.at[1]);
+    if (turn < 30 && moved < 1) W.push({ rule: 'CAM5', where: where(b.k), msg: `same subject and size as shot ${a.k + 1} with the camera turned only ${Math.round(turn)}°: a jump cut; change the angle by 30° or more, or the size / lens by a clear step` });
+  }
+  return W;
+}
+
+// The camera view image of one camera setup (space3d v1): one id per location and cam (place, target, height, lens),
+// the same in the board prompts and in the resolver, so a view made once serves every shot that uses that setup.
+export function plateKey(locId, cam) {
+  const c = { from: cam?.from ?? null, over: cam?.over ?? null, toward: cam?.toward ?? null, height: cam?.height ?? null, level: cam?.level ?? null, lens: cam?.lens ?? null };
+  return `${locId}.cam-${createHash('sha256').update(JSON.stringify(c)).digest('hex').slice(0, 6)}`;
 }

@@ -5,7 +5,7 @@ import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, han
 import { WIDE_TYPES } from './shots.mjs';
 import { cutOn } from './objstate.mjs';
 import { packingConfig } from './segment.mjs';
-import { checkCamera, camPeople } from './camera.mjs';
+import { checkCamera, camPeople, cameraView, axisNotes } from './camera.mjs';
 
 const RANGES = { // DESIGN §6.3 reference ranges: warnings only
   'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
@@ -352,7 +352,7 @@ const PROSE_FIELDS = ['framing', 'action', 'end_state'];
 // world / key / contract / seg / slice: the V1.1 fold of this scene and the slice of this segment.
 // rhythm (optional): only for the EVT-POS cross-check. spec (optional): environment_view anchors (W5) and
 // the location's anchors (W1).
-export function lintContinuityShots({ world, key, contract, seg, slice, plan, rhythm = null, spec = null }) {
+export function lintContinuityShots({ world, key, contract, seg, slice, plan, rhythm = null, spec = null, space3d = false }) {
   const SHARED = sharedLast(contract);
   const E = []; const W = []; const I = []; const deps = [];
   const shots = plan?.shots || [];
@@ -496,6 +496,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
   const namesIn = (clause) => people.flatMap((w) => [...clause.matchAll(nameRe.get(w))].map((m) => ({ w, i: m.index, end: m.index + m[0].length })));
   const nearestBefore = (clause, i) => namesIn(clause).filter((n) => n.end <= i).sort((p, q) => q.end - p.end)[0] || null;
   const anchorRes = LIST(loc?.anchors).map((a) => a?.id).filter(Boolean).map((id) => ({ id, re: new RegExp(`\\b${LOCATIVE}(?:${anchorPattern(id)})`, 'gi') }));
+  const camViews = [];
   shots.forEach((s, k) => {
     const st = x.shots[k];
     const playing = st.playing.map((id) => byId.get(id)).filter(Boolean);
@@ -556,7 +557,10 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     sideAndEyeline(s, k, st);
     // Camera as data (2026-11-27): a shot with `cam` is checked on the ground plan (CAM1-CAM3).
     E.push(...checkCamera({ loc, shot: s, people: camPeople(st, byId).people, props: st.before.props, nameOf: nm, where: sw(k, 'cam'), issue }));
+    if (space3d && s.cam) { const people = camPeople(st, byId).people; camViews.push({ k, shot: s, people, V: cameraView({ loc, cam: s.cam, people, props: st.before.props, shotType: s.shot_type }) }); }
   });
+  // Space first (space3d v1): the line between two people and the 30-degree cut (warnings only; src/camera.mjs axisNotes).
+  if (space3d) W.push(...axisNotes(camViews, { nameOf: nm, where: (k) => sw(k, 'cam') }).map((w) => issue(w.rule, w.where, w.msg)));
 
   // ---- Spatial repair 2026-11-27 -------------------------------------------------------------------------
   // L5 (V1.1): the V1 rule "side_in_two_shots" read from the data V1.1 keeps. A position phrase "at <Y>'s left

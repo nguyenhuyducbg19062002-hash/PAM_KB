@@ -8,7 +8,7 @@
 import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape } from './camera.mjs';
+import { groundShape, plateKey, cameraView } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 import { promptV1On } from './objstate.mjs';
@@ -1132,7 +1132,7 @@ function settle(jobs) {
 const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, l.board.source_sheet)) : null, required: true,
   role: `design source: the existing location sheet of ${l.id} (old layout, not a board); it sets the architecture, materials, colours and every door, window and fixed object and their places`,
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, space = false } = {}) {
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, space = false, cameraSetups = [] } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1220,6 +1220,14 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
       out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
     }
   }
+  // Space first (space3d v1): the camera views, after every location (they are made from its board and its overview).
+  for (const c of space ? cameraSetups : []) {
+    const l = (spec.locations || []).find((x) => x.id === c.loc); if (!l || !spaceSize(l)) continue;
+    const prompt = envCameraPrompt(l, c, spec); if (!prompt) continue;
+    const board = { n: 1, id: l.id, ...locate(ctx, l.id), required: true, role: `the place: the approved board of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its two cameras: this is a third camera' };
+    const spIn = { n: 2, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
+    out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD([board, spIn]), inputs: [board, spIn], prompt, note: `used by ${c.uses.join(', ')}` }));
+  }
   for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
   const jobs = out.filter((r) => r.prompt);
   jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
@@ -1235,10 +1243,10 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
 }
 
 const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
-function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
+function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [] }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, space: space3dOn(film) });
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, space: space3dOn(film), cameraSetups });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
@@ -1275,4 +1283,46 @@ Save each board as \`<ID>.png\` in \`${saveDir}\`.
 ${table.join('\n')}
 `);
   return notes;
+}
+
+// ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
+// Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
+// stand where the segment starts (only an over-the-shoulder or eye-line camera depends on them).
+export function cameraSetupsOf(spec, sceneResults) {
+  const out = new Map();
+  for (const r of sceneResults || []) {
+    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
+    for (const p of r.plans || []) (p.plan?.shots || []).forEach((s, k) => {
+      if (!s.cam || s.place) return;
+      const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
+      if (out.has(key)) { out.get(key).uses.push(use); return; }
+      out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people: p.slice?.start?.people || {}, uses: [use] });
+    });
+  }
+  return [...out.values()];
+}
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const compassOf = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+// The camera view prompt: the empty place from one setup's camera (place, height, direction, lens), with what is in
+// frame from left to right, computed from layout like the board panels. No people: they come from their own boards.
+export function envCameraPrompt(l, setup, spec) {
+  const size = spaceSize(l); const V = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType });
+  if (!size || !V?.C) return null;
+  const C = V.C; const fov = C.fov;
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
+    const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
+    return { what: noDot(m.short || m.what), rel, d };
+  });
+  const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
+  const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
+  const dist = (d) => `${Math.round(d * 10) / 10} m away`;
+  const height = Math.round(C.z * 10) / 10; const tilt = C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
+  const lens = setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
+  return [
+    `Edit into a new photograph: the same place as image 1 and image 2, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `INPUTS: image 1 is the approved board of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 2 is its 3D overview (where everything stands). Take nothing of their cameras, their panel layout or the overview's cut-away walls.`,
+    `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)}, ${tilt}, with ${lens}. ONE photograph, landscape 16:9.`,
+    inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
+    `The light, time of day and every object are exactly as in image 1. No people, no figures, no text. One photograph, not a sheet or a grid. AVOID: ${LOC_AVOID}.`,
+  ].join(' ');
 }

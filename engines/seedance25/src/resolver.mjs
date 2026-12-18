@@ -14,6 +14,7 @@
 //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
+import { plateKey } from './camera.mjs';
 import { lookImageId } from './references.mjs';
 import { issue } from './util.mjs';
 
@@ -224,7 +225,7 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, space3d = false }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -319,6 +320,15 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
       if (locEnd.key === null) looksNeeded.push({ entity: locId, for: 'next segment', needed: locEnd.needed, closest: locEnd.closest });
       else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
     }
+  }
+  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of a shot's setup (plateKey), only when its file
+  //     exists: never a missing image, never a blocker. Class optional, so it is the first file given up over the limit.
+  if (space3d && locId) for (const [k, s] of shots.entries()) {
+    if (!s.cam || s.place) continue;
+    const key = plateKey(locId, s.cam); const had = bindings.find((b) => b.id === key);
+    if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
+    if (!findImage(key)) continue;
+    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d); bound only when its image exists', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
   }
   // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
   //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
