@@ -1224,9 +1224,11 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
   for (const c of space ? cameraSetups : []) {
     const l = (spec.locations || []).find((x) => x.id === c.loc); if (!l || !spaceSize(l)) continue;
     const prompt = envCameraPrompt(l, c, spec); if (!prompt) continue;
-    const board = { n: 1, id: l.id, ...locate(ctx, l.id), required: true, role: `the place: the approved board of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its two cameras: this is a third camera' };
-    const spIn = { n: 2, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
-    out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD([board, spIn]), inputs: [board, spIn], prompt, note: `used by ${c.uses.join(', ')}` }));
+    // Inputs are the chain's own views (never the joined board, which a tool makes from them): primary, secondary, overview.
+    const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `the place: the approved ${v} view of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its camera: this is another camera' });
+    const spIn = { n: 3, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
+    const ins = [view('primary', 1), view('secondary', 2), spIn];
+    out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD(ins), inputs: ins, prompt, note: `used by ${c.uses.join(', ')}` }));
   }
   for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
   const jobs = out.filter((r) => r.prompt);
@@ -1319,8 +1321,8 @@ export function envCameraPrompt(l, setup, spec) {
   const height = Math.round(C.z * 10) / 10; const tilt = C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
   const lens = setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
   return [
-    `Edit into a new photograph: the same place as image 1 and image 2, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
-    `INPUTS: image 1 is the approved board of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 2 is its 3D overview (where everything stands). Take nothing of their cameras, their panel layout or the overview's cut-away walls.`,
+    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `INPUTS: images 1 and 2 are the approved primary and secondary views of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D overview (where everything stands). Take nothing of their cameras or the overview's cut-away walls.`,
     `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)}, ${tilt}, with ${lens}. ONE photograph, landscape 16:9.`,
     inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
     `The light, time of day and every object are exactly as in image 1. No people, no figures, no text. One photograph, not a sheet or a grid. AVOID: ${LOC_AVOID}.`,

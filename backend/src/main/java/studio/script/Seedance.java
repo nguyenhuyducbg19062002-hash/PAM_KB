@@ -213,6 +213,33 @@ public final class Seedance {
         return n;
     }
 
+    /**
+     * Ghép bảng địa điểm (chain): board-work/&lt;ID&gt;.primary.png + .secondary.png → references/&lt;ID&gt;.png bằng tools/pack_env_board.py
+     * của engine, khi bảng chưa có hoặc cũ hơn một trong hai góc (18/12/2026: trước đây bước này làm tay nên chạy tự động bị kẹt).
+     */
+    public static int packBoards(Path engine, Path film, String python, Job job) {
+        Path work = film.resolve("board-work");
+        if (python == null || python.isBlank() || !Files.isDirectory(work)) return 0;
+        int n = 0;
+        try (var ls = Files.list(work)) {
+            for (Path prim : ls.filter(f -> f.getFileName().toString().endsWith(".primary.png")).sorted().toList()) {
+                String id = prim.getFileName().toString().replaceFirst("\\.primary\\.png$", "");
+                Path sec = work.resolve(id + ".secondary.png");
+                Path out = film.resolve("references").resolve(id + ".png");
+                if (!Files.isRegularFile(sec)) continue;
+                if (Files.isRegularFile(out) && Files.getLastModifiedTime(out).compareTo(Files.getLastModifiedTime(prim)) >= 0
+                        && Files.getLastModifiedTime(out).compareTo(Files.getLastModifiedTime(sec)) >= 0) continue;
+                Files.createDirectories(out.getParent());
+                AgentTools.ProcResult r = AgentTools.exec(List.of(python, "-I", "tools/pack_env_board.py", prim.toString(), sec.toString(), out.toString()), engine, job, 2);
+                if (r.code() != 0) { job.log("error", "Không ghép được bảng địa điểm " + id + ": " + AgentTools.tail(r.out(), 400)); continue; }
+                n++;
+            }
+        } catch (Exception e) {
+            job.log("error", "Không ghép được bảng địa điểm: " + e.getMessage());
+        }
+        return n;
+    }
+
     /** các dòng DECISIONS.md còn chờ chủ dự án (có chữ "open") — chỉ để báo */
     public static List<String> openDecisions(Path film) {
         List<String> out = new ArrayList<>();

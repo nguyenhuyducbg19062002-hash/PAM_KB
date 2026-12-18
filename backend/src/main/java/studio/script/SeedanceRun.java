@@ -108,6 +108,8 @@ final class SeedanceRun {
             int n = Seedance.syncImages(Path.of(p.deliveredTo).resolve("Ảnh tham chiếu"), fd.resolve("references"), python, job);
             if (n > 0) job.log("info", "🖼 Đã đưa " + n + " ảnh tham chiếu mới vào phim (references/<ID>.png).");
         }
+        int packed = Seedance.packBoards(root, fd, python, job);
+        if (packed > 0) job.log("info", "🧩 Đã ghép " + packed + " bảng địa điểm từ góc chính + góc phụ (references/<LOC>.png).");
         String lastPending = null;
         int same = 0, exportFixes = 0, fidelityRounds = 0, crashFixes = 0;
         for (int round = 1; round <= PipelineService.MAX_ROUNDS; round++) {

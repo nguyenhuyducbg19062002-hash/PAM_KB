@@ -67,7 +67,7 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 | 1 | Tách luồng Seedance (`SeedanceRun.java`, luật R-DEV-11); card `camera-placement.md` | Test app + engine đạt, Omni không đổi | **Xong 18/12** |
 | 2 | Bước 2–3: `layout` + `ground` bắt buộc cho mọi địa điểm + prompt ảnh 3D toàn cảnh | Chạy 1 kịch bản mẫu, xem prompt ảnh không gian | **Xong 18/12** |
 | 3 | Bước 4–5: tiêu cự trong `cam`, kiểm 180°/30°, prompt ảnh góc quay, Excel mới | Test engine; phim cũ byte-identical | **Xong 18/12** |
-| 4 | Studio Tool chế độ PAM Seedance | Chạy trọn 3 đợt với Excel của GĐ3 | |
+| 4 | Studio Tool chế độ PAM Seedance | Chạy trọn 3 đợt với Excel của GĐ3 | **Xong code 18/12** (chưa chạy với Flow / 888API thật) |
 | 5 | Chạy thử 1 kịch bản trên cả 888API và Happywan tới video | So với cách cũ: không gian đồng bộ hơn không | |
 
 ## 7. Ghi chép GĐ1
@@ -103,3 +103,18 @@ Tất cả nằm sau cờ `film.json "space3d": "v1"` do `production_preset` b�
 - Thứ tự ảnh trong Excel: nhân vật → đạo cụ → ảnh 3D → góc chính → góc phụ → ảnh góc quay. Ảnh góc quay chỉ có sau khi Claude viết xong shot (vòng ảnh thứ 2); cột "ID reference" ghi ảnh phải có trước.
 - Kiểm: script so với bản trước — phim không bật cờ thì prompt ảnh, bộ chọn ảnh, bộ chọn card y nguyên; các tình huống vượt trục / jump cut / không đổi máy đều báo đúng; chạy thử trên bản sao engine cả 2 route tới bước Scene Contract không lỗi. Test app 128 đạt.
 - **Chưa kiểm bằng video thật** (Charter 09): cần GĐ5 render thử để biết ảnh góc quay có giúp Seedance giữ không gian hơn không.
+
+## 10. Ghi chép GĐ4 (18/12/2026)
+
+Studio Tool: nhánh `pam-seedance-anh-theo-dot`, thư mục `D:\Dev\Studio_tool-pam`.
+- Thay cho "chế độ mới" trong kế hoạch: không cần màn hình riêng. Studio Tool tự nhận theo cột **ID reference** của `reference-prompts.xlsx`; Excel không có cột này (bộ cũ) chạy y như trước.
+- Mã có dấu chấm (`LOC-X.space`, `.primary`, `.secondary`, `.cam-<mã>`) trước đây bị **bỏ qua khi nhập** (luật mã không cho dấu chấm). Đã cho phép.
+- Mã có ảnh đầu vào chỉ tạo khi mọi ảnh đầu vào đã có và đã duyệt; ảnh đầu vào gửi đúng thứ tự cho Seedream / Banana trên Flow / 888API. Màn hình ghi "Chờ ảnh đầu vào X (đợt trước)".
+- Bước trung gian (mã có dấu chấm) **tự duyệt** để đợt sau chạy liền (chốt #3 "chạy tự động"). Nhân vật / đạo cụ vẫn theo cài đặt "tự duyệt" của dự án.
+- Giới hạn luồng Flow giữ nguyên (code cũ, không đụng).
+
+PAM (cùng GĐ4):
+- Ảnh góc quay lấy góc chính + góc phụ + ảnh 3D làm đầu vào (trước là bảng ghép `LOC-X.png`, mà bảng ghép không có dòng prompt nào → Studio Tool sẽ chờ mãi).
+- App tự ghép bảng địa điểm: có `board-work/<LOC>.primary.png` + `.secondary.png` mà `references/<LOC>.png` chưa có hoặc cũ hơn → chạy `tools/pack_env_board.py` (trước đây làm tay). Đã thử script với 2 ảnh 16:9 mẫu: ra 1920x2190.
+
+Vòng chạy trọn gói: PAM xuất Excel (vòng 1: nhân vật, đạo cụ, ảnh 3D, 2 góc) → Studio Tool tạo theo đợt vào `Ảnh tham chiếu/` → PAM chạy tiếp: chép ảnh, ghép bảng, Claude viết contract / shot → xuất Excel vòng 2 (thêm ảnh góc quay) → Studio Tool tạo ảnh góc quay → PAM chạy lại: ảnh góc quay được gắn vào clip.
