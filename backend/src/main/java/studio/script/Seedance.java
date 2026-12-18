@@ -233,6 +233,61 @@ public final class Seedance {
         return n;
     }
 
+    /** Phim bật "không gian 3D" (film.json "space3d": "v1"). */
+    static boolean space3d(Path filmDir) {
+        try {
+            return "v1".equals(JSON.readTree(filmDir.resolve("film.json").toFile()).path("space3d").asText());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Kết quả `node src/cli.mjs camcheck`: số ảnh góc quay chưa kiểm + các ảnh trượt cần gửi Studio Tool tạo lại ({id, reason}). */
+    record CamCheck(int todo, List<String[]> redo) {}
+
+    static CamCheck camCheck(String out) {
+        if (out == null) return null;
+        String[] lines = out.strip().split("\\R");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            if (!lines[i].strip().startsWith("{")) continue;
+            try {
+                JsonNode j = JSON.readTree(lines[i].strip());
+                List<String[]> redo = new ArrayList<>();
+                for (JsonNode x : j.path("redo")) redo.add(new String[] {x.path("id").asText(), x.path("reason").asText()});
+                return new CamCheck(j.path("todo").asInt(), redo);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Ảnh góc quay trượt bước kiểm (18/12/2026, docs/PHAN-TICH-ANH-GOC-QUAY): chuyển file trong "Ảnh tham chiếu" của thư mục giao vào
+     * "_loi/" (Studio Tool bỏ qua _loi → mã đó thành chưa có ảnh, bấm Tạo ảnh là tạo lại), kèm file lý do. Trả số file đã chuyển.
+     */
+    static int sendBack(Path deliverImages, List<String[]> redo, Job job) {
+        if (deliverImages == null || !Files.isDirectory(deliverImages) || redo.isEmpty()) return 0;
+        int n = 0;
+        try (var ls = Files.list(deliverImages)) {
+            List<Path> files = ls.filter(Files::isRegularFile).toList();
+            for (String[] r : redo) {
+                for (Path f : files) {
+                    Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(f.getFileName().toString());
+                    if (!m.matches() || !m.group(1).strip().equalsIgnoreCase(r[0])) continue;
+                    Path bad = deliverImages.resolve("_loi");
+                    Files.createDirectories(bad);
+                    Files.move(f, bad.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    Files.writeString(bad.resolve(r[0] + ".ly-do.txt"), r[1], StandardCharsets.UTF_8);
+                    n++;
+                }
+            }
+        } catch (Exception e) {
+            if (job != null) job.log("error", "Không chuyển được ảnh góc quay lỗi sang _loi: " + e.getMessage());
+        }
+        return n;
+    }
+
     /**
      * Ghép bảng địa điểm (chain): board-work/&lt;ID&gt;.primary.png + .secondary.png → references/&lt;ID&gt;.png bằng tools/pack_env_board.py
      * của engine, khi bảng chưa có hoặc cũ hơn một trong hai góc (18/12/2026: trước đây bước này làm tay nên chạy tự động bị kẹt).

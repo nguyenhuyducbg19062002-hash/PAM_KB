@@ -23,6 +23,7 @@ import { loadRoutes } from './routes.mjs';
 import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
 import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, cameraSetupsOf } from './references.mjs';
 import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
+import { loadChecks, checkOf } from './camcheck.mjs';
 import { checkScript, intakeReport } from './intake.mjs';
 import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
 import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
@@ -161,6 +162,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     const g = boardGate(spec, id, () => fileSha(f.path));
     return g?.rejected ? { ...f, rejected: g.rejected } : g?.record ? { ...f, board_check: g.record } : f;
   };
+  // Camera views that failed their eye check (src/camcheck.mjs, work/camera-checks/): the FAIL record of this very file.
+  const camChecks = space3dOn(film) ? loadChecks(filmDir) : new Map();
+  const camRejected = (id) => { if (!camChecks.size) return null; const f = findReference(sources, id); if (!f) return null; const r = checkOf(camChecks, id, fileSha(f.path)); return r?.verdict === 'FAIL' ? r : null; };
   const declared = spec ? specIds(spec) : [];
   const assetExists = (id) => !!findImage(id) || declared.includes(id);
   // O-4 representation overrides (Owner decisions, film.json). An invalid list applies nothing.
@@ -407,7 +411,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       const v1 = promptV1On(film);
       const seamFrom = leanPromptOn(film) ? (firstSeg ? (continuousIn ? prevLast : null) : plans.find((q) => q.seg === segs[segs.indexOf(seg) - 1]) || null) : null;
       const seamCast = seamFrom ? ((seamFrom.plan.shots || []).slice(-1)[0]?.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who) : [];
-      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film) });
+      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film), camRejected });
       // STALE: the plan is tied to the state it was written against (slice + chosen board ids, never image bytes).
       const shotInputs = { contract: contractSha, segment: segSha, 'rhythm.json': sha256(readText(rPath)), 'knowledge cards': klog.loaded.join(','), 'world state': sha256(worldDigestV11(slice, resolution.boards)), ...ctxIn };
       for (const e of earlierSegs) { const f = join(filmDir, 'segments', e.segment, 'shots.json'); shotInputs[`${e.segment} shots.json`] = exists(f) ? sha256(readText(f)) : 'missing'; }

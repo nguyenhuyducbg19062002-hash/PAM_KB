@@ -228,7 +228,7 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -333,7 +333,11 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
   if (space3d && locId) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
-    const key = plateKey(locId, s.cam); const had = bindings.find((b) => b.id === key);
+    const key = plateKey(locId, s.cam);
+    // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
+    const bad = camRejected(key);
+    if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
+    const had = bindings.find((b) => b.id === key);
     if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
     bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
   }

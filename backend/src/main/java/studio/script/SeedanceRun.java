@@ -114,6 +114,7 @@ final class SeedanceRun {
         }
         int packed = Seedance.packBoards(root, fd, python, job);
         if (packed > 0) job.log("info", "🧩 Đã ghép " + packed + " bảng địa điểm từ góc chính + góc phụ (references/<LOC>.png).");
+        if (Seedance.space3d(fd)) cameraCheck(job, root, node, fd, film, slug, p, s);
         String lastPending = null;
         int same = 0, exportFixes = 0, fidelityRounds = 0, crashFixes = 0, assetAccepts = 0;
         for (int round = 1; round <= PipelineService.MAX_ROUNDS; round++) {
@@ -288,5 +289,58 @@ final class SeedanceRun {
         job.message = "Đã giao " + ((List<?>) d.get("files")).size() + " file Excel Seedance (" + d.get("prompts") + " prompt) vào " + dest;
         job.log("stage", "✅ " + job.message + String.format("  ·  Chi phí lần chạy ≈ $%.2f", job.cost));
         job.status = Job.Status.DONE;
+    }
+
+    // ------------------------------------------------------------------ kiểm ảnh góc quay (space3d, 18/12/2026)
+
+    static final int CAMCHECK_BATCH = 12;
+
+    static final String CAMCHECK_SYSTEM = """
+            You check camera view images for "PAM Studio" (no human at the keyboard). You only LOOK at image files with the Read tool and write \
+            ONE JSON file of verdicts where the task says. Never edit, move or create any other file, never run the pipeline, never call a paid API. \
+            End with one short Vietnamese line: how many PASS and FAIL.
+            """;
+
+    /**
+     * Ảnh góc quay (docs/PHAN-TICH-ANH-GOC-QUAY-2026-12-18.md): khoảng một nửa ảnh Studio Tool trả về sai hướng / lật / thêm đồ mà vẫn được gắn
+     * vào clip. Mỗi file ảnh góc quay mới được Claude xem cạnh sơ đồ máy + ảnh mô hình 3D (engine: src/camcheck.mjs, kết quả theo sha256);
+     * ảnh FAIL không gắn vào clip (engine), và được chuyển vào "Ảnh tham chiếu/_loi" để Studio Tool tạo lại (tối đa 2 lần).
+     * Chỉ chạy khi gọi Claude qua CLI (Claude Code mở được ảnh); chế độ API bỏ qua, ảnh vẫn gắn như trước.
+     */
+    private void cameraCheck(Job job, Path root, String node, Path fd, String film, String slug, Project p, Settings s) throws Exception {
+        if (!ps.claude.useCli()) {
+            job.log("info", "👁 Bỏ qua kiểm ảnh góc quay: chỉ chạy khi gọi Claude qua Claude Code (CLI).");
+            return;
+        }
+        AgentTools.ProcResult r = AgentTools.exec(List.of(node, "src/cli.mjs", "camcheck", film), root, job, 5);
+        Seedance.CamCheck c = Seedance.camCheck(r.out());
+        if (r.code() != 0 || c == null) {
+            job.log("error", "Không lập được phiếu kiểm ảnh góc quay: " + AgentTools.tail(r.out(), 400));
+            return;
+        }
+        if (c.todo() > 0) {
+            job.stage = "Seedance: kiểm ảnh góc quay";
+            job.log("stage", "👁 Kiểm " + c.todo() + " ảnh góc quay mới (so với sơ đồ máy + ảnh mô hình 3D)");
+            String run = String.valueOf(System.currentTimeMillis());
+            for (int a = 1; a <= c.todo(); a += CAMCHECK_BATCH) {
+                ps.checkCancel(job);
+                ps.checkBudget(job, s);
+                int b = Math.min(c.todo(), a + CAMCHECK_BATCH - 1);
+                String task = "Open " + film + "/work/CAMERA-CHECK.md, read its rules at the top, then check ONLY items " + a + " to " + b
+                        + " (the image, plan and 3D model paths there are relative to " + film + "/). Write your verdicts for exactly those items to "
+                        + film + "/work/camera-checks/b" + run + "-" + a + ".json as the rules say.";
+                ps.runAgent(job, root, node, CAMCHECK_SYSTEM, task, s, "góc quay " + a + "-" + b, film, slug, "CAMCHECK");
+            }
+            r = AgentTools.exec(List.of(node, "src/cli.mjs", "camcheck", film), root, job, 5);
+            c = Seedance.camCheck(r.out());
+            if (c == null) return;
+            if (c.todo() > 0) job.log("error", "⚠ Còn " + c.todo() + " ảnh góc quay chưa có kết quả kiểm — ảnh đó vẫn được gắn như trước.");
+        }
+        if (!c.redo().isEmpty()) {
+            for (String[] x : c.redo()) job.log("info", "✗ " + x[0] + ": " + x[1]);
+            int moved = p.deliveredTo == null || p.deliveredTo.isBlank() ? 0 : Seedance.sendBack(Path.of(p.deliveredTo).resolve("Ảnh tham chiếu"), c.redo(), job);
+            job.log("info", "👁 " + c.redo().size() + " ảnh góc quay sai không gian: không gắn vào clip" + (moved > 0
+                    ? "; đã chuyển " + moved + " file vào Ảnh tham chiếu/_loi — mở Studio Tool bấm Tạo ảnh để tạo lại" : "") + ".");
+        }
     }
 }

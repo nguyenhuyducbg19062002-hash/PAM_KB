@@ -19,6 +19,7 @@ import { buildReport } from './report.mjs';
 import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds } from './references.mjs';
 import { checkScript, intakeReport, overview, overviewMarkdown, initFilm } from './intake.mjs';
 import { runV11 } from './run-v11.mjs';
+import { writeCameraCheck } from './camcheck.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -352,6 +353,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const arg = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
   if (cmd === 'init' && dir) {
     try { const f = initFilm({ filmDir: resolve(dir), script: arg('--script'), characters: arg('--characters'), title: arg('--title'), performanceMap: arg('--performance-map') || null }); console.log(`init: ${dir} (${f.slug}); next: node src/cli.mjs overview ${dir}`); process.exit(0); } catch (e) { console.error(e.message); process.exit(1); }
+  }
+  // Space first: the eye check of camera views (src/camcheck.mjs); the app hands work/CAMERA-CHECK.md to Claude.
+  if (cmd === 'camcheck' && dir) {
+    try { console.log(JSON.stringify(writeCameraCheck(resolve(dir)))); process.exit(0); } catch (e) { console.error(e.message); process.exit(1); }
   }
   if (cmd === 'overview' && dir) {
     try { process.exit(writeOverview(dir)); } catch (e) { console.error(e.message); process.exit(1); }
