@@ -191,8 +191,9 @@ public final class Seedance {
                 Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(name);
                 if (!m.matches()) continue;
                 String id = m.group(1).strip().toUpperCase(Locale.ROOT);
-                // bước trung gian của bảng địa điểm (ảnh 3D toàn cảnh .space, góc .primary / .secondary): engine đọc ở board-work/
-                Matcher step = Pattern.compile("(?i)^(.+)\\.(space|primary|secondary)$").matcher(id);
+                // bước trung gian của bảng địa điểm (ảnh 3D toàn cảnh .space, góc .primary / .secondary, góc bổ sung hướng khuất
+                // .look-n/e/s/w, sơ đồ vị trí máy .plan do PAM vẽ): engine đọc ở board-work/
+                Matcher step = Pattern.compile("(?i)^(.+)\\.(space|primary|secondary|plan|look-[nesw])$").matcher(id);
                 Path dst = step.matches() ? filmRefs.resolveSibling("board-work").resolve(step.group(1) + "." + step.group(2).toLowerCase(Locale.ROOT) + ".png")
                         : filmRefs.resolve(id + ".png");
                 if (Files.exists(dst) && Files.getLastModifiedTime(dst).compareTo(Files.getLastModifiedTime(f)) >= 0) continue;
@@ -315,9 +316,30 @@ public final class Seedance {
             }
         }
         for (String sub : List.of("Ảnh tham chiếu", "phim")) Files.createDirectories(dest.resolve(sub));
+        m.put("plans", copyCameraPlans(film.resolve("board-work"), dest.resolve("Ảnh tham chiếu")));
         m.put("files", files);
         m.put("prompts", prompts);
         m.put("video", files.stream().filter(f -> f.endsWith("-video-prompts.xlsx")).findFirst().orElse(""));
         return m;
+    }
+
+    /**
+     * Sơ đồ vị trí máy (space3d, 18/12/2026, theo video FB "机位示意"): engine vẽ board-work/&lt;LOC&gt;.cam-xxxxxx.plan.png bằng code
+     * (không AI). Studio Tool dùng nó làm ảnh đầu vào số 4 của ảnh góc quay, nên chép sang "Ảnh tham chiếu" của thư mục giao
+     * (Studio Tool nhận ảnh theo tên file = mã). Chỉ chép file mới hoặc đã đổi; giữ giờ sửa để lúc đồng bộ ngược không chép lại.
+     */
+    static int copyCameraPlans(Path work, Path refs) throws java.io.IOException {
+        if (!Files.isDirectory(work)) return 0;
+        int n = 0;
+        try (var ls = Files.list(work)) {
+            for (Path f : ls.filter(x -> x.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".plan.png")).toList()) {
+                Path dst = refs.resolve(f.getFileName().toString());
+                if (Files.exists(dst) && Files.size(dst) == Files.size(f) && Files.getLastModifiedTime(dst).compareTo(Files.getLastModifiedTime(f)) >= 0) continue;
+                Files.createDirectories(refs);
+                Files.copy(f, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                n++;
+            }
+        }
+        return n;
     }
 }

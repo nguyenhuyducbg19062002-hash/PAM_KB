@@ -118,3 +118,20 @@ PAM (cùng GĐ4):
 - App tự ghép bảng địa điểm: có `board-work/<LOC>.primary.png` + `.secondary.png` mà `references/<LOC>.png` chưa có hoặc cũ hơn → chạy `tools/pack_env_board.py` (trước đây làm tay). Đã thử script với 2 ảnh 16:9 mẫu: ra 1920x2190.
 
 Vòng chạy trọn gói: PAM xuất Excel (vòng 1: nhân vật, đạo cụ, ảnh 3D, 2 góc) → Studio Tool tạo theo đợt vào `Ảnh tham chiếu/` → PAM chạy tiếp: chép ảnh, ghép bảng, Claude viết contract / shot → xuất Excel vòng 2 (thêm ảnh góc quay) → Studio Tool tạo ảnh góc quay → PAM chạy lại: ảnh góc quay được gắn vào clip.
+
+## 11. Học từ video FB reel 1097753559526226 (18/12/2026)
+
+Video "giữ bối cảnh đồng nhất khi đổi góc máy" (62 s). Cách làm: (1) ảnh mô hình thu nhỏ cắt tường, có 4 hướng Đ-T-N-B; (2) ảnh tĩnh cho từng hướng máy, kèm sơ đồ khung dây chỉ chỗ máy đứng và hướng nhìn (机位示意); (3) khi tạo video thì gắn chung ảnh mô hình (tham chiếu không gian), ảnh tĩnh đúng hướng máy (tham chiếu hình ảnh) và ảnh nhân vật; (4) một ảnh chỉ thấy một hướng, nên phải tạo trước góc nhìn của phía bị khuất (空间补全). Bước (1) đã làm ở commit 4778d5a. Phần còn lại (chỉ chạy khi bật cờ `space3d`):
+
+- **Ảnh mô hình gắn vào clip** (resolver §3c, compile): `<LOC>.space` gắn làm ảnh optional, xếp sau mọi ảnh góc quay và là ảnh bỏ trước tiên khi vượt giới hạn route. Chỉ gắn khi file đã có (`board-work/`, run-v11 `findImage`), không bao giờ gây REFERENCE_MISSING. Câu gắn: "the 3D cut-away model … (space map …)".
+- **Sơ đồ vị trí máy do code vẽ** (`src/plan-image.mjs`, Node thuần, không cần thư viện, cùng dữ liệu thì cùng byte): nhìn thẳng từ trên xuống, Bắc ở trên, chữ N/S/W/E, tường, chấm xám là mốc cố định, chấm đỏ là máy, vùng đỏ là phần ống kính thấy. `writeCameraPlans` vẽ `board-work/<LOC>.cam-xxxxxx.plan.png` cho mọi góc quay. Ảnh này là **ảnh 4** của prompt ảnh góc quay. Excel có thêm dòng `… .plan` (kind "camera plan (drawn by PAM, no AI)").
+- **Bổ sung hướng bị khuất** (`fillDirs`, `fillView`, `envFillPrompt`): góc quay nào lệch quá 67,5° so với hướng của mọi góc đã có (góc chính, góc phụ) thì tạo trước một góc rộng nhìn thẳng về hướng la bàn gần nhất (`<LOC>.look-n/e/s/w`, 20 mm, đứng sát tường đối diện, 1,6 m). Ảnh 1 của ảnh góc quay là góc đã có gần hướng máy nhất (có thể là góc bổ sung), ảnh 2 là góc chính hoặc góc phụ, ảnh 3 là mô hình, ảnh 4 là sơ đồ.
+- **App** (`Seedance.java`): khi giao thư mục thì chép `board-work/*.plan.png` sang "Ảnh tham chiếu/". Ảnh `.plan` và `.look-x` nhận về thì vào `board-work/`. Test: `SeedanceCameraPlanTest`.
+- **Studio Tool** (nhánh `pam-seedance-anh-theo-dot`): mã `….plan` không bao giờ được tạo bằng AI (`ScriptReference.isPamPlan`). File có sẵn trong "Ảnh tham chiếu" được đồng bộ vào mã như ảnh thường. Tạo hàng loạt bỏ qua mã đã có file.
+- **Kiểm** trên bản sao phim test-test (D:\Dev\_thu-so-do-may):
+  - Engine chạy hết, exit 0, không lỗi.
+  - 148 sơ đồ được vẽ, thêm 4 góc bổ sung; 61/148 ảnh góc quay lấy góc bổ sung làm ảnh 1.
+  - 39/39 segment gắn ảnh mô hình; prompt clip chỉ thêm đúng câu gắn đó.
+  - Lỗi chặn và cảnh báo L1 giống bản trước.
+  - Test app 131 đạt; Studio Tool 151 đạt.
+- **Chưa kiểm bằng ảnh / video thật** (Charter 09): cần GĐ5 để biết sơ đồ và góc bổ sung có làm ảnh góc quay đúng phòng hơn không. Cái giá: số ảnh AI tăng 4 (góc bổ sung); sơ đồ không tốn tiền.

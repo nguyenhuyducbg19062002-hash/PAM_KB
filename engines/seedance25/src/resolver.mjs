@@ -331,6 +331,14 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
     bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
   }
+  // 3c. Space first: the 3D cut-away model of the place (board-work/<LOC>.space.png) rides with the camera views as the
+  //     map of the whole room (Owner 2026-12-18, FB reel 1097753559526226: "dùng ảnh sơ đồ cảnh thu nhỏ làm tham chiếu
+  //     không gian tổng thể" next to the camera still and the people). Bound only when its file exists (it is made in
+  //     the first image round), never held as REFERENCE_MISSING; optional, after every camera view, and the first
+  //     file given up over the route limit (first_shot 999: the drop order takes the latest first).
+  if (space3d && locId && bindings.some((b) => b.kind === 'camera') && findImage(`${locId}.space`)) {
+    bindings.push({ id: `${locId}.space`, kind: 'space', image: `${locId}.space`, class: 'optional', class_trace: 'the 3D cut-away model of the measured space (space3d)', role: 0, first_shot: 999, shots: 0 });
+  }
   // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
   //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
   // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
@@ -370,9 +378,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     b.override = overrideTrace(o); b.forced_text = true;
   }
 
-  // Camera views (3b) take the last slots: the prompt declares them after every person, place and object, so the
+  // Camera views (3b) and the space model (3c) take the last slots: the prompt declares them after every person, place and object, so the
   // slots stay in order of appearance (L1).
-  if (bindings.some((b) => b.kind === 'camera')) { const rest = bindings.filter((b) => b.kind !== 'camera'); const cams = bindings.filter((b) => b.kind === 'camera'); bindings.length = 0; bindings.push(...rest, ...cams); }
+  if (bindings.some((b) => b.kind === 'camera' || b.kind === 'space')) { const rest = bindings.filter((b) => b.kind !== 'camera' && b.kind !== 'space'); const cams = bindings.filter((b) => b.kind === 'camera'); const sp = bindings.filter((b) => b.kind === 'space'); bindings.length = 0; bindings.push(...rest, ...cams, ...sp); }
   // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
   //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
   //    changes neither the count nor the prompt.

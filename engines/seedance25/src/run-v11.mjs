@@ -21,7 +21,7 @@ import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from '
 import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, writeFinalClipPrompts } from './export.mjs';
 import { loadRoutes } from './routes.mjs';
 import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
-import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, cameraSetupsOf } from './references.mjs';
+import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, cameraSetupsOf } from './references.mjs';
 import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
 import { checkScript, intakeReport } from './intake.mjs';
 import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
@@ -153,8 +153,10 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   // for one, no PASS record leaves the file unbound (spatial repair 2026-11-27). Hashes are cached per run.
   const shaCache = new Map();
   const fileSha = (p) => { if (!shaCache.has(p)) shaCache.set(p, sha256(readFileSync(p))); return shaCache.get(p); };
+  // Space first: the 3D model of a place (<LOC>.space) lives in board-work/, beside the other steps of its board chain.
+  const workImage = (id) => { if (!/\.space$/.test(id)) return null; for (const ext of IMAGE_EXT) { const path = join(filmDir, 'board-work', `${id}.${ext}`); if (exists(path)) return { path, ext, character_style: null }; } return null; };
   const findImage = (id) => {
-    const f = findReference(sources, id);
+    const f = findReference(sources, id) ?? workImage(id);
     if (!f || !spec) return f;
     const g = boardGate(spec, id, () => fileSha(f.path));
     return g?.rejected ? { ...f, rejected: g.rejected } : g?.record ? { ...f, board_check: g.record } : f;
