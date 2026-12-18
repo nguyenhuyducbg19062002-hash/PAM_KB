@@ -115,7 +115,7 @@ final class SeedanceRun {
         int packed = Seedance.packBoards(root, fd, python, job);
         if (packed > 0) job.log("info", "🧩 Đã ghép " + packed + " bảng địa điểm từ góc chính + góc phụ (references/<LOC>.png).");
         String lastPending = null;
-        int same = 0, exportFixes = 0, fidelityRounds = 0, crashFixes = 0;
+        int same = 0, exportFixes = 0, fidelityRounds = 0, crashFixes = 0, assetAccepts = 0;
         for (int round = 1; round <= PipelineService.MAX_ROUNDS; round++) {
             ps.checkCancel(job);
             ps.checkBudget(job, s);
@@ -136,6 +136,16 @@ final class SeedanceRun {
                 AgentTools.ProcResult x2 = x1.code() == 0 ? AgentTools.exec(List.of(python, "-I", "tools/export_video_xlsx.py", film), root, job, 10) : x1;
                 job.log("pipeline", AgentTools.tail(x1.out() + "\n" + (x2 == x1 ? "" : x2.out()), 3000));
                 if (x1.code() != 0 || x2.code() != 0) {
+                    // Ảnh tham chiếu vừa được thay dưới cùng mã (ảnh duyệt trong Studio Tool, bảng bối cảnh ghép lại từ 2 góc):
+                    // engine đánh dấu clip NOT-CURRENT và chờ chấp nhận ảnh theo tên segment. Đây là ảnh người dùng đã duyệt → app
+                    // tự chấp nhận (--accept-assets), không giao Claude (18/12/2026: Claude bị chặn lệnh accept, xuất Excel hỏng 2 lần).
+                    List<String> newImg = notCurrentSegments((x2 == x1 ? x1 : x2).out());
+                    if (!newImg.isEmpty() && ++assetAccepts <= 2) {
+                        job.log("info", "🖼 Ảnh tham chiếu mới (đã duyệt) cho " + newImg.size() + " segment: " + String.join(", ", newImg) + " — tự chấp nhận ảnh mới rồi xuất lại.");
+                        AgentTools.ProcResult acc = AgentTools.exec(List.of(node, "src/cli.mjs", "run", film, "--accept-assets", String.join(",", newImg)), root, job, 60);
+                        job.log("pipeline", AgentTools.tail(acc.out(), 2000));
+                        continue;
+                    }
                     if (++exportFixes > 2) throw new IllegalStateException("Xuất Excel bị từ chối 2 lần: " + AgentTools.tail((x2 == x1 ? x1 : x2).out(), 800));
                     ps.runAgent(job, root, node, system, "The Excel export refused to write. Fix the cause it names (only in the files you may write), then stop; the app re-runs the pipeline and the export.\n\n"
                             + AgentTools.tail((x2 == x1 ? x1 : x2).out(), 20_000), s, "xuất Excel", film, slug, "FIX");
@@ -219,6 +229,25 @@ final class SeedanceRun {
         job.status = Job.Status.PAUSED;
         job.message = "Seedance: đã chạy " + PipelineService.MAX_ROUNDS + " vòng mà chưa xong. Bấm Tiếp tục để chạy tiếp.";
         job.log("error", job.message);
+    }
+
+    /**
+     * Segment bị export_video_xlsx từ chối CHỈ vì "export is NOT-CURRENT" (ảnh đổi dưới cùng mã); clip ghép "A+B" tách thành
+     * từng segment. Còn dòng từ chối lý do khác thì trả rỗng (giao Claude như cũ).
+     */
+    static List<String> notCurrentSegments(String out) {
+        if (out == null || !out.contains("NOT WRITTEN")) return List.of();
+        List<String> segs = new ArrayList<>();
+        boolean started = false;
+        for (String line : out.split("\\R")) {
+            String t = line.strip();
+            if (t.startsWith("NOT WRITTEN")) { started = true; continue; }
+            if (!started || t.isEmpty()) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([A-Za-z0-9+_-]+): export is NOT-CURRENT$").matcher(t);
+            if (!m.matches()) return List.of();
+            for (String s : m.group(1).split("\\+")) if (!segs.contains(s)) segs.add(s);
+        }
+        return segs;
     }
 
     private void deliver(Job job, Project p, Path fd, FidelityCheck.Result fr) throws Exception {
