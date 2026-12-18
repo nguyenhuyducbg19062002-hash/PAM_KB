@@ -8731,7 +8731,7 @@ index 0000000000000000000000000000000000000000..2e089b84078fcfa941ef26bbcdf5f301
 +}
 +console.log(`toi-uu-omni: ${checks} passed, 0 failed`);
 diff --git a/engines/omni-flash-b/run-pipeline.mjs b/engines/omni-flash-b/run-pipeline.mjs
-index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c072fa361 100644
+index ba5d03dd34ce83a059f25aba664e48a81de5359f..82fc6985736186bc7543360fad6c979a5d6f2753 100644
 --- a/engines/omni-flash-b/run-pipeline.mjs
 +++ b/engines/omni-flash-b/run-pipeline.mjs
 @@ -205,6 +205,10 @@ function stagePrepare(slug) {
@@ -8782,17 +8782,17 @@ index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c
          'Xong thì chạy lại: node run-pipeline.mjs ' + slug,
        ]);
      }
-@@ -289,6 +294,31 @@ async function stagePlans(slug) {
+@@ -289,6 +294,32 @@ async function stagePlans(slug) {
      if (st.runs.length > 40) lines.push(`    … và ${st.runs.length - 40} đoạn nữa`);
    }
    lines.push(`VIỆC CỦA CLAUDE: đọc production-${slug}/planning/AUTHOR-BRIEF.md (luật tác giả, ĐỌC KỸ) rồi viết plan cho các segment còn thiếu: mỗi cảnh một file production-${slug}/planning/full-plan/sc-<SCENE>.mjs.`,
 +    '  - diễn xuất theo tính cách: trước khi viết performance / dialogueDelivery của một người, đọc mẫu diễn của người đó trong source/brief-film.md và các dòng Voice / Pressure / Countered / Falls / Returns / Breaks when / Mask của họ trong characters.md của input; phản ứng, giọng và cử chỉ phải là của RIÊNG người đó (references/director-craft.md mục 6), không chép một bảng biểu cảm chung (cold / hard / contempt / jaw) cho cả dàn.',
 +    '  - chữ trên đồ vật (KB Test 02/12: biển ra OAK STREET DINER, RUTH’S KITCHEDINER): cut nào thấy tấm biển / đồ có chữ thì viết ĐÚNG chữ đang có lúc đó bằng chữ IN HOA (vd RUTH’S KITCHEN, V&M BISTRO), không bao giờ viết "the old name" / "the new name" / "freshly lettered" mà không có chữ; đưa prop đó vào props của cut; người đứng trên thang thì nói rõ đứng ở bậc nào, đầu ngang tấm biển',
 +    '  - partial: true CHỈ cho người bị khung cắt thật (vai/gáy tiền cảnh của cú qua vai, bàn tay trong cận cảnh); người đứng xa, quay lưng, ngoài cửa kính vẫn là người đầy đủ, không partial. Người ở tiền cảnh qua vai không có diễn mặt trong cut đó',
-+    '  - một cut 2–3 s chỉ chứa MỘT việc thân thể lớn (đi, trao đồ, leo, ngồi); đi + mở cửa xe + lái đi, hoặc 3 lần trao đồ, không nhét vào một cut ngắn: tách cut hoặc để việc sau sang segment sau',
++    '  - một cut 2–3 s chỉ chứa MỘT việc thân thể lớn (đi, trao đồ, leo, ngồi); đi + mở cửa xe + lái đi, hoặc 3 lần trao đồ, không nhét vào một cut ngắn: tách thành nhiều cut TRONG CÙNG segment (giữ đúng thứ tự kịch bản), không dời việc sang segment sau',
 +    '  - cảm xúc viết bằng cái nhìn thấy, không viết phủ định: "eyes wet and shining, cheeks dry" chứ không "nothing falls" (viết phủ định ra nước mắt); đồ ăn trên đĩa nói rõ món (a plate of dark crisp fried chicken), số lượng đĩa/lon nói rõ khi thoại nhắc tới',
 +    '  - nền sau lưng người phải đúng phía tường đối diện máy trong sơ đồ không gian (người đứng sau quầy phía bếp thì sau lưng là bếp, không phải dãy ghế phòng ăn); chỉ dùng đồ cố định có trong bối cảnh, mô tả y nguyên một kiểu (cửa kho, tủ mát) ở mọi cut',
-+    '  - đồ vật làm đúng cơ chế thật (KB test2 03/12: nắp hộp thiếc ghi "twisted / screwed shut" → video xoay nắp như có ren): hộp thiếc nắp ấn thì "presses the lid down hard", không twist / screw; kịch bản ghi một động tác mà đồ không làm được thì viết động tác đồ đó cho phép. Mỗi tay một việc: không ai vừa cầm sổ, vừa cầm micro, vừa xem đồng hồ',
++    '  - đồ vật làm đúng cơ chế thật (KB test2 03/12: nắp hộp thiếc ghi "twisted / screwed shut" → video xoay nắp như có ren): hộp thiếc nắp ấn thì "presses the lid down hard", không twist / screw; kịch bản ghi một động tác mà đồ không làm được thì viết động tác đồ đó cho phép nhưng giữ đúng sự việc và kết quả của kịch bản (hộp vẫn đóng chặt). Mỗi tay một việc: không ai vừa cầm sổ, vừa cầm micro, vừa xem đồng hồ',
 +    '  - cut nào nhắc tới một đồ có PROP thì đưa PROP đó vào props của cut (KB test2 segment 9, 24, 28: nhắc chiếc cúp mà không gắn PROP → hai chiếc cúp, hoặc cúp biến mất); một đồ chỉ ở MỘT chỗ trong một khoảnh khắc (không "on the table, in the dugout")',
 +    '  - chữ đã đổi (băng dính ghi COACH WALTER BROOKS dán đè biển COACH BRAD KELLER): mọi cut sau đó ghi chữ MỚI bằng chữ IN HOA, không viết "the taped plaque" trống chữ',
 +    '  - người phụ không có ảnh (đồng đội, "hai đứa trẻ", gia đình trên khán đài) không mặc màu / đồ đặc trưng của người chính trong cùng cut (KB test2: người polo đỏ thành bản sao Brad, đám trẻ áo navy thành bản sao Danny); người được ghi ngoài khung thì không làm đích cho cử chỉ / ánh nhìn của người trong khung',
@@ -8811,10 +8811,11 @@ index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c
 +    '  - đồ cùng loại của nhiều người (điện thoại, túi) luôn ghi chủ: "Grace’s phone @PROP-GRACE-PHONE", không "her phone" trống (013, 014, 018: điện thoại đổi màu giữa Grace và Chloe); đồ có nhắc thì có PROP',
 +    '  - hành động mấu chốt ghi KẾT QUẢ nhìn thấy (009: "the water splashes onto the carpet at Grace’s shoes", không chỉ "tips the glass"); sàn / tường tả đúng chữ của LOC (015: "carpet level" biến sàn gỗ thành thảm); giọng sau cửa đóng: "voice only, the door stays shut, nobody in the hall" (035); bàn ghi đúng số người thật (017: "table for three" sinh người thứ ba)',
 +    '  - cảnh khó (lỗi tiềm ẩn T4–T10): trao đồ tay–tay ghi rõ đồ ở tay ai lúc đầu và lúc cuối cut; trong xe: ghế lái / ghế phụ cố định cả cảnh, không qua vai qua vô-lăng; gọi điện hai nơi: mỗi đầu dây một shot một LOC, bên kia "voice only"; gương / cửa kính không tả bóng người (thành người thứ hai); cùng LOC ngày / đêm: đoạn liền nhau cùng một câu ánh sáng; người nền đám đông chỉ là "blurred figures in the background", không mặc màu / đồ của người chính',
++    '  - KỊCH BẢN ĐI TRƯỚC: plan là kịch bản được quay ra, không phải bản sửa của kịch bản. Mỗi beat ACTION mà _show-full in ra phải thành hành động của một cut, đúng thứ tự, đúng người / đồ / kết quả kịch bản ghi; diễn theo chỉ dẫn trong ngoặc; không thêm sự việc kịch bản không có. --check đạt rồi thì tự dò lại từng segment với beat của nó trước khi xong (app chấm độ phủ sau khi dựng; làm đúng từ đầu để khỏi vòng sửa)',
      '  - xem segment: node tools/_show-full.mjs <từ> <đến> ; kiểm từng file: node tools/build-full-video-prompts.mjs --check planning/full-plan/<file>.mjs (chạy trong production-' + slug + '/)',
      '  - phim dài (hơn ~60 segment): làm CẢNH ĐẦU một mình (pilot) để rút bài học gate, rồi chia các cảnh còn lại cho nhiều agent song song (5–8 agent/đợt). MỖI agent một bản sao riêng: node run-pipeline.mjs ' + slug + ' --author-copy <tên-agent> (agent viết + kiểm file trong work/' + slug + '-<tên-agent>/production-' + slug + '/), xong gộp về: node run-pipeline.mjs ' + slug + ' --merge-author <tên-agent>. Lý do: --check nạp MỌI file plan nên một file lỗi cú pháp làm hỏng lệnh kiểm của mọi người.',
      'Xong thì chạy lại: node run-pipeline.mjs ' + slug);
-@@ -315,7 +345,7 @@ function failureLines(ws, manifest, build) {
+@@ -315,7 +346,7 @@ function failureLines(ws, manifest, build) {
  async function stageFinish(slug, st) {
    const ws = wsOf(slug);
    const build = () => runTool(ws, 'build-full-video-prompts.mjs');
@@ -8823,7 +8824,7 @@ index ba5d03dd34ce83a059f25aba664e48a81de5359f..b8f4aba14c54e65cfee9d645f07df24c
  
    let b = build();
    let m = readManifest(ws);
-@@ -737,7 +767,7 @@ async function selftest() {
+@@ -737,7 +768,7 @@ async function selftest() {
        ok(readJson(join(ws, 'source', 'spatial-model.json')).spatialModel === 1 && (refTxt.match(/SPACE PLAN \(one single fixed space/g) ?? []).length === 3 && /REVERSE: the camera stands at the north end, at eye level, looking south\. Ahead: the south side/.test(refTxt) && /never a mirrored copy of the establishing panel/.test(refTxt), 'with the spatial model each of the three location sheets is drawn from its space plan: the reverse panel is a camera at the far end looking back, never a mirror');
        ok(/Camera position: raised above the heads, by the double door to the entrance hall, looking toward the far corner turning toward the library;(?: [^;]+;)* tall glass windows over a low run of lockers on the left of the frame and tall navy lockers and wood classroom doors on the right/.test(finalTxt), 'a set-up placed in the space prints its camera position, its background, the doors it sees and both sides of the frame into the video prompt (set-up A of the hallway)');
        const vin = readJson(join(ws, 'video-full', 'input.json'));

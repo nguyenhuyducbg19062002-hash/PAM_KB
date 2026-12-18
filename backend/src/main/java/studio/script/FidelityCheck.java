@@ -248,7 +248,9 @@ public final class FidelityCheck {
             - MISSING_ACTION: an action the script shows happening is absent from every prompt of the scene (including events reduced to a start state, e.g. \
             script "Thomas kisses Sabrina" vs prompt "his hand at her waist").
             - CHANGED_ACTION: shown, but different (another object, another person, the result instead of the action, a wrong direction of movement).
-            - MISSING_TEXT: words the script puts on a phone / screen / paper / sign are absent (code also checks this; report only what you are sure of).
+            - MISSING_TEXT: words the script puts on paper / a sign / a card / a folder (lettering that physically exists) are absent (code also checks \
+            this; report only what you are sure of). Words on a phone or screen are NEVER expected in a prompt (the screen is only light; the editor adds \
+            them): never report them, and never report a prompt for leaving them out.
             - CHANGED_PERFORMANCE: the prompt's emotion / voice / gaze for a line contradicts the script's direction (script "voice shaking, eyes red" vs \
             prompt "low and level as a verdict"; the speaker turned away while the script wants the face). Mere paraphrase or a missing small nuance is NOT one.
             - ADDED: the prompt invents a visible event the script does not have (not mere staging detail such as camera or posture).
@@ -288,8 +290,9 @@ public final class FidelityCheck {
                 .append("Rules:\n")
                 .append("- Put an event that HAPPENS in the script into the action of the cut that claims its beat, in script order (who does what, to whom, with what). ")
                 .append("Never reduce it to startState / blocking / endState as if it had already happened.\n")
-                .append("- On-screen words (message, email, post, title, sign, folder cover) go into that cut's action word for word inside double quotes, ")
-                .append("e.g. the phone screen shows the message \"MR. WREN, WE'RE READY FOR YOUR SPEECH.\"\n")
+                .append("- Words on paper, a sign, a card or a folder cover go into that cut's action word for word inside double quotes, ")
+                .append("e.g. the folder cover reads \"ESTATE OF M. WREN\". Words on a phone or screen are NOT written (the screen is only light, ")
+                .append("gate screen-words): show the act instead (she reads, her thumb stops, the glow on her face); the editor adds the words.\n")
                 .append("- Performance / dialogueDelivery follow the script's direction in parentheses: add detail, never contradict it; keep the speaker's face ")
                 .append("readable when the direction describes the face or the eyes.\n")
                 .append("- Remove events marked ADDED that the script does not have.\n")

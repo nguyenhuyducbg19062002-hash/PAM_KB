@@ -108,8 +108,10 @@ public class PipelineService {
     static final String FIDELITY_RULES = """
             SCRIPT FIDELITY (checked by the app after the build; a miss sends the plan back): every non-dialogue beat a cut claims must be SHOWN in \
             that cut's action, in script order — each action, entrance, exit, kiss, touch, hand-over and prop use the beat names. An event the script \
-            shows happening is never reduced to startState / blocking as if it had already happened. Words the script puts on a phone, screen, paper, \
-            sign or folder go into the action word for word inside double quotes. Performance and dialogueDelivery follow the script's direction in \
+            shows happening is never reduced to startState / blocking as if it had already happened. Words the script puts on paper, a sign, a card, a \
+            folder or any other lettering that physically exists go into the action word for word inside double quotes. Words on a PHONE or SCREEN \
+            (message, email, post, notification, app) are never written: the screen is only light (gate screen-words) and the editor lays the words \
+            in from Cho dựng/CHU-MAN-HINH.csv; still show the act the beat names (she reads it, he types, the screen lights her face). Performance and dialogueDelivery follow the script's direction in \
             parentheses (add detail, never contradict it) and keep the speaker's face readable when the direction describes the face. Do not invent \
             events the script does not have.
             """;
@@ -758,6 +760,10 @@ public class PipelineService {
                 + "3. Write ONE file per scene: " + copy + "/planning/full-plan/sc-<SCENE>.mjs with a plan for every segment of that scene and nothing else.\n"
                 + "4. Check each file: `node tools/build-full-video-prompts.mjs --check planning/full-plan/sc-<SCENE>.mjs` in " + copy + ". "
                 + "Read ALL the failures it reports and fix them together in one pass before checking again; repeat until it passes. "
+                + "Then, before you finish the scene, compare it with the script yourself (SCRIPT FIRST): for every segment, go down the beats "
+                + "_show-full printed and tick each ACTION beat off against the cut that shows it, in script order, in the script's own terms (who does "
+                + "what, to whom, with what); follow each line's direction in parentheses; add no event the script does not have. Fix any miss and "
+                + "check again, so the app's fidelity check finds nothing to send back. "
                 + (many ? "Finish and check one scene before starting the next, so finished work is kept if you are interrupted.\n" : "\n")
                 + (pilot
                 ? "5. Write " + lessons + ": a short list (Vietnamese or English) of the gate failures you hit and how you fixed them, plus conventions the other authors must follow for consistency.\n"

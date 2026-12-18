@@ -57,6 +57,25 @@ class NangCapTest {
     }
 
     @Test
+    void screenTextFoundByTheFidelityCheckJoinsTheSheet() throws Exception {
+        // 18/12/2026 kịch bản đi trước: chữ điện thoại / màn hình không vào prompt, kiểm độ phủ ghi planning/screen-text.json → bảng ghép khi dựng
+        Path ws = ws();
+        Path in = Files.createDirectories(tmp.resolve("input3"));
+        Files.writeString(in.resolve(KbImportService.CODES), """
+                {"schema":"kb-codes/1","chars":{},"locs":{},"screenText":[
+                 {"id":"T-01","ep":1,"scene":"EP01-S1","beat":5,"kind":"Tin nhắn","from":"Chloe","text":"mom send me $200 rn"}]}""", StandardCharsets.UTF_8);
+        Files.writeString(ws.resolve("planning").resolve("screen-text.json"), """
+                {"film":"x","screenText":[
+                 {"order":2,"id":"E01-02","scene":"EP01-S1","beat":5,"text":"Mom send me $200 RN!"},
+                 {"order":3,"id":"E01-03","scene":"EP01-S2","beat":2,"text":"WE'RE READY FOR YOUR SPEECH"}]}""", StandardCharsets.UTF_8);
+        Path dest = Files.createDirectories(tmp.resolve("giao3"));
+        EditorSheets.write(null, ws, in, dest);
+        String text = Files.readString(dest.resolve(EditorSheets.DIR).resolve("CHU-MAN-HINH.csv"), StandardCharsets.UTF_8);
+        assertTrue(text.contains(",003,,EP01-S2,,,WE'RE READY FOR YOUR SPEECH"), text);
+        assertEquals(1, text.split("mom send me", -1).length - 1 + text.split("Mom send me", -1).length - 1, "cùng chữ, cùng cảnh: chỉ một dòng (bản của bộ biên kịch)");
+    }
+
+    @Test
     void nothingToSayWritesNothing() throws Exception {
         Path ws = Files.createDirectories(tmp.resolve("p2").resolve("planning"));
         Files.writeString(ws.resolve("all-segments.json"), "{\"segments\":[{\"allIndex\":\"1\",\"scene\":\"S\",\"beatRange\":[1,2],\"seconds\":\"9\",\"contentSeconds\":\"8\"}]}");

@@ -65,12 +65,17 @@ class FidelityCheckTest {
         Files.writeString(vf.resolve("001/source.json"), "{\"position\":1,\"segmentId\":\"E01-05\",\"scene\":\"EP01-S2\",\"sourceBeats\":[1,2]}");
         Files.writeString(vf.resolve("001/prompt.txt"), "1. Requested duration: 10 seconds. Thomas glances at his phone and straightens his sleeves.");
         Files.writeString(vf.resolve("002/source.json"), "{\"position\":2,\"segmentId\":\"E01-06\",\"scene\":\"EP01-S2\",\"sourceBeats\":[3,3]}");
-        Files.writeString(vf.resolve("002/prompt.txt"), "2. Requested duration: 6 seconds. Evelyn reads the note, which says \"Back by ten.\"");
+        Files.writeString(vf.resolve("002/prompt.txt"), "2. Requested duration: 6 seconds. Evelyn reads the note.");
         JsonNode b = FidelityCheck.bundle(root, "f", null);
         assertEquals(2, b.path("segments").size());
+        // 18/12/2026 kịch bản đi trước: chữ trên điện thoại không bao giờ bị đòi trong prompt (gate screen-words chỉ cho tả ánh sáng màn
+        // hình) — nó sang bảng ghép khi dựng; chữ trên giấy (mẩu giấy nhắn) vẫn bị khóa nguyên văn.
         assertEquals(1, b.path("textMissing").size(), b.toString());
-        assertEquals("MR. WREN, WE'RE READY FOR YOUR SPEECH.", b.path("textMissing").get(0).path("text").asText());
-        assertEquals("E01-05", b.path("textMissing").get(0).path("id").asText());
+        assertEquals("Back by ten.", b.path("textMissing").get(0).path("text").asText());
+        assertEquals("E01-06", b.path("textMissing").get(0).path("id").asText());
+        assertEquals(1, b.path("screenText").size(), b.toString());
+        assertEquals("MR. WREN, WE'RE READY FOR YOUR SPEECH.", b.path("screenText").get(0).path("text").asText());
+        assertTrue(Files.isRegularFile(root.resolve("production-f").resolve("planning").resolve("screen-text.json")) || !Files.isDirectory(root.resolve("production-f").resolve("planning")));
         assertTrue(b.path("segments").get(0).path("beats").get(1).path("direction").asText().contains("eyes bright"));
     }
 }

@@ -75,19 +75,35 @@ for (const d of dirs) {
 
 // khóa chữ trên màn hình: chữ của beat phải có nguyên văn (bỏ qua hoa thường / dấu câu) trong prompt của segment phủ beat đó,
 // hoặc của một segment khác cùng cảnh (chữ có thể hiện ở segment kế).
+// 18/12/2026 (kịch bản đi trước): chữ trên ĐIỆN THOẠI / MÀN HÌNH không bao giờ nằm trong prompt — gate screen-words của engine chỉ cho tả ánh
+// sáng màn hình (model vẽ chữ máy sai) và khâu dựng ghép chữ theo Cho dựng/CHU-MAN-HINH.csv. Trước đây máy kiểm này vẫn đòi chữ đó trong prompt,
+// nên plan đúng luật engine bị gửi trả, sửa xong lại trượt gate: vòng sửa không bao giờ hết. Giờ chữ màn hình ghi ra planning/screen-text.json
+// (EditorSheets gộp vào CHU-MAN-HINH.csv); chỉ chữ có thật trong cảnh (giấy, biển, thẻ, bìa hồ sơ) còn bị khóa nguyên văn.
+const DEVICE = /\b(?:phones?|cell(?:phone)?|smartphone|screens?|laptop|monitor|tablet|ipad|computer|tv|television|text(?:s|ed| message)?|messages?|e-?mails?|inbox|notifications?|app|dms?|chat|caption|super|subtitles?|on[- ]screen)\b/i;
+export function onDevice(beatText, t) {
+  const at = String(beatText).indexOf(t);
+  const ctx = at >= 0 ? String(beatText).slice(Math.max(0, at - 100), at) : String(beatText);
+  return DEVICE.test(ctx);
+}
 const textMissing = [];
+const screenText = [];
 let textTotal = 0;
 for (const s of segments) for (const bt of s.beats) {
   if (bt.kind !== 'action') continue;
   for (const t of onScreen(bt.text)) {
     textTotal++;
     const want = fold(t);
+    if (onDevice(bt.text, t)) {
+      if (!screenText.some((x) => x.scene === s.scene && fold(x.text) === want)) screenText.push({ order: s.order, id: s.id, scene: s.scene, beat: bt.n, text: t });
+      continue;
+    }
     const found = segments.some((o) => o.scene === s.scene && fold(o.prompt).includes(want));
     if (!found && !textMissing.some((x) => x.scene === s.scene && fold(x.text) === want)) textMissing.push({ order: s.order, id: s.id, scene: s.scene, beat: bt.n, planFile: s.planFile, text: t });
   }
 }
 
 if (OUT) {
-  writeFileSync(OUT, JSON.stringify({ film: FILM, segments, textTotal, textMissing }));
-  console.log(JSON.stringify({ ok: true, segments: segments.length, textTotal, textMissing: textMissing.length }));
+  writeFileSync(OUT, JSON.stringify({ film: FILM, segments, textTotal, textMissing, screenText }));
+  if (existsSync(join(ws, 'planning'))) writeFileSync(join(ws, 'planning', 'screen-text.json'), JSON.stringify({ film: FILM, screenText }, null, 1));
+  console.log(JSON.stringify({ ok: true, segments: segments.length, textTotal, textMissing: textMissing.length, screenText: screenText.length }));
 }
