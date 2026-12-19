@@ -810,7 +810,7 @@ export const IDENTITY_LEXICON = new Set(
 );
 
 /** Profile keys that are mapping data, not description. Everything else on a character is "description". */
-export const PROFILE_SKIP_KEYS = new Set(['id', 'name', 'aliases', 'reference', 'ref', 'path', 'file', 'tag', 'outfits', 'look']); // `look`: the gender (and, for a minor, the age words) of the spec, carried for the declared references (declared.mjs); reference data, never identity text
+export const PROFILE_SKIP_KEYS = new Set(['id', 'name', 'aliases', 'reference', 'ref', 'path', 'file', 'tag', 'outfits', 'look', 'species']); // `look`: the gender (and, for a minor, the age words) of the spec, carried for the declared references (declared.mjs); reference data, never identity text
 
 /**
  * Outfit variants of one character (a first-class field of a character, never profile): `outfits` = [{ id: 'CHAR-<ID>-<CODE>', code, scenes: [scene ids], reference }].

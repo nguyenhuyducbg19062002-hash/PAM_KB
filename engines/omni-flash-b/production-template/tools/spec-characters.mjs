@@ -7,6 +7,8 @@
 //     canon:  [{ src: 'characters', quote: '<words copied VERBATIM from characters.md (or src: a scene key, e.g. 'EP01-S3', for the script)>' }],   // at least one; the CLI re-verifies each quote
 //     design: { role, status, temperament, ageMarks, build, bearing, face, hairGrooming, wardrobeCategory, wardrobe, silhouette },        // ALL eleven filled: the decisions the source is silent about
 //     gender: 'man' | 'woman' | 'girl' | 'boy',
+//     species: 'dog',                                       // ONLY for an animal (a dog, a cat, a horse): then gender is 'male' | 'female', never minor; the prompts say "male dog", the
+//                                                           // reference shows the real animal, and it is not counted in the people limits. Write the design fields for the animal (coat, collar).
 //     colors: [{ label: 'SKIN', hex: '#6B4529', descriptor: 'dark brown skin', derivedColor: true }, ...],                                // label + #RRGGBB + descriptor
 //     minor: true, ageYears: 'sixteen to seventeen',        // ONLY for a fictional minor (ageYears: words or digits): the reference prompt follows the age (toddler, preschool child, school-age child, from 13 a teenager), always ordinary and non-sexualised
 //     outfits: [{ code: 'BLAZER', from: 'EP01-S21', to: 'EP01-S22',  // or scenes: [...]; becomes the extra reference CHAR-<ID>-<CODE>, made FROM the base image

@@ -57,7 +57,7 @@ export function apartLines(decls) {
     for (const w of words(b.who)) if (A.has(w)) shared += 1;
     pairs.push({ a, b, shared });
   }
-  const plural = (g) => ({ woman: 'women', man: 'men', girl: 'girls', boy: 'boys' }[g] ?? 'people');
+  const plural = (g) => ({ woman: 'women', man: 'men', girl: 'girls', boy: 'boys' }[g] ?? `${g}s`); // an animal's gender is its species: "two different dogs"
   return pairs.filter((p) => p.shared >= 2).sort((x, y) => y.shared - x.shared).slice(0, 3)
     .map(({ a, b }) => `${a.name} and ${b.name} are two different ${plural(a.gender)} (${a.name}: ${a.who.split('; ')[0]}; ${b.name}: ${b.who.split('; ')[0]}); never swap or blend their faces, hair or clothes.`);
 }
@@ -92,7 +92,7 @@ export function castLine(input, manifest, cut) {
   const people = [...new Set(cut?.characters ?? [])].map((id) => {
     const m = manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id);
     const ch = ix.chars.get(id);
-    if (!m || !ch) return null;
+    if (!m || !ch || ch.look?.animal) return null; // a dog's collar is no outfit to swap with a person's
     const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
     // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
     const main = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
@@ -161,7 +161,8 @@ export function declarations(input, manifest) {
       const look = ch?.look ?? {};
       const gender = clean(look.gender);
       const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
-      const bits = [gender, age && `${age} years old`].filter(Boolean);
+      // an animal (look.animal, spec species; IDEA_18_12_02): "Scout (male dog, 5 years old)", never "(man, 5 years old)"
+      const bits = [look.animal ? clean(`${clean(look.sex)} ${gender}`) : gender, age && `${age} years old`].filter(Boolean);
       const who = identityText(input, ch, m);
       return { tag: m.tag, id: m.id, kind: m.kind, name, gender, who, declaration: `@${m.id} = ${name}${bits.length ? ` (${bits.join(', ')})` : ''}${who ? `: ${who}` : ''}.` };
     }

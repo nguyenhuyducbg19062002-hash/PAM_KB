@@ -29,19 +29,21 @@ export function facesOf(cut) {
  * @param {(cut) => string[]} speakersOf the on-screen speakers of a cut (cutDialogue without heard voices)
  * @returns {string[]} failure details "SEG: …" / "SEG#N: …"
  */
-export function castLimitFailures(B, seg, compiled, speakersOf = () => []) {
+// isAnimal(id) (IDEA_18_12_02, 2026-12-19): a character with a spec `species` (a dog) is not counted against maxCharacters / maxFacesPerCut — four dogs of
+// THE DOG WHO KNEW THE TRUTH made Claude untag owners and dogs to pass a limit that is about mixing human faces and clothes.
+export function castLimitFailures(B, seg, compiled, speakersOf = () => [], isAnimal = () => false) {
   if (!B || !seg) return [];
   const out = [];
   const id = seg.id ?? compiled?.segmentId ?? '?';
   const speakers = uniq((seg.cuts ?? []).flatMap((c) => speakersOf(c)));
-  const cast = uniq((compiled?.manifest ?? []).filter((m) => m.kind === 'character').map((m) => m.characterId ?? m.id));
+  const cast = uniq((compiled?.manifest ?? []).filter((m) => m.kind === 'character').map((m) => m.characterId ?? m.id)).filter((w) => !isAnimal(w));
   const cap = Math.max(Number(B.maxCharacters) || 0, speakers.length);
   if (B.maxCharacters > 0 && cast.length > cap) {
     out.push(`${id}: ${cast.length} people are attached (${cast.join(', ')}), at most ${cap}${speakers.length ? ` (its on-screen speakers: ${speakers.join(', ')})` : ''}: the video model mixes the faces and clothes of more people. Keep the people who do not speak in this segment out of every cut (off frame, not in characters); a reaction of theirs that the story needs goes in a segment of its own`);
   }
   if (B.maxFacesPerCut > 0) (seg.cuts ?? []).forEach((cut, i) => {
     if (WIDE.test(String(cut?.size ?? ''))) return;
-    const faces = facesOf(cut);
+    const faces = facesOf(cut).filter((w) => !isAnimal(w));
     const capCut = Math.max(B.maxFacesPerCut, uniq(speakersOf(cut)).length);
     if (faces.length > capCut) out.push(`${id}#${i + 1}: ${faces.length} faces in a ${cut?.size ?? 'medium'} shot (${faces.join(', ')}), at most ${capCut}: keep the person who speaks or acts and the one they face; the others out of this cut, seen from behind, or in a wide shot`);
   });

@@ -314,7 +314,8 @@ const verdict = compiled.map((c) => {
   const sc = ps ? (input.scenes ?? []).find((s) => s.id === ps.scene) : null;
   if (ps && B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) {
     const speakersOf = (cut) => [...new Set(cutDialogue(input, ps, cut, sc).filter((d) => !d.heard).map((d) => d.who))];
-    for (const d of castLimitFailures(B, ps, c, speakersOf)) failedGates.push({ gate: 'prompt-budget', detail: d });
+    const isAnimal = (id) => Boolean((input.characters ?? []).find((ch) => ch.id === id)?.species);
+    for (const d of castLimitFailures(B, ps, c, speakersOf, isAnimal)) failedGates.push({ gate: 'prompt-budget', detail: d });
   }
   // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
   if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });

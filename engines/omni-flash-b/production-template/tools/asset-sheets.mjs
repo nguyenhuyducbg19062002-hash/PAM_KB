@@ -70,6 +70,18 @@ export function minorSubject(spec) {
  *  ("CHAR-CLAIRE-1 navy knee-length dress") is not a reference id of this film and says nothing to the image model. */
 export const canonText = (quote) => String(quote).replace(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\s*/g, '').replace(/\.$/, '');
 
+/** An animal character (spec `species`: 'dog', 'cat' …; IDEA_18_12_02 THE DOG WHO KNEW THE TRUTH, 2026-12-19): the spec only allowed man / woman / girl / boy, so a
+ *  golden retriever was "one adult man, age 5" in its reference and "Scout (man, 5 years old)" in every prompt. */
+export const isAnimalSpec = (spec) => Boolean(String(spec?.species ?? '').trim());
+export function subjectText(c, spec) {
+  if (isAnimalSpec(spec)) {
+    const s = String(spec.species).trim().toLowerCase();
+    const age = c?.age ?? c?.ageText;
+    return `one ${[spec.gender, s].filter(Boolean).join(' ')}, a real animal and not a person${age ? `, about ${age} years old` : ''}. Show a real ${s} with true ${s} anatomy and fur, on its own legs, with no human face, hands, posture or clothing beyond the items the wardrobe names; wherever the brief or layout below says person, face, hair, skin, outfit or shoes, read the ${s}, its head, its coat and the items it wears`;
+  }
+  return spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`;
+}
+
 export function characterPrompt(c, spec, opts = {}) {
   if (opts?.layout === LAYOUT_FIVE_PANEL) return characterPromptFive(c, spec); // omni-prompt/5 film pinned to source/reference-layout.json
   if (opts?.sheets === 2) return characterPromptV2(c, spec); // source/reference-sheets.json (tools/reference-sheets.mjs)
@@ -79,7 +91,7 @@ export function characterPrompt(c, spec, opts = {}) {
     STYLE_CHARACTER,
     '',
     'BASE CHARACTER REFERENCE: this image creates the master identity of this character (face, hair, build, apparent age, base outfit). Any later outfit of the same person is made from this image and changes the clothes only.',
-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
     'CHARACTER DESIGN BRIEF (design decisions where the source is silent — show exactly this and nothing more, and make every item visibly readable in the image):',
     `- ROLE SIGNAL: ${d.role}.`,
@@ -176,7 +188,7 @@ export function characterPromptV2(c, spec) {
     STYLE_CHARACTER_V2,
     '',
     'BASE CHARACTER REFERENCE: this image creates the master identity of this character (face, hair, build, apparent age, base outfit). Any later outfit of the same person is made from this image and changes the clothes only.',
-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
     'WHO THIS PERSON IS (design decisions where the source is silent; every visible choice follows from them, show exactly this and nothing more):',
     `- ROLE SIGNAL: ${d.role}.`,
@@ -280,7 +292,7 @@ export function characterPromptFive(c, spec) {
     STYLE_CHARACTER,
     '',
     'BASE CHARACTER REFERENCE (five-panel sheet): this image creates the master identity of this character (face, hair, build, apparent age, base outfit, distinguishing marks). Any later outfit of the same person is made from this image and changes the clothes only. If an earlier reference image of this person is attached, it is the authoritative identity source: keep exactly the same face, hair, build and age, and only re-shoot the person in the five-panel layout below.',
-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
     'CHARACTER DESIGN BRIEF (design decisions where the source is silent — show exactly this and nothing more, and make every item visibly readable in the image):',
     `- ROLE SIGNAL: ${d.role}.`,

@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 72 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 74 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -4820,10 +4820,10 @@ index acf696c91cee414efbeea44efe360fb5214e88ce..41206d74c9e44d40121b56908c48d383
    if ((input?.promptMode === 'compact' || input?.promptMode === 'lean') && input?.promptBuilder !== PROMPT_BUILDER_V4) bad.push(`promptMode ${input.promptMode} needs promptBuilder ${PROMPT_BUILDER_V4} (got ${input?.promptBuilder ?? 'none'})`);
 diff --git a/b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1202eca18
+index 0000000000000000000000000000000000000000..0eeacf19417e6df5dd2d98c805d14ae822ca470b
 --- /dev/null
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/castlimit.mjs
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,90 @@
 +// Cast limit and heard-only voices (PAM 2026-12-08, renders of the test film the-last-ferry; gate logic copied from Script-Studio-2 profile2.mjs).
 +//
 +//   people      a segment attaches more than maxCharacters people (pin source/prompt-budget.json): Script-Studio-2 IDEA _05_12_01, a segment attaching 3+
@@ -4855,19 +4855,21 @@ index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1
 + * @param {(cut) => string[]} speakersOf the on-screen speakers of a cut (cutDialogue without heard voices)
 + * @returns {string[]} failure details "SEG: …" / "SEG#N: …"
 + */
-+export function castLimitFailures(B, seg, compiled, speakersOf = () => []) {
++// isAnimal(id) (IDEA_18_12_02, 2026-12-19): a character with a spec `species` (a dog) is not counted against maxCharacters / maxFacesPerCut — four dogs of
++// THE DOG WHO KNEW THE TRUTH made Claude untag owners and dogs to pass a limit that is about mixing human faces and clothes.
++export function castLimitFailures(B, seg, compiled, speakersOf = () => [], isAnimal = () => false) {
 +  if (!B || !seg) return [];
 +  const out = [];
 +  const id = seg.id ?? compiled?.segmentId ?? '?';
 +  const speakers = uniq((seg.cuts ?? []).flatMap((c) => speakersOf(c)));
-+  const cast = uniq((compiled?.manifest ?? []).filter((m) => m.kind === 'character').map((m) => m.characterId ?? m.id));
++  const cast = uniq((compiled?.manifest ?? []).filter((m) => m.kind === 'character').map((m) => m.characterId ?? m.id)).filter((w) => !isAnimal(w));
 +  const cap = Math.max(Number(B.maxCharacters) || 0, speakers.length);
 +  if (B.maxCharacters > 0 && cast.length > cap) {
 +    out.push(`${id}: ${cast.length} people are attached (${cast.join(', ')}), at most ${cap}${speakers.length ? ` (its on-screen speakers: ${speakers.join(', ')})` : ''}: the video model mixes the faces and clothes of more people. Keep the people who do not speak in this segment out of every cut (off frame, not in characters); a reaction of theirs that the story needs goes in a segment of its own`);
 +  }
 +  if (B.maxFacesPerCut > 0) (seg.cuts ?? []).forEach((cut, i) => {
 +    if (WIDE.test(String(cut?.size ?? ''))) return;
-+    const faces = facesOf(cut);
++    const faces = facesOf(cut).filter((w) => !isAnimal(w));
 +    const capCut = Math.max(B.maxFacesPerCut, uniq(speakersOf(cut)).length);
 +    if (faces.length > capCut) out.push(`${id}#${i + 1}: ${faces.length} faces in a ${cut?.size ?? 'medium'} shot (${faces.join(', ')}), at most ${capCut}: keep the person who speaks or acts and the one they face; the others out of this cut, seen from behind, or in a wide shot`);
 +  });
@@ -5023,7 +5025,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..6f4a74a0f5647c32d0cf5c6d65d3e608
  }
  
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
-index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab314d0f93 100644
+index 872874c9972abfaeec988c9fa868f2cd3975525c..854473d02e4fc1bc6250f16176c83741601b3dcb 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/declared.mjs
 @@ -14,6 +14,7 @@
@@ -5066,7 +5068,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab
 +    for (const w of words(b.who)) if (A.has(w)) shared += 1;
 +    pairs.push({ a, b, shared });
 +  }
-+  const plural = (g) => ({ woman: 'women', man: 'men', girl: 'girls', boy: 'boys' }[g] ?? 'people');
++  const plural = (g) => ({ woman: 'women', man: 'men', girl: 'girls', boy: 'boys' }[g] ?? `${g}s`); // an animal's gender is its species: "two different dogs"
 +  return pairs.filter((p) => p.shared >= 2).sort((x, y) => y.shared - x.shared).slice(0, 3)
 +    .map(({ a, b }) => `${a.name} and ${b.name} are two different ${plural(a.gender)} (${a.name}: ${a.who.split('; ')[0]}; ${b.name}: ${b.who.split('; ')[0]}); never swap or blend their faces, hair or clothes.`);
 +}
@@ -5101,7 +5103,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab
 +  const people = [...new Set(cut?.characters ?? [])].map((id) => {
 +    const m = manifest.find((x) => x.kind === 'character' && (x.characterId ?? x.id) === id);
 +    const ch = ix.chars.get(id);
-+    if (!m || !ch) return null;
++    if (!m || !ch || ch.look?.animal) return null; // a dog's collar is no outfit to swap with a person's
 +    const outfit = m.outfit ? (ch.outfits ?? []).find((o) => o.code === m.outfit)?.look ?? {} : {};
 +    // the main garment only (first clause): enough to tell two people apart in the shot, the full outfit is already in REFERENCE BINDING
 +    const main = clean(outfit.outfit ?? ch.look?.outfit).replace(/^(?:wearing|in)\s+/i, '').split(/,\s*|;\s*/)[0];
@@ -5159,17 +5161,20 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab
  /** { tag, id, kind, name, declaration } for every attached reference (no keyframes), in manifest order. */
  export function declarations(input, manifest) {
    const ix = indexInput(input);
-@@ -43,7 +162,8 @@ export function declarations(input, manifest) {
+@@ -42,8 +161,10 @@ export function declarations(input, manifest) {
+       const look = ch?.look ?? {};
        const gender = clean(look.gender);
        const age = look.minor === true ? clean(look.ageYears) : clean(ch?.profile?.age);
-       const bits = [gender, age && `${age} years old`].filter(Boolean);
+-      const bits = [gender, age && `${age} years old`].filter(Boolean);
 -      return { tag: m.tag, id: m.id, kind: m.kind, name, declaration: `@${m.id} = ${name}${bits.length ? ` (${bits.join(', ')})` : ''}.` };
++      // an animal (look.animal, spec species; IDEA_18_12_02): "Scout (male dog, 5 years old)", never "(man, 5 years old)"
++      const bits = [look.animal ? clean(`${clean(look.sex)} ${gender}`) : gender, age && `${age} years old`].filter(Boolean);
 +      const who = identityText(input, ch, m);
 +      return { tag: m.tag, id: m.id, kind: m.kind, name, gender, who, declaration: `@${m.id} = ${name}${bits.length ? ` (${bits.join(', ')})` : ''}${who ? `: ${who}` : ''}.` };
      }
      const ent = (m.kind === 'location' ? ix.locs : ix.props).get(m.id);
      const phrase = lowerThe(clean(ent?.profile?.declare?.phrase ?? ent?.name ?? m.id));
-@@ -52,10 +172,124 @@ export function declarations(input, manifest) {
+@@ -52,10 +173,124 @@ export function declarations(input, manifest) {
  }
  
  /** Replace every occurrence of every tag in `text` by its assigned name (capitalised at the start of a sentence or a line). */
@@ -5296,7 +5301,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab
    }
    return out;
  }
-@@ -64,7 +298,414 @@ function nameTags(text, decls) {
+@@ -64,7 +299,414 @@ function nameTags(text, decls) {
   * The delivered form of a canonical prompt: declarations replace the tag lines of REFERENCE BINDING, then every remaining tag becomes its name.
   * Throws when the prompt has no REFERENCE BINDING section or a tag survives, so a prompt that is not in the new form can never be written.
   */
@@ -5712,7 +5717,7 @@ index 872874c9972abfaeec988c9fa868f2cd3975525c..3f9de5f4f0e1ae96569c2fbb086999ab
    const decls = declarations(input, manifest);
    const m = String(prompt).match(/^REFERENCE BINDING\n([\s\S]*?)\n\n\n(?=SCENE STATE\n)/m);
    if (!m) throw new Error('declareReferences: the prompt has no REFERENCE BINDING section followed by SCENE STATE');
-@@ -80,10 +721,20 @@ export function declareReferences(prompt, manifest, input) {
+@@ -80,10 +722,20 @@ export function declareReferences(prompt, manifest, input) {
      const lead = tags.length === 1 && byTag.get(tags[0]).kind === 'character' && characters.length > 1 ? `${byTag.get(tags[0]).name}: ` : '';
      rest.push(`${lead}${text.join(' ')}`);
    }
@@ -5973,7 +5978,7 @@ index 0f365d7c5df25e36dafdfa1089670e13964e7b67..5a2b2655ceaf2fdce7e18d935cd6ff34
    segments.forEach((s, k) => (s.id = `${epTag}-${String(k + 1).padStart(2, '0')}`));
    return { schema: 'omni-plan/1', title: input.title, params: {}, segments };
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
-index b7c5a8ab1829b92b9a5f92e261560917dd67bb27..9356d5bb914607492304abedde894cfc9b5d84d6 100644
+index b7c5a8ab1829b92b9a5f92e261560917dd67bb27..eb6a87c4ba37f72ed3016410436e69f2c5294d3b 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/protocol.mjs
 @@ -109,12 +109,34 @@ export function segmentLengthIssues(pin) {
@@ -6050,6 +6055,15 @@ index b7c5a8ab1829b92b9a5f92e261560917dd67bb27..9356d5bb914607492304abedde894cfc
  
  /** Garment words (types and worn accessories) the wardrobe audit looks for in plan text. */
  export const GARMENT_RE =
+@@ -784,7 +810,7 @@ export const IDENTITY_LEXICON = new Set(
+ );
+ 
+ /** Profile keys that are mapping data, not description. Everything else on a character is "description". */
+-export const PROFILE_SKIP_KEYS = new Set(['id', 'name', 'aliases', 'reference', 'ref', 'path', 'file', 'tag', 'outfits', 'look']); // `look`: the gender (and, for a minor, the age words) of the spec, carried for the declared references (declared.mjs); reference data, never identity text
++export const PROFILE_SKIP_KEYS = new Set(['id', 'name', 'aliases', 'reference', 'ref', 'path', 'file', 'tag', 'outfits', 'look', 'species']); // `look`: the gender (and, for a minor, the age words) of the spec, carried for the declared references (declared.mjs); reference data, never identity text
+ 
+ /**
+  * Outfit variants of one character (a first-class field of a character, never profile): `outfits` = [{ id: 'CHAR-<ID>-<CODE>', code, scenes: [scene ids], reference }].
 diff --git a/b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/stagingchecks.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/stagingchecks.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..63e810e622269ad856575d8cbc78dc8aabad2cbc
@@ -6692,11 +6706,122 @@ index 0000000000000000000000000000000000000000..32416836497615fbca80dab0d3091a1d
 +  process.exit(1);
 +}
 +console.log(`AGENT CONTEXT LINT PASSED — ${checks} assertions`);
+diff --git a/b/engines/omni-flash-b/production-template/tools/animal-cast-test.mjs b/engines/omni-flash-b/production-template/tools/animal-cast-test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8624eabd7d142e83f3c72899e54a7a7fa8aeb7e2
+--- /dev/null
++++ b/engines/omni-flash-b/production-template/tools/animal-cast-test.mjs
+@@ -0,0 +1,59 @@
++#!/usr/bin/env node
++// Animal characters (IDEA_18_12_02 THE DOG WHO KNEW THE TRUTH, PAM 19/12/2026). The spec only knew man / woman / girl / boy, so the four dogs were written
++// "gender: man" — every prompt said "Scout (man, 5 years old)", "Ethan and Scout are two different men", the reference said "one adult man", the dogs filled the
++// 3-people limit, and the script-coverage check flagged it again in every round. Spec `species: 'dog'` + gender male / female fixes all of it.
++//
++//   A-1 the reference sheet shows a real animal, not "one adult man"
++//   A-2 the declaration says "male dog", two dogs are "two different dogs", a dog and a man are never paired, a dog gets no "Clothes in this shot" entry
++//   A-3 a dog is not counted against maxCharacters / maxFacesPerCut
++//
++//   node tools/animal-cast-test.mjs
++
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const TOOLS = dirname(fileURLToPath(import.meta.url));
++const ROOT = resolve(TOOLS, '..', '..');
++const SKILL = resolve(ROOT, 'production', 'seedance', 'shuohao-skills', 'skills', 'seedance-production', 'scripts');
++const imp = (f) => import(pathToFileURL(join(SKILL, f)).href);
++const { castLimitFailures } = await imp('castlimit.mjs');
++const { declarations, apartLines } = await imp('declared.mjs');
++const { subjectText } = await import(pathToFileURL(join(TOOLS, 'asset-sheets.mjs')).href);
++
++let checks = 0;
++const failures = [];
++const ok = (c, msg) => { checks += 1; if (!c) failures.push(msg); };
++
++/* A-1 */
++const dog = subjectText({ age: 5 }, { species: 'dog', gender: 'male' });
++ok(/^one male dog, a real animal and not a person, about 5 years old/.test(dog), `A-1 animal subject: ${dog}`);
++ok(!/\badult man\b/.test(dog), 'A-1 never "adult man"');
++ok(subjectText({ age: 40 }, { gender: 'woman' }) === 'one adult woman, age 40', 'A-1 a person is unchanged');
++
++/* A-2 */
++const input = {
++  identityLines: 1,
++  characters: [
++    { id: 'CHAR-SCOUT', name: 'Scout', aliases: [], species: 'dog', profile: { age: '5' }, look: { gender: 'dog', animal: true, sex: 'male', skin: 'shiny golden coat', outfit: 'black GPS collar with a tracker' } },
++    { id: 'CHAR-MILO', name: 'Milo', aliases: [], species: 'dog', profile: { age: '3' }, look: { gender: 'dog', animal: true, sex: 'male', skin: 'golden coat', outfit: 'black collar with a tracker' } },
++    { id: 'CHAR-ETHAN', name: 'Ethan Bennett', aliases: [], profile: { age: '32' }, look: { gender: 'man', skin: 'golden tan skin', outfit: 'black collar shirt' } },
++  ],
++};
++const manifest = input.characters.map((c) => ({ kind: 'character', id: c.id, characterId: c.id, tag: `@${c.id}` }));
++const decls = declarations(input, manifest);
++const scout = decls.find((d) => d.id === 'CHAR-SCOUT');
++ok(/^@CHAR-SCOUT = Scout \(male dog, 5 years old\)/.test(scout.declaration), `A-2 declaration: ${scout.declaration}`);
++ok(decls.find((d) => d.id === 'CHAR-ETHAN').declaration.includes('(man, 32 years old)'), 'A-2 a person keeps "man"');
++const apart = apartLines(decls).join('\n');
++ok(!/two different men/.test(apart), `A-2 a dog and a man are never "two different men": ${apart}`);
++ok(/Scout and Milo are two different dogs/.test(apart), `A-2 two look-alike dogs are told apart: ${apart}`);
++
++/* A-3 */
++const B = { maxCharacters: 2, maxFacesPerCut: 1 };
++const seg = { id: 'E01-1', cuts: [{ size: 'medium shot', characters: ['CHAR-ETHAN', 'CHAR-SCOUT', 'CHAR-MILO'] }] };
++const isAnimal = (id) => Boolean(input.characters.find((c) => c.id === id)?.species);
++ok(castLimitFailures(B, seg, { manifest }, () => [], isAnimal).length === 0, 'A-3 dogs are not counted');
++ok(castLimitFailures(B, seg, { manifest }).length === 2, 'A-3 without isAnimal the limits still apply');
++
++if (failures.length) { console.error(`ANIMAL CAST TEST FAILED — ${failures.length} of ${checks}\n  ${failures.join('\n  ')}`); process.exit(1); }
++console.log(`ANIMAL CAST TEST PASSED — ${checks} assertions`);
 diff --git a/engines/omni-flash-b/production-template/tools/asset-sheets.mjs b/engines/omni-flash-b/production-template/tools/asset-sheets.mjs
-index 8c3f479fcf209562692d6e9480e4c3d22cba65e0..33f16b5447529d094944bdba77f937e183901d38 100644
+index 8c3f479fcf209562692d6e9480e4c3d22cba65e0..a394f8e464c37a6a6bace52ee5f3fe2071d9ba50 100644
 --- a/engines/omni-flash-b/production-template/tools/asset-sheets.mjs
 +++ b/engines/omni-flash-b/production-template/tools/asset-sheets.mjs
-@@ -389,6 +389,14 @@ export const FINISH_V2 = {
+@@ -70,6 +70,18 @@ export function minorSubject(spec) {
+  *  ("CHAR-CLAIRE-1 navy knee-length dress") is not a reference id of this film and says nothing to the image model. */
+ export const canonText = (quote) => String(quote).replace(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\s*/g, '').replace(/\.$/, '');
+ 
++/** An animal character (spec `species`: 'dog', 'cat' …; IDEA_18_12_02 THE DOG WHO KNEW THE TRUTH, 2026-12-19): the spec only allowed man / woman / girl / boy, so a
++ *  golden retriever was "one adult man, age 5" in its reference and "Scout (man, 5 years old)" in every prompt. */
++export const isAnimalSpec = (spec) => Boolean(String(spec?.species ?? '').trim());
++export function subjectText(c, spec) {
++  if (isAnimalSpec(spec)) {
++    const s = String(spec.species).trim().toLowerCase();
++    const age = c?.age ?? c?.ageText;
++    return `one ${[spec.gender, s].filter(Boolean).join(' ')}, a real animal and not a person${age ? `, about ${age} years old` : ''}. Show a real ${s} with true ${s} anatomy and fur, on its own legs, with no human face, hands, posture or clothing beyond the items the wardrobe names; wherever the brief or layout below says person, face, hair, skin, outfit or shoes, read the ${s}, its head, its coat and the items it wears`;
++  }
++  return spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`;
++}
++
+ export function characterPrompt(c, spec, opts = {}) {
+   if (opts?.layout === LAYOUT_FIVE_PANEL) return characterPromptFive(c, spec); // omni-prompt/5 film pinned to source/reference-layout.json
+   if (opts?.sheets === 2) return characterPromptV2(c, spec); // source/reference-sheets.json (tools/reference-sheets.mjs)
+@@ -79,7 +91,7 @@ export function characterPrompt(c, spec, opts = {}) {
+     STYLE_CHARACTER,
+     '',
+     'BASE CHARACTER REFERENCE: this image creates the master identity of this character (face, hair, build, apparent age, base outfit). Any later outfit of the same person is made from this image and changes the clothes only.',
+-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
++    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
+     'CHARACTER DESIGN BRIEF (design decisions where the source is silent — show exactly this and nothing more, and make every item visibly readable in the image):',
+     `- ROLE SIGNAL: ${d.role}.`,
+@@ -176,7 +188,7 @@ export function characterPromptV2(c, spec) {
+     STYLE_CHARACTER_V2,
+     '',
+     'BASE CHARACTER REFERENCE: this image creates the master identity of this character (face, hair, build, apparent age, base outfit). Any later outfit of the same person is made from this image and changes the clothes only.',
+-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
++    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
+     'WHO THIS PERSON IS (design decisions where the source is silent; every visible choice follows from them, show exactly this and nothing more):',
+     `- ROLE SIGNAL: ${d.role}.`,
+@@ -280,7 +292,7 @@ export function characterPromptFive(c, spec) {
+     STYLE_CHARACTER,
+     '',
+     'BASE CHARACTER REFERENCE (five-panel sheet): this image creates the master identity of this character (face, hair, build, apparent age, base outfit, distinguishing marks). Any later outfit of the same person is made from this image and changes the clothes only. If an earlier reference image of this person is attached, it is the authoritative identity source: keep exactly the same face, hair, build and age, and only re-shoot the person in the five-panel layout below.',
+-    `SUBJECT: ${spec.minor ? minorSubject(spec) : `one adult ${spec.gender}, age ${c.age ?? c.ageText}`}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
++    `SUBJECT: ${subjectText(c, spec)}. A believable individual; one single identity, one face, one hairstyle, one outfit.`,
+     `FROM THE CHARACTER SOURCE (must be preserved): ${spec.canon.map((x) => canonText(x.quote)).join('; ')}.`,
+     'CHARACTER DESIGN BRIEF (design decisions where the source is silent — show exactly this and nothing more, and make every item visibly readable in the image):',
+     `- ROLE SIGNAL: ${d.role}.`,
+@@ -389,6 +401,14 @@ export const FINISH_V2 = {
  export const RULES_LOCATION_V2 = 'ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep the one place given in the plan in all four panels; only the camera position and direction change. Never mirror or flip a panel to make another view. Never move, add or remove an object to improve a composition. A panel shows only what its camera can see from where it stands: no panel has to show everything. No characters and no story action; not a storyboard frame.';
  export const AVOID_LOCATION_V2 = 'people, human figures, silhouettes, faces, a showroom or catalogue look, real-estate or hotel advertising photography, HDR, over-saturated or glowing light with no source, plastic or CGI surfaces, perfectly clean untouched surfaces, a mechanically symmetric arrangement, objects lined up in even rows, a mirrored or flipped panel, panels that show different rooms or a different arrangement, objects that move between panels, warped perspective, a floor plan, callouts, color swatches, a color palette strip, a material or color legend, any footer or sidebar';
  
@@ -6711,7 +6836,7 @@ index 8c3f479fcf209562692d6e9480e4c3d22cba65e0..33f16b5447529d094944bdba77f937e1
  /** v2 location sheet: realism lines; with the spatial model the space plan and the four cameras come from `space` (tools/space.mjs) */
  function locationPromptV2(l, { use, spatial }) {
    const lay = LOCATION_LAYOUT[l.id] ?? null;
-@@ -407,6 +415,9 @@ function locationPromptV2(l, { use, spatial }) {
+@@ -407,6 +427,9 @@ function locationPromptV2(l, { use, spatial }) {
      ...(use ? useLines(l) : []),
      FINISH_V2[l.finish],
      use ? NO_PEOPLE_USE : 'Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds).',
@@ -6721,7 +6846,7 @@ index 8c3f479fcf209562692d6e9480e4c3d22cba65e0..33f16b5447529d094944bdba77f937e1
      '',
      'SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions; one image with four panels, not four separate images.',
      ...(spaced ? locationSpacePanels(l) : [blocks.establishing, blocks.reverse, blocks.side_90, blocks.interaction_zone]),
-@@ -433,6 +444,9 @@ export function locationPrompt(l, { use = false, sheets = 1, spatial = false } =
+@@ -433,6 +456,9 @@ export function locationPrompt(l, { use = false, sheets = 1, spatial = false } =
      `Lighting state: ${l.light ?? 'natural light'}; the same light fixtures and light direction logic in all four panels.`,
      FINISH[l.finish],
      use ? NO_PEOPLE_USE : 'Absolutely no people anywhere; an empty space. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds).',
@@ -6762,7 +6887,7 @@ index 01129a8f394a7969d051884f6650411330d0f7e2..e4fa2754d4f430a02f5c05d58e44321e
  if (failures.length) { console.log(`AUTHOR BRIEF TEST FAILED — ${failures.length} of ${checks}`); for (const f of failures) console.log(`  FAIL ${f}`); process.exit(1); }
  console.log(`AUTHOR BRIEF TEST PASSED — ${checks} assertions (${size} bytes, ${Math.round(100 - (100 * size) / BEFORE)} percent shorter)`);
 diff --git a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
-index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d0c06c71e 100644
+index a14b129f6e51f169655309e0f18ae84283eb7f81..66cad978a976b8b291d1684792e7e1c947d0ccdf 100644
 --- a/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-full-video-prompts.mjs
 @@ -42,10 +42,11 @@ const writeJson = (p, o) => writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
@@ -6873,7 +6998,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d
  const contentFails = gateFailures(gates);
  const compiled = compilePlan(input, plan, { constraints: [], fileExists });
  
-@@ -252,14 +295,43 @@ for (const g of contentFails) {
+@@ -252,14 +295,44 @@ for (const g of contentFails) {
      for (const s of hit) perSeg.get(s.seedId).push({ gate: g.id, detail: item });
    }
  }
@@ -6896,7 +7021,8 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d
 +  const sc = ps ? (input.scenes ?? []).find((s) => s.id === ps.scene) : null;
 +  if (ps && B && (B.maxCharacters > 0 || B.maxFacesPerCut > 0)) {
 +    const speakersOf = (cut) => [...new Set(cutDialogue(input, ps, cut, sc).filter((d) => !d.heard).map((d) => d.who))];
-+    for (const d of castLimitFailures(B, ps, c, speakersOf)) failedGates.push({ gate: 'prompt-budget', detail: d });
++    const isAnimal = (id) => Boolean((input.characters ?? []).find((ch) => ch.id === id)?.species);
++    for (const d of castLimitFailures(B, ps, c, speakersOf, isAnimal)) failedGates.push({ gate: 'prompt-budget', detail: d });
 +  }
 +  // heard-only voices (pin source/heard-only.json; the-last-ferry 004: FERRY WORKER (O.S.) was framed and his face went onto Noah)
 +  if (ps && input.heardOnly) for (const d of heardOnlyFailures(input, ps, sc, heardOnly)) failedGates.push({ gate: 'heard-only', detail: d });
@@ -6918,7 +7044,7 @@ index a14b129f6e51f169655309e0f18ae84283eb7f81..2c99e5f47c1e92130f53c583b97dc75d
  if (process.env.SHOW_PROMPT) {
    const [a, b = a] = process.env.SHOW_PROMPT.split('-').map(Number);
 diff --git a/engines/omni-flash-b/production-template/tools/build-input.mjs b/engines/omni-flash-b/production-template/tools/build-input.mjs
-index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5488bb7ec 100644
+index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..0db94c06df77fff4b6295aa47726663f1e294c4a 100644
 --- a/engines/omni-flash-b/production-template/tools/build-input.mjs
 +++ b/engines/omni-flash-b/production-template/tools/build-input.mjs
 @@ -21,13 +21,13 @@ import { LOCATIONS as LOCATION_SPEC } from './spec-locations.mjs';
@@ -6969,10 +7095,14 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
    if (segmentLength && segmentLengthIssues(segmentLength).length) throw new Error(`source/segment-length.json: ${segmentLengthIssues(segmentLength).join('; ')}`);
    const src = readJson(join(TRIAL, 'source', 'normalized-input.json'));
    const locAuto = readJson(join(TRIAL, 'source', 'locations.auto.json'));
-@@ -259,11 +275,38 @@ export async function buildInput({ references = {} } = {}) {
+@@ -258,12 +274,41 @@ export async function buildInput({ references = {} } = {}) {
+   // declared references (skill declared.mjs), pinned like the others: source/reference-declaration.json { "declaredReferences": 1 }. The delivered prompt declares every reference once (ID = name, with the gender and age of a character) and calls it by name.
    const declFile = join(TRIAL, 'source', 'reference-declaration.json');
    const declaredReferences = existsSync(declFile) ? readJson(declFile).declaredReferences : undefined;
-   const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
+-  const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
++  // an animal (spec `species`, IDEA_18_12_02 2026-12-19): the declaration says "male dog", never "man"; `gender` carries the species so two dogs are told apart, never a dog and a man
++  const speciesOf = (specOf) => String(specOf?.species ?? '').trim().toLowerCase();
++  const declaredGender = (specOf) => speciesOf(specOf) ? { gender: speciesOf(specOf), animal: true, sex: String(specOf?.gender ?? '').trim() } : ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
 +  // identity lines (Script Studio 2026-12-04, film IDEA_03_12_01): source/identity-lines.json { "identityLines": 1 }. The declaration of a character also says, in the spec's own
 +  // words, the skin, the hair and the outfit of the attached reference (skill declared.mjs), and two people of the same gender are told apart in one line. Grace and her
 +  // coworker wore the same navy uniform and the prompt said only "woman, 49" / "woman, 45": the model swapped their faces in most of episode 1. Absent = as before.
@@ -6996,7 +7126,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
 +    const d = specOf?.design ?? {};
 +    const hair = specOf?.minor === true ? '' : firstPart(d.hairGrooming, 20);
 +    const outfit = firstPart(d.wardrobe, 24);
-+    const footwear = footOf(d.wardrobe);
++    const footwear = speciesOf(specOf) ? '' : footOf(d.wardrobe);
 +    return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}) };
 +  };
    const characters = src.characters.map((c) => {
@@ -7006,11 +7136,11 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
 -    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: declaredGender(specOf) } : {}), ...(outfits.length ? { outfits } : {}) };
 +    const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const footwear = footOf(o.wardrobe); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}), ...(hair ? { hair } : {}) } }; };
 +    const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}), ...outfitLook(o.code) })).filter((o) => o.scenes.length);
-+    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
++    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(speciesOf(specOf) ? { species: speciesOf(specOf) } : {}), ...(declaredReferences && (specOf?.gender || speciesOf(specOf)) ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
    });
    const locations = locAuto.locations.map((l) => ({ id: l.id, name: l.name, aliases: l.aliases, ...(references[l.id] ? { reference: references[l.id] } : {}), ...(declaredReferences ? { declare: { phrase: String(LOCATION_SPEC.find((x) => x.id === l.id)?.name ?? l.name) } } : {}) }));
    const propList = props.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, ...(references[p.id] ? { reference: references[p.id] } : {}) }));
-@@ -277,7 +320,10 @@ export async function buildInput({ references = {} } = {}) {
+@@ -277,7 +322,10 @@ export async function buildInput({ references = {} } = {}) {
    const channelOf = (s, b) => { const c = channels.get(`${s.key}#${b.n}`) ?? b.channel ?? (b.voiceover ? 'off_screen' : null); return c ? { channel: c } : {}; };
    // omni-prompt/2 (NEW scripts only, opt-in): source/prompt-builder.json pins the builder; source/offscreen-audio.json says how each unseen voice is heard.
    // Without source/prompt-builder.json nothing below changes: the input carries no promptBuilder and compiles as omni-prompt/1.
@@ -7022,7 +7152,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
    const audioOf = (s, b) => (audioDecl.has(`${s.key}#${b.n}`) ? { audio: audioDecl.get(`${s.key}#${b.n}`) } : {});
    const toBeat = (s, b) => {
      if (b.kind === 'line' && b.incidental && b.visible) return { incidental: true, visible: true, speakerLabel: b.speakerLabel, descriptor: b.descriptor, line: b.text, delivery: '', voiceover: false };
-@@ -317,7 +363,19 @@ export async function buildInput({ references = {} } = {}) {
+@@ -317,7 +365,19 @@ export async function buildInput({ references = {} } = {}) {
    const { lowerCaseMentions } = await imp('namematch.mjs');
    const nameMatchingFile = join(TRIAL, 'source', 'name-matching.json');
    const nameMatching = existsSync(nameMatchingFile) ? readJson(nameMatchingFile).nameMatching : undefined;
@@ -7043,7 +7173,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
    if (Number(nameMatching) >= 1) {
      const rows = lowerCaseMentions(input);
      mkdirSync(join(TRIAL, 'planning'), { recursive: true });
-@@ -367,6 +425,31 @@ export async function buildInput({ references = {} } = {}) {
+@@ -367,6 +427,31 @@ export async function buildInput({ references = {} } = {}) {
    if (existsSync(musicFile) && Number(readJson(musicFile).musicGate) >= 1) input.musicGate = 1;
    // cut split (skill cutsplit.mjs): source/cut-split.json { "cutSplit": 1, "scenes": "all" | [...], "minSplitSeconds": 1.2 } — the scenes it allows may divide a locked cut (same beats, same seconds); the template pins "all"; absent = skeleton locked as before
    // over-the-shoulder identity (skill planner.otsIdentityOn): source/ots-identity.json { "otsIdentity": 1 }; prop persistence (planner.propPersistenceOf): source/prop-persistence.json { "propPersistence": 1, "props": [{ "id": "PROP-X", "scenes": ["EP01-S1"], "fromBeat"?, "toBeat"? }] }. Absent = no key, the input is byte for byte as before
@@ -7075,7 +7205,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
    const otsFile = join(TRIAL, 'source', 'ots-identity.json');
    if (existsSync(otsFile) && Number(readJson(otsFile).otsIdentity) >= 1) input.otsIdentity = 1;
    const ppFile = join(TRIAL, 'source', 'prop-persistence.json');
-@@ -415,7 +498,8 @@ export async function buildInput({ references = {} } = {}) {
+@@ -415,7 +500,8 @@ export async function buildInput({ references = {} } = {}) {
   * Returns { report, failures }. `report` holds the packing numbers (source beats, parts, segments, multi-beat segments, duration distribution).
   */
  export async function auditSegmentation(src, input, all) {
@@ -7085,7 +7215,7 @@ index 4fea2a376c8db3fec443ae2f058bd97c0c9abbd5..a270f0d707d5d2dde13e2336b65bfbc5
    const failures = [...verifyExpansion(src, input)];
    const eps = 1e-9;
    const segments = [...all.segments].sort((a, b) => a.allIndex - b.allIndex);
-@@ -459,7 +543,8 @@ export async function auditSegmentation(src, input, all) {
+@@ -459,7 +545,8 @@ export async function auditSegmentation(src, input, all) {
      const total = Math.round(seg.cuts.reduce((n, c) => n + c.seconds, 0) * 10) / 10;
      if (content > P.maxContentSeconds + eps) failures.push(`${seg.seedId}: ${content}s of content exceeds ${P.maxContentSeconds}s`);
      if (total > P.maxSegmentSeconds + eps) failures.push(`${seg.seedId}: ${total}s generated exceeds ${P.maxSegmentSeconds}s`);
@@ -7232,7 +7362,7 @@ index 0000000000000000000000000000000000000000..85f4c0e9433f7e50e299ac09c189ab9b
 +}
 +console.log(`CAST LIMIT TEST PASSED — ${checks} assertions`);
 diff --git a/engines/omni-flash-b/production-template/tools/check-specs.mjs b/engines/omni-flash-b/production-template/tools/check-specs.mjs
-index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d095513259a1b 100644
+index 834c498b8525dd7907afd383a3efafaeead2058c..4d856661a509a1e1b495ac47b61a3490b8eb5d71 100644
 --- a/engines/omni-flash-b/production-template/tools/check-specs.mjs
 +++ b/engines/omni-flash-b/production-template/tools/check-specs.mjs
 @@ -4,7 +4,7 @@
@@ -7244,7 +7374,7 @@ index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d0955
  import { dirname, join, resolve } from 'node:path';
  import { fileURLToPath, pathToFileURL } from 'node:url';
  import { markProblems } from './look.mjs';
-@@ -29,9 +29,16 @@ const problems = [];
+@@ -29,15 +29,28 @@ const problems = [];
  if (on('characters')) {
    const sheets = await import(pathToFileURL(join(TOOLS, 'asset-sheets.mjs')).href);
    const need = ['role', 'status', 'temperament', 'ageMarks', 'build', 'bearing', 'face', 'hairGrooming', 'wardrobeCategory', 'wardrobe', 'silhouette'];
@@ -7255,12 +7385,25 @@ index 834c498b8525dd7907afd383a3efafaeead2058c..6c511bb87be3d7153254edeb139d0955
    for (const c of src.characters) {
      const sp = sheets.CHARACTER_SPEC[c.id];
      if (!sp) { problems.push(`${c.id}: no CHARACTER_SPEC entry`); continue; }
-+    if (footwearOn) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
++    if (footwearOn && !String(sp.species ?? '').trim()) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
 +      if (String(v ?? '').trim() && !FOOT_RE.test(String(v))) problems.push(`${c.id}: ${k} does not say what is on the feet: name the footwear ("black leather pumps", "worn flat sneakers") or write "barefoot" (a hospital bed, a bath, a beach) — with no word, the video model gives this person the shoes of someone else in the shot (source/footwear.json)`);
 +    }
      if (!sp.canon?.length) problems.push(`${c.id}: canon is empty`);
      // an id in a design text reaches the image prompt and stops the delivery (reference-aliases.mjs); a writer's wardrobe code belongs only in a canon quote, which drops it when printed
      for (const [k, v] of [...Object.entries(sp.design ?? {}), ...(sp.outfits ?? []).flatMap((o) => [[`outfit ${o.code} wardrobe`, o.wardrobe], [`outfit ${o.code} appearance`, o.appearance]])]) { const m = typeof v === 'string' && v.match(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9][A-Z0-9-]*/); if (m) problems.push(`${c.id}: ${k} contains the code ${m[0]}: describe the look in words, ids do not belong in an image prompt`); }
+     for (const q of sp.canon ?? []) if (!inputText[q.src]?.includes(norm(q.quote))) problems.push(`${c.id}: canon quote not in ${q.src}: "${q.quote}"`);
+     for (const k of need) if (!String(sp.design?.[k] ?? '').trim()) problems.push(`${c.id}: design.${k} missing`);
+-    if (!['man', 'woman', 'girl', 'boy'].includes(sp.gender)) problems.push(`${c.id}: gender must be man/woman/girl/boy`);
++    // an animal (IDEA_18_12_02, 2026-12-19): species = what it is, in plain words; gender = male / female; never minor
++    const species = String(sp.species ?? '').trim();
++    if (species) {
++      if (!/^[a-z][a-z -]{1,30}$/.test(species) || /^(?:human|person|people|man|woman|girl|boy|child)$/.test(species)) problems.push(`${c.id}: species is the animal in one or two lowercase words ("dog", "cat", "horse"); a person has no species field`);
++      if (!['male', 'female'].includes(sp.gender)) problems.push(`${c.id}: an animal's gender must be male/female (species: "${species}")`);
++      if (sp.minor) problems.push(`${c.id}: an animal is never minor: its age belongs in design.ageMarks`);
++    } else if (!['man', 'woman', 'girl', 'boy'].includes(sp.gender)) problems.push(`${c.id}: gender must be man/woman/girl/boy (an animal: species "dog" + gender male/female)`);
+     if (!sp.colors?.length || sp.colors.some((k) => !k.label || !/^#[0-9A-Fa-f]{6}$/.test(k.hex) || !k.descriptor)) problems.push(`${c.id}: colors need label/hex/descriptor`);
+     for (const msg of markProblems(c.id, sp)) problems.push(msg);
+     for (const mk of [...(Array.isArray(sp.marks) ? sp.marks : []), ...(sp.outfits ?? []).flatMap((o) => (Array.isArray(o.marks) ? o.marks : []))]) if (clean0(mk?.quote) && !Object.values(inputText).some((t) => t.includes(norm(mk.quote)))) problems.push(`${c.id}: a mark quote is not in the source: "${mk.quote}"`);
 diff --git a/engines/omni-flash-b/production-template/tools/location-use.mjs b/engines/omni-flash-b/production-template/tools/location-use.mjs
 index d1bd55b9b88e2a46436132513f4b89091978cbf2..978ed139155d91bdae6ad0c600639c1f544265ce 100644
 --- a/engines/omni-flash-b/production-template/tools/location-use.mjs
@@ -8447,6 +8590,19 @@ index 186cf908ff120f07eb2e04f8d77927023e1aed2f..e33d342f010dfe0d7ffedbe0a3aafda2
  /* ---------------------------------------------------------------- derived views for the other tools ---------------------------------------------------------------- */
  
  /** the four panels' cameras: { key, label, cam: { p, look } } (metres) */
+diff --git a/engines/omni-flash-b/production-template/tools/spec-characters.mjs b/engines/omni-flash-b/production-template/tools/spec-characters.mjs
+index 099f80c6efc4efff28052ad4761b02a3dc5c4691..f005dcf1e6097257e6d098415dc2d6d67d133c66 100644
+--- a/engines/omni-flash-b/production-template/tools/spec-characters.mjs
++++ b/engines/omni-flash-b/production-template/tools/spec-characters.mjs
+@@ -7,6 +7,8 @@
+ //     canon:  [{ src: 'characters', quote: '<words copied VERBATIM from characters.md (or src: a scene key, e.g. 'EP01-S3', for the script)>' }],   // at least one; the CLI re-verifies each quote
+ //     design: { role, status, temperament, ageMarks, build, bearing, face, hairGrooming, wardrobeCategory, wardrobe, silhouette },        // ALL eleven filled: the decisions the source is silent about
+ //     gender: 'man' | 'woman' | 'girl' | 'boy',
++//     species: 'dog',                                       // ONLY for an animal (a dog, a cat, a horse): then gender is 'male' | 'female', never minor; the prompts say "male dog", the
++//                                                           // reference shows the real animal, and it is not counted in the people limits. Write the design fields for the animal (coat, collar).
+ //     colors: [{ label: 'SKIN', hex: '#6B4529', descriptor: 'dark brown skin', derivedColor: true }, ...],                                // label + #RRGGBB + descriptor
+ //     minor: true, ageYears: 'sixteen to seventeen',        // ONLY for a fictional minor (ageYears: words or digits): the reference prompt follows the age (toddler, preschool child, school-age child, from 13 a teenager), always ordinary and non-sexualised
+ //     outfits: [{ code: 'BLAZER', from: 'EP01-S21', to: 'EP01-S22',  // or scenes: [...]; becomes the extra reference CHAR-<ID>-<CODE>, made FROM the base image
 diff --git a/engines/omni-flash-b/production-template/tools/spec-locations.mjs b/engines/omni-flash-b/production-template/tools/spec-locations.mjs
 index 813c43172989da8b5df2bd014ed9652c98100b3b..2b7ba2214a3ec5758d080df2389690c5129ba5a9 100644
 --- a/engines/omni-flash-b/production-template/tools/spec-locations.mjs

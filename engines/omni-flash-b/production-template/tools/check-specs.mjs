@@ -36,7 +36,7 @@ if (on('characters')) {
   for (const c of src.characters) {
     const sp = sheets.CHARACTER_SPEC[c.id];
     if (!sp) { problems.push(`${c.id}: no CHARACTER_SPEC entry`); continue; }
-    if (footwearOn) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
+    if (footwearOn && !String(sp.species ?? '').trim()) for (const [k, v] of [['design.wardrobe', sp.design?.wardrobe], ...(sp.outfits ?? []).map((o) => [`outfit ${o.code} wardrobe`, o.wardrobe])]) {
       if (String(v ?? '').trim() && !FOOT_RE.test(String(v))) problems.push(`${c.id}: ${k} does not say what is on the feet: name the footwear ("black leather pumps", "worn flat sneakers") or write "barefoot" (a hospital bed, a bath, a beach) — with no word, the video model gives this person the shoes of someone else in the shot (source/footwear.json)`);
     }
     if (!sp.canon?.length) problems.push(`${c.id}: canon is empty`);
@@ -44,7 +44,13 @@ if (on('characters')) {
     for (const [k, v] of [...Object.entries(sp.design ?? {}), ...(sp.outfits ?? []).flatMap((o) => [[`outfit ${o.code} wardrobe`, o.wardrobe], [`outfit ${o.code} appearance`, o.appearance]])]) { const m = typeof v === 'string' && v.match(/(?<![A-Za-z0-9-])(?:CHAR|LOC|PROP)-[A-Z0-9][A-Z0-9-]*/); if (m) problems.push(`${c.id}: ${k} contains the code ${m[0]}: describe the look in words, ids do not belong in an image prompt`); }
     for (const q of sp.canon ?? []) if (!inputText[q.src]?.includes(norm(q.quote))) problems.push(`${c.id}: canon quote not in ${q.src}: "${q.quote}"`);
     for (const k of need) if (!String(sp.design?.[k] ?? '').trim()) problems.push(`${c.id}: design.${k} missing`);
-    if (!['man', 'woman', 'girl', 'boy'].includes(sp.gender)) problems.push(`${c.id}: gender must be man/woman/girl/boy`);
+    // an animal (IDEA_18_12_02, 2026-12-19): species = what it is, in plain words; gender = male / female; never minor
+    const species = String(sp.species ?? '').trim();
+    if (species) {
+      if (!/^[a-z][a-z -]{1,30}$/.test(species) || /^(?:human|person|people|man|woman|girl|boy|child)$/.test(species)) problems.push(`${c.id}: species is the animal in one or two lowercase words ("dog", "cat", "horse"); a person has no species field`);
+      if (!['male', 'female'].includes(sp.gender)) problems.push(`${c.id}: an animal's gender must be male/female (species: "${species}")`);
+      if (sp.minor) problems.push(`${c.id}: an animal is never minor: its age belongs in design.ageMarks`);
+    } else if (!['man', 'woman', 'girl', 'boy'].includes(sp.gender)) problems.push(`${c.id}: gender must be man/woman/girl/boy (an animal: species "dog" + gender male/female)`);
     if (!sp.colors?.length || sp.colors.some((k) => !k.label || !/^#[0-9A-Fa-f]{6}$/.test(k.hex) || !k.descriptor)) problems.push(`${c.id}: colors need label/hex/descriptor`);
     for (const msg of markProblems(c.id, sp)) problems.push(msg);
     for (const mk of [...(Array.isArray(sp.marks) ? sp.marks : []), ...(sp.outfits ?? []).flatMap((o) => (Array.isArray(o.marks) ? o.marks : []))]) if (clean0(mk?.quote) && !Object.values(inputText).some((t) => t.includes(norm(mk.quote)))) problems.push(`${c.id}: a mark quote is not in the source: "${mk.quote}"`);

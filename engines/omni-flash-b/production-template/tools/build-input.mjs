@@ -274,7 +274,9 @@ export async function buildInput({ references = {} } = {}) {
   // declared references (skill declared.mjs), pinned like the others: source/reference-declaration.json { "declaredReferences": 1 }. The delivered prompt declares every reference once (ID = name, with the gender and age of a character) and calls it by name.
   const declFile = join(TRIAL, 'source', 'reference-declaration.json');
   const declaredReferences = existsSync(declFile) ? readJson(declFile).declaredReferences : undefined;
-  const declaredGender = (specOf) => ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
+  // an animal (spec `species`, IDEA_18_12_02 2026-12-19): the declaration says "male dog", never "man"; `gender` carries the species so two dogs are told apart, never a dog and a man
+  const speciesOf = (specOf) => String(specOf?.species ?? '').trim().toLowerCase();
+  const declaredGender = (specOf) => speciesOf(specOf) ? { gender: speciesOf(specOf), animal: true, sex: String(specOf?.gender ?? '').trim() } : ({ gender: String(specOf?.gender ?? '').trim(), ...(specOf?.minor === true ? { minor: true, ageYears: String(specOf.ageYears ?? '').trim() } : {}) });
   // identity lines (Script Studio 2026-12-04, film IDEA_03_12_01): source/identity-lines.json { "identityLines": 1 }. The declaration of a character also says, in the spec's own
   // words, the skin, the hair and the outfit of the attached reference (skill declared.mjs), and two people of the same gender are told apart in one line. Grace and her
   // coworker wore the same navy uniform and the prompt said only "woman, 49" / "woman, 45": the model swapped their faces in most of episode 1. Absent = as before.
@@ -298,7 +300,7 @@ export async function buildInput({ references = {} } = {}) {
     const d = specOf?.design ?? {};
     const hair = specOf?.minor === true ? '' : firstPart(d.hairGrooming, 20);
     const outfit = firstPart(d.wardrobe, 24);
-    const footwear = footOf(d.wardrobe);
+    const footwear = speciesOf(specOf) ? '' : footOf(d.wardrobe);
     return { ...(skinOf(specOf) ? { skin: skinOf(specOf) } : {}), ...(hair ? { hair } : {}), ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}) };
   };
   const characters = src.characters.map((c) => {
@@ -306,7 +308,7 @@ export async function buildInput({ references = {} } = {}) {
     const specOf = CHARACTER_SPEC[id];
     const outfitLook = (code) => { const o = (specOf?.outfits ?? []).find((x) => x.code === code); if (!identityLines || !o) return {}; const outfit = firstPart(o.wardrobe, 24); const footwear = footOf(o.wardrobe); const hair = specOf?.minor === true ? '' : firstPart(o.hairGrooming, 20); return { look: { ...(outfit ? { outfit } : {}), ...(footwear ? { footwear } : {}), ...(hair ? { hair } : {}) } }; };
     const outfits = outfitsOfSpec(CHARACTER_SPEC[id], sceneKeys, id).map((o) => ({ code: o.code, scenes: o.scenes.filter((k) => eligibleKeys.has(k)), ...(o.fromBeat ? { fromBeat: Object.fromEntries(Object.entries(o.fromBeat).filter(([k]) => eligibleKeys.has(k))) } : {}), ...(references[`${id}-${o.code}`] ? { reference: references[`${id}-${o.code}`] } : {}), ...outfitLook(o.code) })).filter((o) => o.scenes.length);
-    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(declaredReferences && specOf?.gender ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
+    return { id, name, aliases, ...(references[id] ? { reference: references[id] } : {}), ...rest, ...(speciesOf(specOf) ? { species: speciesOf(specOf) } : {}), ...(declaredReferences && (specOf?.gender || speciesOf(specOf)) ? { look: { ...declaredGender(specOf), ...(identityLines ? identityOf(specOf) : {}) } } : {}), ...(outfits.length ? { outfits } : {}) };
   });
   const locations = locAuto.locations.map((l) => ({ id: l.id, name: l.name, aliases: l.aliases, ...(references[l.id] ? { reference: references[l.id] } : {}), ...(declaredReferences ? { declare: { phrase: String(LOCATION_SPEC.find((x) => x.id === l.id)?.name ?? l.name) } } : {}) }));
   const propList = props.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, ...(references[p.id] ? { reference: references[p.id] } : {}) }));
