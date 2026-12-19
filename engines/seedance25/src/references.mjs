@@ -8,7 +8,7 @@
 import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape, plateKey, cameraView, camPeople } from './camera.mjs';
+import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
@@ -1256,7 +1256,10 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
     // Inputs: the made view closest to this camera's direction first, then a board view, the overview, the plan.
     const view = (x, n) => ({ n, id: x.id, ...locate(ctx, x.id, true), required: true, role: `the place: the approved ${x.words} of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its camera: this is another camera' });
     const spIn = { n: 3, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
-    const ins = one && two ? [view(one, 1), view(two, 2), spIn, { n: 4, id: plan, ...locate(ctx, plan, true), required: true, role: `the camera plan of ${c.key}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' }]
+    const planIn = (n) => ({ n, id: plan, ...locate(ctx, plan, true), required: true, role: `the camera plan of ${c.key}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' });
+    // v2 (step 4): the model and the plan first (they decide the camera), the made views after (only the look)
+    const ins = one && two && c.view ? [{ ...spIn, n: 1, keep: 'where everything stands and how far apart: with image 2 it decides the camera' }, planIn(2), { ...view(one, 3), keep: "only the look: architecture details, materials, colours, light, every object's design", notFrom: 'its framing: this camera stands elsewhere and looks another way' }, { ...view(two, 4), keep: 'only the look', notFrom: 'its framing' }]
+      : one && two ? [view(one, 1), view(two, 2), spIn, planIn(4)]
       : [view({ id: `${l.id}.primary`, words: 'primary view' }, 1), view({ id: `${l.id}.secondary`, words: 'secondary view' }, 2), spIn];
     out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD(ins), inputs: ins, prompt, note: `used by ${c.uses.join(', ')}` }));
   }
@@ -1331,13 +1334,14 @@ export function cameraSetupsOf(spec, sceneResults) {
       const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
       (p.plan?.shots || []).forEach((s, k) => {
         if (!s.cam || s.place) return;
-        const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
+        const use = `${p.seg.segment} shot ${k + 1}`;
         const st = p.expected?.shots?.[k];
         const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
-        const ok = () => !!cameraView({ loc: l, cam: s.cam, people, props: {}, shotType: s.shot_type })?.C;
-        const had = out.get(key);
-        if (had) { had.uses.push(use); if (!had.ok && ok()) Object.assign(had, { people, shotType: s.shot_type, ok: true }); return; }
-        out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people, uses: [use], ok: ok() });
+        // v2 (19/12/2026): one wide view per camera spot + direction (camera.mjs shotView), as the resolver binds it
+        const view = shotView(l, s, people); if (!view) return;
+        const had = out.get(view.key);
+        if (had) { had.uses.push(use); return; }
+        out.set(view.key, { key: view.key, loc: l.id, view, uses: [use] });
       });
     }
   }
@@ -1348,9 +1352,10 @@ const compassOf = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) 
 // The camera view prompt: the empty place from one setup's camera (place, height, direction, lens), with what is in
 // frame from left to right, computed from layout like the board panels. No people: they come from their own boards.
 export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan = false } = {}) {
-  const size = spaceSize(l); const V = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType });
-  if (!size || !V?.C) return null;
-  const C = V.C; const fov = C.fov;
+  const size = spaceSize(l);
+  const C = setup.view ? { ...setup.view, look: null } : cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
+  if (!size || !C) return null;
+  const fov = C.fov;
   const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
     const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
     return { what: noDot(m.short || m.what), rel, d };
@@ -1358,8 +1363,18 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
   const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
   const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
   const dist = (d) => `${Math.round(d * 10) / 10} m away`;
-  const height = Math.round(C.z * 10) / 10; const tilt = C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
-  const lens = setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
+  const height = Math.round(C.z * 10) / 10; const tilt = !C.look ? 'level' : C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
+  const lens = setup.view ? `a ${VIEW_LENS} mm wide lens (full-frame; about ${fov} degrees across)` : setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
+  const letters = (w) => w.split('-').map((x) => x[0].toUpperCase()).join('');
+  // v2 (19/12/2026, step 4): the model and the plan come FIRST and decide the camera; the made views come after and decide only the look
+  // (THE FLOWER SHOP test: with the nearest view as image 1 the picture kept that view's framing - cam-1852d8 came back as the primary view)
+  if (setup.view && one && two && plan) return [
+    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `INPUTS: image 1 is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 1). Image 2 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images 1 and 2 decide the camera spot, its direction and what is on the left and on the right of the frame. Image 3 is the approved ${one} of ${l.id} and image 4 its approved ${two}: they decide ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands somewhere else and looks another way, so never repeat their framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image 2 in the picture.`,
+    `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${letters(compassOf(C.axis))} side of image 1), ${tilt}, with ${lens}. Put yourself inside the model of image 1 at the red dot of image 2, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
+    inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
+    `The light, time of day and every object are exactly as in image 3. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
+  ].join(' ');
   return [
     `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
     one && two ? `INPUTS: image 1 is the approved ${one} of ${l.id}, the one closest to this camera's direction, and image 2 its approved ${two} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3).${plan ? ' Image 4 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees; it only says where the camera stands and which way it looks.' : ''} Take nothing of their cameras, the model's cut-away walls, its white background or its letters${plan ? ', and nothing at all of image 4 in the picture' : ''}.`
@@ -1372,6 +1387,7 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
 
 // Where a setup's camera stands, which way it looks (0 = north, 90 = east) and how wide; null when it does not resolve.
 export function cameraGeom(l, setup) {
+  if (setup?.view) return { at: setup.view.at, axis: setup.view.axis, fov: setup.view.fov };
   const C = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
   return C ? { at: C.at, axis: ((C.axis % 360) + 360) % 360, fov: C.fov } : null;
 }

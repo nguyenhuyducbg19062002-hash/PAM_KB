@@ -28,3 +28,9 @@ Mẫu soi tay: 14 ảnh. Khoảng một nửa đúng; phần còn lại rơi và
 5. **Góc bổ sung đủ 4 hướng khi cần (L3)** — hiện chỉ tạo hướng còn thiếu. Tạo đủ N/E/S/W cho địa điểm có trên 10 kiểu đặt máy, để ảnh 1 luôn lệch dưới 45°.
 
 Đo sau mỗi bước trên cùng phim THE FLOWER SHOP: tỉ lệ ảnh góc quay đạt (bước 3 chấm), số ảnh AI, thời gian tải ảnh của clip, và chấm mù 10 video.
+
+## 4. Đã làm (19/12/2026)
+
+- **Bước 3** (18/12, commit a9275af): kiểm ảnh góc quay bằng mắt (src/camcheck.mjs), ảnh FAIL không gắn và chuyển vào `_loi`.
+- **Bước 2 (dạng gọn) + bước 4**: mỗi chỗ đứng + hướng nhìn chỉ còn **một ảnh rộng 24 mm** (`<LOC>.view-xxxxxx`, ô lưới 0,75 m, độ cao 0,5 m, hướng 22,5°; camera.mjs `viewOf` / `shotView`); mọi shot rơi vào ô đó gắn ảnh này, tiêu cự riêng của shot vẫn nằm trong chữ của prompt video. Prompt ảnh: **ảnh 1 = mô hình 3D, ảnh 2 = sơ đồ máy** (quyết định vị trí, hướng, trái/phải); ảnh 3–4 = góc chính / phụ chỉ quyết định chất liệu, màu, ánh sáng, "never repeat their framing". Thử trên THE FLOWER SHOP: 148 ảnh góc quay → 64. Chưa cắt ảnh theo tiêu cự (phần cắt bằng code của bước 2 chưa làm).
+- **Bước 1** (Studio Tool 2.1.13): model 888API chỉ ghi tỉ lệ (C3-nanobanana, MF-NanoBanana, image2.5-pro…) giờ nhận `size: "16:9"` — trước đây gửi trống nên ra 1024×1024.

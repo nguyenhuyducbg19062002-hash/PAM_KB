@@ -224,3 +224,24 @@ export function plateKey(locId, cam) {
   const c = { from: cam?.from ?? null, over: cam?.over ?? null, toward: cam?.toward ?? null, height: cam?.height ?? null, level: cam?.level ?? null, lens: cam?.lens ?? null };
   return `${locId}.cam-${createHash('sha256').update(JSON.stringify(c)).digest('hex').slice(0, 6)}`;
 }
+
+// Space first v2 (PAM 19/12/2026, docs/PHAN-TICH-ANH-GOC-QUAY-2026-12-18.md steps 2 + 4): the image model ignored the lens
+// (a 90 mm setup came back as the wide primary view) and every lens of one spot was its own image (148 images for 10 clips).
+// Now one WIDE image (24 mm) per camera spot and direction: the spot on a 0.75 m grid, the height to 0.5 m, the direction
+// to 22.5 degrees. Every shot whose camera falls in that cell binds that image; the shot's own size / lens stays in its text.
+export const VIEW_LENS = 24;
+export const VIEW_FOV = lensFov(VIEW_LENS);
+const GRID = 0.75; const STEP = 22.5;
+export function viewOf(locId, C) {
+  if (!C || !isPt(C.at)) return null;
+  const at = C.at.map((v) => Math.round(Math.round(v / GRID) * GRID * 100) / 100);
+  const z = Math.round(C.z * 2) / 2;
+  const axis = (((Math.round(C.axis / STEP) * STEP) % 360) + 360) % 360;
+  const key = `${locId}.view-${createHash('sha256').update(JSON.stringify({ at, z, axis })).digest('hex').slice(0, 6)}`;
+  return { key, at, z, axis, fov: VIEW_FOV };
+}
+// The view of one shot: its camera resolved on the ground plan (people where that shot's camera sees them), then its cell.
+export function shotView(loc, shot, people) {
+  const C = cameraView({ loc, cam: shot?.cam, people: people || {}, props: {}, shotType: shot?.shot_type })?.C;
+  return C ? viewOf(loc.id, C) : null;
+}

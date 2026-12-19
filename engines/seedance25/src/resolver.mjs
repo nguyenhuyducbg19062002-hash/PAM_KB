@@ -14,7 +14,7 @@
 //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
-import { plateKey } from './camera.mjs';
+import { camPeople, shotView } from './camera.mjs';
 import { lookImageId } from './references.mjs';
 import { issue } from './util.mjs';
 
@@ -331,9 +331,16 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
   //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
   //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
-  if (space3d && locId) for (const [k, s] of shots.entries()) {
+  // v2 (19/12/2026): the image is the WIDE view of the shot's camera spot and direction (camera.mjs shotView), shared by
+  // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
+  const L3 = (spec?.locations || []).find((x) => x.id === locId);
+  const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
+  if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
-    const key = plateKey(locId, s.cam);
+    const st = v1?.expected?.shots?.[k];
+    const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
+    if (!view) continue;
+    const key = view.key;
     // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
     const bad = camRejected(key);
     if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }

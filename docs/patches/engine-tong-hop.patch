@@ -9187,7 +9187,7 @@ index 0000000000000000000000000000000000000000..f6edc47e61a91f736f69b4191727f345
 +  return { todo: t.items.length, checked: t.checked, missing: t.missing, redo, brief: 'work/CAMERA-CHECK.md' };
 +}
 diff --git a/engines/seedance25/src/camera.mjs b/engines/seedance25/src/camera.mjs
-index efaa6ef172ba95becf9675d3ce5c767f186610a2..4fd0525fb1bd5eafa6837ba651ce189caa63c109 100644
+index efaa6ef172ba95becf9675d3ce5c767f186610a2..d4daff4215253a9187df924b2245ade67dd14c30 100644
 --- a/engines/seedance25/src/camera.mjs
 +++ b/engines/seedance25/src/camera.mjs
 @@ -11,9 +11,10 @@
@@ -9230,7 +9230,7 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..4fd0525fb1bd5eafa6837ba651ce189c
    // Frame sides: cast members in frame, at distinct places, who do not move in this shot.
    const cast = (shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== cam.from).map((c) => ({ c, o: V.seen.find((x) => x.who === c.who) })).filter((x) => x.o && !x.o.behind && (x.o.inFrame || x.o.edge) && !moving(x.c.who));
    const fg = cast.filter((x) => x.o.d < 2.2 && ['back', 'blurred'].includes(x.c.read)).map((x) => x.c.who);
-@@ -176,7 +180,47 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
+@@ -176,7 +180,68 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
      if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
    }
    for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
@@ -9278,6 +9278,27 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..4fd0525fb1bd5eafa6837ba651ce189c
 +export function plateKey(locId, cam) {
 +  const c = { from: cam?.from ?? null, over: cam?.over ?? null, toward: cam?.toward ?? null, height: cam?.height ?? null, level: cam?.level ?? null, lens: cam?.lens ?? null };
 +  return `${locId}.cam-${createHash('sha256').update(JSON.stringify(c)).digest('hex').slice(0, 6)}`;
++}
++
++// Space first v2 (PAM 19/12/2026, docs/PHAN-TICH-ANH-GOC-QUAY-2026-12-18.md steps 2 + 4): the image model ignored the lens
++// (a 90 mm setup came back as the wide primary view) and every lens of one spot was its own image (148 images for 10 clips).
++// Now one WIDE image (24 mm) per camera spot and direction: the spot on a 0.75 m grid, the height to 0.5 m, the direction
++// to 22.5 degrees. Every shot whose camera falls in that cell binds that image; the shot's own size / lens stays in its text.
++export const VIEW_LENS = 24;
++export const VIEW_FOV = lensFov(VIEW_LENS);
++const GRID = 0.75; const STEP = 22.5;
++export function viewOf(locId, C) {
++  if (!C || !isPt(C.at)) return null;
++  const at = C.at.map((v) => Math.round(Math.round(v / GRID) * GRID * 100) / 100);
++  const z = Math.round(C.z * 2) / 2;
++  const axis = (((Math.round(C.axis / STEP) * STEP) % 360) + 360) % 360;
++  const key = `${locId}.view-${createHash('sha256').update(JSON.stringify({ at, z, axis })).digest('hex').slice(0, 6)}`;
++  return { key, at, z, axis, fov: VIEW_FOV };
++}
++// The view of one shot: its camera resolved on the ground plan (people where that shot's camera sees them), then its cell.
++export function shotView(loc, shot, people) {
++  const C = cameraView({ loc, cam: shot?.cam, people: people || {}, props: {}, shotType: shot?.shot_type })?.C;
++  return C ? viewOf(loc.id, C) : null;
 +}
 diff --git a/engines/seedance25/src/cli.mjs b/engines/seedance25/src/cli.mjs
 index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..b8cce2f9d6a9fcf175c938f213d84d0a1a2ab4ea 100644
@@ -9499,7 +9520,7 @@ index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb25637
 +  return png(cv.px);
 +}
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0fa7cc09cc 100644
+index e30b9145463d76d7a7836350cac80e07bc289c68..63fb19f140eb1f92b4ffaa96e9ea33cd6b047773 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -6,10 +6,12 @@
@@ -9510,7 +9531,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
  import { boardGate } from './resolver.mjs';
 -import { groundShape } from './camera.mjs';
-+import { groundShape, plateKey, cameraView, camPeople } from './camera.mjs';
++import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
 +import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
  import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 +import { cameraPlanPng } from './plan-image.mjs';
@@ -9608,7 +9629,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
      for (const st of states.filter((s) => s.key !== 'base')) {
        const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
        const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
-@@ -1189,6 +1227,39 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1189,6 +1227,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
        out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
      }
    }
@@ -9641,14 +9662,17 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +    // Inputs: the made view closest to this camera's direction first, then a board view, the overview, the plan.
 +    const view = (x, n) => ({ n, id: x.id, ...locate(ctx, x.id, true), required: true, role: `the place: the approved ${x.words} of ${l.id}`, keep: 'the architecture, materials, colours, light and every object with its look and place', notFrom: 'its camera: this is another camera' });
 +    const spIn = { n: 3, id: `${l.id}.space`, ...locate(ctx, `${l.id}.space`, true), required: true, role: `the space: the 3D overview of ${l.id}`, keep: 'where everything stands and how far apart', notFrom: 'its high corner camera, cut-away walls and missing ceiling' };
-+    const ins = one && two ? [view(one, 1), view(two, 2), spIn, { n: 4, id: plan, ...locate(ctx, plan, true), required: true, role: `the camera plan of ${c.key}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' }]
++    const planIn = (n) => ({ n, id: plan, ...locate(ctx, plan, true), required: true, role: `the camera plan of ${c.key}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' });
++    // v2 (step 4): the model and the plan first (they decide the camera), the made views after (only the look)
++    const ins = one && two && c.view ? [{ ...spIn, n: 1, keep: 'where everything stands and how far apart: with image 2 it decides the camera' }, planIn(2), { ...view(one, 3), keep: "only the look: architecture details, materials, colours, light, every object's design", notFrom: 'its framing: this camera stands elsewhere and looks another way' }, { ...view(two, 4), keep: 'only the look', notFrom: 'its framing' }]
++      : one && two ? [view(one, 1), view(two, 2), spIn, planIn(4)]
 +      : [view({ id: `${l.id}.primary`, words: 'primary view' }, 1), view({ id: `${l.id}.secondary`, words: 'secondary view' }, 2), spIn];
 +    out.push(job({ id: `${c.key} (camera view)`, image: c.key, kind: 'camera view', output: `${saveDir}/${c.key}.png`, method: METHOD(ins), inputs: ins, prompt, note: `used by ${c.uses.join(', ')}` }));
 +  }
    for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
    const jobs = out.filter((r) => r.prompt);
    jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
-@@ -1204,10 +1275,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
+@@ -1204,10 +1278,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
  }
  
  const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
@@ -9662,7 +9686,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1245,3 +1317,107 @@ ${table.join('\n')}
+@@ -1245,3 +1320,120 @@ ${table.join('\n')}
  `);
    return notes;
  }
@@ -9680,13 +9704,14 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
 +      (p.plan?.shots || []).forEach((s, k) => {
 +        if (!s.cam || s.place) return;
-+        const key = plateKey(l.id, s.cam); const use = `${p.seg.segment} shot ${k + 1}`;
++        const use = `${p.seg.segment} shot ${k + 1}`;
 +        const st = p.expected?.shots?.[k];
 +        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
-+        const ok = () => !!cameraView({ loc: l, cam: s.cam, people, props: {}, shotType: s.shot_type })?.C;
-+        const had = out.get(key);
-+        if (had) { had.uses.push(use); if (!had.ok && ok()) Object.assign(had, { people, shotType: s.shot_type, ok: true }); return; }
-+        out.set(key, { key, loc: l.id, cam: s.cam, shotType: s.shot_type, people, uses: [use], ok: ok() });
++        // v2 (19/12/2026): one wide view per camera spot + direction (camera.mjs shotView), as the resolver binds it
++        const view = shotView(l, s, people); if (!view) return;
++        const had = out.get(view.key);
++        if (had) { had.uses.push(use); return; }
++        out.set(view.key, { key: view.key, loc: l.id, view, uses: [use] });
 +      });
 +    }
 +  }
@@ -9697,9 +9722,10 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +// The camera view prompt: the empty place from one setup's camera (place, height, direction, lens), with what is in
 +// frame from left to right, computed from layout like the board panels. No people: they come from their own boards.
 +export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan = false } = {}) {
-+  const size = spaceSize(l); const V = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType });
-+  if (!size || !V?.C) return null;
-+  const C = V.C; const fov = C.fov;
++  const size = spaceSize(l);
++  const C = setup.view ? { ...setup.view, look: null } : cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
++  if (!size || !C) return null;
++  const fov = C.fov;
 +  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
 +    const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
 +    return { what: noDot(m.short || m.what), rel, d };
@@ -9707,8 +9733,18 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +  const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
 +  const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
 +  const dist = (d) => `${Math.round(d * 10) / 10} m away`;
-+  const height = Math.round(C.z * 10) / 10; const tilt = C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
-+  const lens = setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
++  const height = Math.round(C.z * 10) / 10; const tilt = !C.look ? 'level' : C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
++  const lens = setup.view ? `a ${VIEW_LENS} mm wide lens (full-frame; about ${fov} degrees across)` : setup.cam.lens ? `a ${setup.cam.lens} mm lens (full-frame; about ${fov} degrees across)` : `a lens about ${fov} degrees across`;
++  const letters = (w) => w.split('-').map((x) => x[0].toUpperCase()).join('');
++  // v2 (19/12/2026, step 4): the model and the plan come FIRST and decide the camera; the made views come after and decide only the look
++  // (THE FLOWER SHOP test: with the nearest view as image 1 the picture kept that view's framing - cam-1852d8 came back as the primary view)
++  if (setup.view && one && two && plan) return [
++    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
++    `INPUTS: image 1 is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 1). Image 2 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images 1 and 2 decide the camera spot, its direction and what is on the left and on the right of the frame. Image 3 is the approved ${one} of ${l.id} and image 4 its approved ${two}: they decide ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands somewhere else and looks another way, so never repeat their framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image 2 in the picture.`,
++    `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${letters(compassOf(C.axis))} side of image 1), ${tilt}, with ${lens}. Put yourself inside the model of image 1 at the red dot of image 2, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
++    inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
++    `The light, time of day and every object are exactly as in image 3. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
++  ].join(' ');
 +  return [
 +    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
 +    one && two ? `INPUTS: image 1 is the approved ${one} of ${l.id}, the one closest to this camera's direction, and image 2 its approved ${two} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3).${plan ? ' Image 4 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees; it only says where the camera stands and which way it looks.' : ''} Take nothing of their cameras, the model's cut-away walls, its white background or its letters${plan ? ', and nothing at all of image 4 in the picture' : ''}.`
@@ -9721,6 +9757,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +
 +// Where a setup's camera stands, which way it looks (0 = north, 90 = east) and how wide; null when it does not resolve.
 +export function cameraGeom(l, setup) {
++  if (setup?.view) return { at: setup.view.at, axis: setup.view.axis, fov: setup.view.fov };
 +  const C = cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
 +  return C ? { at: C.at, axis: ((C.axis % 360) + 360) % 360, fov: C.fov } : null;
 +}
@@ -9771,14 +9808,14 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..f45febeebb009039d926312081d49d0f
 +  return made ? [`camera plans drawn: ${made} (board-work/*.plan.png)`] : [];
 +}
 diff --git a/engines/seedance25/src/resolver.mjs b/engines/seedance25/src/resolver.mjs
-index 18a2c8b36efc18fb47a2822b4a337575641c2d66..98efa45b258f1b295258ea9757d470d940acee9d 100644
+index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c06226dbc036 100644
 --- a/engines/seedance25/src/resolver.mjs
 +++ b/engines/seedance25/src/resolver.mjs
 @@ -14,6 +14,7 @@
  //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
  //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
  //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
-+import { plateKey } from './camera.mjs';
++import { camPeople, shotView } from './camera.mjs';
  import { lookImageId } from './references.mjs';
  import { issue } from './util.mjs';
  
@@ -9791,7 +9828,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..98efa45b258f1b295258ea9757d470d9
    const segId = slice?.segment ?? plan?.segment;
    const ov = overridesFor(overrides, segId);
    const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
-@@ -326,6 +327,28 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -326,6 +327,35 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
        else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
      }
    }
@@ -9799,9 +9836,16 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..98efa45b258f1b295258ea9757d470d9
 +  //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
 +  //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
 +  //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
-+  if (space3d && locId) for (const [k, s] of shots.entries()) {
++  // v2 (19/12/2026): the image is the WIDE view of the shot's camera spot and direction (camera.mjs shotView), shared by
++  // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
++  const L3 = (spec?.locations || []).find((x) => x.id === locId);
++  const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
++  if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
 +    if (!s.cam || s.place) continue;
-+    const key = plateKey(locId, s.cam);
++    const st = v1?.expected?.shots?.[k];
++    const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
++    if (!view) continue;
++    const key = view.key;
 +    // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
 +    const bad = camRejected(key);
 +    if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
@@ -9820,7 +9864,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..98efa45b258f1b295258ea9757d470d9
    // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
    //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
    // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
-@@ -367,6 +390,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -367,6 +397,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
      b.override = overrideTrace(o); b.forced_text = true;
    }
  
