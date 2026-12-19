@@ -97,7 +97,8 @@ export function timeOfDayPhrase(scene, version = 1) {
   const t = String((version >= 2 ? scene?.hour : '') || scene?.time || '').toUpperCase();
   if (version >= 2 && /LATE\s+(?:AFTERNOON|MORNING)/.test(t)) return '';
   const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
-  if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
+  // v2 (IDEA_18_12_02, 2026-12-19): "DAY, THREE MONTHS LATER" is a day scene — LATE only as a whole word ("LATE NIGHT")
+  if ((version >= 2 ? /NIGHT|LATE/ : /NIGHT|MIDNIGHT|LATE/).test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
   if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
   // v2: "lamps on" still came back with sunlit garden windows (THE SECOND FACE 276, 280, 283, an evening party)
   if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : version >= 2 ? 'evening, dark windows' : 'evening, lamps on';

@@ -4913,7 +4913,7 @@ index 0000000000000000000000000000000000000000..c27c01a5a9508c09ea07b16b06d70cf1
 +  return out;
 +}
 diff --git a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
-index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d3c51a6d4 100644
+index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..6f4a74a0f5647c32d0cf5c6d65d3e6084fc45a5a 100644
 --- a/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 +++ b/engines/omni-flash-b/production/seedance/shuohao-skills/skills/seedance-production/scripts/compiler.mjs
 @@ -26,7 +26,8 @@ import { BODY_STATE_RULE, bodyStateLine, bodyStatesOf } from './bodystate.mjs';
@@ -4926,7 +4926,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d
  import { directionOn, heldComposition, mergedOpening } from './direction.mjs';
  import { innerLifeOn, innerLines } from './inner.mjs';
  import { cameraMotionOn, cameraMoveText } from './cameramotion.mjs';
-@@ -85,11 +86,54 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
+@@ -85,11 +86,55 @@ export function buildManifest(input, seg, { fileExists = null } = {}) {
    return declaredOn(input) ? sortedManifest(items) : items; // declared references (declared.mjs): the attachment order is the alphabetical order of the ids
  }
  
@@ -4941,7 +4941,8 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d
 +  const t = String((version >= 2 ? scene?.hour : '') || scene?.time || '').toUpperCase();
 +  if (version >= 2 && /LATE\s+(?:AFTERNOON|MORNING)/.test(t)) return '';
 +  const ext = /^\s*(?:EXT|I\/E|INT\.?\/EXT)/i.test(String(scene?.heading ?? ''));
-+  if (/NIGHT|MIDNIGHT|LATE/.test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
++  // v2 (IDEA_18_12_02, 2026-12-19): "DAY, THREE MONTHS LATER" is a day scene — LATE only as a whole word ("LATE NIGHT")
++  if ((version >= 2 ? /NIGHT|LATE/ : /NIGHT|MIDNIGHT|LATE/).test(t)) return ext ? 'night, dark sky' : 'night, dark windows';
 +  if (/DAWN|SUNRISE|DAYBREAK/.test(t)) return ext ? 'dawn, dim pale sky' : 'dawn, pale light at the windows';
 +  // v2: "lamps on" still came back with sunlit garden windows (THE SECOND FACE 276, 280, 283, an evening party)
 +  if (/DUSK|SUNSET|TWILIGHT|EVENING/.test(t)) return ext ? 'dusk, darkening sky' : version >= 2 ? 'evening, dark windows' : 'evening, lamps on';
@@ -4983,7 +4984,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d
    } catch (e) {
      return { declareError: e.message };
    }
-@@ -344,16 +388,25 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -344,16 +389,25 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      out.push(`[${fmtSeconds(t)}-${fmtSeconds(t + len)}s]`);
      t += len;
      if (ci > 0 && !compact) out.push('Hard cut from the previous shot.'); // compact: CAMERA says every timeline block is a hard cut
@@ -5012,7 +5013,7 @@ index 5db8fbcd338220c014a3b424a9f6f294d62e79b4..7c8e9e67626148efb7657418cedbfe2d
      const spoken = cutDialogue(input, seg, cut, scene);
      if (spoken.length) {
        out.push('Dialogue:');
-@@ -430,7 +483,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
+@@ -430,7 +484,7 @@ export function compileSegment(input, seg, { constraints = [], fileExists = null
      silent: silent.map((s) => ({ ...s, ref: withOutfitTags(s.ref, manifest) })), // the mouth rule in the prompt names the attached reference (outfit variants: its own tag)
      wardrobe,
      prompt: withOutfitTags(sections.join(SECTION_GAP), manifest),
