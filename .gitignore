@@ -18,3 +18,5 @@ engines/seedance25/films/*
 dist/
 docs/ablation/.ablation-out/
 __pycache__/
+# video / ảnh bằng chứng của verifier (docs/qa/verify)
+docs/qa/proof/
