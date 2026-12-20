@@ -67,7 +67,7 @@
         </div>
         <div v-if="st.promptChanged" class="warn-box">⚠ {{ st.promptChanged }} segment có prompt đã đổi sau lần render trước — clip cũ không còn khớp, cần render lại.</div>
 
-        <div v-if="rd.ready" class="check-box" :class="{ ok: !rd.missing.length }">
+        <div v-if="rd.ready" class="check-box" :class="{ ok: !rd.missing.length && !rd.rejected?.length }">
           <div class="row">
             <b>🔎 Kiểm trước khi render</b>
             <span class="muted">ảnh reference trong <code>{{ rd.imageDir }}</code> (tên file = ID, vd. <code>CHAR-LEO-1.jpg</code>) · không tốn token</span>
@@ -75,16 +75,30 @@
             <el-button size="small" @click="load">↻ Kiểm lại</el-button>
           </div>
           <div style="margin-top: 6px">
-            Ảnh có: <b>{{ rd.declaredHave }}/{{ rd.declared }}</b> ·
-            segment đủ ảnh: <b>{{ rd.readySegments }}/{{ rd.segments }}</b> ·
+            <template v-if="!rd.seedance">Ảnh có: <b>{{ rd.declaredHave }}/{{ rd.declared }}</b> · </template>
+            Đủ ảnh: <b>{{ rd.readySegments }}/{{ rd.segments }} {{ unit }}</b>
+            <span v-if="rd.readyUnchecked" class="muted"> ({{ rd.readyUnchecked }} {{ unit }} có ảnh góc quay chưa kiểm)</span> ·
             đủ ảnh mà chưa render: <b>{{ rd.readyNotRendered }}</b>
           </div>
+          <div v-if="rd.missing.length || rd.rejected?.length" style="margin-top: 4px">
+            Còn <b>{{ rd.missing.length }}</b> ảnh cần tạo<template v-if="rd.rejected?.length">, <b>{{ rd.rejected.length }}</b> ảnh cần tạo lại</template>.
+            <template v-if="rd.seedance">Bước tiếp: mở Studio Tool → tạo các ảnh này → bấm <b>Chạy lại</b> ở bước prompt (có gọi Claude kiểm ảnh mới, tốn phí nhỏ).</template>
+            <span v-if="rd.seedance && !rd.readySegments && !rd.rejected?.length" class="muted"> Lần đầu chưa có ảnh là bình thường: ảnh được tạo ở bước sau.</span>
+          </div>
           <div v-if="rd.missing.length" class="muted" style="margin-top: 4px">
-            Thiếu ảnh (ưu tiên tạo trước — số segment đang chờ):
+            Thiếu ảnh (ưu tiên tạo trước — số {{ unit }} đang chờ):
             <span v-for="x in rd.missing.slice(0, 20)" :key="x.ref" class="pill">{{ x.ref }} · {{ x.segments }}</span>
             <span v-if="rd.missing.length > 20"> … +{{ rd.missing.length - 20 }}</span>
           </div>
-          <div v-else class="muted" style="margin-top: 4px">✅ Mọi segment đã đủ ảnh reference.</div>
+          <div v-if="rd.rejected?.length" class="muted" style="margin-top: 4px">
+            Ảnh sai, cần tạo lại (đã chuyển vào <code>_loi</code>, rê chuột xem lý do):
+            <el-tooltip v-for="x in rd.rejected" :key="x.ref" :content="x.reason || 'không ghi lý do'" placement="top"><span class="pill bad">{{ x.ref }}</span></el-tooltip>
+          </div>
+          <div v-if="rd.unchecked?.length" class="muted" style="margin-top: 4px">
+            Chưa kiểm góc máy (sẽ kiểm ở lần Chạy lại):
+            <span v-for="x in rd.unchecked" :key="x" class="pill">{{ x }}</span>
+          </div>
+          <div v-if="!rd.missing.length && !rd.rejected?.length" class="muted" style="margin-top: 4px">✅ Mọi {{ unit }} đã đủ ảnh reference.</div>
         </div>
 
         <div class="bulk">
@@ -156,7 +170,8 @@ const LABEL = { todo: 'Chưa', ok: 'Đạt', retry: 'Cần lại', blocked: 'B�
 const rows = computed(() => (ledger.value?.segments || []).filter((s) => !filter.value || s.status === filter.value))
 
 const rd = ref({ ready: false, missing: [] })
-function apply(r) { ledger.value = r.ledger; st.value = r.stats; if (r.readiness) rd.value = r.readiness }
+function apply(r) { ledger.value = r.ledger; st.value = r.stats; if (r.readiness) rd.value = { ...r.readiness, seedance: !!r.seedance } }
+const unit = computed(() => (rd.value.seedance ? 'clip' : 'segment'))
 async function load() { apply(await api.get(`/projects/${props.id}/renders`)); loadSf() }
 
 const sf = ref({ lines: 0, issues: [] })
@@ -206,6 +221,7 @@ defineExpose({ load })
 .bulk { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
 .check-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
 .check-box.ok { background: #f0fdf4; border-color: #86efac; }
+.pill.bad { border-color: #fca5a5; color: #b91c1c; }
 .pill { display: inline-block; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 0 6px; margin: 2px 4px 0 0; font-family: Consolas, monospace; font-size: 12px; }
 .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: #92400e; margin-top: 8px; }
 </style>

@@ -955,7 +955,9 @@ public class ApiController {
         Map<String, Object> m = new HashMap<>();
         m.put("ledger", renders.get(id));
         m.put("stats", renders.stats(id, settings.get().renderCreditUsd));
-        m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo)));
+        Path camChecks = Seedance.is(p) && p.film != null && !p.film.isBlank() ? Seedance.filmDir(Engines.seedance(settings.get()), p.film).resolve("work").resolve("camera-checks") : null;
+        m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo), camChecks));
+        m.put("seedance", Seedance.is(p));
         return m;
     }
 
