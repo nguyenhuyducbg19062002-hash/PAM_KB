@@ -3,14 +3,15 @@
 // Dùng: node verify-readiness.mjs --project <tên dự án> --deliver <bản sao thư mục giao> --bad <mã ảnh> [--url http://localhost:8097] [--out <thư mục>]
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const url = arg('url', 'http://localhost:8097');
 const project = arg('project');
 const deliver = arg('deliver');
 const bad = arg('bad');
-const out = arg('out', join('..', 'proof', new Date().toISOString().slice(0, 10)));
+const out = arg('out', join(dirname(fileURLToPath(import.meta.url)), '..', 'proof', new Date().toISOString().slice(0, 10)));
 if (!project || !deliver || !bad) { console.error('thiếu --project / --deliver / --bad'); process.exit(1); }
 if (!/verify/i.test(deliver)) { console.error('--deliver phải là bản sao (đường dẫn chứa "verify"), không chạy trên thư mục giao thật'); process.exit(1); }
 mkdirSync(out, { recursive: true });
@@ -43,5 +44,14 @@ try {
   await ctx.close();
   await browser.close();
 }
+// kết luận: ảnh bị loại phải hiện ở nhóm ảnh sai kèm lý do, và số clip đủ ảnh phải giảm
+const ready = (s) => Number((/Đủ ảnh:\s*(\d+)/.exec(s || '') || [])[1]);
+const fails = [];
+if (!result.after?.includes(bad)) fails.push('sau khi loại, mã ' + bad + ' không hiện trong bảng');
+if (!(ready(result.after) < ready(result.before))) fails.push('số clip đủ ảnh không giảm (' + ready(result.before) + ' → ' + ready(result.after) + '): app có đang đọc đúng bản sao --deliver không?');
+if (!result.tooltip?.includes('MIRRORED')) fails.push('không thấy lý do loại ảnh');
+result.pass = fails.length === 0;
+result.fails = fails;
 writeFileSync(join(out, 'ket-qua.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify(result, null, 2));
+if (!result.pass) process.exit(1);

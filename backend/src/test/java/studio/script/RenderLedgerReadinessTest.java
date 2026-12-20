@@ -32,11 +32,12 @@ class RenderLedgerReadinessTest {
         Path img = Files.createDirectories(deliver.resolve("Ảnh tham chiếu"));
         Path bad = Files.createDirectories(img.resolve(RenderLedger.BAD_DIR));
         for (String id : List.of("CHAR-A", "LOC-X", "LOC-X.view-aaa111", "LOC-X.view-ccc333", "LOC-X.primary")) Files.write(img.resolve(id + ".png"), id.getBytes());
-        Files.write(bad.resolve("LOC-X.view-bbb222.png"), new byte[] {1});          // loại, chưa có ảnh mới
+        Files.write(img.resolve("LOC-X.view-ddd444.jpg"), new byte[] {3});        // jpg: camcheck băm bản png trong phim, so theo mã
+        Files.write(bad.resolve("3. @LOC-X.view-bbb222.png"), new byte[] {1});      // loại, chưa có ảnh mới (tên có số thứ tự và @)
         Files.writeString(bad.resolve("LOC-X.view-bbb222.ly-do.txt"), "MIRRORED");
         Files.write(bad.resolve("LOC-X.view-ccc333.png"), new byte[] {2});          // loại, nhưng đã tạo lại
         Path checks = Files.createDirectories(tmp.resolve("camera-checks"));
-        Files.writeString(checks.resolve("b1.json"), "[{\"id\": \"LOC-X.view-aaa111\", \"sha256\": \"" + sha("LOC-X.view-aaa111") + "\", \"verdict\": \"PASS\"}]");
+        Files.writeString(checks.resolve("b1.json"), "[{\"id\": \"LOC-X.view-aaa111\", \"sha256\": \"" + sha("LOC-X.view-aaa111") + "\", \"verdict\": \"PASS\"}, {\"id\": \"LOC-X.view-ddd444\", \"sha256\": \"png-sha\", \"verdict\": \"PASS\"}]");
 
         Map<String, Object> m = new RenderLedger(store).readiness("p1", deliver, checks);
 

@@ -395,33 +395,52 @@ public class RenderLedger {
             for (Path f : ls.sorted().toList()) {
                 String id = imageId(f.getFileName().toString());
                 if (id == null || have.contains(id) || out.stream().anyMatch(x -> x.get("ref").equals(id))) continue;
-                Path why = badDir.resolve(f.getFileName().toString().replaceFirst("(?i)\\.(jpe?g|png|webp)$", "") + ".ly-do.txt");
+                // Seedance.sendBack ghi lý do theo mã ảnh (không có số thứ tự / @ của tên file)
+                Path why = badDir.resolve(spelling(f.getFileName().toString()) + ".ly-do.txt");
                 out.add(Map.of("ref", id, "reason", Files.isRegularFile(why) ? Files.readString(why, StandardCharsets.UTF_8).strip() : ""));
             }
         }
         return out;
     }
 
-    /** Ảnh góc quay / góc chính / phụ chưa có kết quả camcheck cho đúng file này (sha256). */
+    /**
+     * Ảnh góc quay / góc chính / phụ chưa có kết quả camcheck cho đúng file này (sha256). Camcheck băm bản .png trong phim
+     * (Seedance.syncImages đổi jpg/webp sang png), nên ảnh giao dạng jpg/webp chỉ so theo mã ảnh.
+     */
     static java.util.Set<String> uncheckedViews(Map<String, Path> have, Path camChecks) throws Exception {
         java.util.Set<String> out = new java.util.TreeSet<>();
         if (camChecks == null) return out;
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> seen = new java.util.HashSet<>(), seenIds = new java.util.HashSet<>();
         if (Files.isDirectory(camChecks))
             try (var ls = Files.list(camChecks)) {
                 for (Path f : ls.filter(x -> x.toString().endsWith(".json")).toList())
                     try {
-                        for (var r : M.readTree(f.toFile()))
-                            seen.add(r.path("id").asText().toUpperCase(Locale.ROOT) + "|" + r.path("sha256").asText());
+                        for (var r : M.readTree(f.toFile())) {
+                            String id = r.path("id").asText().toUpperCase(Locale.ROOT);
+                            seen.add(id + "|" + r.path("sha256").asText());
+                            seenIds.add(id);
+                        }
                     } catch (Exception e) { /* tệp kết quả hỏng: coi như chưa kiểm */ }
             }
         for (var e : have.entrySet())
-            if (CHECKED_VIEW.matcher(e.getKey()).matches() && !seen.contains(e.getKey() + "|" + sha256(e.getValue()))) out.add(e.getKey());
+            if (CHECKED_VIEW.matcher(e.getKey()).matches()) {
+                boolean png = e.getValue().getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png");
+                if (png ? !seen.contains(e.getKey() + "|" + sha256(e.getValue())) : !seenIds.contains(e.getKey())) out.add(e.getKey());
+            }
         return out;
     }
 
+    /** sha256 theo (đường dẫn, thời gian sửa, cỡ): bấm "Kiểm lại" không đọc lại cả thư mục ảnh. */
+    private static final Map<String, String> SHA_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static String sha256(Path f) throws Exception {
-        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(f)));
+        String key = f.toAbsolutePath() + "|" + Files.getLastModifiedTime(f).toMillis() + "|" + Files.size(f);
+        String hit = SHA_CACHE.get(key);
+        if (hit != null) return hit;
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(f)));
+        if (SHA_CACHE.size() > 2000) SHA_CACHE.clear();
+        SHA_CACHE.put(key, sha);
+        return sha;
     }
 
     private Ledger require(String projectId) throws Exception {
