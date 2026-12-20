@@ -9313,18 +9313,34 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..d4daff4215253a9187df924b2245ade6
 +  return C ? viewOf(loc.id, C) : null;
 +}
 diff --git a/engines/seedance25/src/cli.mjs b/engines/seedance25/src/cli.mjs
-index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..b8cce2f9d6a9fcf175c938f213d84d0a1a2ab4ea 100644
+index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..cd00a34da5f9040f42d64aed505fb2d289b350d3 100644
 --- a/engines/seedance25/src/cli.mjs
 +++ b/engines/seedance25/src/cli.mjs
-@@ -19,6 +19,7 @@ import { buildReport } from './report.mjs';
- import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds } from './references.mjs';
+@@ -16,9 +16,10 @@ import { compile, traceMarkdown, chooseLocationState } from './compile.mjs';
+ import { lint, continuity } from './lint.mjs';
+ import { exportSegment, writeFinalPrompts } from './export.mjs';
+ import { buildReport } from './report.mjs';
+-import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds } from './references.mjs';
++import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds, contractGaps } from './references.mjs';
  import { checkScript, intakeReport, overview, overviewMarkdown, initFilm } from './intake.mjs';
  import { runV11 } from './run-v11.mjs';
 +import { writeCameraCheck } from './camcheck.mjs';
  
  const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  
-@@ -353,6 +354,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+@@ -104,8 +105,9 @@ export function run(filmDirArg, opts = {}) {
+     const cv = validateContract(contract, scene, { assetExists });
+     if (cv.errors.length) { pending.errors.push(...cv.errors); continue; }
+     if (spec) {
+-      const ids = [...(contract.characters || []).map((c) => c.id), contract.location?.id, ...(contract.props || []).map((x) => x.id)].filter(Boolean);
+-      const undeclared = ids.filter((id) => !declared.includes(id));
++      const gaps = contractGaps(contract, declared, key, film.references.spec);
++      if (gaps.error) { pending.errors.push(gaps.error); continue; }
++      const undeclared = gaps.props;
+       if (undeclared.length) pending.notes.push(`${key}: ${undeclared.join(', ')} not in ${film.references.spec}, so no reference prompt exists for it`);
+     }
+ 
+@@ -353,6 +355,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
    if (cmd === 'init' && dir) {
      try { const f = initFilm({ filmDir: resolve(dir), script: arg('--script'), characters: arg('--characters'), title: arg('--title'), performanceMap: arg('--performance-map') || null }); console.log(`init: ${dir} (${f.slug}); next: node src/cli.mjs overview ${dir}`); process.exit(0); } catch (e) { console.error(e.message); process.exit(1); }
    }
@@ -9532,7 +9548,7 @@ index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb25637
 +  return png(cv.px);
 +}
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d55aad0e4 100644
+index e30b9145463d76d7a7836350cac80e07bc289c68..52eb950cb24930650d5c787731312b375ca45e79 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -6,10 +6,12 @@
@@ -9543,14 +9559,34 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
 +import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
  import { boardGate } from './resolver.mjs';
 -import { groundShape } from './camera.mjs';
+-import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 +import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
 +import { spaceSize, cellWords, space3dOn, fovMm } from './space3d.mjs';
- import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
++import { join, exists, readText, writeText, listDir, sha256, issue } from './util.mjs';
 +import { cameraPlanPng } from './plan-image.mjs';
  import { promptV1On, objectStateOn } from './objstate.mjs';
  
  export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
-@@ -783,26 +785,69 @@ function deltaEchoes(l, st, spec) {
+@@ -152,6 +154,18 @@ export function specIds(spec) {
+   return ids;
+ }
+ 
++// A scene contract against the spec (PAM 2026-12-20): a person or place with no entry has no board at all, so the
++// run stops on it (RF-UNDECLARED); a prop with none is said in words (textProps), so it is only noted.
++export function contractGaps(contract, declared, key, specFile) {
++  const out = (ids) => ids.filter(Boolean).filter((id) => !declared.includes(id));
++  const missing = out([...(contract.characters || []).map((c) => c.id), contract.location?.id]);
++  const one = missing.length === 1;
++  return {
++    error: missing.length ? issue('RF-UNDECLARED', `contracts/${key}.json`, `${key}: ${missing.join(', ')} ${one ? 'is' : 'are'} in the scene contract but not in ${specFile}: no board and no reference prompt exist, so every clip of the scene would render without ${one ? 'it' : 'them'}. Add ${one ? 'it' : 'each'} to ${specFile} (briefs/references.md), or use the id already declared there for the same person or place.`) : null,
++    props: out((contract.props || []).map((x) => x.id)),
++  };
++}
++
+ export function validateReferenceSpec(spec, ctx) { return checkReferenceSpec(spec, ctx, false); }
+ // Continuity V1.1 (references/2): boards per look and per location state, anchors with zones, two camera
+ // views, reference classes. Old character images can stay as they are ("legacy-sheet").
+@@ -783,26 +797,69 @@ function deltaEchoes(l, st, spec) {
  // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
  // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
  const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
@@ -9624,7 +9660,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
      `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
      [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
      `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
-@@ -1110,7 +1155,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
+@@ -1110,7 +1167,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
    keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
  // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
  // kind matters) gets no board; the Resolver describes it in words.
@@ -9633,7 +9669,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
    const ctx = { sources, filmDir, saveDir, spec }; const out = [];
    const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
    for (const c of spec.characters || []) {
-@@ -1170,12 +1215,33 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1170,12 +1227,33 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
      const base = baseState(l) || states[0];
      const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
      const sheet = sheetInput(ctx, l);
@@ -9670,7 +9706,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
      for (const st of states.filter((s) => s.key !== 'base')) {
        const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
        const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
-@@ -1189,6 +1255,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1189,6 +1267,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
        out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
      }
    }
@@ -9713,7 +9749,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
    for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
    const jobs = out.filter((r) => r.prompt);
    jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
-@@ -1204,10 +1306,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
+@@ -1204,10 +1318,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
  }
  
  const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
@@ -9727,7 +9763,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..0f607f08db990ebaa1d8c8448672d79d
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1245,3 +1348,136 @@ ${table.join('\n')}
+@@ -1245,3 +1360,136 @@ ${table.join('\n')}
  `);
    return notes;
  }
@@ -9932,7 +9968,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c062
    //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
    //    changes neither the count nor the prompt.
 diff --git a/engines/seedance25/src/run-v11.mjs b/engines/seedance25/src/run-v11.mjs
-index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17a0b59f87 100644
+index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afdf44c8982 100644
 --- a/engines/seedance25/src/run-v11.mjs
 +++ b/engines/seedance25/src/run-v11.mjs
 @@ -21,7 +21,9 @@ import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from '
@@ -9940,7 +9976,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
  import { loadRoutes } from './routes.mjs';
  import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
 -import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds } from './references.mjs';
-+import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, cameraSetupsOf } from './references.mjs';
++import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, contractGaps, cameraSetupsOf } from './references.mjs';
 +import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
 +import { loadChecks, checkOf } from './camcheck.mjs';
  import { checkScript, intakeReport } from './intake.mjs';
@@ -9983,7 +10019,18 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
    const declared = spec ? specIds(spec) : [];
    const assetExists = (id) => !!findImage(id) || declared.includes(id);
    // O-4 representation overrides (Owner decisions, film.json). An invalid list applies nothing.
-@@ -367,7 +376,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -264,7 +273,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+     if (pm) cv.errors.push(...validateMapIntents(contract, { pm, scene, key }).errors);
+     if (cv.errors.length) { pending.errors.push(...cv.errors); prevSlice = null; continue; }
+     pending.warnings.push(...cv.warnings.filter((w) => ['CS10', 'CS11', 'CS12', ...(os ? ['CS8b', 'CS11b', 'OS2', 'OS8', 'CS9w'] : [])].includes(w.rule))); // moves for a later beat (prose), passing actions as places (RC5), start states taken from an action (RC2) // a move placed for a later beat (prose check)
+-    const undeclared = [...(contract.characters || []).map((c) => c.id), contract.location?.id, ...(contract.props || []).map((x) => x.id)].filter(Boolean).filter((id) => !declared.includes(id));
++    const gaps = contractGaps(contract, declared, key, film.references.spec);
++    if (gaps.error) { pending.errors.push(gaps.error); prevSlice = null; continue; }
++    const undeclared = gaps.props;
+     if (undeclared.length) pending.notes.push(`${key}: ${undeclared.join(', ')} not in ${film.references.spec}, so no board or reference prompt exists for it`);
+     // Contract against the fold: B2, B3, B8 (inheritance), W4, W6.
+     const cl = lintContinuityContract({ world, key, contract });
+@@ -367,7 +378,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        const staleR = checkInputs(dir, 'rhythm', readText(rPath), { contract: contractSha, segment: segSha, script: scriptSha, ...ctxIn }, opts, seg.segment, pending);
        if (staleR && isLocked) pending.warnings.push({ rule: 'LOCKED-STALE', where: `segments/${seg.segment}/rhythm.json`, msg: `inputs changed (${staleR.join(', ')}), but ${seg.segment} belongs to rendered clip ${ledger.lockedSegs.get(seg.segment).clip}: nothing is rewritten and its export stays as rendered; the change is listed for the Owner` });
        else if (staleR) { writeRhythmBrief(); pending.errors.push(staleIssue(seg.segment, 'rhythm', staleR)); markNotCurrent(filmDir, film, seg.segment, 'rhythm', staleR); continue; }
@@ -9992,7 +10039,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
        writeJSON(join(dir, 'knowledge.log.json'), klog);
        const ov = overridesFor(overrides, seg.segment);
        const sPath = join(dir, 'shots.json');
-@@ -402,7 +411,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -402,7 +413,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        const v1 = promptV1On(film);
        const seamFrom = leanPromptOn(film) ? (firstSeg ? (continuousIn ? prevLast : null) : plans.find((q) => q.seg === segs[segs.indexOf(seg) - 1]) || null) : null;
        const seamCast = seamFrom ? ((seamFrom.plan.shots || []).slice(-1)[0]?.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who) : [];
@@ -10001,7 +10048,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
        // STALE: the plan is tied to the state it was written against (slice + chosen board ids, never image bytes).
        const shotInputs = { contract: contractSha, segment: segSha, 'rhythm.json': sha256(readText(rPath)), 'knowledge cards': klog.loaded.join(','), 'world state': sha256(worldDigestV11(slice, resolution.boards)), ...ctxIn };
        for (const e of earlierSegs) { const f = join(filmDir, 'segments', e.segment, 'shots.json'); shotInputs[`${e.segment} shots.json`] = exists(f) ? sha256(readText(f)) : 'missing'; }
-@@ -411,7 +420,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -411,7 +422,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        else if (staleS) { pending.errors.push(staleIssue(seg.segment, 'shots', staleS)); markNotCurrent(filmDir, film, seg.segment, 'shots', staleS); continue; }
        if ((plan.knowledge_cards || []).join() !== klog.loaded.join()) sv.warnings.push({ rule: 'SP6', where: `segments/${seg.segment}/shots.json knowledge_cards`, msg: `plan lists ${(plan.knowledge_cards || []).join(', ') || 'none'}; router loaded ${klog.loaded.join(', ')}` });
        // Linter V1.1 on the plan: B1, B5, B8, B9, B11 (block); W1, W2, W3, W5, W7, EVT-POS (warn); I5 (info).
@@ -10010,7 +10057,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
        const expected = lc.expected || expectedShotStates(slice, plan, world.catalog);
        const { ir, text } = compileV11({ film, contract, seg, rhythm, plan, slice, expected, resolution, spec, overrides: ov, perf: perf ? { dna, seatZones: film.c3?.seat_zones } : null, seam: seamFrom ? { segment: seamFrom.seg.segment, plan: seamFrom.plan, ir: seamFrom.ir } : null });
        writeJSON(join(dir, 'prompt.ir.json'), ir);
-@@ -545,7 +554,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -545,7 +556,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
  
    // Board prompts (references/2) for the looks and states the segments need; no image is made.
    const needed = new Set(sceneResults.flatMap((r) => [...r.contract.characters.map((c) => c.id), r.contract.location?.id, ...(r.contract.props || []).map((x) => x.id)].filter(Boolean)));

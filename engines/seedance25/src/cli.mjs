@@ -16,7 +16,7 @@ import { compile, traceMarkdown, chooseLocationState } from './compile.mjs';
 import { lint, continuity } from './lint.mjs';
 import { exportSegment, writeFinalPrompts } from './export.mjs';
 import { buildReport } from './report.mjs';
-import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds } from './references.mjs';
+import { referenceSources, findReference, referenceIds, writeReferencePrompts, validateReferenceSpec, referenceSpecBrief, specIds, contractGaps } from './references.mjs';
 import { checkScript, intakeReport, overview, overviewMarkdown, initFilm } from './intake.mjs';
 import { runV11 } from './run-v11.mjs';
 import { writeCameraCheck } from './camcheck.mjs';
@@ -105,8 +105,9 @@ export function run(filmDirArg, opts = {}) {
     const cv = validateContract(contract, scene, { assetExists });
     if (cv.errors.length) { pending.errors.push(...cv.errors); continue; }
     if (spec) {
-      const ids = [...(contract.characters || []).map((c) => c.id), contract.location?.id, ...(contract.props || []).map((x) => x.id)].filter(Boolean);
-      const undeclared = ids.filter((id) => !declared.includes(id));
+      const gaps = contractGaps(contract, declared, key, film.references.spec);
+      if (gaps.error) { pending.errors.push(gaps.error); continue; }
+      const undeclared = gaps.props;
       if (undeclared.length) pending.notes.push(`${key}: ${undeclared.join(', ')} not in ${film.references.spec}, so no reference prompt exists for it`);
     }
 

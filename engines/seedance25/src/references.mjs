@@ -10,7 +10,7 @@ import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn, fovMm } from './space3d.mjs';
-import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
+import { join, exists, readText, writeText, listDir, sha256, issue } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
 
@@ -152,6 +152,18 @@ export function specIds(spec) {
   for (const l of spec.locations || []) ids.push(l.id);
   for (const p of spec.props || []) ids.push(p.id);
   return ids;
+}
+
+// A scene contract against the spec (PAM 2026-12-20): a person or place with no entry has no board at all, so the
+// run stops on it (RF-UNDECLARED); a prop with none is said in words (textProps), so it is only noted.
+export function contractGaps(contract, declared, key, specFile) {
+  const out = (ids) => ids.filter(Boolean).filter((id) => !declared.includes(id));
+  const missing = out([...(contract.characters || []).map((c) => c.id), contract.location?.id]);
+  const one = missing.length === 1;
+  return {
+    error: missing.length ? issue('RF-UNDECLARED', `contracts/${key}.json`, `${key}: ${missing.join(', ')} ${one ? 'is' : 'are'} in the scene contract but not in ${specFile}: no board and no reference prompt exist, so every clip of the scene would render without ${one ? 'it' : 'them'}. Add ${one ? 'it' : 'each'} to ${specFile} (briefs/references.md), or use the id already declared there for the same person or place.`) : null,
+    props: out((contract.props || []).map((x) => x.id)),
+  };
 }
 
 export function validateReferenceSpec(spec, ctx) { return checkReferenceSpec(spec, ctx, false); }

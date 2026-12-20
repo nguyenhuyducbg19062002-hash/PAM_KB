@@ -21,7 +21,7 @@ import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from '
 import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, writeFinalClipPrompts } from './export.mjs';
 import { loadRoutes } from './routes.mjs';
 import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
-import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, cameraSetupsOf } from './references.mjs';
+import { referenceSources, findReference, IMAGE_EXT, referenceIds, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, contractGaps, cameraSetupsOf } from './references.mjs';
 import { space3dOn, space3dBrief, validateSpace3d } from './space3d.mjs';
 import { loadChecks, checkOf } from './camcheck.mjs';
 import { checkScript, intakeReport } from './intake.mjs';
@@ -273,7 +273,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     if (pm) cv.errors.push(...validateMapIntents(contract, { pm, scene, key }).errors);
     if (cv.errors.length) { pending.errors.push(...cv.errors); prevSlice = null; continue; }
     pending.warnings.push(...cv.warnings.filter((w) => ['CS10', 'CS11', 'CS12', ...(os ? ['CS8b', 'CS11b', 'OS2', 'OS8', 'CS9w'] : [])].includes(w.rule))); // moves for a later beat (prose), passing actions as places (RC5), start states taken from an action (RC2) // a move placed for a later beat (prose check)
-    const undeclared = [...(contract.characters || []).map((c) => c.id), contract.location?.id, ...(contract.props || []).map((x) => x.id)].filter(Boolean).filter((id) => !declared.includes(id));
+    const gaps = contractGaps(contract, declared, key, film.references.spec);
+    if (gaps.error) { pending.errors.push(gaps.error); prevSlice = null; continue; }
+    const undeclared = gaps.props;
     if (undeclared.length) pending.notes.push(`${key}: ${undeclared.join(', ')} not in ${film.references.spec}, so no board or reference prompt exists for it`);
     // Contract against the fold: B2, B3, B8 (inheritance), W4, W6.
     const cl = lintContinuityContract({ world, key, contract });
