@@ -229,7 +229,9 @@ const lookNoteOf = (world, eventId) => {
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
 // leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set() }) {
+// heroProps: props read in detail in two or more segments of the film (run-v11 heroPropsOnDisk): the props master's
+// hero props; an insert (a close shot reading a prop in detail) raises a prop here too. Both need their own image.
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set(), heroProps = new Set() }) {
   const segId = slice?.segment ?? plan?.segment;
   const animals = animalsOf(spec);
   const ov = overridesFor(overrides, segId);
@@ -263,6 +265,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     for (const p of s.props || []) {
       const x = propReads.get(p.id) || propReads.set(p.id, { first: k + 1, reads: [] }).get(p.id);
       x.reads.push(p.read || 'detail');
+      if (s.shot_type === 'close' && (p.read || 'detail') === 'detail' && !x.insert) x.insert = k + 1;
     }
   });
   // Prompt V1: a person seen at the seam (cast in the last shot of the clip this one goes straight on from) who is
@@ -380,6 +383,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     if (textProps && !sp) { cls = 'text_eligible'; why = 'not in references.json (named by the contract only): no board, described in words'; }
     if (x.worn_extra) { cls = 'text_eligible'; why = 'worn by a bound person whose image does not show it (prompt V1); first to go when slots run out'; }
     if (raised.has(pid)) { cls = 'reference_required'; why = `raised by the contract: "${raised.get(pid)}"`; }
+    // hero props (film-set rules, 2026-12-20): an insert or a prop read in detail across clips needs its own image
+    // (set dressing, persistence fixture, stays part of the set)
+    else if (sp && sp.persistence !== 'fixture' && cls !== 'reference_required' && (x.insert || heroProps.has(pid))) { cls = 'reference_required'; why = x.insert ? `hero prop: insert in shot ${x.insert} (close, read in detail)` : 'hero prop: read in detail in two or more clips'; }
     const onlyPresent = x.reads.every((r) => r === 'present');
     const role = Math.max(...x.reads.map((r) => ROLE_RANK[r] ?? 2));
     const wornBy = charBoards.find((b) => b.look?.depicts?.[pid] === 'worn' && wornState(start.props, pid, b.id) === 'worn');

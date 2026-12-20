@@ -1,6 +1,6 @@
 // M6 Adaptive Shot & Cut Plan: structural validator + brief. The plan itself is LLM-written.
 // Contradiction rules live in lint.mjs; this module only checks shape and references.
-import { issue, words, sentences, norm } from './util.mjs';
+import { issue, words, sentences, norm, FILM_SET } from './util.mjs';
 import { presentAt, displaysIn } from './contract.mjs';
 import { cameraShape, CAM_HEIGHTS } from './camera.mjs';
 import { cutOn } from './objstate.mjs';
@@ -326,6 +326,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
   const cams = locSpec?.ground ? Object.entries(locSpec.ground.cameras || {}).map(([id, c]) => `${id} (${c.words})`).join('; ') : '';
   const camBlock = locSpec?.ground ? `
 ## Camera (data; the code writes the camera sentence and checks it)
+${FILM_SET}
+
 Give every shot \`cam\`: {from: a camera place, an anchor or a CHAR-id (that person's eye line) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ${CAM_HEIGHTS.join('|')}, level?: an anchor level (the camera stands at that height)}.
 Camera places: ${cams || 'none (use anchors)'}.
 An animal in \`cast\` adds \`looks_at\` (a CHAR-id or an anchor: where it looks; an animal keeps no eyeline of its own). A medium or close shot that reads an animal's face puts the camera at its eye level; with a standing person's face in the same shot, bring the person down (sitting, kneeling), read the person by body with the animal near the camera, or use height chest. At most 2 readable faces in a close shot, 3 in a medium shot.

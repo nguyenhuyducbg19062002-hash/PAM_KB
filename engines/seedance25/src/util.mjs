@@ -51,6 +51,13 @@ export function joinNames(names) {
 export const issue = (rule, where, msg) => ({ rule, where, msg });
 // A crowd or an unnamed voice: never a named person with continuity of its own (resolver, lint, camera).
 export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
+// The film-set card (Owner 2026-12-20): how this pipeline makes a film, in the words of a film crew; the code checks
+// the rest. One text for the reference brief and the shot brief.
+export const FILM_SET = `## Film set (how this pipeline makes a film)
+- The 3D space image is the set: built once, empty, measured; every location image and camera view is a photograph of it. A place is never redrawn per shot.
+- Set dressing (furniture, fixed objects, practical lights) stands in the set at its point; actors stand only on their marks (anchors).
+- Casting: one board per person or animal; nobody ever appears in a set image.
+- Prop table: a hero prop has its own image; every other prop is said in words.`;
 
 // The name a person is called by in a short direction ("Harold: eyes down."). A character id is made from the script's
 // own speaker label (CHAR-HAROLD from **HAROLD**), so the call name is the first word of the full name that the id

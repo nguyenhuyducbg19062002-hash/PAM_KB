@@ -10,7 +10,7 @@ import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn, fovMm, markView } from './space3d.mjs';
-import { join, exists, readText, writeText, listDir, sha256, issue } from './util.mjs';
+import { join, exists, readText, writeText, listDir, sha256, issue, FILM_SET } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
 
@@ -490,6 +490,8 @@ ${scenes.join('\n')}
 ## Speakers (label -> character id)
 ${speakers.join('\n') || '- none'}
 
+${FILM_SET}
+
 ## Characters
 - An animal the camera sees (a dog, a horse) is a character too, with \`species\` ("dog"), \`size\` (small | medium | large | huge: eye height 0.3 / 0.5 / 0.7 / 1.7 m; \`eye_h\` in metres when the script says more), \`gender\`? (male | female), \`subject\` ("one adult male border collie"), and \`design\` {role, temperament, age, build, coat, markings} (no wardrobe; a collar the script names goes in markings). Two animals of one species differ in coat colour or markings at a glance.
 - One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
@@ -508,7 +510,7 @@ ${speakers.join('\n') || '- none'}
 
 ## Props
 - Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}.
-- \`reference_class\`: \`reference_required\` only for an object the audience must recognise as this very one in two or more scenes (or whose marking they read there); every other object, one seen in a single scene included, is \`text_eligible\` (only the kind of object matters: it gets no image and the video prompt says it in words) or \`optional\`. Each image is one the Owner makes by hand (Owner 2026-12-13).
+- \`reference_class\` (the props master's call, Owner 2026-12-20): \`reference_required\` for a hero prop: handled or read in two or more clips, lingered on by the script (a gift looked at, a letter read, an object handed over and kept), or carrying a mark the audience reads. Set dressing that only stands in the place is a fixture (\`persistence: fixture\`, its point in \`ground.fixtures\`), not an image of its own. Every other object is \`text_eligible\` (said in words). The pipeline also raises a prop shown in an insert (a close shot reading it in detail) or read in detail in two or more clips. The Owner makes each image by hand.
 - \`persistence\`? fixture | personal | loose; \`default_state\`? one lower-case word (e.g. standing).
 - \`state_boards\`? [{state (of \`states\`, not the default), why evidence|design|continuity, phrase}]: an image of the object in a later state, decided by need, not by how often it appears: \`evidence\` the audience must read the changed object (a torn or mended document), \`design\` the change is too large for words to keep the same object (burnt, rebuilt), \`continuity\` it must match across cuts and the model would redraw it differently. A small change words can carry (open, folded once, a cup now empty) gets none. One appearance can be enough.
 
@@ -1215,7 +1217,9 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
 // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
 // kind matters) gets no board; the Resolver describes it in words.
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false, space = false, cameraSetups = [] } = {}) {
+// raisedProps: props the segments bind as reference_required though references.json says words (contract raise, hero
+// props): they get their image prompt too, or the clip waits for an image nobody can make.
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false, space = false, cameraSetups = [], raisedProps = new Set() } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1236,7 +1240,7 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
       out.push(job({ id, image: id, kind: 'look edit', output: `${saveDir}/${id}.png`, method: METHOD([b], true), inputs: [b], prompt: lookEditPrompt(c, lk, spec, need?.look_note || null) }));
     }
   }
-  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && (!textProps || propImageClass(spec, p.id) === 'reference_required')) {
+  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && (!textProps || propImageClass(spec, p.id) === 'reference_required' || raisedProps.has(p.id))) {
     out.push(job({ id: p.id, image: p.id, kind: 'prop', output: `${saveDir}/${p.id}.png`, method: METHOD([]), inputs: [], prompt: propBoardPrompt(p) }));
     for (const b of p.state_boards || []) {
       const id = `${p.id}@${b.state}`;
@@ -1366,11 +1370,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
 }
 
 const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
-function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [] }) {
+function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [], raisedProps = new Set() }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
   if (space3dOn(film)) notes.push(...writeCameraPlans(filmDir, spec, cameraSetups));
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film), space: space3dOn(film), cameraSetups });
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film), space: space3dOn(film), cameraSetups, raisedProps });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number

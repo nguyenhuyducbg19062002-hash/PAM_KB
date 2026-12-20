@@ -42,6 +42,10 @@ export function validateSpace3d(spec) {
     if (!('ground' in l)) err('ground', 'ground is required (space3d): {rise, cameras?, fixtures?} with at: [x, y] on every anchor, in the same metres as layout');
     for (const [k, a] of (l.anchors || []).entries()) if (isPt(a?.at) && !inside(size, a.at)) err(`anchors[${k}].at`, `[${a.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
     for (const [id, p] of Object.entries(l.ground?.fixtures || {})) if (isPt(p) && !inside(size, p)) err(`ground.fixtures.${id}`, `[${p}] is outside the place`);
+    // Set dressing is built into the set (film-set rules, 2026-12-20): a fixed prop this place shows has its point, or the
+    // 3D model and every camera view put it somewhere new each time.
+    const fixedHere = new Set((l.states || []).flatMap((st) => Object.entries(st.depicts || {}).filter(([, v]) => v !== 'absent' && v?.present !== false).map(([id]) => id)));
+    for (const id of fixedHere) if ((spec.props || []).find((p) => p.id === id)?.persistence === 'fixture' && !isPt(l.ground?.fixtures?.[id]) && !(l.layout.landmarks || []).some((m) => m.id === id)) err(`ground.fixtures.${id}`, `${id} is a fixed prop of this place (persistence fixture): give it its point [x, y] so the 3D set and every camera view keep it in one place`);
     const lk = l.layout.look_lock;
     if (lk !== undefined && !(lk && COMPASS8.includes(lk.toward) && (lk.within === undefined || (typeof lk.within === 'number' && lk.within >= 30 && lk.within <= 90)))) err('layout.look_lock', `look_lock: {toward: ${COMPASS8.join(' | ')}, within?: degrees each side, 30-90 (default 60)}, only when the script says where the camera always looks; otherwise leave it out`);
     boardCameraChecks(l, err);
