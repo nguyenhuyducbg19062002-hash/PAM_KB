@@ -15,7 +15,7 @@
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
 import { camPeople, shotView } from './camera.mjs';
-import { lookImageId } from './references.mjs';
+import { lookImageId, animalOf } from './references.mjs';
 import { issue } from './util.mjs';
 
 export const CLASS_RANK = { optional: 0, text_eligible: 1, reference_required: 2 };
@@ -228,7 +228,8 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null }) {
+// leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set() }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -440,7 +441,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true }), reason: `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
   }
   if (Number.isInteger(max) && kept.length > max) {
-    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => a.role - b.role || b.first_shot - a.first_shot);
+    // a camera view of a shot that reads a lead's face or body goes last (2026-12-20: the camera stays with the leads)
+    const leadView = (f) => Number(f.bindings.some((id) => (bindings.find((x) => x.id === id)?.cam_shots || []).some((k) => (shots[k - 1]?.cast || []).some((c) => leads.has(c.who) && ['face', 'body'].includes(c.read)))));
+    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => leadView(a) - leadView(b) || a.role - b.role || b.first_shot - a.first_shot);
     for (const f of optional) { if (kept.length <= max) break; kept = kept.filter((x) => x !== f); for (const id of f.bindings) dropped.push({ id, image: f.image_id, reason: `optional, over the ${routeId} limit (${max})`, trace: [bindings.find((b) => b.id === id).class_trace] }); }
     const eligible = kept.filter((f) => f.class === 'text_eligible').sort((a, b) => Number(b.in_kept_board) - Number(a.in_kept_board) || a.role - b.role || (weigh ? (a.shots || 0) - (b.shots || 0) : 0) || b.first_shot - a.first_shot);
     for (const f of eligible) {
@@ -462,7 +465,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   for (const d of dropped) status.set(d.id, 'dropped');
   const images = kept.map((f, i) => ({ slot: i + 1, image_id: f.image_id, entity: f.entity, kind: bindings.find((b) => b.id === f.bindings[0]).kind, class: f.class, bindings: f.bindings,
     layout: bindings.find((b) => b.id === f.bindings[0])?.look?.layout ?? bindings.find((b) => b.id === f.bindings[0])?.state?.layout ?? null,
-    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}) }));
+    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animalOf(spec, f.entity) ? { animal: animalOf(spec, f.entity).species } : {}) }));
   for (const b of bindings) { const img = images.find((x) => x.bindings.includes(b.id)); b.status = status.get(b.id) || (img ? 'kept' : 'dropped'); if (img) b.slot = img.slot; }
 
   // 8. B6: a kept board that does not exist (no look/state matches, or its file is missing).

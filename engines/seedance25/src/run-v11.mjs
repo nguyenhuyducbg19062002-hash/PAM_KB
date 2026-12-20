@@ -9,6 +9,7 @@
 // the export: the prompt and IR are written (G3 can be checked on paper) and render stays blocked.
 import { readFileSync } from 'node:fs';
 import { join, join as join_, exists, readJSON, readText, writeJSON, writeText, sha256, listDir } from './util.mjs';
+import { leadCoverage } from './camera.mjs';
 import { ingest } from './ingest.mjs';
 import { validateContractV2, buildWorld, sliceSegment, expectedShotStates, worldDigestV11, contractBriefV11, inheritedBriefV11, rhythmContractView } from './contract.mjs';
 import { segmentScene, beatSeconds, planEpisodes } from './segment.mjs';
@@ -38,7 +39,7 @@ import { loadPerfMap, mapContractSection, mapSegmentSection, mapDnaSection, vali
 import { POSTURES } from './contract.mjs';
 import { timeContinuous } from './contract.mjs';
 
-const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8)$/;
+const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8|CAM9)$/;
 const directorMoves = (contracts) => {
   const rows = [];
   for (const [k, c] of contracts) for (const e of c.state_events || []) {
@@ -131,6 +132,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       writeText(join(filmDir, 'work', 'PERFORMANCE-DNA.md'), dnaReport(readJSON(dPath), spec, { os }));
     }
   }
+  // The leads (2026-12-20): the principal characters of the Performance DNA. The camera stays with them (CAM8 below) and
+  // their camera views are the last dropped when a clip is over the route limit (resolver).
+  const leads = new Set((dna?.characters || []).filter((c) => c.tier === 'principal').map((c) => c.id));
   // C3 gates (Owner 2026-12-01): film.json "performance_stage" dry_run (default) | pilot | full; never the whole film
   // straight after the flag goes on (src/perfgates.mjs).
   const stage = perf ? perfStage(film, pending) : null;
@@ -413,7 +417,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       const v1 = promptV1On(film);
       const seamFrom = leanPromptOn(film) ? (firstSeg ? (continuousIn ? prevLast : null) : plans.find((q) => q.seg === segs[segs.indexOf(seg) - 1]) || null) : null;
       const seamCast = seamFrom ? ((seamFrom.plan.shots || []).slice(-1)[0]?.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who) : [];
-      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film), camRejected });
+      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film), camRejected, leads });
       // STALE: the plan is tied to the state it was written against (slice + chosen board ids, never image bytes).
       const shotInputs = { contract: contractSha, segment: segSha, 'rhythm.json': sha256(readText(rPath)), 'knowledge cards': klog.loaded.join(','), 'world state': sha256(worldDigestV11(slice, resolution.boards)), ...ctxIn };
       for (const e of earlierSegs) { const f = join(filmDir, 'segments', e.segment, 'shots.json'); shotInputs[`${e.segment} shots.json`] = exists(f) ? sha256(readText(f)) : 'missing'; }
@@ -440,6 +444,13 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       looksNeeded.push(...resolution.looks_needed.map((l) => ({ ...l, segment: seg.segment })));
       if (errors.length) { pending.errors.push(...errors.map((e) => ({ ...e, where: /^(segments\/|contracts\/)/.test(e.where) || e.where.startsWith(seg.segment) ? e.where : `${seg.segment} ${e.where}` }))); continue; }
       plans.push({ seg, rhythm, plan, ir, text, slice, expected, resolution, klog, lint: { warnings, info, deps: lc.open_decision_dependencies } });
+    }
+    // CAM8 (2026-12-20): in every scene a lead is seen in, the lead's face is read in at least one medium or close shot,
+    // and the leads hold at least half of the scene's close shots (warning). Per scene, not per clip: a clip may keep a
+    // lead at a distance on purpose.
+    if (leads.size && plans.length && plans.length === segs.length) {
+      const lc8 = leadCoverage(plans.flatMap((q) => q.plan.shots || []), leads, key, `segments/${segs[0].segment}/shots.json`);
+      pending.errors.push(...lc8.errors); pending.warnings.push(...lc8.warnings);
     }
     const worldFindings = (world.findings || []).filter((f) => (f.scenes || []).includes(key));
     if (plans.length === segs.length) writeJSON(join(filmDir, 'continuity', `${key}.json`), { scene: key, continuity: 'v1.1', boundary: world.boundaries.get(key), world: worldFindings, handoff: handoffs });

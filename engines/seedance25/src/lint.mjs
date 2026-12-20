@@ -5,7 +5,8 @@ import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, han
 import { WIDE_TYPES } from './shots.mjs';
 import { cutOn } from './objstate.mjs';
 import { packingConfig } from './segment.mjs';
-import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock } from './camera.mjs';
+import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock, animalFaceChecks } from './camera.mjs';
+import { animalOf } from './references.mjs';
 
 const RANGES = { // DESIGN §6.3 reference ranges: warnings only
   'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
@@ -378,6 +379,10 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         : `${p.event_id} begins in shot ${p.shots[0]}, after the shot that completes it (${p.shots[1]})`;
     E.push(issue('B9', atPlan, msg));
   }
+  // CAM9 / CAM10 (2026-12-20): animals at their eye level, at most 2 / 3 readable faces in a close / medium shot.
+  const animals = new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
+  const af = animalFaceChecks({ plan, animals, slice, where: (k) => sw(k) });
+  E.push(...af.errors); W.push(...af.warnings);
   const openHere = new Set(slice.open_motion || []);
   shots.forEach((s, k) => LIST(s.state_event_refs).forEach((r) => {
     if (byId.has(r?.event_id)) return;

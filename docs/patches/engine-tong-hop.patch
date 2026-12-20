@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 74 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 76 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -9199,15 +9199,17 @@ index 0000000000000000000000000000000000000000..ae13fbdb4b4cb63460dfcd9b785a6402
 +  return { todo: t.items.length, checked: t.checked, missing: t.missing, redo, brief: 'work/CAMERA-CHECK.md' };
 +}
 diff --git a/engines/seedance25/src/camera.mjs b/engines/seedance25/src/camera.mjs
-index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae01756a383ce 100644
+index efaa6ef172ba95becf9675d3ce5c767f186610a2..43338632bc7c08f633ed65f51984e59f4c57d89e 100644
 --- a/engines/seedance25/src/camera.mjs
 +++ b/engines/seedance25/src/camera.mjs
-@@ -11,9 +11,11 @@
+@@ -11,9 +11,13 @@
  // shots[].cam (optional): { from: camera id | anchor id | CHAR-id (that person's eye line), over?: CHAR-id (instead of
  //   from: just behind that person), toward: CHAR-id | anchor id | camera id | [CHAR-id, ...], height: ground|low|eye|high,
  //   level?: n (the camera stands at the height of anchor level n) }
 +import { createHash } from 'node:crypto';
 +import { markView } from './space3d.mjs';
++import { issue } from './util.mjs';
++import { NON_NAMED as NON_NAMED_RE } from './resolver.mjs'; // used inside functions only (resolver imports this module)
  const DEG = 180 / Math.PI;
  export const CAM_HEIGHTS = ['ground', 'low', 'eye', 'high'];
 -const CAM_KEYS = ['from', 'over', 'toward', 'height', 'level'];
@@ -9215,7 +9217,7 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae017
  const LIFT = { ground: 0.25, low: 0.7, eye: 1.6, high: 2.5 }; // camera height above its floor (m)
  const EYE = 1.55; // eye height of a standing person (m)
  const FOV = { wide: 90, establishing: 90, group: 80, medium: 55, close: 35 };
-@@ -42,6 +44,7 @@ export function cameraShape(cam, where, E, issue) {
+@@ -42,6 +46,7 @@ export function cameraShape(cam, where, E, issue) {
    if (!cam.toward || (Array.isArray(cam.toward) && !cam.toward.length)) E.push(issue('SP11', where, 'cam.toward: the person, people or place the camera looks at'));
    if (!CAM_HEIGHTS.includes(cam.height) && !String(cam.from || '').startsWith('CHAR-')) E.push(issue('SP11', where, `cam.height must be ${CAM_HEIGHTS.join(' | ')}`));
    if ('level' in cam && typeof cam.level !== 'number') E.push(issue('SP11', where, 'cam.level: the anchor level whose height the camera stands at (a number)'));
@@ -9223,7 +9225,7 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae017
  }
  
  // The location's ground data, or null when it has none (then cam is not used for that location).
-@@ -102,7 +105,8 @@ function resolve(G, cam, people, shotType) {
+@@ -102,7 +107,8 @@ function resolve(G, cam, people, shotType) {
    if (!at || !look) return { errs };
    if (Math.hypot(look[0] - at[0], look[1] - at[1]) < 0.3) return { errs: [...errs, 'the camera stands where it looks'] };
    const z = eye ? floor + EYE : floor + LIFT[cam.height || 'eye'];
@@ -9233,21 +9235,36 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae017
  }
  
  // Every present named person, seen from the camera.
-@@ -158,7 +162,8 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
+@@ -148,7 +154,9 @@ export function checkCamera({ loc, shot, people, props, nameOf, where, issue })
+ // different places in frame, their frame sides (left to right) and who is in the foreground. People who move in
+ // this shot are not given a side (the Now sentence says where they end).
+ // parts (lean prompt, cut v1 films): the pieces instead of the sentence, so the compiler can say a spot once per clip.
+-export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, parts: asParts = false }) {
++// animals: Map CHAR-id -> {species, eye_h} (references.mjs animalOf): a shot that reads an animal's face at its eye level
++// says so, and an animal's eyeline (cast looks_at) is said in words: an animal keeps no eyeline of its own.
++export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, parts: asParts = false, animals = new Map() }) {
+   const V = cameraView({ loc, cam: shot.cam, people, props, shotType: shot.shot_type });
+   if (!V?.C) return null;
+   const { C, G } = V; const cam = shot.cam;
+@@ -157,8 +165,10 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
+   const name = (t) => (Array.isArray(t) ? t.map(name).join(' and ') : String(t).startsWith('CHAR-') ? nameOf(t) : G.cameras.has(t) ? noDot(G.cameras.get(t).words).replace(LOCATIVE, '') : placeWords(t).replace(LOCATIVE, ''));
    const tz = C.look[2] - C.z; const dir = tz > 0.4 ? 'up at' : tz < -0.4 ? 'down at' : 'at';
    const height = { ground: 'at ground level', low: 'low', eye: 'at eye level', high: 'high' }[cam.height] || 'at eye level';
-   const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
+-  const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
 -  let s = `Camera ${where}, looking ${dir} ${name(cam.toward)}`;
++  const af = (shot.cast || []).find((c) => animals.has(c.who) && c.read === 'face' && Math.abs((LIFT[cam.height] ?? LIFT.eye) - animals.get(c.who).eye_h) <= ANIMAL_EYE_TOL);
++  const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height}${af ? `, at ${nameOf(af.who)}'s eye level,` : ''} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
 +  const lens = cam.lens ? `${cam.lens} mm lens` : '';
 +  let s = `Camera ${where}${lens ? `, ${lens}` : ''}, looking ${dir} ${name(cam.toward)}`;
    // Frame sides: cast members in frame, at distinct places, who do not move in this shot.
    const cast = (shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== cam.from).map((c) => ({ c, o: V.seen.find((x) => x.who === c.who) })).filter((x) => x.o && !x.o.behind && (x.o.inFrame || x.o.edge) && !moving(x.c.who));
    const fg = cast.filter((x) => x.o.d < 2.2 && ['back', 'blurred'].includes(x.c.read)).map((x) => x.c.who);
-@@ -176,7 +181,119 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
+@@ -176,7 +186,171 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
      if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
    }
    for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
 -  if (asParts) return { where, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts };
++  for (const c of shot.cast || []) if (animals.has(c.who) && c.looks_at && ['face', 'body'].includes(c.read)) parts.push(`${nameOf(c.who)} looks ${String(c.looks_at).startsWith('CHAR-') && !animals.has(c.looks_at) ? 'up ' : ''}at ${name(c.looks_at)}`);
 +  if (asParts) return { where, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts, ...(lens ? { lens } : {}) };
    if (parts.length) s += `; ${parts.join(', ')}`;
    return `${s}.`;
@@ -9328,6 +9345,57 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae017
 +// the window wall came back right with the window alone). A small thing ahead is not enough: things beside it can swap.
 +const TURNS = [22.5, -22.5]; // one grid step: the shot's own words still hold (director review 2026-12-20)
 +const IN = 0.85;
++// ---- Animals and faces (2026-12-20, docs/KE-HOACH-NHAN-VAT-CHINH-DONG-VAT-2026-12-20.md) ------------------------------
++// CAM9: a medium or close shot that reads an animal's face has the camera at the animal's eye level (within 0.45 m:
++// ground 0.25 / low 0.7 / eye 1.6 m against eye heights 0.3 / 0.5 / 0.7 / 1.7 m); a wide lens close to a muzzle swells
++// it (lens under 35 mm: warning); a person and an animal both read by face whose eyes are far apart (over 0.6 m) need
++// the person down at the animal, depth staging or a gentle high angle (warning: the director picks). CAM10: at most 2
++// readable human faces in a close shot, 3 in a medium shot (animals not counted); more people turn away or blur.
++export const ANIMAL_EYE_TOL = 0.45;
++const HUMAN_EYE = { stand: EYE, standing: EYE, sit: 1.2, sitting: 1.2, seated: 1.2, kneel: 1.0, kneeling: 1.0, crouch: 0.9, crouching: 0.9, squat: 0.9 };
++export const FACE_CAP = { close: 2, medium: 3 };
++export function animalFaceChecks({ plan, animals, slice, where = (k) => `shots[${k}]` }) {
++  const E = []; const W = [];
++  (plan?.shots || []).forEach((s, k) => {
++    const cast = s.cast || []; const size = s.shot_type; const cam = s.cam || {};
++    const faces = cast.filter((c) => c.read === 'face' && !animals.has(c.who) && !NON_NAMED_RE.test(c.who));
++    if (FACE_CAP[size] && faces.length > FACE_CAP[size]) E.push(issue('CAM10', where(k), `${faces.length} faces read in a ${size} shot (${faces.map((c) => c.who).join(', ')}); at most ${FACE_CAP[size]}: the model swaps faces in a crowded frame. Give the others read back or blurred, or cut to a wider shot`));
++    for (const c of cast) if (c.looks_at !== undefined && !animals.has(c.who)) W.push(issue('CAM9', where(k), `looks_at is for an animal's eyeline (${c.who} is a person: the performance says where a person looks)`));
++    if (!['medium', 'close'].includes(size)) return;
++    const af = cast.filter((c) => animals.has(c.who) && c.read === 'face');
++    if (!af.length || String(cam.from || '').startsWith('CHAR-') || cam.over) return;
++    const h = LIFT[cam.height] ?? LIFT.eye;
++    for (const a of af) {
++      const eye = animals.get(a.who).eye_h;
++      if (Math.abs(h - eye) > ANIMAL_EYE_TOL) E.push(issue('CAM9', where(k) + '.cam.height', `${a.who}'s face is read in a ${size} shot with the camera ${cam.height || 'eye'} (${h} m) and its eyes at ${eye} m: put the camera at its eye level (${CAM_HEIGHTS.filter((x) => Math.abs(LIFT[x] - eye) <= ANIMAL_EYE_TOL).join(' or ')})`));
++      if (cam.lens && cam.lens < 35) W.push(issue('CAM9', where(k) + '.cam.lens', `${cam.lens} mm on ${a.who}'s face swells the muzzle: 35-85 mm, the camera 1.2 m or more away`));
++      for (const p of faces) {
++        const posture = slice?.start?.people?.[p.who]?.posture;
++        const pe = HUMAN_EYE[posture] ?? EYE;
++        if (pe - eye > 0.6) W.push(issue('CAM9', where(k), `${p.who} (eyes about ${pe} m) and ${a.who} (${eye} m) both read by face: bring ${p.who} down (sit, kneel) so the heads are within 0.4 m, or stage in depth (${a.who} 1-1.5 m from the camera at its eye level, ${p.who} 2.5-4 m behind, read body), or keep the camera 1.1-1.3 m looking gently down with ${a.who} looking up at ${p.who}`));
++      }
++      if (!a.looks_at) W.push(issue('CAM9', where(k), `say where ${a.who} looks (cast looks_at: a CHAR-id or an anchor): an animal keeps no eyeline of its own`));
++    }
++  });
++  return { errors: E, warnings: W };
++}
++
++// CAM8: every lead (Performance DNA principal) seen in a scene has its face read in at least one medium or close shot of
++// that scene; the leads hold at least half of the scene's close shots (warning). Per scene, not per clip: a clip may
++// keep a lead at a distance on purpose. shots: every shot of the scene, in order.
++export function leadCoverage(shots, leads, key, where) {
++  const E = []; const W = [];
++  const reads = (s, who, r) => (s.cast || []).some((c) => c.who === who && (r ? c.read === r : c.read !== 'offscreen'));
++  for (const who of leads) {
++    if (!shots.some((s) => reads(s, who))) continue;
++    if (!shots.some((s) => ['medium', 'close'].includes(s.shot_type) && reads(s, who, 'face'))) E.push(issue('CAM8', where, `${who} is a lead (Performance DNA principal) seen in ${key}, but no medium or close shot of the scene reads ${who}'s face: give the lead at least one`));
++  }
++  const closes = shots.filter((s) => s.shot_type === 'close' && (s.cast || []).some((c) => c.read === 'face'));
++  const ofLeads = closes.filter((s) => (s.cast || []).some((c) => leads.has(c.who) && c.read === 'face'));
++  if (closes.length >= 2 && ofLeads.length * 2 < closes.length) W.push(issue('CAM8', where, `${ofLeads.length} of ${closes.length} close shots of ${key} read a lead's face: the camera stays with the leads; a supporting character's close shot only for a turning line`));
++  return { errors: E, warnings: W };
++}
++
 +const closeShot = (shot) => shot?.shot_type === 'close' || (shot?.cam?.lens ?? 0) >= 50;
 +function viewMarks(loc) {
 +  const lms = (loc.layout?.landmarks || []).filter((m) => isPt(m?.at));
@@ -9403,11 +9471,86 @@ index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..cd00a34da5f9040f42d64aed505fb2d2
    if (cmd === 'overview' && dir) {
      try { process.exit(writeOverview(dir)); } catch (e) { console.error(e.message); process.exit(1); }
    }
+diff --git a/engines/seedance25/src/clips.mjs b/engines/seedance25/src/clips.mjs
+index fb0bb0a2429facb53143708e925874fd48ea1983..a8f626426bcd5bf5a61c48633ca903e85bcb7d3a 100644
+--- a/engines/seedance25/src/clips.mjs
++++ b/engines/seedance25/src/clips.mjs
+@@ -5,7 +5,7 @@
+ // and renumbered, and each location is bound to its own scene. The join text is the one rendered and passed in
+ // _experiments/joined-clips-test-2026-11-29 (REVIEW.md: 3/3 clips, 5/5 criteria).
+ import { numberWord } from './util.mjs';
+-import { layoutTail, SLOT } from './compile.mjs';
++import { layoutTail, boardRun, SLOT } from './compile.mjs';
+ import { clipConfig } from './segment.mjs';
+ 
+ const LOADS = ['speech_s', 'turns', 'action_beats', 'lines'];
+@@ -78,7 +78,7 @@ export function joinClip({ film, parts }) {
+   const out = [];
+   const chars = merged.filter((i) => i.kind === 'character');
+   const runs = [];
+-  for (const img of chars) { const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy'; if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
++  for (const img of chars) { const lay = boardRun(img); if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
+   for (const run of runs) {
+     let t = '';
+     run.imgs.forEach((img, j) => {
 diff --git a/engines/seedance25/src/compile.mjs b/engines/seedance25/src/compile.mjs
-index c23d44e32456ef60afb757a3e7933344929b3bc7..a45ef8ad0e0bca39ead1a74dbecd154b365922e8 100644
+index c23d44e32456ef60afb757a3e7933344929b3bc7..127c314090eccb6a8f5ff18d3f4e7ee3da529a6f 100644
 --- a/engines/seedance25/src/compile.mjs
 +++ b/engines/seedance25/src/compile.mjs
-@@ -532,6 +532,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -7,6 +7,7 @@ import { placeName } from './chain.mjs';
+ import { NON_NAMED, representationOf, catalogInitial, resolveCharacter, coveredAttrs } from './resolver.mjs';
+ import { WIDE_TYPES } from './shots.mjs';
+ import { cameraSentence, camPeople } from './camera.mjs';
++import { animalOf } from './references.mjs';
+ import { displaysIn } from './contract.mjs';
+ import { actingSentence, voiceWords } from './performance.mjs';
+ import { SEAT_ZONES, seatDefault } from './perfcheck.mjs';
+@@ -267,6 +268,7 @@ const placeWords = (t) => noDot(t).replace(/^(A|An|The) /, (m) => m.toLowerCase(
+ const verbOf = (posture) => POSTURE_VERB[posture] || 'is';
+ export const LAYOUT_TAIL = {
+   'char-board-5/v1': ['(character: one person in five views of one look; take face, hair, body and clothes from it; ignore the background).', '(characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds).'],
++  animal: ['(animal: one real animal in five views; take its coat, markings, size and build from it; show it once; ignore the background).', '(animals: each image is one real animal in five views; take its coat, markings, size and build from it; show each once; ignore the backgrounds).'],
+   legacy: ['(character: take face, hair, body and outfit from it; ignore the image background).', '(characters: take face, hair, body and outfit from each; ignore the image backgrounds).'],
+ };
+ // Display as data (2026-11-30): when a shot shows people inside a photo or on a screen, "show each person once" kept
+@@ -275,9 +277,11 @@ const IN_PICTURES = 'show each person once in the room, and also inside a photo
+ // RC2 (object_state films, 2026-12-03): the tail never places people; where each one is seen (in the room, through a
+ // glass door, only in a picture) is said once, next to their own binding, by presenceClause.
+ const IN_PICTURES_OS = 'show each person once, and also inside a photo or on a screen where a shot says so;';
++// The run of character images a tail sentence covers: people by board layout, animals apart (their own words).
++export const boardRun = (img) => (img.animal ? 'animal' : img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy');
+ export const layoutTail = (lay, count, inPictures = false, os = false) => {
+   const t = LAYOUT_TAIL[lay][count === 1 ? 0 : 1];
+-  return inPictures ? t.replace('show each person once;', os ? IN_PICTURES_OS : IN_PICTURES) : t;
++  return inPictures && lay !== 'animal' ? t.replace('show each person once;', os ? IN_PICTURES_OS : IN_PICTURES) : t;
+ };
+ 
+ // A camera that does not move (the shot plan's word for almost every shot of a cut v1 film).
+@@ -286,6 +290,7 @@ const wordIn = (w, text) => new RegExp(`\\b${String(w).replace(/[.*+?^${}()|[\]\
+ 
+ export function compileV11({ film, contract, seg, plan, slice, expected, resolution, spec, rhythm = null, overrides = [], perf = null, seam = null }) {
+   const shots = plan.shots || [];
++  const animals = new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
+   // Prompt V1 (Owner 2026-12-08, PROMPT_EXECUTION_PROPOSAL.md; opt-in film.json "prompt": "v1", object_state films):
+   // the ledger stays inside the pipeline (no Now:/End: lines, no repeated audio tail, no closed-mouth lists); a clip
+   // that continues the one before opens on that clip's last moment; the bound look is the one most shots show.
+@@ -489,13 +494,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const B = sec('bindings');
+   const runs = [];
+   for (const img of resolution.images.filter((i) => i.kind === 'character')) {
+-    const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy';
++    const lay = boardRun(img);
+     if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] });
+   }
+   for (const run of runs) {
+     run.imgs.forEach((img, j) => {
+       const b = binding(img.bindings[0]);
+-      put(B, 'binding', `${SLOT(img.slot)} is ${nameOf(b.id)}`, [`binding:${img.image_id ?? `${b.id}@?`}`, `resolver:${b.class} (${b.class_trace})`, `spec:layout ${img.layout ?? 'none'}`], { join: j === 0 ? (B.sentences.length ? ' ' : '') : j === run.imgs.length - 1 ? ' and ' : ', ' });
++      put(B, 'binding', `${SLOT(img.slot)} is ${nameOf(b.id)}${img.animal ? `, a ${img.animal}` : ''}`, [`binding:${img.image_id ?? `${b.id}@?`}`, `resolver:${b.class} (${b.class_trace})`, `spec:layout ${img.layout ?? 'none'}`], { join: j === 0 ? (B.sentences.length ? ' ' : '') : j === run.imgs.length - 1 ? ' and ' : ', ' });
+       const p = slice.start?.people?.[b.id];
+       // G5 repair (Owner 2026-12-02): a person bound only because a photo or screen shows them, and never in the
+       // room in this segment, is said to be only in that picture, so the model never draws them in the room.
+@@ -532,6 +537,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
      put(B, 'binding', board ? '(location only; take no people from it).' : '(location: architecture, materials and light only; take no people from it).', [`spec:layout ${img.layout ?? 'none'}`]);
    }
    for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${propDesc(img.bindings[0])} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
@@ -9418,7 +9561,18 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..a45ef8ad0e0bca39ead1a74dbecd154b
    shortNames = cut;
    for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
  
-@@ -894,6 +898,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -771,8 +780,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     let camLine = null; let camParts = null;
+     if (s.cam && x) {
+       const { people, moving } = camPeople(x, byId);
+-      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving });
+-      if (cut && perf) camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, parts: true });
++      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, animals });
++      if (cut && perf) camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, parts: true, animals });
+       if (camLine && !perf) put(S, 'action', camLine, [`shots[${i}].cam`, `spec:${loc.id} ground`]);
+     }
+     const names = visibleIn(s).filter((w) => !x || x.may_appear.includes(w));
+@@ -894,6 +903,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
        if (camParts) {
          const k = camSpots.get(camParts.where);
          if (k) spot = `same spot as shot ${k}`; else { camSpots.set(camParts.where, i + 1); spot = camParts.where; }
@@ -9459,19 +9613,20 @@ index ac69e2a3b830f02dd5d88a44846906ec2cbc128b..91bc514d6eb851885b1c4a67f647177a
    }
    const notMatched = candidates.filter((c) => !c.when).map((c) => c.card);
 diff --git a/engines/seedance25/src/lint.mjs b/engines/seedance25/src/lint.mjs
-index 6ac1a518963a3bcd599cceebf5042ab788b3f993..8025a5f0e73fd5f5746df9587cfa5ec101edb081 100644
+index 6ac1a518963a3bcd599cceebf5042ab788b3f993..086f5858696e5f800e1ae80205a847f28596edc2 100644
 --- a/engines/seedance25/src/lint.mjs
 +++ b/engines/seedance25/src/lint.mjs
-@@ -5,7 +5,7 @@ import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, han
+@@ -5,7 +5,8 @@ import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, han
  import { WIDE_TYPES } from './shots.mjs';
  import { cutOn } from './objstate.mjs';
  import { packingConfig } from './segment.mjs';
 -import { checkCamera, camPeople } from './camera.mjs';
-+import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock } from './camera.mjs';
++import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock, animalFaceChecks } from './camera.mjs';
++import { animalOf } from './references.mjs';
  
  const RANGES = { // DESIGN §6.3 reference ranges: warnings only
    'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
-@@ -352,7 +352,7 @@ const PROSE_FIELDS = ['framing', 'action', 'end_state'];
+@@ -352,7 +353,7 @@ const PROSE_FIELDS = ['framing', 'action', 'end_state'];
  // world / key / contract / seg / slice: the V1.1 fold of this scene and the slice of this segment.
  // rhythm (optional): only for the EVT-POS cross-check. spec (optional): environment_view anchors (W5) and
  // the location's anchors (W1).
@@ -9480,7 +9635,18 @@ index 6ac1a518963a3bcd599cceebf5042ab788b3f993..8025a5f0e73fd5f5746df9587cfa5ec1
    const SHARED = sharedLast(contract);
    const E = []; const W = []; const I = []; const deps = [];
    const shots = plan?.shots || [];
-@@ -496,6 +496,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
+@@ -378,6 +379,10 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
+         : `${p.event_id} begins in shot ${p.shots[0]}, after the shot that completes it (${p.shots[1]})`;
+     E.push(issue('B9', atPlan, msg));
+   }
++  // CAM9 / CAM10 (2026-12-20): animals at their eye level, at most 2 / 3 readable faces in a close / medium shot.
++  const animals = new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
++  const af = animalFaceChecks({ plan, animals, slice, where: (k) => sw(k) });
++  E.push(...af.errors); W.push(...af.warnings);
+   const openHere = new Set(slice.open_motion || []);
+   shots.forEach((s, k) => LIST(s.state_event_refs).forEach((r) => {
+     if (byId.has(r?.event_id)) return;
+@@ -496,6 +501,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
    const namesIn = (clause) => people.flatMap((w) => [...clause.matchAll(nameRe.get(w))].map((m) => ({ w, i: m.index, end: m.index + m[0].length })));
    const nearestBefore = (clause, i) => namesIn(clause).filter((n) => n.end <= i).sort((p, q) => q.end - p.end)[0] || null;
    const anchorRes = LIST(loc?.anchors).map((a) => a?.id).filter(Boolean).map((id) => ({ id, re: new RegExp(`\\b${LOCATIVE}(?:${anchorPattern(id)})`, 'gi') }));
@@ -9488,7 +9654,7 @@ index 6ac1a518963a3bcd599cceebf5042ab788b3f993..8025a5f0e73fd5f5746df9587cfa5ec1
    shots.forEach((s, k) => {
      const st = x.shots[k];
      const playing = st.playing.map((id) => byId.get(id)).filter(Boolean);
-@@ -556,7 +557,18 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
+@@ -556,7 +562,18 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
      sideAndEyeline(s, k, st);
      // Camera as data (2026-11-27): a shot with `cam` is checked on the ground plan (CAM1-CAM3).
      E.push(...checkCamera({ loc, shot: s, people: camPeople(st, byId).people, props: st.before.props, nameOf: nm, where: sw(k, 'cam'), issue }));
@@ -9507,6 +9673,20 @@ index 6ac1a518963a3bcd599cceebf5042ab788b3f993..8025a5f0e73fd5f5746df9587cfa5ec1
  
    // ---- Spatial repair 2026-11-27 -------------------------------------------------------------------------
    // L5 (V1.1): the V1 rule "side_in_two_shots" read from the data V1.1 keeps. A position phrase "at <Y>'s left
+diff --git a/engines/seedance25/src/performance.mjs b/engines/seedance25/src/performance.mjs
+index f58070a200ac3311b5fccfeaf8b7813889dd565e..3a949690a7f396a2166d3a34fbbfb5a4d33cc874 100644
+--- a/engines/seedance25/src/performance.mjs
++++ b/engines/seedance25/src/performance.mjs
+@@ -92,7 +92,8 @@ export function validateDna(dna, { sourceText = '', charactersSha = null, spec =
+       if (b.kind === 'NEEDS_USER_DECISION' && !String(b.question || '').trim()) E.push(issue('PD2', w(`basis.${f}`), 'a NEEDS_USER_DECISION field asks one question (question)'));
+     }
+     // Shapes.
+-    if (v2 && c.tier === 'principal' && c.ladder && !NO_VALUE.includes(c.basis?.ladder?.kind) && !Object.keys(c.ladder).some((k) => /anger|rage|fear|panic/i.test(k))) E.push(issue('PD3', w('ladder'), 'a principal has an escalation ladder for anger or fear (a family named anger or fear)'));
++    const animal = !!(spec?.characters || []).find((x) => x.id === c.id)?.species; // an animal lead has no anger/fear ladder of words
++    if (v2 && c.tier === 'principal' && !animal && c.ladder && !NO_VALUE.includes(c.basis?.ladder?.kind) && !Object.keys(c.ladder).some((k) => /anger|rage|fear|panic/i.test(k))) E.push(issue('PD3', w('ladder'), 'a principal has an escalation ladder for anger or fear (a family named anger or fear)'));
+     if (need.includes('status') && c.status && !POWER.every((k) => String(c.status[k] || '').trim())) E.push(issue('PD1', w('status'), `status: {${POWER.join(', ')}}: behaviour when above, level, below`));
+     if (need.includes('voice') && c.voice && !VOICE_KEYS.every((k) => String(c.voice[k] || '').trim())) E.push(issue('PD1', w('voice'), `voice: {${VOICE_KEYS.join(', ')}}`));
+     for (const [j, r] of (c.relationships || []).entries()) {
 diff --git a/b/engines/seedance25/src/plan-image.mjs b/engines/seedance25/src/plan-image.mjs
 new file mode 100644
 index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb2563783f045e1
@@ -9608,7 +9788,7 @@ index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb25637
 +  return png(cv.px);
 +}
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf2697f8ab41 100644
+index e30b9145463d76d7a7836350cac80e07bc289c68..9172ad760f745cd9b99073056bfb4bc23c9a9d68 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -6,10 +6,12 @@
@@ -9627,7 +9807,22 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
  import { promptV1On, objectStateOn } from './objstate.mjs';
  
  export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
-@@ -152,6 +154,18 @@ export function specIds(spec) {
+@@ -139,7 +141,13 @@ ${rows.join('\n')}
+ // source are quoted verbatim; everything else is a design decision and is listed for the Owner.
+ 
+ const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', 'hair', 'wardrobe', 'silhouette'];
+-const DESIGN_LABEL = { role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
++// Animals (species, 2026-12-20; same idea as Omni commit 78627bc): a real animal, no clothes; size sets its eye height for
++// the camera rules (camera.mjs animalEye). eye_h (metres) overrides the size.
++const ANIMAL_DESIGN = ['role', 'temperament', 'age', 'build', 'coat', 'markings'];
++export const ANIMAL_SIZES = { small: 0.3, medium: 0.5, large: 0.7, huge: 1.7 };
++export const animalOf = (spec, id) => { const c = (spec?.characters || []).find((x) => x.id === id); return c?.species ? { species: String(c.species), eye_h: typeof c.eye_h === 'number' ? c.eye_h : ANIMAL_SIZES[c.size] ?? 0.5 } : null; };
++const designKeys = (c) => (c?.species ? ANIMAL_DESIGN : CHAR_DESIGN);
++const DESIGN_LABEL = { coat: 'COAT AND COLOUR', markings: 'MARKINGS', role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
+ const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
+ const HEX = /^#[0-9A-Fa-f]{6}$/;
+ const nrm = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+@@ -152,6 +160,18 @@ export function specIds(spec) {
    return ids;
  }
  
@@ -9646,7 +9841,79 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
  export function validateReferenceSpec(spec, ctx) { return checkReferenceSpec(spec, ctx, false); }
  // Continuity V1.1 (references/2): boards per look and per location state, anchors with zones, two camera
  // views, reference classes. Old character images can stay as they are ("legacy-sheet").
-@@ -783,26 +797,69 @@ function deltaEchoes(l, st, spec) {
+@@ -178,7 +198,15 @@ function checkReferenceSpec(spec, { sourceText, speakers = [] }, v2) {
+   for (const [i, c] of (spec.characters || []).entries()) {
+     if (c.colours !== undefined && !Array.isArray(c.colours)) E.push({ rule: 'RF3', where: at(`characters[${i}].colours`), msg: 'colours: a list of {part, hex, desc}' });
+     if (!c.name || !c.subject) E.push({ rule: 'RF4', where: at(`characters[${i}]`), msg: 'name and subject ("one adult woman, age 30") are required' });
+-    for (const k of CHAR_DESIGN) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
++    for (const k of designKeys(c)) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
++    if (c.species !== undefined) {
++      if (typeof c.species !== 'string' || !/^[a-z][a-z -]{1,30}$/.test(c.species)) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'species: the animal in plain lower-case words ("dog", "tabby cat", "horse")' });
++      if (!(c.size in ANIMAL_SIZES)) E.push({ rule: 'RF4', where: at(`characters[${i}].size`), msg: `size: ${Object.keys(ANIMAL_SIZES).join(' | ')} (eye height ${Object.values(ANIMAL_SIZES).join(' / ')} m)` });
++      if (c.eye_h !== undefined && !(typeof c.eye_h === 'number' && c.eye_h >= 0.1 && c.eye_h <= 2.5)) E.push({ rule: 'RF4', where: at(`characters[${i}].eye_h`), msg: 'eye_h: the eye height in metres, 0.1-2.5' });
++      if (c.gender !== undefined && !['male', 'female'].includes(c.gender)) E.push({ rule: 'RF4', where: at(`characters[${i}].gender`), msg: 'an animal\'s gender: male | female' });
++      if (c.design?.wardrobe) E.push({ rule: 'RF4', where: at(`characters[${i}].design.wardrobe`), msg: 'an animal wears no clothes: a collar or harness the script names goes in markings' });
++      if ((c.board?.layout || 'char-board-5/v1') !== 'char-board-5/v1') E.push({ rule: 'RF4', where: at(`characters[${i}].board.layout`), msg: 'an animal has a new char-board-5/v1 board' });
++    }
+     for (const o of c.outfits || []) if (!/^[A-Z0-9]+$/.test(o.code || '') || !o.outfit) E.push({ rule: 'RF4', where: at(`characters[${i}].outfits`), msg: 'outfit: {code (A-Z0-9), outfit, colours}' });
+   }
+   for (const [i, l] of (spec.locations || []).entries()) {
+@@ -461,6 +489,7 @@ ${scenes.join('\n')}
+ ${speakers.join('\n') || '- none'}
+ 
+ ## Characters
++- An animal the camera sees (a dog, a horse) is a character too, with \`species\` ("dog"), \`size\` (small | medium | large | huge: eye height 0.3 / 0.5 / 0.7 / 1.7 m; \`eye_h\` in metres when the script says more), \`gender\`? (male | female), \`subject\` ("one adult male border collie"), and \`design\` {role, temperament, age, build, coat, markings} (no wardrobe; a collar the script names goes in markings). Two animals of one species differ in coat colour or markings at a glance.
+ - One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
+ - \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`). A board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
+ - \`traits\`? [{text, class: permanent_identity | stable_design | removable_attachment | held_prop}].
+@@ -546,7 +575,8 @@ const heldOf = (c) => (c.traits || []).filter((t) => t.class === 'held_prop').ma
+ function detailOf(c) {
+   if (c.board?.detail) return noDot(c.board.detail);
+   const t = (c.traits || []).find((x) => x.class === 'permanent_identity') || (c.traits || []).find((x) => x.class === 'stable_design');
+-  return t ? noDot(t.text) : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
++  if (t) return noDot(t.text);
++  return c.species && c.design?.markings ? `its markings: ${noDot(c.design.markings)}` : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
+ }
+ // A board shows a neutral pose with empty hands (asset system §3.3, §3.4): posture and silhouette describe how
+ // the person stands and moves (acting, for the video prompt), so they stay out; a held prop is cut from the
+@@ -566,15 +596,35 @@ function withoutHeldMentions(s, nouns) {
+ }
+ function identityText(c) {
+   const held = heldOf(c); const nouns = held.map(headNoun);
+-  const brief = ['role', 'status', ...CHAR_DESIGN.slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
++  const brief = ['role', 'status', ...designKeys(c).slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
+   const quotes = (c.source_quotes || []).length ? ` FROM THE CHARACTER SOURCE (identity facts to preserve; any action or walk in these lines is acted in the video, not posed on this board): ${end(c.source_quotes.map((q) => withoutHeldMentions(q, nouns)).join('; '))}` : '';
+   const cols = (c.colours || []).filter((x) => !held.some((h) => new RegExp(`\\b${reEsc(x.part)}\\b`, 'i').test(h)));
+   const colours = cols.length ? ` COLOUR FIDELITY (the photographs carry the colours, no swatch panel): ${colourList(cols)}.` : '';
+   return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
+ }
+ 
++// An animal's board (species): the same five-panel layout, so every board check and the video binding stay the same; a
++// real animal photographed like a casting sheet, true size against a person, no clothes, no human features.
++function animalBoardPrompt(c) {
++  const side = c.board?.profile_side || 'right';
++  const sex = c.gender ? `${c.gender} ` : '';
++  return [
++    `Photorealistic animal reference board: real photographs of one real ${sex}${c.species}, an original animal (not a famous animal or a breed-show champion). Natural fur or skin texture, true-to-life colours. ${identityText(c)}`,
++    `ONE ANIMAL, ONE MOMENT: all five views show the same single ${c.species} with the same coat, markings and size.`,
++    'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
++    `P1, left column, full height, about 34 % of the width: full-body side view, nose to tail, all legs and paws visible, the body about 85-90 % of the panel width, turned to the ${side}.`,
++    'P2, middle column top, about 58 % of the height: front face close-up at the animal\'s own eye level, both eyes open to the lens.',
++    `P3, right column top, about 42 % of the height: head in side profile, turned 90 degrees to the ${side}.`,
++    'P4, right column bottom, about 58 % of the height: rear three-quarter view, full body from behind.',
++    `P5, middle column bottom, about 42 % of the height: a macro of ${detailOf(c)}, filling at least half the panel.`,
++    'Light: soft, even and neutral (about 5600 K), the same in every panel. The animal stands calm and natural, no action, no props, no costume.',
++    'No people, no human hands, no clothes, no human features or expression, no anthropomorphic pose, no text, labels or arrows. AVOID: cartoon, plush toy, 3D render, CGI fur, a different animal or coat in any panel.',
++  ].join(' ');
++}
++
+ export function charBoardPrompt(c, spec, style = DEFAULT_CHARACTER_STYLE) {
+   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
++  if (c.species) return animalBoardPrompt(c);
+   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
+   const side = c.board?.profile_side || 'right';
+   const held = heldOf(c);
+@@ -783,26 +833,69 @@ function deltaEchoes(l, st, spec) {
  // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
  // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
  const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
@@ -9720,7 +9987,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
      `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
      [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
      `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
-@@ -940,16 +997,17 @@ export function layoutView(layout, which, extra = []) {
+@@ -940,16 +1033,17 @@ export function layoutView(layout, which, extra = []) {
    if (!cam || !isPt(cam.at) || !isPt(cam.look)) return null;
    const fov = cam.fov ?? LAYOUT_FOV; const axis = bearingOf(cam.at, cam.look);
    // `short` (optional) names the landmark in the panel lists; the ground plan gives its full words once.
@@ -9741,7 +10008,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
    };
  }
  export function layoutShared(layout, extra = []) {
-@@ -1110,7 +1168,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
+@@ -1110,7 +1204,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
    keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
  // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
  // kind matters) gets no board; the Resolver describes it in words.
@@ -9750,7 +10017,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
    const ctx = { sources, filmDir, saveDir, spec }; const out = [];
    const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
    for (const c of spec.characters || []) {
-@@ -1170,12 +1228,33 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1170,12 +1264,33 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
      const base = baseState(l) || states[0];
      const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
      const sheet = sheetInput(ctx, l);
@@ -9787,7 +10054,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
      for (const st of states.filter((s) => s.key !== 'base')) {
        const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
        const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
-@@ -1189,6 +1268,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1189,6 +1304,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
        out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
      }
    }
@@ -9830,7 +10097,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
    for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
    const jobs = out.filter((r) => r.prompt);
    jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
-@@ -1204,10 +1319,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
+@@ -1204,10 +1355,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
  }
  
  const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
@@ -9844,7 +10111,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1245,3 +1361,133 @@ ${table.join('\n')}
+@@ -1245,3 +1397,133 @@ ${table.join('\n')}
  `);
    return notes;
  }
@@ -9979,27 +10246,30 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
 +  return made ? [`camera plans drawn: ${made} (board-work/*.plan.png)`] : [];
 +}
 diff --git a/engines/seedance25/src/resolver.mjs b/engines/seedance25/src/resolver.mjs
-index 18a2c8b36efc18fb47a2822b4a337575641c2d66..051d09343569ae7d607687d9fbc7f99988bb3167 100644
+index 18a2c8b36efc18fb47a2822b4a337575641c2d66..2c681342a5e8cd92acb1f1d66c6279e19ad9e008 100644
 --- a/engines/seedance25/src/resolver.mjs
 +++ b/engines/seedance25/src/resolver.mjs
-@@ -14,6 +14,7 @@
+@@ -14,7 +14,8 @@
  //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
  //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
  //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
+-import { lookImageId } from './references.mjs';
 +import { camPeople, shotView } from './camera.mjs';
- import { lookImageId } from './references.mjs';
++import { lookImageId, animalOf } from './references.mjs';
  import { issue } from './util.mjs';
  
-@@ -227,7 +228,7 @@ const lookNoteOf = (world, eventId) => {
+ export const CLASS_RANK = { optional: 0, text_eligible: 1, reference_required: 2 };
+@@ -227,7 +228,8 @@ const lookNoteOf = (world, eventId) => {
  
  // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
  //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
 -export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false }) {
-+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null }) {
++// leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
++export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set() }) {
    const segId = slice?.segment ?? plan?.segment;
    const ov = overridesFor(overrides, segId);
    const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
-@@ -326,6 +327,39 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -326,6 +328,39 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
        else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
      }
    }
@@ -10039,7 +10309,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..051d09343569ae7d607687d9fbc7f999
    // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
    //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
    // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
-@@ -367,6 +401,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -367,6 +402,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
      b.override = overrideTrace(o); b.forced_text = true;
    }
  
@@ -10049,11 +10319,39 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..051d09343569ae7d607687d9fbc7f999
    // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
    //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
    //    changes neither the count nor the prompt.
+@@ -403,7 +441,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+     for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true }), reason: `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
+   }
+   if (Number.isInteger(max) && kept.length > max) {
+-    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => a.role - b.role || b.first_shot - a.first_shot);
++    // a camera view of a shot that reads a lead's face or body goes last (2026-12-20: the camera stays with the leads)
++    const leadView = (f) => Number(f.bindings.some((id) => (bindings.find((x) => x.id === id)?.cam_shots || []).some((k) => (shots[k - 1]?.cast || []).some((c) => leads.has(c.who) && ['face', 'body'].includes(c.read)))));
++    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => leadView(a) - leadView(b) || a.role - b.role || b.first_shot - a.first_shot);
+     for (const f of optional) { if (kept.length <= max) break; kept = kept.filter((x) => x !== f); for (const id of f.bindings) dropped.push({ id, image: f.image_id, reason: `optional, over the ${routeId} limit (${max})`, trace: [bindings.find((b) => b.id === id).class_trace] }); }
+     const eligible = kept.filter((f) => f.class === 'text_eligible').sort((a, b) => Number(b.in_kept_board) - Number(a.in_kept_board) || a.role - b.role || (weigh ? (a.shots || 0) - (b.shots || 0) : 0) || b.first_shot - a.first_shot);
+     for (const f of eligible) {
+@@ -425,7 +465,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+   for (const d of dropped) status.set(d.id, 'dropped');
+   const images = kept.map((f, i) => ({ slot: i + 1, image_id: f.image_id, entity: f.entity, kind: bindings.find((b) => b.id === f.bindings[0]).kind, class: f.class, bindings: f.bindings,
+     layout: bindings.find((b) => b.id === f.bindings[0])?.look?.layout ?? bindings.find((b) => b.id === f.bindings[0])?.state?.layout ?? null,
+-    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}) }));
++    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animalOf(spec, f.entity) ? { animal: animalOf(spec, f.entity).species } : {}) }));
+   for (const b of bindings) { const img = images.find((x) => x.bindings.includes(b.id)); b.status = status.get(b.id) || (img ? 'kept' : 'dropped'); if (img) b.slot = img.slot; }
+ 
+   // 8. B6: a kept board that does not exist (no look/state matches, or its file is missing).
 diff --git a/engines/seedance25/src/run-v11.mjs b/engines/seedance25/src/run-v11.mjs
-index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afdf44c8982 100644
+index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..cd317fba36938fa2430dacb054acd2b5dd433684 100644
 --- a/engines/seedance25/src/run-v11.mjs
 +++ b/engines/seedance25/src/run-v11.mjs
-@@ -21,7 +21,9 @@ import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from '
+@@ -9,6 +9,7 @@
+ // the export: the prompt and IR are written (G3 can be checked on paper) and render stays blocked.
+ import { readFileSync } from 'node:fs';
+ import { join, join as join_, exists, readJSON, readText, writeJSON, writeText, sha256, listDir } from './util.mjs';
++import { leadCoverage } from './camera.mjs';
+ import { ingest } from './ingest.mjs';
+ import { validateContractV2, buildWorld, sliceSegment, expectedShotStates, worldDigestV11, contractBriefV11, inheritedBriefV11, rhythmContractView } from './contract.mjs';
+ import { segmentScene, beatSeconds, planEpisodes } from './segment.mjs';
+@@ -21,7 +22,9 @@ import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from '
  import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, writeFinalClipPrompts } from './export.mjs';
  import { loadRoutes } from './routes.mjs';
  import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
@@ -10064,7 +10362,16 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
  import { checkScript, intakeReport } from './intake.mjs';
  import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
  import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
-@@ -97,7 +99,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -36,7 +39,7 @@ import { loadPerfMap, mapContractSection, mapSegmentSection, mapDnaSection, vali
+ import { POSTURES } from './contract.mjs';
+ import { timeContinuous } from './contract.mjs';
+ 
+-const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8)$/;
++const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8|CAM9)$/;
+ const directorMoves = (contracts) => {
+   const rows = [];
+   for (const [k, c] of contracts) for (const e of c.state_events || []) {
+@@ -97,7 +100,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
    const specPath = join(filmDir, film.references.spec);
    let spec = null; let specReady = true;
    if (!exists(specPath)) {
@@ -10073,7 +10380,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
      pending.owed.push({ file: film.references.spec, brief: 'briefs/references.md', step: 'Reference spec (LLM; schema "references/2")' });
      specReady = false;
    } else {
-@@ -107,6 +109,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -107,6 +110,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
      const rv = validateReferenceSpecV2(spec, { sourceText: srcText, speakers });
      pending.notes.push(...rv.warnings.map((w) => `[${w.rule}] ${w.msg}`));
      if (rv.errors.length) { pending.errors.push(...rv.errors); specReady = false; }
@@ -10082,7 +10389,17 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
      if (os) { const sv = checkSpecObjectState(spec, POSTURES); if (sv.errors.length) { pending.errors.push(...sv.errors.map((e) => ({ ...e, where: `${film.references.spec} ${e.where}` }))); specReady = false; } }
    }
    // C3 Performance DNA (film.json "performance": "dna/1"): references/performance.json, written in the reference pass
-@@ -150,12 +154,17 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -127,6 +132,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+       writeText(join(filmDir, 'work', 'PERFORMANCE-DNA.md'), dnaReport(readJSON(dPath), spec, { os }));
+     }
+   }
++  // The leads (2026-12-20): the principal characters of the Performance DNA. The camera stays with them (CAM8 below) and
++  // their camera views are the last dropped when a clip is over the route limit (resolver).
++  const leads = new Set((dna?.characters || []).filter((c) => c.tier === 'principal').map((c) => c.id));
+   // C3 gates (Owner 2026-12-01): film.json "performance_stage" dry_run (default) | pilot | full; never the whole film
+   // straight after the flag goes on (src/perfgates.mjs).
+   const stage = perf ? perfStage(film, pending) : null;
+@@ -150,12 +158,17 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
    // for one, no PASS record leaves the file unbound (spatial repair 2026-11-27). Hashes are cached per run.
    const shaCache = new Map();
    const fileSha = (p) => { if (!shaCache.has(p)) shaCache.set(p, sha256(readFileSync(p))); return shaCache.get(p); };
@@ -10101,7 +10418,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
    const declared = spec ? specIds(spec) : [];
    const assetExists = (id) => !!findImage(id) || declared.includes(id);
    // O-4 representation overrides (Owner decisions, film.json). An invalid list applies nothing.
-@@ -264,7 +273,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -264,7 +277,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
      if (pm) cv.errors.push(...validateMapIntents(contract, { pm, scene, key }).errors);
      if (cv.errors.length) { pending.errors.push(...cv.errors); prevSlice = null; continue; }
      pending.warnings.push(...cv.warnings.filter((w) => ['CS10', 'CS11', 'CS12', ...(os ? ['CS8b', 'CS11b', 'OS2', 'OS8', 'CS9w'] : [])].includes(w.rule))); // moves for a later beat (prose), passing actions as places (RC5), start states taken from an action (RC2) // a move placed for a later beat (prose check)
@@ -10112,7 +10429,7 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
      if (undeclared.length) pending.notes.push(`${key}: ${undeclared.join(', ')} not in ${film.references.spec}, so no board or reference prompt exists for it`);
      // Contract against the fold: B2, B3, B8 (inheritance), W4, W6.
      const cl = lintContinuityContract({ world, key, contract });
-@@ -367,7 +378,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -367,7 +382,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        const staleR = checkInputs(dir, 'rhythm', readText(rPath), { contract: contractSha, segment: segSha, script: scriptSha, ...ctxIn }, opts, seg.segment, pending);
        if (staleR && isLocked) pending.warnings.push({ rule: 'LOCKED-STALE', where: `segments/${seg.segment}/rhythm.json`, msg: `inputs changed (${staleR.join(', ')}), but ${seg.segment} belongs to rendered clip ${ledger.lockedSegs.get(seg.segment).clip}: nothing is rewritten and its export stays as rendered; the change is listed for the Owner` });
        else if (staleR) { writeRhythmBrief(); pending.errors.push(staleIssue(seg.segment, 'rhythm', staleR)); markNotCurrent(filmDir, film, seg.segment, 'rhythm', staleR); continue; }
@@ -10121,16 +10438,16 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
        writeJSON(join(dir, 'knowledge.log.json'), klog);
        const ov = overridesFor(overrides, seg.segment);
        const sPath = join(dir, 'shots.json');
-@@ -402,7 +413,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -402,7 +417,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        const v1 = promptV1On(film);
        const seamFrom = leanPromptOn(film) ? (firstSeg ? (continuousIn ? prevLast : null) : plans.find((q) => q.seg === segs[segs.indexOf(seg) - 1]) || null) : null;
        const seamCast = seamFrom ? ((seamFrom.plan.shots || []).slice(-1)[0]?.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who) : [];
 -      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null });
-+      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film), camRejected });
++      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, weigh: os, textProps: os, v1: v1 ? { expected: expectedShotStates(slice, plan, world.catalog), seamCast } : null, space3d: space3dOn(film), camRejected, leads });
        // STALE: the plan is tied to the state it was written against (slice + chosen board ids, never image bytes).
        const shotInputs = { contract: contractSha, segment: segSha, 'rhythm.json': sha256(readText(rPath)), 'knowledge cards': klog.loaded.join(','), 'world state': sha256(worldDigestV11(slice, resolution.boards)), ...ctxIn };
        for (const e of earlierSegs) { const f = join(filmDir, 'segments', e.segment, 'shots.json'); shotInputs[`${e.segment} shots.json`] = exists(f) ? sha256(readText(f)) : 'missing'; }
-@@ -411,7 +422,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -411,7 +426,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
        else if (staleS) { pending.errors.push(staleIssue(seg.segment, 'shots', staleS)); markNotCurrent(filmDir, film, seg.segment, 'shots', staleS); continue; }
        if ((plan.knowledge_cards || []).join() !== klog.loaded.join()) sv.warnings.push({ rule: 'SP6', where: `segments/${seg.segment}/shots.json knowledge_cards`, msg: `plan lists ${(plan.knowledge_cards || []).join(', ') || 'none'}; router loaded ${klog.loaded.join(', ')}` });
        // Linter V1.1 on the plan: B1, B5, B8, B9, B11 (block); W1, W2, W3, W5, W7, EVT-POS (warn); I5 (info).
@@ -10139,7 +10456,21 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..9af088e592ba0b9d8ba1368b6c980afd
        const expected = lc.expected || expectedShotStates(slice, plan, world.catalog);
        const { ir, text } = compileV11({ film, contract, seg, rhythm, plan, slice, expected, resolution, spec, overrides: ov, perf: perf ? { dna, seatZones: film.c3?.seat_zones } : null, seam: seamFrom ? { segment: seamFrom.seg.segment, plan: seamFrom.plan, ir: seamFrom.ir } : null });
        writeJSON(join(dir, 'prompt.ir.json'), ir);
-@@ -545,7 +556,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+@@ -430,6 +445,13 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+       if (errors.length) { pending.errors.push(...errors.map((e) => ({ ...e, where: /^(segments\/|contracts\/)/.test(e.where) || e.where.startsWith(seg.segment) ? e.where : `${seg.segment} ${e.where}` }))); continue; }
+       plans.push({ seg, rhythm, plan, ir, text, slice, expected, resolution, klog, lint: { warnings, info, deps: lc.open_decision_dependencies } });
+     }
++    // CAM8 (2026-12-20): in every scene a lead is seen in, the lead's face is read in at least one medium or close shot,
++    // and the leads hold at least half of the scene's close shots (warning). Per scene, not per clip: a clip may keep a
++    // lead at a distance on purpose.
++    if (leads.size && plans.length && plans.length === segs.length) {
++      const lc8 = leadCoverage(plans.flatMap((q) => q.plan.shots || []), leads, key, `segments/${segs[0].segment}/shots.json`);
++      pending.errors.push(...lc8.errors); pending.warnings.push(...lc8.warnings);
++    }
+     const worldFindings = (world.findings || []).filter((f) => (f.scenes || []).includes(key));
+     if (plans.length === segs.length) writeJSON(join(filmDir, 'continuity', `${key}.json`), { scene: key, continuity: 'v1.1', boundary: world.boundaries.get(key), world: worldFindings, handoff: handoffs });
+     // S2/S7: REVIEW items of this scene's first segment (the cut from the scene before), with their confirmations.
+@@ -545,7 +567,9 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
  
    // Board prompts (references/2) for the looks and states the segments need; no image is made.
    const needed = new Set(sceneResults.flatMap((r) => [...r.contract.characters.map((c) => c.id), r.contract.location?.id, ...(r.contract.props || []).map((x) => x.id)].filter(Boolean)));

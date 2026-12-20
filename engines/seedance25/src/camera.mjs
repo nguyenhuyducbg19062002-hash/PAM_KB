@@ -13,6 +13,8 @@
 //   level?: n (the camera stands at the height of anchor level n) }
 import { createHash } from 'node:crypto';
 import { markView } from './space3d.mjs';
+import { issue } from './util.mjs';
+import { NON_NAMED as NON_NAMED_RE } from './resolver.mjs'; // used inside functions only (resolver imports this module)
 const DEG = 180 / Math.PI;
 export const CAM_HEIGHTS = ['ground', 'low', 'eye', 'high'];
 const CAM_KEYS = ['from', 'over', 'toward', 'height', 'level', 'lens'];
@@ -152,7 +154,9 @@ export function checkCamera({ loc, shot, people, props, nameOf, where, issue }) 
 // different places in frame, their frame sides (left to right) and who is in the foreground. People who move in
 // this shot are not given a side (the Now sentence says where they end).
 // parts (lean prompt, cut v1 films): the pieces instead of the sentence, so the compiler can say a spot once per clip.
-export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, parts: asParts = false }) {
+// animals: Map CHAR-id -> {species, eye_h} (references.mjs animalOf): a shot that reads an animal's face at its eye level
+// says so, and an animal's eyeline (cast looks_at) is said in words: an animal keeps no eyeline of its own.
+export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, parts: asParts = false, animals = new Map() }) {
   const V = cameraView({ loc, cam: shot.cam, people, props, shotType: shot.shot_type });
   if (!V?.C) return null;
   const { C, G } = V; const cam = shot.cam;
@@ -161,7 +165,8 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
   const name = (t) => (Array.isArray(t) ? t.map(name).join(' and ') : String(t).startsWith('CHAR-') ? nameOf(t) : G.cameras.has(t) ? noDot(G.cameras.get(t).words).replace(LOCATIVE, '') : placeWords(t).replace(LOCATIVE, ''));
   const tz = C.look[2] - C.z; const dir = tz > 0.4 ? 'up at' : tz < -0.4 ? 'down at' : 'at';
   const height = { ground: 'at ground level', low: 'low', eye: 'at eye level', high: 'high' }[cam.height] || 'at eye level';
-  const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
+  const af = (shot.cast || []).find((c) => animals.has(c.who) && c.read === 'face' && Math.abs((LIFT[cam.height] ?? LIFT.eye) - animals.get(c.who).eye_h) <= ANIMAL_EYE_TOL);
+  const where = cam.over ? `behind ${nameOf(cam.over)}` : C.eye ? `at ${nameOf(cam.from)}'s eye line` : `${height}${af ? `, at ${nameOf(af.who)}'s eye level,` : ''} ${C.words}${typeof cam.level === 'number' && levelWords(cam.level) ? `, ${levelWords(cam.level)}` : ''}`;
   const lens = cam.lens ? `${cam.lens} mm lens` : '';
   let s = `Camera ${where}${lens ? `, ${lens}` : ''}, looking ${dir} ${name(cam.toward)}`;
   // Frame sides: cast members in frame, at distinct places, who do not move in this shot.
@@ -181,6 +186,7 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
     if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
   }
   for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
+  for (const c of shot.cast || []) if (animals.has(c.who) && c.looks_at && ['face', 'body'].includes(c.read)) parts.push(`${nameOf(c.who)} looks ${String(c.looks_at).startsWith('CHAR-') && !animals.has(c.looks_at) ? 'up ' : ''}at ${name(c.looks_at)}`);
   if (asParts) return { where, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts, ...(lens ? { lens } : {}) };
   if (parts.length) s += `; ${parts.join(', ')}`;
   return `${s}.`;
@@ -261,6 +267,57 @@ export const inLock = (lock, axis) => !lock || Math.abs(wrap(axis - lock.axis)) 
 // the window wall came back right with the window alone). A small thing ahead is not enough: things beside it can swap.
 const TURNS = [22.5, -22.5]; // one grid step: the shot's own words still hold (director review 2026-12-20)
 const IN = 0.85;
+// ---- Animals and faces (2026-12-20, docs/KE-HOACH-NHAN-VAT-CHINH-DONG-VAT-2026-12-20.md) ------------------------------
+// CAM9: a medium or close shot that reads an animal's face has the camera at the animal's eye level (within 0.45 m:
+// ground 0.25 / low 0.7 / eye 1.6 m against eye heights 0.3 / 0.5 / 0.7 / 1.7 m); a wide lens close to a muzzle swells
+// it (lens under 35 mm: warning); a person and an animal both read by face whose eyes are far apart (over 0.6 m) need
+// the person down at the animal, depth staging or a gentle high angle (warning: the director picks). CAM10: at most 2
+// readable human faces in a close shot, 3 in a medium shot (animals not counted); more people turn away or blur.
+export const ANIMAL_EYE_TOL = 0.45;
+const HUMAN_EYE = { stand: EYE, standing: EYE, sit: 1.2, sitting: 1.2, seated: 1.2, kneel: 1.0, kneeling: 1.0, crouch: 0.9, crouching: 0.9, squat: 0.9 };
+export const FACE_CAP = { close: 2, medium: 3 };
+export function animalFaceChecks({ plan, animals, slice, where = (k) => `shots[${k}]` }) {
+  const E = []; const W = [];
+  (plan?.shots || []).forEach((s, k) => {
+    const cast = s.cast || []; const size = s.shot_type; const cam = s.cam || {};
+    const faces = cast.filter((c) => c.read === 'face' && !animals.has(c.who) && !NON_NAMED_RE.test(c.who));
+    if (FACE_CAP[size] && faces.length > FACE_CAP[size]) E.push(issue('CAM10', where(k), `${faces.length} faces read in a ${size} shot (${faces.map((c) => c.who).join(', ')}); at most ${FACE_CAP[size]}: the model swaps faces in a crowded frame. Give the others read back or blurred, or cut to a wider shot`));
+    for (const c of cast) if (c.looks_at !== undefined && !animals.has(c.who)) W.push(issue('CAM9', where(k), `looks_at is for an animal's eyeline (${c.who} is a person: the performance says where a person looks)`));
+    if (!['medium', 'close'].includes(size)) return;
+    const af = cast.filter((c) => animals.has(c.who) && c.read === 'face');
+    if (!af.length || String(cam.from || '').startsWith('CHAR-') || cam.over) return;
+    const h = LIFT[cam.height] ?? LIFT.eye;
+    for (const a of af) {
+      const eye = animals.get(a.who).eye_h;
+      if (Math.abs(h - eye) > ANIMAL_EYE_TOL) E.push(issue('CAM9', where(k) + '.cam.height', `${a.who}'s face is read in a ${size} shot with the camera ${cam.height || 'eye'} (${h} m) and its eyes at ${eye} m: put the camera at its eye level (${CAM_HEIGHTS.filter((x) => Math.abs(LIFT[x] - eye) <= ANIMAL_EYE_TOL).join(' or ')})`));
+      if (cam.lens && cam.lens < 35) W.push(issue('CAM9', where(k) + '.cam.lens', `${cam.lens} mm on ${a.who}'s face swells the muzzle: 35-85 mm, the camera 1.2 m or more away`));
+      for (const p of faces) {
+        const posture = slice?.start?.people?.[p.who]?.posture;
+        const pe = HUMAN_EYE[posture] ?? EYE;
+        if (pe - eye > 0.6) W.push(issue('CAM9', where(k), `${p.who} (eyes about ${pe} m) and ${a.who} (${eye} m) both read by face: bring ${p.who} down (sit, kneel) so the heads are within 0.4 m, or stage in depth (${a.who} 1-1.5 m from the camera at its eye level, ${p.who} 2.5-4 m behind, read body), or keep the camera 1.1-1.3 m looking gently down with ${a.who} looking up at ${p.who}`));
+      }
+      if (!a.looks_at) W.push(issue('CAM9', where(k), `say where ${a.who} looks (cast looks_at: a CHAR-id or an anchor): an animal keeps no eyeline of its own`));
+    }
+  });
+  return { errors: E, warnings: W };
+}
+
+// CAM8: every lead (Performance DNA principal) seen in a scene has its face read in at least one medium or close shot of
+// that scene; the leads hold at least half of the scene's close shots (warning). Per scene, not per clip: a clip may
+// keep a lead at a distance on purpose. shots: every shot of the scene, in order.
+export function leadCoverage(shots, leads, key, where) {
+  const E = []; const W = [];
+  const reads = (s, who, r) => (s.cast || []).some((c) => c.who === who && (r ? c.read === r : c.read !== 'offscreen'));
+  for (const who of leads) {
+    if (!shots.some((s) => reads(s, who))) continue;
+    if (!shots.some((s) => ['medium', 'close'].includes(s.shot_type) && reads(s, who, 'face'))) E.push(issue('CAM8', where, `${who} is a lead (Performance DNA principal) seen in ${key}, but no medium or close shot of the scene reads ${who}'s face: give the lead at least one`));
+  }
+  const closes = shots.filter((s) => s.shot_type === 'close' && (s.cast || []).some((c) => c.read === 'face'));
+  const ofLeads = closes.filter((s) => (s.cast || []).some((c) => leads.has(c.who) && c.read === 'face'));
+  if (closes.length >= 2 && ofLeads.length * 2 < closes.length) W.push(issue('CAM8', where, `${ofLeads.length} of ${closes.length} close shots of ${key} read a lead's face: the camera stays with the leads; a supporting character's close shot only for a turning line`));
+  return { errors: E, warnings: W };
+}
+
 const closeShot = (shot) => shot?.shot_type === 'close' || (shot?.cam?.lens ?? 0) >= 50;
 function viewMarks(loc) {
   const lms = (loc.layout?.landmarks || []).filter((m) => isPt(m?.at));

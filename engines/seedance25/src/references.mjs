@@ -141,7 +141,13 @@ ${rows.join('\n')}
 // source are quoted verbatim; everything else is a design decision and is listed for the Owner.
 
 const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', 'hair', 'wardrobe', 'silhouette'];
-const DESIGN_LABEL = { role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
+// Animals (species, 2026-12-20; same idea as Omni commit 78627bc): a real animal, no clothes; size sets its eye height for
+// the camera rules (camera.mjs animalEye). eye_h (metres) overrides the size.
+const ANIMAL_DESIGN = ['role', 'temperament', 'age', 'build', 'coat', 'markings'];
+export const ANIMAL_SIZES = { small: 0.3, medium: 0.5, large: 0.7, huge: 1.7 };
+export const animalOf = (spec, id) => { const c = (spec?.characters || []).find((x) => x.id === id); return c?.species ? { species: String(c.species), eye_h: typeof c.eye_h === 'number' ? c.eye_h : ANIMAL_SIZES[c.size] ?? 0.5 } : null; };
+const designKeys = (c) => (c?.species ? ANIMAL_DESIGN : CHAR_DESIGN);
+const DESIGN_LABEL = { coat: 'COAT AND COLOUR', markings: 'MARKINGS', role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
 const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const nrm = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -192,7 +198,15 @@ function checkReferenceSpec(spec, { sourceText, speakers = [] }, v2) {
   for (const [i, c] of (spec.characters || []).entries()) {
     if (c.colours !== undefined && !Array.isArray(c.colours)) E.push({ rule: 'RF3', where: at(`characters[${i}].colours`), msg: 'colours: a list of {part, hex, desc}' });
     if (!c.name || !c.subject) E.push({ rule: 'RF4', where: at(`characters[${i}]`), msg: 'name and subject ("one adult woman, age 30") are required' });
-    for (const k of CHAR_DESIGN) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
+    for (const k of designKeys(c)) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
+    if (c.species !== undefined) {
+      if (typeof c.species !== 'string' || !/^[a-z][a-z -]{1,30}$/.test(c.species)) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'species: the animal in plain lower-case words ("dog", "tabby cat", "horse")' });
+      if (!(c.size in ANIMAL_SIZES)) E.push({ rule: 'RF4', where: at(`characters[${i}].size`), msg: `size: ${Object.keys(ANIMAL_SIZES).join(' | ')} (eye height ${Object.values(ANIMAL_SIZES).join(' / ')} m)` });
+      if (c.eye_h !== undefined && !(typeof c.eye_h === 'number' && c.eye_h >= 0.1 && c.eye_h <= 2.5)) E.push({ rule: 'RF4', where: at(`characters[${i}].eye_h`), msg: 'eye_h: the eye height in metres, 0.1-2.5' });
+      if (c.gender !== undefined && !['male', 'female'].includes(c.gender)) E.push({ rule: 'RF4', where: at(`characters[${i}].gender`), msg: 'an animal\'s gender: male | female' });
+      if (c.design?.wardrobe) E.push({ rule: 'RF4', where: at(`characters[${i}].design.wardrobe`), msg: 'an animal wears no clothes: a collar or harness the script names goes in markings' });
+      if ((c.board?.layout || 'char-board-5/v1') !== 'char-board-5/v1') E.push({ rule: 'RF4', where: at(`characters[${i}].board.layout`), msg: 'an animal has a new char-board-5/v1 board' });
+    }
     for (const o of c.outfits || []) if (!/^[A-Z0-9]+$/.test(o.code || '') || !o.outfit) E.push({ rule: 'RF4', where: at(`characters[${i}].outfits`), msg: 'outfit: {code (A-Z0-9), outfit, colours}' });
   }
   for (const [i, l] of (spec.locations || []).entries()) {
@@ -475,6 +489,7 @@ ${scenes.join('\n')}
 ${speakers.join('\n') || '- none'}
 
 ## Characters
+- An animal the camera sees (a dog, a horse) is a character too, with \`species\` ("dog"), \`size\` (small | medium | large | huge: eye height 0.3 / 0.5 / 0.7 / 1.7 m; \`eye_h\` in metres when the script says more), \`gender\`? (male | female), \`subject\` ("one adult male border collie"), and \`design\` {role, temperament, age, build, coat, markings} (no wardrobe; a collar the script names goes in markings). Two animals of one species differ in coat colour or markings at a glance.
 - One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
 - \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`). A board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
 - \`traits\`? [{text, class: permanent_identity | stable_design | removable_attachment | held_prop}].
@@ -560,7 +575,8 @@ const heldOf = (c) => (c.traits || []).filter((t) => t.class === 'held_prop').ma
 function detailOf(c) {
   if (c.board?.detail) return noDot(c.board.detail);
   const t = (c.traits || []).find((x) => x.class === 'permanent_identity') || (c.traits || []).find((x) => x.class === 'stable_design');
-  return t ? noDot(t.text) : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
+  if (t) return noDot(t.text);
+  return c.species && c.design?.markings ? `its markings: ${noDot(c.design.markings)}` : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
 }
 // A board shows a neutral pose with empty hands (asset system §3.3, §3.4): posture and silhouette describe how
 // the person stands and moves (acting, for the video prompt), so they stay out; a held prop is cut from the
@@ -580,15 +596,35 @@ function withoutHeldMentions(s, nouns) {
 }
 function identityText(c) {
   const held = heldOf(c); const nouns = held.map(headNoun);
-  const brief = ['role', 'status', ...CHAR_DESIGN.slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
+  const brief = ['role', 'status', ...designKeys(c).slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
   const quotes = (c.source_quotes || []).length ? ` FROM THE CHARACTER SOURCE (identity facts to preserve; any action or walk in these lines is acted in the video, not posed on this board): ${end(c.source_quotes.map((q) => withoutHeldMentions(q, nouns)).join('; '))}` : '';
   const cols = (c.colours || []).filter((x) => !held.some((h) => new RegExp(`\\b${reEsc(x.part)}\\b`, 'i').test(h)));
   const colours = cols.length ? ` COLOUR FIDELITY (the photographs carry the colours, no swatch panel): ${colourList(cols)}.` : '';
   return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
 }
 
+// An animal's board (species): the same five-panel layout, so every board check and the video binding stay the same; a
+// real animal photographed like a casting sheet, true size against a person, no clothes, no human features.
+function animalBoardPrompt(c) {
+  const side = c.board?.profile_side || 'right';
+  const sex = c.gender ? `${c.gender} ` : '';
+  return [
+    `Photorealistic animal reference board: real photographs of one real ${sex}${c.species}, an original animal (not a famous animal or a breed-show champion). Natural fur or skin texture, true-to-life colours. ${identityText(c)}`,
+    `ONE ANIMAL, ONE MOMENT: all five views show the same single ${c.species} with the same coat, markings and size.`,
+    'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
+    `P1, left column, full height, about 34 % of the width: full-body side view, nose to tail, all legs and paws visible, the body about 85-90 % of the panel width, turned to the ${side}.`,
+    'P2, middle column top, about 58 % of the height: front face close-up at the animal\'s own eye level, both eyes open to the lens.',
+    `P3, right column top, about 42 % of the height: head in side profile, turned 90 degrees to the ${side}.`,
+    'P4, right column bottom, about 58 % of the height: rear three-quarter view, full body from behind.',
+    `P5, middle column bottom, about 42 % of the height: a macro of ${detailOf(c)}, filling at least half the panel.`,
+    'Light: soft, even and neutral (about 5600 K), the same in every panel. The animal stands calm and natural, no action, no props, no costume.',
+    'No people, no human hands, no clothes, no human features or expression, no anthropomorphic pose, no text, labels or arrows. AVOID: cartoon, plush toy, 3D render, CGI fur, a different animal or coat in any panel.',
+  ].join(' ');
+}
+
 export function charBoardPrompt(c, spec, style = DEFAULT_CHARACTER_STYLE) {
   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
+  if (c.species) return animalBoardPrompt(c);
   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
   const side = c.board?.profile_side || 'right';
   const held = heldOf(c);
