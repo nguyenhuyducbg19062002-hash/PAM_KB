@@ -31,7 +31,7 @@ class RenderLedgerReadinessTest {
         Path deliver = tmp.resolve("giao");
         Path img = Files.createDirectories(deliver.resolve("Ảnh tham chiếu"));
         Path bad = Files.createDirectories(img.resolve(RenderLedger.BAD_DIR));
-        for (String id : List.of("CHAR-A", "LOC-X", "LOC-X.view-aaa111", "LOC-X.view-ccc333")) Files.write(img.resolve(id + ".png"), id.getBytes());
+        for (String id : List.of("CHAR-A", "LOC-X", "LOC-X.view-aaa111", "LOC-X.view-ccc333", "LOC-X.primary")) Files.write(img.resolve(id + ".png"), id.getBytes());
         Files.write(bad.resolve("LOC-X.view-bbb222.png"), new byte[] {1});          // loại, chưa có ảnh mới
         Files.writeString(bad.resolve("LOC-X.view-bbb222.ly-do.txt"), "MIRRORED");
         Files.write(bad.resolve("LOC-X.view-ccc333.png"), new byte[] {2});          // loại, nhưng đã tạo lại
@@ -41,9 +41,9 @@ class RenderLedgerReadinessTest {
         Map<String, Object> m = new RenderLedger(store).readiness("p1", deliver, checks);
 
         assertEquals(2, m.get("readySegments"), "segment 2 chỉ có ảnh trong _loi: không đủ");
-        assertEquals(List.of(Map.of("ref", "LOC-X.view-bbb222", "segments", 1)), m.get("missing"));
+        assertEquals(List.of(), m.get("missing"), "ảnh bị loại chỉ nằm ở nhóm cần tạo lại, không đếm hai lần");
         assertEquals(List.of(Map.of("ref", "LOC-X.view-bbb222", "reason", "MIRRORED")), m.get("rejected"), "ảnh đã tạo lại rời nhóm ảnh sai");
-        assertEquals(List.of("LOC-X.view-ccc333"), m.get("unchecked"), "ảnh mới chưa có kết quả camcheck; ảnh PASS đúng sha thì đã kiểm");
+        assertEquals(List.of("LOC-X.primary", "LOC-X.view-ccc333"), m.get("unchecked"), "ảnh mới chưa có kết quả camcheck; ảnh PASS đúng sha thì đã kiểm");
         assertEquals(1, m.get("readyUnchecked"));
         assertEquals(List.of(), new RenderLedger(store).readiness("p1", deliver).get("unchecked"), "Omni (không có camera-checks): không có nhóm chưa kiểm");
     }

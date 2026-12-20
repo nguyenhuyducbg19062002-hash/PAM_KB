@@ -81,7 +81,7 @@
             đủ ảnh mà chưa render: <b>{{ rd.readyNotRendered }}</b>
           </div>
           <div v-if="rd.missing.length || rd.rejected?.length" style="margin-top: 4px">
-            Còn <b>{{ rd.missing.length }}</b> ảnh cần tạo<template v-if="rd.rejected?.length">, <b>{{ rd.rejected.length }}</b> ảnh cần tạo lại</template>.
+            Còn <template v-if="rd.missing.length"><b>{{ rd.missing.length }}</b> ảnh cần tạo</template><template v-if="rd.missing.length && rd.rejected?.length">, </template><template v-if="rd.rejected?.length"><b>{{ rd.rejected.length }}</b> ảnh cần tạo lại</template>.
             <template v-if="rd.seedance">Bước tiếp: mở Studio Tool → tạo các ảnh này → bấm <b>Chạy lại</b> ở bước prompt (có gọi Claude kiểm ảnh mới, tốn phí nhỏ).</template>
             <span v-if="rd.seedance && !rd.readySegments && !rd.rejected?.length" class="muted"> Lần đầu chưa có ảnh là bình thường: ảnh được tạo ở bước sau.</span>
           </div>

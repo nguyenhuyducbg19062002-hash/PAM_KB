@@ -306,9 +306,15 @@ public class RenderLedger {
     /** Ảnh camcheck soi (góc quay, góc chính / phụ của bảng bối cảnh — engine src/camcheck.mjs). */
     private static final Pattern CHECKED_VIEW = Pattern.compile("(?i).+\\.((view|cam)-[0-9a-f]+|primary|secondary)$");
 
-    private static String imageId(String fileName) {
+    /** Mã ảnh từ tên file ("3. @CHAR-A.png" → CHAR-A), giữ chữ hoa / thường như tên file; null nếu không phải ảnh. */
+    private static String spelling(String fileName) {
         if (!fileName.matches("(?i).+\\.(jpe?g|png|webp)$")) return null;
-        return fileName.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").replaceFirst("^@", "").strip().toUpperCase(Locale.ROOT);
+        return fileName.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").replaceFirst("^@", "").strip();
+    }
+
+    private static String imageId(String fileName) {
+        String s = spelling(fileName);
+        return s == null ? null : s.toUpperCase(Locale.ROOT);
     }
 
     /** camChecks: work/camera-checks của phim Seedance (kết quả kiểm ảnh theo sha256), null với Omni. */
@@ -374,7 +380,9 @@ public class RenderLedger {
         List<Map<String, Object>> bad = new ArrayList<>();
         for (var r : rejected(imgRoot.resolve(BAD_DIR), have.keySet())) bad.add(Map.of("ref", spelt.getOrDefault((String) r.get("ref"), (String) r.get("ref")), "reason", r.get("reason")));
         m.put("rejected", bad);
-        m.put("unchecked", unchecked.stream().map(u -> spelt.getOrDefault(u, u)).sorted().toList());
+        // một ảnh bị loại chỉ hiện ở nhóm "cần tạo lại", không đếm thêm lần nữa ở nhóm thiếu
+        missing.removeIf(x -> bad.stream().anyMatch(b -> b.get("ref").toString().equalsIgnoreCase(x.get("ref").toString())));
+        m.put("unchecked", unchecked.stream().map(u -> spelt.getOrDefault(u, spelling(have.get(u).getFileName().toString()))).sorted().toList());
         m.put("readyUnchecked", readyUnchecked);
         return m;
     }
