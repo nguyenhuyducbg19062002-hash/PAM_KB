@@ -58,3 +58,13 @@ Luật của đạo diễn, kiểm trong lint (lỗi CAM9) và viết vào brief
 - LAST ORBIT (không con vật, 2 vai chính): 7/7 clip, **prompt giống hệt từng chữ** trước/sau.
 - `SeedanceAnimalShotTest`: khai báo sai bị chặn, ảnh tham chiếu con vật, câu gắn ảnh, CAM9 lỗi/cảnh báo, người quỳ hết cảnh báo, CAM10, CAM8.
 - Build + 167 test: đạt.
+
+## v2.1 — sửa theo chấm code (dev 7 · đạo diễn 7) — đã code
+- Nấc máy mới **chest = 1,2 m** (người đứng cùng con vật: máy ngang ngực chúc nhẹ). Người đứng + con vật cùng đọc mặt (mắt chênh > 0,6 m) mà máy không phải chest → **lỗi** CAM9, kèm 3 cách: người ngồi/quỳ, người đọc thân (dàn chiều sâu), máy chest.
+- Dung sai tầm mắt con vật 0,45 → **0,3 m** (mèo 0,3 m chỉ còn máy ground).
+- Tư thế người lấy **theo từng shot** (thấp nhất trong shot), bảng tầm mắt theo đúng danh sách tư thế của engine (standing 1,55 · sitting 1,2 · kneeling 1,0 · down_on_hand 0,6 · lying 0,3).
+- Cú cận đếm cả mặt người không tên (mượn mặt vai chính được); CAM8 chỉ tính vai chính khi đọc mặt/thân.
+- Ảnh con vật: ghi "mắt cách đất khoảng X cm"; dấu chỉ một bên thì ô P4 chụp bên còn lại; ảnh look sau (ướt, bị thương) nói "animal", không "person".
+- Con vật trong spec kiểu cũ (references/1) bị chặn; mẫu shot plan dạy `looks_at` và nấc chest; `NON_NAMED` dùng chung ở util (hết vòng import); `animalsOf(spec)` dùng chung.
+- Sửa lỗi test tìm ra: câu máy ghi "looking up at Scout" vì tính mắt chó cao như người → nay đúng tầm mắt con vật.
+- Test tách 6 test nhỏ (khai báo, ảnh con vật, câu chữ prompt, CAM9, CAM10, CAM8). Build + 172 test đạt; LAST ORBIT không đổi chữ nào.

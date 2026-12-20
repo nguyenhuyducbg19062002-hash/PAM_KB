@@ -15,15 +15,15 @@
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
 import { camPeople, shotView } from './camera.mjs';
-import { lookImageId, animalOf } from './references.mjs';
-import { issue } from './util.mjs';
+import { lookImageId, animalsOf } from './references.mjs';
+import { issue, NON_NAMED } from './util.mjs';
 
 export const CLASS_RANK = { optional: 0, text_eligible: 1, reference_required: 2 };
 // Conversion order (b): present < body < detail. A face read is a detail read of a person.
 const ROLE_RANK = { present: 0, blurred: 0, body: 1, back: 1, face: 2, detail: 2 };
 const ROLE_NAME = ['present', 'body', 'detail'];
 // A crowd or an unnamed voice: never a named person with continuity of its own (same pattern as lint.mjs).
-export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
+export { NON_NAMED };
 // representation by the nature of the state (state model §5.1): these default to text, the rest to reference.
 const TEXT_BY_NATURE = /(^|_)(wet|soaked|damp|drenched|blood|bloody|bloodied|mud|muddy|dirt|dirty|dust|dusty|grime|soot|spit|tears|tearful|sweat|sweaty|flushed|pale)(_|$)/;
 const entityOf = (imageId) => String(imageId).split('@')[0];
@@ -231,6 +231,7 @@ const lookNoteOf = (world, eventId) => {
 // leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
 export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set() }) {
   const segId = slice?.segment ?? plan?.segment;
+  const animals = animalsOf(spec);
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
   const shots = plan?.shots || [];
@@ -465,7 +466,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   for (const d of dropped) status.set(d.id, 'dropped');
   const images = kept.map((f, i) => ({ slot: i + 1, image_id: f.image_id, entity: f.entity, kind: bindings.find((b) => b.id === f.bindings[0]).kind, class: f.class, bindings: f.bindings,
     layout: bindings.find((b) => b.id === f.bindings[0])?.look?.layout ?? bindings.find((b) => b.id === f.bindings[0])?.state?.layout ?? null,
-    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animalOf(spec, f.entity) ? { animal: animalOf(spec, f.entity).species } : {}) }));
+    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animals.has(f.entity) ? { animal: animals.get(f.entity).species } : {}) }));
   for (const b of bindings) { const img = images.find((x) => x.bindings.includes(b.id)); b.status = status.get(b.id) || (img ? 'kept' : 'dropped'); if (img) b.slot = img.slot; }
 
   // 8. B6: a kept board that does not exist (no look/state matches, or its file is missing).

@@ -146,6 +146,7 @@ const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', '
 const ANIMAL_DESIGN = ['role', 'temperament', 'age', 'build', 'coat', 'markings'];
 export const ANIMAL_SIZES = { small: 0.3, medium: 0.5, large: 0.7, huge: 1.7 };
 export const animalOf = (spec, id) => { const c = (spec?.characters || []).find((x) => x.id === id); return c?.species ? { species: String(c.species), eye_h: typeof c.eye_h === 'number' ? c.eye_h : ANIMAL_SIZES[c.size] ?? 0.5 } : null; };
+export const animalsOf = (spec) => new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
 const designKeys = (c) => (c?.species ? ANIMAL_DESIGN : CHAR_DESIGN);
 const DESIGN_LABEL = { coat: 'COAT AND COLOUR', markings: 'MARKINGS', role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
 const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
@@ -200,6 +201,7 @@ function checkReferenceSpec(spec, { sourceText, speakers = [] }, v2) {
     if (!c.name || !c.subject) E.push({ rule: 'RF4', where: at(`characters[${i}]`), msg: 'name and subject ("one adult woman, age 30") are required' });
     for (const k of designKeys(c)) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
     if (c.species !== undefined) {
+      if (!v2) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'an animal needs references/2 (continuity v1.1): its own board and binding words' });
       if (typeof c.species !== 'string' || !/^[a-z][a-z -]{1,30}$/.test(c.species)) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'species: the animal in plain lower-case words ("dog", "tabby cat", "horse")' });
       if (!(c.size in ANIMAL_SIZES)) E.push({ rule: 'RF4', where: at(`characters[${i}].size`), msg: `size: ${Object.keys(ANIMAL_SIZES).join(' | ')} (eye height ${Object.values(ANIMAL_SIZES).join(' / ')} m)` });
       if (c.eye_h !== undefined && !(typeof c.eye_h === 'number' && c.eye_h >= 0.1 && c.eye_h <= 2.5)) E.push({ rule: 'RF4', where: at(`characters[${i}].eye_h`), msg: 'eye_h: the eye height in metres, 0.1-2.5' });
@@ -606,16 +608,19 @@ function identityText(c) {
 // An animal's board (species): the same five-panel layout, so every board check and the video binding stay the same; a
 // real animal photographed like a casting sheet, true size against a person, no clothes, no human features.
 function animalBoardPrompt(c) {
-  const side = c.board?.profile_side || 'right';
+  const side = c.board?.profile_side || 'right'; const other = side === 'right' ? 'left' : 'right';
   const sex = c.gender ? `${c.gender} ` : '';
+  const eye = animalOf({ characters: [c] }, c.id).eye_h;
+  // markings on one side only: the rear panel becomes the other side, so the model never invents that side
+  const oneSide = /\b(left|right)\b/i.test(c.design?.markings || '');
   return [
     `Photorealistic animal reference board: real photographs of one real ${sex}${c.species}, an original animal (not a famous animal or a breed-show champion). Natural fur or skin texture, true-to-life colours. ${identityText(c)}`,
-    `ONE ANIMAL, ONE MOMENT: all five views show the same single ${c.species} with the same coat, markings and size.`,
+    `ONE ANIMAL, ONE MOMENT: all five views show the same single ${c.species} with the same coat, markings and size. TRUE SIZE: its eyes are about ${Math.round(eye * 100)} cm above the ground.`,
     'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
     `P1, left column, full height, about 34 % of the width: full-body side view, nose to tail, all legs and paws visible, the body about 85-90 % of the panel width, turned to the ${side}.`,
     'P2, middle column top, about 58 % of the height: front face close-up at the animal\'s own eye level, both eyes open to the lens.',
     `P3, right column top, about 42 % of the height: head in side profile, turned 90 degrees to the ${side}.`,
-    'P4, right column bottom, about 58 % of the height: rear three-quarter view, full body from behind.',
+    oneSide ? `P4, right column bottom, about 58 % of the height: full-body side view turned to the ${other}, showing the other side of the body and its markings.` : 'P4, right column bottom, about 58 % of the height: rear three-quarter view, full body from behind.',
     `P5, middle column bottom, about 42 % of the height: a macro of ${detailOf(c)}, filling at least half the panel.`,
     'Light: soft, even and neutral (about 5600 K), the same in every panel. The animal stands calm and natural, no action, no props, no costume.',
     'No people, no human hands, no clothes, no human features or expression, no anthropomorphic pose, no text, labels or arrows. AVOID: cartoon, plush toy, 3D render, CGI fur, a different animal or coat in any panel.',
@@ -652,7 +657,13 @@ export const IDENTITY = ['age', 'build', 'face', 'hair', 'facial_hair', 'skin'];
 const ID_WORDS = { face: 'the face, eyes, nose, mouth, jaw', hair: 'hair and hairline', age: 'apparent age', build: 'build', skin: 'skin' };
 const keepIdentity = (ch) => Object.entries(ID_WORDS).filter(([k]) => !ch.includes(k)).map(([, v]) => v);
 const changeWords = (ch) => ch.map((k) => (k === 'facial_hair' ? 'facial hair' : k === 'age' ? 'apparent age' : k)).join(', ');
+// An animal's later look (wet, hurt, a new collar): the same edit, said of an animal (species).
+const ANIMAL_WORDS = [[/\bthis person's\b/g, 'this animal\'s'], [/\bthe person's\b/g, 'the animal\'s'], [/\bsame person\b/g, 'same animal'], [/\ba different person\b/g, 'a different animal'], [/\bperson\b/g, 'animal'], [/; hands open and empty/g, ''], [/the face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin/g, 'the face, eyes, muzzle, coat, markings, apparent age, build and size'], [/Every garment, object and detail/g, 'Every marking, object and detail']];
 export function lookEditPrompt(c, look, spec, note = null) {
+  const t = personLookEdit(c, look, spec, note);
+  return c.species ? ANIMAL_WORDS.reduce((s, [a, b]) => s.replace(a, b), t) : t;
+}
+function personLookEdit(c, look, spec, note) {
   const ch = Array.isArray(look.changes) ? look.changes : [];
   if (ch.length) {
     const was = lookStateLines(c, lookOf(c, 'base') || { key: 'base', depicts: {} }, spec); const now = lookStateLines(c, look, spec);

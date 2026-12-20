@@ -6,7 +6,7 @@ import { WIDE_TYPES } from './shots.mjs';
 import { cutOn } from './objstate.mjs';
 import { packingConfig } from './segment.mjs';
 import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock, animalFaceChecks } from './camera.mjs';
-import { animalOf } from './references.mjs';
+import { animalsOf } from './references.mjs';
 
 const RANGES = { // DESIGN §6.3 reference ranges: warnings only
   'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
@@ -380,8 +380,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     E.push(issue('B9', atPlan, msg));
   }
   // CAM9 / CAM10 (2026-12-20): animals at their eye level, at most 2 / 3 readable faces in a close / medium shot.
-  const animals = new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
-  const af = animalFaceChecks({ plan, animals, slice, where: (k) => sw(k) });
+  const af = animalFaceChecks({ plan, animals: animalsOf(spec), expected: x, where: (k) => sw(k) });
   E.push(...af.errors); W.push(...af.warnings);
   const openHere = new Set(slice.open_motion || []);
   shots.forEach((s, k) => LIST(s.state_event_refs).forEach((r) => {

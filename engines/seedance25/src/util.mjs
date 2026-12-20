@@ -49,6 +49,8 @@ export function joinNames(names) {
 }
 
 export const issue = (rule, where, msg) => ({ rule, where, msg });
+// A crowd or an unnamed voice: never a named person with continuity of its own (resolver, lint, camera).
+export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
 
 // The name a person is called by in a short direction ("Harold: eyes down."). A character id is made from the script's
 // own speaker label (CHAR-HAROLD from **HAROLD**), so the call name is the first word of the full name that the id

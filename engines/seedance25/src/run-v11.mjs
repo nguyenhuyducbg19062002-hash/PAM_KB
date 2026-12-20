@@ -449,7 +449,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     // and the leads hold at least half of the scene's close shots (warning). Per scene, not per clip: a clip may keep a
     // lead at a distance on purpose.
     if (leads.size && plans.length && plans.length === segs.length) {
-      const lc8 = leadCoverage(plans.flatMap((q) => q.plan.shots || []), leads, key, `segments/${segs[0].segment}/shots.json`);
+      const lc8 = leadCoverage(plans.flatMap((q) => q.plan.shots || []), leads, key, `shots.json of ${segs.map((s) => s.segment).join(', ')}`);
       pending.errors.push(...lc8.errors); pending.warnings.push(...lc8.warnings);
     }
     const worldFindings = (world.findings || []).filter((f) => (f.scenes || []).includes(key));

@@ -374,7 +374,7 @@ export function exportSegmentV11({ film, filmDir, platforms, routes, routeId = n
 Image file(s) changed under the same id since this export:
 ${drift.map((d) => `- ${d.image_id}: sha256 ${d.was.slice(0, 12)} at export, now ${String(d.now).slice(0, 12)}`).join('\n')}
 
-The prompt, refs/ and renderspec.json here were exported with the old image: do not render from them. Check the new image against its board acceptance (one look, one person, no text; for a location both views and the anchors), then accept it by segment name; the next export replaces this one. The Shot Plan is not STALE: no state and no board id changed.
+The prompt, refs/ and renderspec.json here were exported with the old image: do not render from them. Check the new image against its board acceptance (one look, one person or animal, no text; for a location both views and the anchors), then accept it by segment name; the next export replaces this one. The Shot Plan is not STALE: no state and no board id changed.
 `);
       out.push({ platform: pid, dir, notCurrent: true, drift, spec: readJSON(specPath), tokenErrors: [], promptText: null, qcKept: false });
       continue;

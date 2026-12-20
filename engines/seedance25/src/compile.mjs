@@ -7,7 +7,7 @@ import { placeName } from './chain.mjs';
 import { NON_NAMED, representationOf, catalogInitial, resolveCharacter, coveredAttrs } from './resolver.mjs';
 import { WIDE_TYPES } from './shots.mjs';
 import { cameraSentence, camPeople } from './camera.mjs';
-import { animalOf } from './references.mjs';
+import { animalsOf } from './references.mjs';
 import { displaysIn } from './contract.mjs';
 import { actingSentence, voiceWords } from './performance.mjs';
 import { SEAT_ZONES, seatDefault } from './perfcheck.mjs';
@@ -290,7 +290,7 @@ const wordIn = (w, text) => new RegExp(`\\b${String(w).replace(/[.*+?^${}()|[\]\
 
 export function compileV11({ film, contract, seg, plan, slice, expected, resolution, spec, rhythm = null, overrides = [], perf = null, seam = null }) {
   const shots = plan.shots || [];
-  const animals = new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
+  const animals = animalsOf(spec);
   // Prompt V1 (Owner 2026-12-08, PROMPT_EXECUTION_PROPOSAL.md; opt-in film.json "prompt": "v1", object_state films):
   // the ledger stays inside the pipeline (no Now:/End: lines, no repeated audio tail, no closed-mouth lists); a clip
   // that continues the one before opens on that clip's last moment; the bound look is the one most shots show.
