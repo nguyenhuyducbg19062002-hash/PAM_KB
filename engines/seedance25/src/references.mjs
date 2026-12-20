@@ -9,7 +9,7 @@ import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
-import { spaceSize, cellWords, space3dOn, fovMm } from './space3d.mjs';
+import { spaceSize, cellWords, space3dOn, fovMm, markView } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256, issue } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
@@ -997,16 +997,17 @@ export function layoutView(layout, which, extra = []) {
   if (!cam || !isPt(cam.at) || !isPt(cam.look)) return null;
   const fov = cam.fov ?? LAYOUT_FOV; const axis = bearingOf(cam.at, cam.look);
   // `short` (optional) names the landmark in the panel lists; the ground plan gives its full words once.
-  const pts = [...(layout.landmarks || []), ...extra].map((m) => ({ id: m.id, what: noDot(m.short || m.what), rel: wrapDeg(bearingOf(cam.at, m.at) - axis), d: Math.hypot(m.at[0] - cam.at[0], m.at[1] - cam.at[1]) }));
+  // A long landmark (span) is in the panel when part of it is (space3d.mjs markView).
+  const pts = [...(layout.landmarks || []), ...extra].map((m) => ({ id: m.id, what: noDot(m.short || m.what), ...markView(cam.at, axis, fov, m) }));
   // A landmark within a metre of the camera is where the camera stands, not a thing in the picture.
-  const inFrame = pts.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 1).sort((a, b) => a.rel - b.rel);
+  const inFrame = pts.filter((q) => q.seen).sort((a, b) => a.rel - b.rel);
   const far = Math.max(...inFrame.map((q) => q.d), 1e-9);
   const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
   const depth = (d) => (d <= far / 3 ? 'foreground' : d >= (far * 2) / 3 ? 'background' : 'middle distance');
   return {
     fov, axis,
     in: inFrame.map((q) => ({ id: q.id, what: q.what, side: side(q.rel), depth: depth(q.d), rel: Math.round(q.rel) })),
-    out: pts.filter((q) => Math.abs(q.rel) > fov / 2 || q.d < 1).map((q) => ({ id: q.id, what: q.what, where: q.d < 1 ? 'at the camera position' : Math.abs(q.rel) > 100 ? 'behind the camera' : `just out of frame on the ${q.rel < 0 ? 'left' : 'right'}` })),
+    out: pts.filter((q) => !q.seen).map((q) => ({ id: q.id, what: q.what, where: q.d < 1 ? 'at the camera position' : Math.abs(q.rel) > 100 ? 'behind the camera' : `just out of frame on the ${q.rel < 0 ? 'left' : 'right'}` })),
   };
 }
 export function layoutShared(layout, extra = []) {
@@ -1378,7 +1379,7 @@ export function cameraSetupsOf(spec, sceneResults) {
         const st = p.expected?.shots?.[k];
         const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
         // v2 (19/12/2026): one wide view per camera spot + direction (camera.mjs shotView), as the resolver binds it
-        const view = shotView(l, s, people); if (!view) return;
+        const view = shotView(l, s, people); if (!view || view.poor) return; // B3: no view image (camera.mjs shotView)
         const had = out.get(view.key);
         if (had) { had.uses.push(use); return; }
         out.set(view.key, { key: view.key, loc: l.id, view, uses: [use] });
@@ -1396,11 +1397,8 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
   const C = setup.view ? { ...setup.view, look: null } : cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
   if (!size || !C) return null;
   const fov = C.fov;
-  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
-    const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
-    return { what: noDot(m.short || m.what), rel, d };
-  });
-  const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => ({ what: noDot(m.short || m.what), ...markView(C.at, C.axis, fov, m) }));
+  const inFrame = marks.filter((q) => q.seen).sort((a, b) => a.rel - b.rel);
   const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
   const dist = (d) => `${Math.round(d * 10) / 10} m away`;
   const height = Math.round(C.z * 10) / 10; const tilt = !C.look ? 'level' : C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';

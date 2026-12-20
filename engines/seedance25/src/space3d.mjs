@@ -37,10 +37,13 @@ export function validateSpace3d(spec) {
     const lms = Array.isArray(l.layout.landmarks) ? l.layout.landmarks : [];
     if (lms.length < 2) err('layout.landmarks', 'at least two landmarks (every door, window and fixed object that sets the room)');
     for (const [k, m] of lms.entries()) if (isPt(m?.at) && !inside(size, m.at)) err(`layout.landmarks[${k}].at`, `[${m.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
+    for (const [k, m] of lms.entries()) if (m && 'span' in m && !(isSpan(m.span) && m.span.every((p) => inside(size, p)))) err(`layout.landmarks[${k}].span`, `span: [[x1, y1], [x2, y2]], the two ends of a long landmark (a window wall, a counter) inside the place; leave it out for a small thing`);
     for (const v of ['primary', 'secondary']) { const c = l.layout.cameras?.[v]; if (isPt(c?.at) && !inside(size, c.at)) warnings.push({ rule: 'SP3D', where: at(i, `layout.cameras.${v}.at`), msg: 'the camera stands outside the place: only right for a view through a door or window' }); }
     if (!('ground' in l)) err('ground', 'ground is required (space3d): {rise, cameras?, fixtures?} with at: [x, y] on every anchor, in the same metres as layout');
     for (const [k, a] of (l.anchors || []).entries()) if (isPt(a?.at) && !inside(size, a.at)) err(`anchors[${k}].at`, `[${a.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
     for (const [id, p] of Object.entries(l.ground?.fixtures || {})) if (isPt(p) && !inside(size, p)) err(`ground.fixtures.${id}`, `[${p}] is outside the place`);
+    const lk = l.layout.look_lock;
+    if (lk !== undefined && !(lk && COMPASS8.includes(lk.toward) && (lk.within === undefined || (typeof lk.within === 'number' && lk.within >= 30 && lk.within <= 90)))) err('layout.look_lock', `look_lock: {toward: ${COMPASS8.join(' | ')}, within?: degrees each side, 30-90 (default 60)}, only when the script says where the camera always looks; otherwise leave it out`);
     boardCameraChecks(l, err);
   }
   return { errors, warnings };
@@ -60,21 +63,39 @@ export function validateSpace3d(spec) {
 //  - the places people stand (visible_anchors) well inside the frame too, so a body there is not cut by the edge;
 //  - the camera words say where it stands and which way it looks; left / right is computed from layout.
 const DEG = 180 / Math.PI;
+const COMPASS8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const isSpan = (s) => Array.isArray(s) && s.length === 2 && s.every(isPt);
 const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
 const bearing = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]) * DEG;
 export const BOARD_FOV = 100; // layoutView's default in references.mjs (a space3d board camera must set its own)
 export const BOARD_FOV_MIN = 50; export const BOARD_FOV_MAX = 90;
 const EDGE = 0.85; const NEAR = 1.5;
 export const fovMm = (fov) => Math.round(18 / Math.tan((fov / 2) / DEG));
+// A landmark seen from a camera (B2, PAM 2026-12-20): a point, or a long thing (a window wall, a counter) by its `span`
+// [[x1, y1], [x2, y2]] sampled along its length, so a window filling half the picture is not "out of frame" because its
+// middle point is. seen: in the lens at all (a tenth of a long thing); well: inside the inner 85 % of the frame and
+// 1.5 m or more away (three tenths of a long thing). rel / d are of the part the picture holds (its centre), so two
+// long things are measured apart by what is shown; a landmark out of the frame keeps its own point.
+const SAMPLES = 21;
+export function markView(at, axis, fov, m) {
+  const one = (p) => ({ rel: wrap(bearing(at, p) - axis), d: Math.hypot(p[0] - at[0], p[1] - at[1]) });
+  const span = isSpan(m?.span);
+  const q = span ? Array.from({ length: SAMPLES }, (_, i) => one([m.span[0][0] + ((m.span[1][0] - m.span[0][0]) * i) / (SAMPLES - 1), m.span[0][1] + ((m.span[1][1] - m.span[0][1]) * i) / (SAMPLES - 1)])) : isPt(m?.at) ? [one(m.at)] : [];
+  if (!q.length) return null;
+  const inn = q.filter((p) => Math.abs(p.rel) <= fov / 2 && p.d >= 1);
+  const wel = q.filter((p) => Math.abs(p.rel) <= (EDGE * fov) / 2 && p.d >= NEAR);
+  const part = wel.length ? wel : inn.length ? inn : [isPt(m.at) ? one(m.at) : q[(SAMPLES - 1) / 2]];
+  const mean = (k) => part.reduce((s, p) => s + p[k], 0) / part.length;
+  return { rel: mean('rel'), d: mean('d'), seen: inn.length / q.length >= (span ? 0.1 : 1), well: wel.length / q.length >= (span ? 0.3 : 1) };
+}
 export function boardFrame(c, points) {
   if (!c || !isPt(c.at) || !isPt(c.look) || (c.at[0] === c.look[0] && c.at[1] === c.look[1])) return null;
   const fov = typeof c.fov === 'number' ? c.fov : BOARD_FOV; const axis = bearing(c.at, c.look);
-  return points.filter((p) => isPt(p.at)).map((p) => ({ ...p, rel: wrap(bearing(c.at, p.at) - axis), d: Math.hypot(p.at[0] - c.at[0], p.at[1] - c.at[1]) }))
-    .map((p) => ({ ...p, seen: Math.abs(p.rel) <= fov / 2 && p.d >= 1, well: Math.abs(p.rel) <= (EDGE * fov) / 2 && p.d >= NEAR }));
+  return points.map((p) => ({ p, v: markView(c.at, axis, fov, p) })).filter((x) => x.v).map(({ p, v }) => ({ ...p, ...v }));
 }
 function boardCameraChecks(l, err) {
   // landmarks + fixed props; a fixture at a landmark's own point is that landmark
-  const lms = (Array.isArray(l.layout?.landmarks) ? l.layout.landmarks : []).filter((m) => isPt(m?.at)).map((m) => ({ id: m.id, at: m.at }));
+  const lms = (Array.isArray(l.layout?.landmarks) ? l.layout.landmarks : []).filter((m) => isPt(m?.at)).map((m) => ({ id: m.id, at: m.at, ...(isSpan(m.span) ? { span: m.span } : {}) }));
   const marks = [...lms, ...Object.entries(l.ground?.fixtures || {}).filter(([, at]) => isPt(at) && !lms.some((m) => Math.hypot(m.at[0] - at[0], m.at[1] - at[1]) < 0.3)).map(([id, at]) => ({ id, at }))];
   const well = {};
   for (const v of ['primary', 'secondary']) {
@@ -103,7 +124,7 @@ export function space3dBrief() {
 
 ## Space first (film.json "space3d": "v1")
 Every location is one measured space; the pipeline makes a 3D overview of the empty place first and every camera view from it, so all shots of the place agree.
-- \`layout\` is required on every location: \`size\` {width, depth} (metres; width from the west side to the east side, depth from the south side to the north side; the real size of the place), \`outdoor\`? true (no walls, no ceiling), \`landmarks\` [{id, what, where, at: [x, y], short?}] (every door, window, stair and fixed object that sets the room, x east from the west side, y north from the south side; \`where\` in compass words, never left/right), \`cameras\` {primary: {at, look, fov?}, secondary: {at, look, fov?}} (the two board views). Choose them like a cinematographer choosing reference set-ups: each has its lens \`fov\` (${BOARD_FOV_MIN}-${BOARD_FOV_MAX} degrees across, about ${fovMm(BOARD_FOV_MIN)}-${fovMm(BOARD_FOV_MAX)} mm), holds at least two landmarks well inside the frame and apart from each other (one object alone lets a picture be flipped), and the two share at least one of them; the secondary is an angled reverse from a corner (roughly 110-160 degrees from the primary's direction), not a straight 180-degree reverse into a bare wall. If the side a camera faces has no fixed object, add the real fixed things of that wall to \`landmarks\`.
+- \`layout\` is required on every location: \`size\` {width, depth} (metres; width from the west side to the east side, depth from the south side to the north side; the real size of the place), \`outdoor\`? true (no walls, no ceiling), \`landmarks\` [{id, what, where, at: [x, y], span?: [[x1, y1], [x2, y2]], short?}] (every door, window, stair and fixed object that sets the room, x east from the west side, y north from the south side; \`where\` in compass words, never left/right; \`span\` gives the two ends of a long thing such as a window wall or a counter, with \`at\` its middle), \`cameras\` {primary: {at, look, fov?}, secondary: {at, look, fov?}} (the two board views). Choose them like a cinematographer choosing reference set-ups: each has its lens \`fov\` (${BOARD_FOV_MIN}-${BOARD_FOV_MAX} degrees across, about ${fovMm(BOARD_FOV_MIN)}-${fovMm(BOARD_FOV_MAX)} mm), holds at least two landmarks well inside the frame and apart from each other (one object alone lets a picture be flipped), and the two share at least one of them; the secondary is an angled reverse from a corner (roughly 110-160 degrees from the primary's direction), not a straight 180-degree reverse into a bare wall. If the side a camera faces has no fixed object, add the real fixed things of that wall to \`landmarks\`. \`look_lock\`? {toward: a compass word, within?: degrees each side, default 60}: only when the script says where the camera always looks ("Camera always looks toward the window"); every shot camera must then look within it.
 - \`ground\` is required on every location (\`rise\` 0 for a flat place) and every anchor has \`at\`, in the same metres as \`layout\`; a fixed prop has its point in \`ground.fixtures\`.
 - \`views.primary.camera\` and \`views.secondary.camera\` describe the same two cameras as \`layout.cameras\`: only where each stands and which compass way it looks, never left / right (the pipeline computes what is on each side); \`visible_anchors\` lists only anchors inside that camera's lens.
 - Leave \`board.generation\` out (chain): the overview comes first.

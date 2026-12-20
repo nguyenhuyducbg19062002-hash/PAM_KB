@@ -340,6 +340,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     const st = v1?.expected?.shots?.[k];
     const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
     if (!view) continue;
+    // B3: a view with no direction holding two landmarks is never bound (a close shot keeps the board of the place; any
+    // other shot is refused in the lint, CAM7)
+    if (view.poor) { if (!info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: 'no camera view image: no direction from this spot holds two landmarks; the location board stays' }); continue; }
     const key = view.key;
     // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
     const bad = camRejected(key);
