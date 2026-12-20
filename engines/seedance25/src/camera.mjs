@@ -252,13 +252,14 @@ export const inLock = (lock, axis) => !lock || Math.abs(wrap(axis - lock.axis)) 
 
 // B3 (PAM 2026-12-20, director's rule): the wide view image of a shot must hold two fixed landmarks well inside its
 // frame, apart across it, or the image model has nothing to fix left and right and flips it (LAST ORBIT: view-1c30ed,
-// view-324ad9). When the shot's own direction does not, the view turns by 22.5 or 45 degrees from the same spot (so the
+// view-324ad9). When the shot's own direction does not, the view turns by 22.5 degrees from the same spot (so the
 // side of the line between two people and their turn to the camera do not change), if every person of the shot stays
 // well inside the frame and the script's direction allows it. None does: a close shot gets no view image (its
 // background is soft; the location board stays), any other shot is refused in the lint (CAM7). A view that repeats a
-// board view (direction within 30 degrees, and the same landmark straight ahead in both, within 15 degrees) is held by that approved picture and
-// needs no more (LAST ORBIT: every view from the south end looking at the window came back right with the window alone).
-const TURNS = [22.5, -22.5, 45, -45];
+// board view (direction within 30 degrees, and the same LONG landmark straight ahead in both, within 15 degrees and filling
+// two fifths of the frame) is held by that picture and needs no more (LAST ORBIT: every view from the south end looking at
+// the window wall came back right with the window alone). A small thing ahead is not enough: things beside it can swap.
+const TURNS = [22.5, -22.5]; // one grid step: the shot's own words still hold (director review 2026-12-20)
 const IN = 0.85;
 const closeShot = (shot) => shot?.shot_type === 'close' || (shot?.cam?.lens ?? 0) >= 50;
 function viewMarks(loc) {
@@ -268,10 +269,10 @@ function viewMarks(loc) {
 }
 function repeatsBoard(loc, v, marks) {
   return ['primary', 'secondary'].some((b) => {
-    const c = loc.layout?.cameras?.[b]; if (!isPt(c?.at) || !isPt(c?.look)) return false;
-    const axis = bearing(c.at, c.look); const fov = typeof c.fov === 'number' ? c.fov : 100;
-    const ahead = (q) => q?.well && Math.abs(q.rel) <= 15;
-    return Math.abs(wrap(axis - v.axis)) <= 30 && marks.some((m) => ahead(markView(v.at, v.axis, v.fov, m)) && ahead(markView(c.at, axis, fov, m)));
+    const c = loc.layout?.cameras?.[b]; if (!isPt(c?.at) || !isPt(c?.look) || typeof c.fov !== 'number') return false;
+    const axis = bearing(c.at, c.look);
+    const ahead = (q, fov) => q?.well && Math.abs(q.rel) <= 15 && q.extent >= 0.4 * fov;
+    return Math.abs(wrap(axis - v.axis)) <= 30 && marks.some((m) => m.span && ahead(markView(v.at, v.axis, v.fov, m), v.fov) && ahead(markView(c.at, axis, c.fov, m), c.fov));
   });
 }
 function holdsTwo(v, marks) {
@@ -287,7 +288,8 @@ export function shotView(loc, shot, people) {
   if (marks.length < 2 || holdsTwo(base, marks) || repeatsBoard(loc, base, marks)) return base; // a place with no measured layout: as before
   const lock = lockOf(loc);
   const cast = new Set((shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== shot.cam?.from).map((c) => c.who));
-  const pts = V.seen.filter((o) => cast.has(o.who)).map((o) => [o.pos.x, o.pos.y]);
+  // the people the shot shows (a shot with no cast list: everyone in its frame)
+  const pts = V.seen.filter((o) => (cast.size ? cast.has(o.who) : o.inFrame)).map((o) => [o.pos.x, o.pos.y]);
   for (const t of TURNS) {
     const v = viewOf(loc.id, { ...C, axis: C.axis + t });
     if (!inLock(lock, v.axis) || !holdsTwo(v, marks)) continue;

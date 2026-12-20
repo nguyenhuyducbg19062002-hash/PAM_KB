@@ -14,7 +14,17 @@
           5,
           8.7
         ],
-        "short": "the huge window"
+        "short": "the huge window",
+        "span": [
+          [
+            0.5,
+            8.8
+          ],
+          [
+            9.5,
+            8.8
+          ]
+        ]
       },
       {
         "id": "bench",

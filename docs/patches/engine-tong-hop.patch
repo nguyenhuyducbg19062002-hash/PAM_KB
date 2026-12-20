@@ -9199,7 +9199,7 @@ index 0000000000000000000000000000000000000000..ae13fbdb4b4cb63460dfcd9b785a6402
 +  return { todo: t.items.length, checked: t.checked, missing: t.missing, redo, brief: 'work/CAMERA-CHECK.md' };
 +}
 diff --git a/engines/seedance25/src/camera.mjs b/engines/seedance25/src/camera.mjs
-index efaa6ef172ba95becf9675d3ce5c767f186610a2..229a53c4d2ddbe02c89abfdac9fcca51a6d769a0 100644
+index efaa6ef172ba95becf9675d3ce5c767f186610a2..c058e9f47dbfaf65cff5d4e8607ae01756a383ce 100644
 --- a/engines/seedance25/src/camera.mjs
 +++ b/engines/seedance25/src/camera.mjs
 @@ -11,9 +11,11 @@
@@ -9243,7 +9243,7 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..229a53c4d2ddbe02c89abfdac9fcca51
    // Frame sides: cast members in frame, at distinct places, who do not move in this shot.
    const cast = (shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== cam.from).map((c) => ({ c, o: V.seen.find((x) => x.who === c.who) })).filter((x) => x.o && !x.o.behind && (x.o.inFrame || x.o.edge) && !moving(x.c.who));
    const fg = cast.filter((x) => x.o.d < 2.2 && ['back', 'blurred'].includes(x.c.read)).map((x) => x.c.who);
-@@ -176,7 +181,117 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
+@@ -176,7 +181,119 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
      if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
    }
    for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
@@ -9319,13 +9319,14 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..229a53c4d2ddbe02c89abfdac9fcca51
 +
 +// B3 (PAM 2026-12-20, director's rule): the wide view image of a shot must hold two fixed landmarks well inside its
 +// frame, apart across it, or the image model has nothing to fix left and right and flips it (LAST ORBIT: view-1c30ed,
-+// view-324ad9). When the shot's own direction does not, the view turns by 22.5 or 45 degrees from the same spot (so the
++// view-324ad9). When the shot's own direction does not, the view turns by 22.5 degrees from the same spot (so the
 +// side of the line between two people and their turn to the camera do not change), if every person of the shot stays
 +// well inside the frame and the script's direction allows it. None does: a close shot gets no view image (its
 +// background is soft; the location board stays), any other shot is refused in the lint (CAM7). A view that repeats a
-+// board view (direction within 30 degrees, and the same landmark straight ahead in both, within 15 degrees) is held by that approved picture and
-+// needs no more (LAST ORBIT: every view from the south end looking at the window came back right with the window alone).
-+const TURNS = [22.5, -22.5, 45, -45];
++// board view (direction within 30 degrees, and the same LONG landmark straight ahead in both, within 15 degrees and filling
++// two fifths of the frame) is held by that picture and needs no more (LAST ORBIT: every view from the south end looking at
++// the window wall came back right with the window alone). A small thing ahead is not enough: things beside it can swap.
++const TURNS = [22.5, -22.5]; // one grid step: the shot's own words still hold (director review 2026-12-20)
 +const IN = 0.85;
 +const closeShot = (shot) => shot?.shot_type === 'close' || (shot?.cam?.lens ?? 0) >= 50;
 +function viewMarks(loc) {
@@ -9335,10 +9336,10 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..229a53c4d2ddbe02c89abfdac9fcca51
 +}
 +function repeatsBoard(loc, v, marks) {
 +  return ['primary', 'secondary'].some((b) => {
-+    const c = loc.layout?.cameras?.[b]; if (!isPt(c?.at) || !isPt(c?.look)) return false;
-+    const axis = bearing(c.at, c.look); const fov = typeof c.fov === 'number' ? c.fov : 100;
-+    const ahead = (q) => q?.well && Math.abs(q.rel) <= 15;
-+    return Math.abs(wrap(axis - v.axis)) <= 30 && marks.some((m) => ahead(markView(v.at, v.axis, v.fov, m)) && ahead(markView(c.at, axis, fov, m)));
++    const c = loc.layout?.cameras?.[b]; if (!isPt(c?.at) || !isPt(c?.look) || typeof c.fov !== 'number') return false;
++    const axis = bearing(c.at, c.look);
++    const ahead = (q, fov) => q?.well && Math.abs(q.rel) <= 15 && q.extent >= 0.4 * fov;
++    return Math.abs(wrap(axis - v.axis)) <= 30 && marks.some((m) => m.span && ahead(markView(v.at, v.axis, v.fov, m), v.fov) && ahead(markView(c.at, axis, c.fov, m), c.fov));
 +  });
 +}
 +function holdsTwo(v, marks) {
@@ -9354,7 +9355,8 @@ index efaa6ef172ba95becf9675d3ce5c767f186610a2..229a53c4d2ddbe02c89abfdac9fcca51
 +  if (marks.length < 2 || holdsTwo(base, marks) || repeatsBoard(loc, base, marks)) return base; // a place with no measured layout: as before
 +  const lock = lockOf(loc);
 +  const cast = new Set((shot.cast || []).filter((c) => c.read !== 'offscreen' && c.who !== shot.cam?.from).map((c) => c.who));
-+  const pts = V.seen.filter((o) => cast.has(o.who)).map((o) => [o.pos.x, o.pos.y]);
++  // the people the shot shows (a shot with no cast list: everyone in its frame)
++  const pts = V.seen.filter((o) => (cast.size ? cast.has(o.who) : o.inFrame)).map((o) => [o.pos.x, o.pos.y]);
 +  for (const t of TURNS) {
 +    const v = viewOf(loc.id, { ...C, axis: C.axis + t });
 +    if (!inLock(lock, v.axis) || !holdsTwo(v, marks)) continue;
@@ -9977,7 +9979,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..4fada9a67a8dc6a908e86b16288edf26
 +  return made ? [`camera plans drawn: ${made} (board-work/*.plan.png)`] : [];
 +}
 diff --git a/engines/seedance25/src/resolver.mjs b/engines/seedance25/src/resolver.mjs
-index 18a2c8b36efc18fb47a2822b4a337575641c2d66..295003178606320406595a8887f6ad0f97a6ece4 100644
+index 18a2c8b36efc18fb47a2822b4a337575641c2d66..051d09343569ae7d607687d9fbc7f99988bb3167 100644
 --- a/engines/seedance25/src/resolver.mjs
 +++ b/engines/seedance25/src/resolver.mjs
 @@ -14,6 +14,7 @@
@@ -9997,7 +9999,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..295003178606320406595a8887f6ad0f
    const segId = slice?.segment ?? plan?.segment;
    const ov = overridesFor(overrides, segId);
    const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
-@@ -326,6 +327,38 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -326,6 +327,39 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
        else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
      }
    }
@@ -10018,6 +10020,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..295003178606320406595a8887f6ad0f
 +    // other shot is refused in the lint, CAM7)
 +    if (view.poor) { if (!info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: 'no camera view image: no direction from this spot holds two landmarks; the location board stays' }); continue; }
 +    const key = view.key;
++    if (view.turned && !info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: `camera view turned ${view.turned}° from the shot's direction so it holds two landmarks` });
 +    // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
 +    const bad = camRejected(key);
 +    if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
@@ -10036,7 +10039,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..295003178606320406595a8887f6ad0f
    // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
    //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
    // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
-@@ -367,6 +400,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -367,6 +401,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
      b.override = overrideTrace(o); b.forced_text = true;
    }
  
@@ -10198,10 +10201,10 @@ index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..882b7a976d06c8c6ceb9d1e7c1cb6d0f
  ${present.join('\n') || '- nobody present'}
 diff --git a/b/engines/seedance25/src/space3d.mjs b/engines/seedance25/src/space3d.mjs
 new file mode 100644
-index 0000000000000000000000000000000000000000..c7c988fc0a9d8cc349dfccf4b63b1391ae26c562
+index 0000000000000000000000000000000000000000..f0f61ed912f807479efa534730eab6e05e830c6d
 --- /dev/null
 +++ b/engines/seedance25/src/space3d.mjs
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,133 @@
 +// Space first (PAM Studio, 2026-12-18; film.json "space3d": "v1", set for every new film by tools/production_preset.mjs).
 +// Every location is built as ONE measured space before any camera looks at it: references.json locations[].layout
 +// (size in metres, landmarks at [x, y], the two board cameras) and ground (every anchor at [x, y]) are required, and
@@ -10290,7 +10293,8 @@ index 0000000000000000000000000000000000000000..c7c988fc0a9d8cc349dfccf4b63b1391
 +  const wel = q.filter((p) => Math.abs(p.rel) <= (EDGE * fov) / 2 && p.d >= NEAR);
 +  const part = wel.length ? wel : inn.length ? inn : [isPt(m.at) ? one(m.at) : q[(SAMPLES - 1) / 2]];
 +  const mean = (k) => part.reduce((s, p) => s + p[k], 0) / part.length;
-+  return { rel: mean('rel'), d: mean('d'), seen: inn.length / q.length >= (span ? 0.1 : 1), well: wel.length / q.length >= (span ? 0.3 : 1) };
++  const extent = inn.length > 1 ? Math.max(...inn.map((p) => p.rel)) - Math.min(...inn.map((p) => p.rel)) : 0; // degrees of the frame it fills
++  return { rel: mean('rel'), d: mean('d'), seen: inn.length / q.length >= (span ? 0.1 : 1), well: wel.length / q.length >= (span ? 0.3 : 1), extent };
 +}
 +export function boardFrame(c, points) {
 +  if (!c || !isPt(c.at) || !isPt(c.look) || (c.at[0] === c.look[0] && c.at[1] === c.look[1])) return null;

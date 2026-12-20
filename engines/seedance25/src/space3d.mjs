@@ -86,7 +86,8 @@ export function markView(at, axis, fov, m) {
   const wel = q.filter((p) => Math.abs(p.rel) <= (EDGE * fov) / 2 && p.d >= NEAR);
   const part = wel.length ? wel : inn.length ? inn : [isPt(m.at) ? one(m.at) : q[(SAMPLES - 1) / 2]];
   const mean = (k) => part.reduce((s, p) => s + p[k], 0) / part.length;
-  return { rel: mean('rel'), d: mean('d'), seen: inn.length / q.length >= (span ? 0.1 : 1), well: wel.length / q.length >= (span ? 0.3 : 1) };
+  const extent = inn.length > 1 ? Math.max(...inn.map((p) => p.rel)) - Math.min(...inn.map((p) => p.rel)) : 0; // degrees of the frame it fills
+  return { rel: mean('rel'), d: mean('d'), seen: inn.length / q.length >= (span ? 0.1 : 1), well: wel.length / q.length >= (span ? 0.3 : 1), extent };
 }
 export function boardFrame(c, points) {
   if (!c || !isPt(c.at) || !isPt(c.look) || (c.at[0] === c.look[0] && c.at[1] === c.look[1])) return null;
