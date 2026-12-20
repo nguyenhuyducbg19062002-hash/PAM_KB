@@ -9,7 +9,7 @@ import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
-import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
+import { spaceSize, cellWords, space3dOn, fovMm } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
@@ -789,7 +789,7 @@ export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseSt
   const v = l.views?.primary || {}; const base = baseState(l); const imgOf = finder(imgs);
   const st = stateLines(base, spec, imgOf);
   return [
-    `${LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}`,
+    `${space ? LOC_HEAD.replace('location reference sheet', 'location reference photograph').replace(' with a normal lens at eye level', ' at eye level') : LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}${space && layoutView(l.layout, 'primary') ? ` Lens: a ${fovMm(layoutView(l.layout, 'primary').fov)} mm lens on full frame, about ${Math.round(layoutView(l.layout, 'primary').fov)} degrees across, level, 1.5 m above the floor.` : ''}`,
     space ? SPACE_SOURCE(space) : '',
     l.board?.source_sheet ? SHEET_SOURCE(sheetN, 'ESTABLISHING') : '',
     designOnly(imgs),
@@ -824,9 +824,25 @@ export function envSpacePrompt(l, spec, imgs = []) {
   ].filter(Boolean).join(' ');
 }
 // The second view is made FROM the approved primary view, never as a new place; image 1 carries every object.
-export function envSecondaryPrompt(l, spec, { space = null } = {}) {
+// Space first with a camera plan (PAM 2026-12-20, LAST ORBIT test): an image-to-image edit of the primary view kept
+// its composition and came back MIRRORED (the window still in front, hatch and bench swapped), and every camera view
+// that took its look from it came out flipped. Like the camera views (envCameraPrompt v2), the 3D model and the
+// camera plan now come first and decide the camera; the primary view comes last and decides only the look.
+export function envSecondaryPrompt(l, spec, { space = null, plan = null, primary = null } = {}) {
   const v = l.views?.secondary || {}; const base = baseState(l);
   const same = finder(stateImageProps(base, spec).map((id) => ({ n: 1, id, same: true })));
+  const lv = space && plan && primary ? layoutView(l.layout, 'secondary') : null; const size = spaceSize(l);
+  if (lv && size) {
+    const cam = l.layout.cameras.secondary; const letters = compassOf(lv.axis).split('-').map((x) => x[0].toUpperCase()).join('');
+    return [
+      `The SECONDARY view of ${l.id}: a new photograph of the place shown in image ${primary}, empty, from its second camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
+      `INPUTS: image ${space} is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image ${space}). Image ${plan} is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images ${space} and ${plan} decide the camera spot, its direction and what is on the left and on the right of the frame. Image ${primary} is the approved PRIMARY view of ${l.id}: it decides ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands at another place and looks another way, so never repeat or mirror its framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image ${plan} in the picture.`,
+      `CAMERA: standing in ${cellWords(size, cam.at)}, 1.5 m above the floor, looking ${compassOf(lv.axis)} (toward the ${letters} side of image ${space}), level, with a ${fovMm(lv.fov)} mm lens (full frame; about ${Math.round(lv.fov)} degrees across)${v.camera ? ` (${noDot(String(v.camera).split(/[:;]/)[0])})` : ''}. Put yourself inside the model of image ${space} at the red dot of image ${plan}, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
+      framed(l, 'secondary') || 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
+      `Keep the locked topology (its left and right are as seen from the primary camera, which looks north; this camera's left and right come only from images ${space} and ${plan} and the list above): ${end(l.plan || '')} The same position, size and design of every door, window, fixed object and landmark, the same distances between them, the same materials, time of day, light and weather as image ${primary}.`,
+      `Do not mirror or flip any input, do not add or move any landmark. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
+    ].filter(Boolean).join(' ');
+  }
   return [
     `Image-to-image from the supplied approved PRIMARY view of ${l.id} (image 1). Make the SECONDARY view of the very same place at the same moment: camera ${noDot(v.camera)}; this view must show ${(v.visible_anchors || []).join(', ')}.`,
     l.board?.source_sheet ? `Image 2 is the existing location sheet of this place: its REVERSE panel shows what this side of the place looks like; take only that, never its camera, grid, captions or labels, and where it differs from image 1, image 1 wins.` : '',
@@ -1212,8 +1228,20 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
     const pIn = { n: 1, id: `${l.id}.primary`, ...locate(ctx, `${l.id}.primary`, true), required: true, role: `the place: the approved base PRIMARY view of ${l.id}; it sets every landmark and object, their design, place and distances, the materials and the light`,
       keep: 'every landmark and object with its design, place and distance; materials, time of day, light and weather', notFrom: 'its camera position, framing and frame-left/right (this is a second camera at another place, never a mirror)' };
     const sIn = [pIn, ...(sheet ? [{ n: 2, ...sheet, role: `the far side of the place: the REVERSE panel of the existing location sheet of ${l.id}`, keep: 'what the far side of the place looks like', notFrom: 'its camera, grid, captions and labels; where it differs from image 1, image 1 wins' }] : [])];
+    // Space first with the board layout: the model and a PAM-drawn camera plan decide the secondary camera, the
+    // primary view only its look (envSecondaryPrompt). Without a layout camera the old image-to-image chain stays.
+    const secPlan = sp && !sheet && layoutView(l.layout, 'secondary') ? `${l.id}.secondary.plan` : null;
+    if (secPlan) {
+      const g = boardCamGeom(l, 'secondary');
+      out.push(job({ id: `${secPlan} (camera plan)`, image: null, kind: 'camera plan (drawn by PAM, no AI)', ...work(secPlan), method: 'Drawn by PAM from the measured plan (no AI): the file is in board-work/ and in the delivered Ảnh tham chiếu/', inputs: [], prompt: cameraPlanNote(l, { key: `${l.id}.secondary` }, g) }));
+      const sIn2 = [{ ...sp, n: 1, keep: 'where everything stands and how far apart: with image 2 it decides the camera', notFrom: 'its high camera, cut-away walls, white background and letters' },
+        { n: 2, id: secPlan, ...locate(ctx, secPlan, true), required: true, role: `the camera plan of the secondary view of ${l.id}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' },
+        { ...pIn, n: 3, keep: "only the look: architecture details, materials, colours, light, every object's design", notFrom: 'its framing: this camera stands elsewhere and looks another way (never a mirror)' }];
+      out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn2), inputs: sIn2, prompt: envSecondaryPrompt(l, spec, { space: 1, plan: 2, primary: 3 }) }));
+    } else {
     if (sp) sIn.push({ ...sp, n: sIn.length + 1, role: `the far side of the place: the 3D overview of ${l.id}`, keep: 'what the parts of the place that image 1 does not show look like and where they stand', notFrom: 'its high corner camera, cut-away walls and missing ceiling; where it differs from image 1, image 1 wins' });
     out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec, sp ? { space: sIn.length } : {}) }));
+    }
     for (const st of states.filter((s) => s.key !== 'base')) {
       const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
       const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
@@ -1369,14 +1397,14 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
   // v2 (19/12/2026, step 4): the model and the plan come FIRST and decide the camera; the made views come after and decide only the look
   // (THE FLOWER SHOP test: with the nearest view as image 1 the picture kept that view's framing - cam-1852d8 came back as the primary view)
   if (setup.view && one && two && plan) return [
-    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     `INPUTS: image 1 is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 1). Image 2 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images 1 and 2 decide the camera spot, its direction and what is on the left and on the right of the frame. Image 3 is the approved ${one} of ${l.id} and image 4 its approved ${two}: they decide ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands somewhere else and looks another way, so never repeat their framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image 2 in the picture.`,
     `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${letters(compassOf(C.axis))} side of image 1), ${tilt}, with ${lens}. Put yourself inside the model of image 1 at the red dot of image 2, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
     inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
     `The light, time of day and every object are exactly as in image 3. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
   ].join(' ');
   return [
-    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     one && two ? `INPUTS: image 1 is the approved ${one} of ${l.id}, the one closest to this camera's direction, and image 2 its approved ${two} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3).${plan ? ' Image 4 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees; it only says where the camera stands and which way it looks.' : ''} Take nothing of their cameras, the model's cut-away walls, its white background or its letters${plan ? ', and nothing at all of image 4 in the picture' : ''}.`
       : `INPUTS: images 1 and 2 are the approved primary and secondary views of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3). Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
     `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${compassOf(C.axis).split('-').map((w) => w[0].toUpperCase()).join('')} side of image 3), ${tilt}, with ${lens}. Put yourself inside the model of image 3 at that spot and height, and photograph what is in front of you.${plan ? ' Image 4 shows the same spot (red dot) and direction (red wedge).' : ''} ONE photograph, landscape 16:9.`,
@@ -1413,7 +1441,7 @@ export function fillView(l, d) {
 export function envFillPrompt(l, spec, f, words = ['primary view', 'secondary view']) {
   const size = spaceSize(l); const dir = COMPASS[f.d / 45]; const letter = dir[0].toUpperCase();
   return [
-    `A new photograph of the same place as images 1-${words.length + 1}, empty: a wide view looking ${dir}, made to show a side of the place that the approved views barely show. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the same place as images 1-${words.length + 1}, empty: a wide view looking ${dir}, made to show a side of the place that the approved views barely show. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     `INPUTS: image 1 is the approved ${words[0]} of ${l.id}${words[1] ? ` and image 2 its approved ${words[1]}` : ''} (its look: architecture, materials, colours, light, every object's design); image ${words.length + 1} is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of that image). Build the ${dir} side from the model, in the look of the approved views. Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
     `CAMERA: standing in ${cellWords(size, f.at)}, 1.6 m above the floor, looking ${dir} (toward the ${letter} side of the model), level, with a ${FILL_LENS} mm lens (full-frame; about ${f.fov} degrees across). ONE photograph, landscape 16:9.`,
     f.v?.in.length ? `IN FRAME, from left to right: ${f.v.in.map((x) => `${x.what} (${x.side}, ${x.depth})`).join('; ')}. Everything else of the place is outside this frame.` : `The ${dir} wall of the place fills the back of the frame.`,
@@ -1425,8 +1453,24 @@ const cameraPlanNote = (l, c, g) => `CAMERA PLAN of ${c.key} (drawn by PAM from 
 const planMarks = (l) => [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at));
 // Draws board-work/<setup>.plan.png for every camera setup of a space3d film, only when the bytes change (a sync by
 // date never sees a "newer" file that is the same plan). Returns notes for the reference report.
+// The two board cameras (layout.cameras) as a plan geometry: where the camera stands, its bearing, its lens.
+export function boardCamGeom(l, which) {
+  const lv = layoutView(l?.layout, which); return lv ? { at: l.layout.cameras[which].at, axis: ((lv.axis % 360) + 360) % 360, fov: lv.fov } : null;
+}
 export function writeCameraPlans(filmDir, spec, setups) {
   const dir = join(filmDir, 'board-work'); let made = 0;
+  // The board cameras too (PAM 2026-12-20): the secondary view is made from its plan, and the eye check of both board
+  // views (src/camcheck.mjs) compares each picture with its plan.
+  for (const l of spec?.locations || []) {
+    const size = spaceSize(l); if (!size) continue;
+    for (const which of ['primary', 'secondary']) {
+      const g = boardCamGeom(l, which); if (!g) continue;
+      const buf = cameraPlanPng(size, planMarks(l), g, { outdoor: !!l.layout?.outdoor });
+      const p = join(dir, `${l.id}.${which}.plan.png`);
+      if (exists(p) && Buffer.compare(readFileSync(p), buf) === 0) continue;
+      mkdirSync(dir, { recursive: true }); writeFileSync(p, buf); made++;
+    }
+  }
   for (const c of setups || []) {
     const l = (spec?.locations || []).find((x) => x.id === c.loc); const size = l && spaceSize(l); if (!size) continue;
     const g = cameraGeom(l, c); if (!g) continue;

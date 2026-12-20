@@ -41,8 +41,61 @@ export function validateSpace3d(spec) {
     if (!('ground' in l)) err('ground', 'ground is required (space3d): {rise, cameras?, fixtures?} with at: [x, y] on every anchor, in the same metres as layout');
     for (const [k, a] of (l.anchors || []).entries()) if (isPt(a?.at) && !inside(size, a.at)) err(`anchors[${k}].at`, `[${a.at}] is outside the place (0..${size.width} x 0..${size.depth} m)`);
     for (const [id, p] of Object.entries(l.ground?.fixtures || {})) if (isPt(p) && !inside(size, p)) err(`ground.fixtures.${id}`, `[${p}] is outside the place`);
+    boardCameraChecks(l, err);
   }
   return { errors, warnings };
+}
+
+// The two board cameras must agree with what the views say they show (PAM 2026-12-20, LAST ORBIT test): the secondary
+// camera stood at the window looking back with no landmark in its frame, while views.*.camera said "the hatch at the
+// left edge, the bench at the right edge" and visible_anchors listed places outside the lens. The image model, given
+// a frame with nothing fixed in it and words that contradict the plan, mirrored the primary view; every camera view
+// made from it came out flipped.
+// A cinematographer's rules for a reference view an image model cannot flip (review 2026-12-20):
+//  - a real lens, said in the prompt: 50-90 degrees across (about 34-18 mm full frame). Wider than that the model
+//    draws a normal lens anyway and what the plan puts at the edges falls out of the picture;
+//  - at least two landmarks well inside the frame (not in the outer 15 % of each half, at least 1.5 m away) and apart
+//    from each other across the frame: one object alone does not say which side is left;
+//  - the two board views share at least one of those landmarks: the thing that ties the reverse to the primary;
+//  - the places people stand (visible_anchors) well inside the frame too, so a body there is not cut by the edge;
+//  - the camera words say where it stands and which way it looks; left / right is computed from layout.
+const DEG = 180 / Math.PI;
+const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+const bearing = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]) * DEG;
+export const BOARD_FOV = 100; // layoutView's default in references.mjs (a space3d board camera must set its own)
+export const BOARD_FOV_MIN = 50; export const BOARD_FOV_MAX = 90;
+const EDGE = 0.85; const NEAR = 1.5;
+export const fovMm = (fov) => Math.round(18 / Math.tan((fov / 2) / DEG));
+export function boardFrame(c, points) {
+  if (!c || !isPt(c.at) || !isPt(c.look) || (c.at[0] === c.look[0] && c.at[1] === c.look[1])) return null;
+  const fov = typeof c.fov === 'number' ? c.fov : BOARD_FOV; const axis = bearing(c.at, c.look);
+  return points.filter((p) => isPt(p.at)).map((p) => ({ ...p, rel: wrap(bearing(c.at, p.at) - axis), d: Math.hypot(p.at[0] - c.at[0], p.at[1] - c.at[1]) }))
+    .map((p) => ({ ...p, seen: Math.abs(p.rel) <= fov / 2 && p.d >= 1, well: Math.abs(p.rel) <= (EDGE * fov) / 2 && p.d >= NEAR }));
+}
+function boardCameraChecks(l, err) {
+  // landmarks + fixed props; a fixture at a landmark's own point is that landmark
+  const lms = (Array.isArray(l.layout?.landmarks) ? l.layout.landmarks : []).filter((m) => isPt(m?.at)).map((m) => ({ id: m.id, at: m.at }));
+  const marks = [...lms, ...Object.entries(l.ground?.fixtures || {}).filter(([, at]) => isPt(at) && !lms.some((m) => Math.hypot(m.at[0] - at[0], m.at[1] - at[1]) < 0.3)).map(([id, at]) => ({ id, at }))];
+  const well = {};
+  for (const v of ['primary', 'secondary']) {
+    const c = l.layout?.cameras?.[v]; const fr = boardFrame(c, marks); if (!fr) continue;
+    const fov = c.fov;
+    if (typeof fov !== 'number' || fov < BOARD_FOV_MIN || fov > BOARD_FOV_MAX) { err(`layout.cameras.${v}.fov`, `fov: the lens of the ${v} view in degrees across, ${BOARD_FOV_MIN}-${BOARD_FOV_MAX} (${fovMm(BOARD_FOV_MAX)}-${fovMm(BOARD_FOV_MIN)} mm full frame); an image model draws a normal lens, so a wider plan puts things at the edges that never appear`); continue; }
+    const w = fr.filter((p) => p.well).sort((a, b) => a.rel - b.rel); well[v] = w;
+    const spread = w.length >= 2 && w[w.length - 1].rel - w[0].rel >= fov / 6;
+    const list = fr.map((p) => `${p.id} ${Math.round(p.rel)} deg, ${Math.round(p.d * 10) / 10} m`).join('; ');
+    if (!spread) err(`layout.cameras.${v}`, `the ${v} view must hold at least two landmarks well inside its ${fov}-degree frame (within ${Math.round((EDGE * fov) / 2)} deg of its axis, at least ${NEAR} m away) and apart across the frame (at least ${Math.round(fov / 6)} deg): one object alone, or nothing, lets the image model flip the view. Now: ${list || 'no landmark'}. Move or turn the camera (a corner looking across the place holds more); if the side it faces has no fixed object, add the real fixed things of that wall to layout.landmarks (a door, lockers, a panel) — only what the script's place would have`);
+    const anchors = (l.anchors || []).filter((a) => isPt(a?.at)).map((a) => ({ id: a.id, at: a.at }));
+    const af = boardFrame(c, anchors) || [];
+    for (const id of Array.isArray(l.views?.[v]?.visible_anchors) ? l.views[v].visible_anchors : []) {
+      const a = af.find((x) => x.id === id);
+      if (a && !(Math.abs(a.rel) <= (EDGE * fov) / 2)) err(`views.${v}.visible_anchors`, `${id} is ${Math.round(a.rel)} deg off the ${v} camera's axis: outside or at the edge of its ${fov}-degree frame (a person there is cut or missing). Drop it from visible_anchors, or move / turn the camera so it is within ${Math.round((EDGE * fov) / 2)} deg`);
+    }
+    const words = String(l.views?.[v]?.camera || '');
+    if (/\b(left|right)\b/i.test(words)) err(`views.${v}.camera`, `say only where the camera stands and which compass way it looks (e.g. "from the south-east corner, looking north-west across the deck"); what is on the left or right of the frame is computed from layout, and words that disagree with it make the image model mirror the view`);
+  }
+  if (well.primary?.length && well.secondary?.length && !well.primary.some((p) => well.secondary.some((q) => q.id === p.id)))
+    err('layout.cameras', `the primary and secondary views share no landmark well inside both frames (primary: ${well.primary.map((p) => p.id).join(', ')}; secondary: ${well.secondary.map((p) => p.id).join(', ')}): the reverse has nothing that ties it to the primary, and the image model mirrors the primary. Choose the secondary as an angled reverse (from a corner, roughly 110-160 deg from the primary's direction) that still holds one landmark of the primary`);
 }
 
 export function space3dBrief() {
@@ -50,9 +103,9 @@ export function space3dBrief() {
 
 ## Space first (film.json "space3d": "v1")
 Every location is one measured space; the pipeline makes a 3D overview of the empty place first and every camera view from it, so all shots of the place agree.
-- \`layout\` is required on every location: \`size\` {width, depth} (metres; width from the west side to the east side, depth from the south side to the north side; the real size of the place), \`outdoor\`? true (no walls, no ceiling), \`landmarks\` [{id, what, where, at: [x, y], short?}] (every door, window, stair and fixed object that sets the room, x east from the west side, y north from the south side; \`where\` in compass words, never left/right), \`cameras\` {primary: {at, look, fov?}, secondary: {at, look, fov?}} (the two board views; they must share at least one landmark; the secondary looks roughly the other way).
+- \`layout\` is required on every location: \`size\` {width, depth} (metres; width from the west side to the east side, depth from the south side to the north side; the real size of the place), \`outdoor\`? true (no walls, no ceiling), \`landmarks\` [{id, what, where, at: [x, y], short?}] (every door, window, stair and fixed object that sets the room, x east from the west side, y north from the south side; \`where\` in compass words, never left/right), \`cameras\` {primary: {at, look, fov?}, secondary: {at, look, fov?}} (the two board views). Choose them like a cinematographer choosing reference set-ups: each has its lens \`fov\` (${BOARD_FOV_MIN}-${BOARD_FOV_MAX} degrees across, about ${fovMm(BOARD_FOV_MIN)}-${fovMm(BOARD_FOV_MAX)} mm), holds at least two landmarks well inside the frame and apart from each other (one object alone lets a picture be flipped), and the two share at least one of them; the secondary is an angled reverse from a corner (roughly 110-160 degrees from the primary's direction), not a straight 180-degree reverse into a bare wall. If the side a camera faces has no fixed object, add the real fixed things of that wall to \`landmarks\`.
 - \`ground\` is required on every location (\`rise\` 0 for a flat place) and every anchor has \`at\`, in the same metres as \`layout\`; a fixed prop has its point in \`ground.fixtures\`.
-- \`views.primary.camera\` and \`views.secondary.camera\` describe the same two cameras as \`layout.cameras\`.
+- \`views.primary.camera\` and \`views.secondary.camera\` describe the same two cameras as \`layout.cameras\`: only where each stands and which compass way it looks, never left / right (the pipeline computes what is on each side); \`visible_anchors\` lists only anchors inside that camera's lens.
 - Leave \`board.generation\` out (chain): the overview comes first.
 `;
 }
