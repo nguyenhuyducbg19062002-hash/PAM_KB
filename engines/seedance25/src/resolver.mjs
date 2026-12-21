@@ -340,6 +340,10 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
   const L3 = (spec?.locations || []).find((x) => x.id === locId);
   const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
+  // The views this segment binds (and the ones refused by the eye check, which still need a new image): the one list the
+  // reference workbook and the camera plans are made from (references.mjs cameraSetupsOf), so a bound view never lacks its row
+  // (PAM 2026-12-21: idea-19-12-01 bound 17 views with no plan and no row; cameraSetupsOf had placed people its own way).
+  const cameraViews = new Map();
   if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
     const st = v1?.expected?.shots?.[k];
@@ -349,6 +353,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     // other shot is refused in the lint, CAM7)
     if (view.poor) { if (!info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: 'no camera view image: no direction from this spot holds two landmarks; the location board stays' }); continue; }
     const key = view.key;
+    const cv = cameraViews.get(key); if (cv) cv.shots.push(k + 1); else cameraViews.set(key, { key, loc: locId, view, shots: [k + 1] });
     if (view.turned && !info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: `camera view turned ${view.turned}° from the shot's direction so it holds two landmarks` });
     // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
     const bad = camRejected(key);
@@ -533,6 +538,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
     transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
+    camera_views: [...cameraViews.values()],
   };
 }
 

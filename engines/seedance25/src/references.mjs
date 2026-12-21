@@ -8,7 +8,7 @@
 import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
+import { groundShape, cameraView, VIEW_LENS } from './camera.mjs';
 import { spaceSize, cellWords, space3dOn, fovMm, markView } from './space3d.mjs';
 import { join, exists, readText, writeText, listDir, sha256, issue, FILM_SET } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
@@ -1414,27 +1414,21 @@ ${table.join('\n')}
 }
 
 // ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
-// Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
-// stand where that shot's camera sees them (camPeople, as the compiler writes the camera sentence): a person who
-// enters during the segment is placed too. The first use whose camera resolves on the ground plan gives the view;
-// every bound view then has its row (2026-12-18: 16 views were bound in prompts with no row to make them).
+// Every distinct camera view the segments bind (resolver.mjs, resolution.camera_views), with the shots that use it, in
+// film order: every bound view has its plan and its row (2026-12-18: 16 views were bound in prompts with no row to make them).
 export function cameraSetupsOf(spec, sceneResults) {
   const out = new Map();
   for (const r of sceneResults || []) {
-    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
     for (const p of r.plans || []) {
-      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
-      (p.plan?.shots || []).forEach((s, k) => {
-        if (!s.cam || s.place) return;
-        const use = `${p.seg.segment} shot ${k + 1}`;
-        const st = p.expected?.shots?.[k];
-        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
-        // v2 (19/12/2026): one wide view per camera spot + direction (camera.mjs shotView), as the resolver binds it
-        const view = shotView(l, s, people); if (!view || view.poor) return; // B3: no view image (camera.mjs shotView)
-        const had = out.get(view.key);
-        if (had) { had.uses.push(use); return; }
-        out.set(view.key, { key: view.key, loc: l.id, view, uses: [use] });
-      });
+      // 2026-12-21: the views the resolver bound (resolution.camera_views), never worked out again here: placing the people
+      // another way gave other keys, and 17 views of idea-19-12-01 were in the prompts with no plan and no row to make them.
+      for (const c of p.resolution?.camera_views || []) {
+        if (!(spec?.locations || []).some((x) => x.id === c.loc)) continue;
+        const uses = c.shots.map((n) => `${p.seg.segment} shot ${n}`);
+        const had = out.get(c.key);
+        if (had) { had.uses.push(...uses); continue; }
+        out.set(c.key, { key: c.key, loc: c.loc, view: c.view, uses });
+      }
     }
   }
   return [...out.values()];
