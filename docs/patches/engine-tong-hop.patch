@@ -9324,10 +9324,31 @@ index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..b8cce2f9d6a9fcf175c938f213d84d0a
      try { process.exit(writeOverview(dir)); } catch (e) { console.error(e.message); process.exit(1); }
    }
 diff --git a/engines/seedance25/src/compile.mjs b/engines/seedance25/src/compile.mjs
-index c23d44e32456ef60afb757a3e7933344929b3bc7..a45ef8ad0e0bca39ead1a74dbecd154b365922e8 100644
+index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a580f26129 100644
 --- a/engines/seedance25/src/compile.mjs
 +++ b/engines/seedance25/src/compile.mjs
-@@ -532,6 +532,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -318,7 +318,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   };
+   const nameOf = (id) => (shortNames ? callOf(id) : fullName(id));
+   const personWords = new Set([...(contract.characters || []), ...(spec?.characters || [])].flatMap((c) => String(c.name || '').split(/\s+/)).filter((w) => /^[A-Z]/.test(w)));
+-  const anchorText = (id) => { const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc) : `the ${idWords(id)}`; return LOCATIVE.test(d) ? d : `at ${d}`; };
++  // PAM 21/12/2026 (tEST2 EP01-S3-D "the racing saddle lies at the on the wooden saddle rack"): a place written as words
++  // that already start with a locative ("on the wooden saddle rack …"), not an anchor id, is said as it is.
++  const bareAt = (id) => { const w = noDot(String(id ?? '')); return os && !(loc?.anchors || []).some((x) => x?.id === id) && /\s/.test(w) && LOCATIVE.test(w) ? w : null; };
++  const anchorText = (id) => { const bare = bareAt(id); if (bare) return bare; const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc) : `the ${idWords(id)}`; return LOCATIVE.test(d) ? d : `at ${d}`; };
+   // An object that stands (a bottle, a glass; spec prop "rests": "stands") is never said to lie (G5 repair).
+   // G5 repair: a worn object is said with how it is worn when its contract state says ("on a fine chain at her throat").
+   const wornHow = (pid, holder) => { const e = (contract.prop_states || []).filter((s) => s.prop === pid && s.holder === holder && (s.carry === 'worn' || s.state === 'worn') && Array.isArray(s.beats) && s.beats[0] <= seg.beats[1] && s.beats[1] >= seg.beats[0]).pop(); const w = e?.where ? noDot(String(e.where).replace(/\s*\([^)]*\)/g, '')) : ''; return os && w ? ` ${w}` : ''; };
+@@ -328,7 +331,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const ownerWords = (id) => { if (!os) return null; const w = idWords(id).split(' '); const c = (contract.characters || []).find((x) => callName(x.name, x.id).toLowerCase() === w[0]); return c && w.length > 1 ? `${callName(c.name, c.id)}'s ${w.slice(1).join(' ')}` : null; };
+   const nounOf = (id) => {
+     if (String(id).startsWith('PROP-')) return labelOf(id) || ownerWords(id) || `the ${idWords(id)}`;
+-    const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc).replace(LOCATIVE, '').trim() : idWords(id);
++    const a = (loc?.anchors || []).find((x) => x?.id === id); const bare = bareAt(id); const d = bare ? bare.replace(LOCATIVE, '').trim() : a?.desc ? noDot(a.desc).replace(LOCATIVE, '').trim() : idWords(id);
+     return /^the\b/i.test(d) ? d : `the ${d}`;
+   };
+   // An object at an anchor named after itself (the hope chest at anchor "the hope chest in front of the workbench") is
+@@ -532,6 +535,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
      put(B, 'binding', board ? '(location only; take no people from it).' : '(location: architecture, materials and light only; take no people from it).', [`spec:layout ${img.layout ?? 'none'}`]);
    }
    for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${propDesc(img.bindings[0])} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
@@ -9338,7 +9359,7 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..a45ef8ad0e0bca39ead1a74dbecd154b
    shortNames = cut;
    for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
  
-@@ -894,6 +898,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -894,6 +901,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
        if (camParts) {
          const k = camSpots.get(camParts.where);
          if (k) spot = `same spot as shot ${k}`; else { camSpots.set(camParts.where, i + 1); spot = camParts.where; }
@@ -9348,6 +9369,20 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..a45ef8ad0e0bca39ead1a74dbecd154b
          const own = camParts.toward.every((tw) => String(tw).startsWith('CHAR-') && wordIn(callOf(tw), s.framing));
          const look = own ? (camParts.dir === 'at' ? '' : `looking ${camParts.dir.replace(/ at$/, '')}`) : `looking ${camParts.dir} ${camParts.target}`;
          spot = [spot, look].filter(Boolean).join(', ');
+@@ -1015,6 +1025,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     if (silent.length) who += `${voiced.length ? ';' : ','} and ${joinNames(silent.map((s) => `${nameOf(s)}'s`))} ${silent.length === 1 ? 'mouth stays' : 'mouths stay'} closed`;
+   } else if (voiced.length) who = `nobody speaks; ${voicedWords}${silent.length ? '; every other mouth stays closed' : ''}`;
+   else if (silent.length) who = 'nobody speaks, and every mouth stays closed';
++  // PAM 21/12/2026 (tEST2 EP01-S2-C): "only Clara speaks" in a clip with the announcer's V.O. lines read as a contradiction;
++  // the model filled the end with announcer gibberish. A voice heard over a speaker or a phone is named, with its limit.
++  const voOnly = os ? [...new Set(seg.lines.filter((l) => l.channel && !speakers.includes(l.speaker)).map((l) => l.speaker))] : [];
++  if (voOnly.length) {
++    const vw = `${joinNames(voOnly.map((s) => nameOf(s)))}'s voice is heard only for the lines written for ${voOnly.length === 1 ? 'it' : 'them'}, word for word, once each`;
++    who = who ? (who.startsWith('nobody speaks') ? `${vw}; ${who.replace(/^nobody speaks[,;]?\s*/, '')}` : `${who}, on screen; ${vw}`) : vw;
++  }
+   // A screen, page or photo of this segment shows only what a shot prints (the location board may show other content).
+   const dspRest = displays.size ? 'screens, pages and photos show only what a shot says they show' : '';
+   // C3 G3: a light that depends on a source whose state changes inside this segment is never stated for the whole segment.
 diff --git a/engines/seedance25/src/knowledge.mjs b/engines/seedance25/src/knowledge.mjs
 index ac69e2a3b830f02dd5d88a44846906ec2cbc128b..91bc514d6eb851885b1c4a67f647177addbe950b 100644
 --- a/engines/seedance25/src/knowledge.mjs
@@ -9520,7 +9555,7 @@ index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb25637
 +  return png(cv.px);
 +}
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index e30b9145463d76d7a7836350cac80e07bc289c68..63fb19f140eb1f92b4ffaa96e9ea33cd6b047773 100644
+index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e12a4a403 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -6,10 +6,12 @@
@@ -9686,7 +9721,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..63fb19f140eb1f92b4ffaa96e9ea33cd
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1245,3 +1320,120 @@ ${table.join('\n')}
+@@ -1245,3 +1320,131 @@ ${table.join('\n')}
  `);
    return notes;
  }
@@ -9701,6 +9736,17 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..63fb19f140eb1f92b4ffaa96e9ea33cd
 +  for (const r of sceneResults || []) {
 +    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
 +    for (const p of r.plans || []) {
++      // PAM 21/12/2026: the views the resolver bound (resolution.camera_views) are the rows; the cameras are not computed
++      // a second time here (tEST2: the second computation used other people positions and missed 2 bound views, so
++      // Studio Tool made those two images with no prompt: a mountain street in place of the stall).
++      if (Array.isArray(p.resolution?.camera_views)) {
++        for (const c of p.resolution.camera_views) {
++          const had = out.get(c.key);
++          if (had) { if (!had.uses.includes(c.use)) had.uses.push(c.use); continue; }
++          out.set(c.key, { key: c.key, loc: c.loc || l.id, view: c.view, uses: [c.use] });
++        }
++        continue;
++      }
 +      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
 +      (p.plan?.shots || []).forEach((s, k) => {
 +        if (!s.cam || s.place) return;
@@ -9808,7 +9854,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..63fb19f140eb1f92b4ffaa96e9ea33cd
 +  return made ? [`camera plans drawn: ${made} (board-work/*.plan.png)`] : [];
 +}
 diff --git a/engines/seedance25/src/resolver.mjs b/engines/seedance25/src/resolver.mjs
-index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c06226dbc036 100644
+index 18a2c8b36efc18fb47a2822b4a337575641c2d66..0df7a3c631b4b7e062e2bd2f363bba56ad1c1ea5 100644
 --- a/engines/seedance25/src/resolver.mjs
 +++ b/engines/seedance25/src/resolver.mjs
 @@ -14,6 +14,7 @@
@@ -9828,7 +9874,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c062
    const segId = slice?.segment ?? plan?.segment;
    const ov = overridesFor(overrides, segId);
    const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
-@@ -326,6 +327,35 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -326,6 +327,39 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
        else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
      }
    }
@@ -9840,12 +9886,16 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c062
 +  // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
 +  const L3 = (spec?.locations || []).find((x) => x.id === locId);
 +  const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
++  const cameraViews = [];
 +  if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
 +    if (!s.cam || s.place) continue;
 +    const st = v1?.expected?.shots?.[k];
 +    const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
 +    if (!view) continue;
 +    const key = view.key;
++    // PAM 21/12/2026 (tEST2: view-f4c9b1, view-b2ac58 bound with no row to make them): the reference rows are made from
++    // exactly the views bound here (references.mjs cameraSetupsOf), never from a second computation of the cameras.
++    cameraViews.push({ key, loc: locId, view, use: `${segId} shot ${k + 1}` });
 +    // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
 +    const bad = camRejected(key);
 +    if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
@@ -9864,7 +9914,7 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c062
    // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
    //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
    // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
-@@ -367,6 +397,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+@@ -367,6 +401,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
      b.override = overrideTrace(o); b.forced_text = true;
    }
  
@@ -9874,6 +9924,14 @@ index 18a2c8b36efc18fb47a2822b4a337575641c2d66..b4527f39f3ed5c10a94f6e3ca951c062
    // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
    //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
    //    changes neither the count nor the prompt.
+@@ -486,6 +523,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
+     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
+     transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
++    ...(cameraViews.length ? { camera_views: cameraViews } : {}),
+   };
+ }
+ 
 diff --git a/engines/seedance25/src/run-v11.mjs b/engines/seedance25/src/run-v11.mjs
 index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17a0b59f87 100644
 --- a/engines/seedance25/src/run-v11.mjs
@@ -9965,10 +10023,40 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
    const allExported = sceneResults.flatMap((r) => r.exported);
    const clipsOn = !!film.clips;
 diff --git a/engines/seedance25/src/shots.mjs b/engines/seedance25/src/shots.mjs
-index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..882b7a976d06c8c6ceb9d1e7c1cb6d0f9ef83453 100644
+index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..e91a84fb33f8d9ba2602f75202a70e05e669ae34 100644
 --- a/engines/seedance25/src/shots.mjs
 +++ b/engines/seedance25/src/shots.mjs
-@@ -291,6 +291,25 @@ Explain in shot_count_reasoning (2-4 sentences) where you cut a beat into severa
+@@ -9,6 +9,21 @@ export const HOW = ['main', 'background', 'camera_beat', 'continued', 'offscreen
+ export const READ = ['face', 'body', 'back', 'blurred', 'offscreen'];
+ const CUTS = ['hard', 'match', 'dialogue', 'end'];
+ const TEXT_FIELDS = ['purpose', 'framing', 'camera', 'action'];
++// SP-NARR (PAM 21/12/2026, tEST2 EP01-S3-C): the script's "For the first time he looks old." went into a shot's action
++// and Seedance spoke it as Victor's line ("…he looks his age, vulnerable and lost"). The printed fields of an
++// object_state plan hold only what the camera sees; quoted words (a sign, a screen) are not checked.
++const NARR_FIELDS = ['framing', 'action', 'performance', 'end_note'];
++const NARR = [
++  /\bfor the (?:first|last) time\b/i,
++  /\b(?:looks?|seems?|appears?)\s+(?:so\s+|suddenly\s+|very\s+)?(?:old|older|young|younger|(?:his|her|their) age|vulnerable|lost|small|defeated|broken)(?![\w-])/i,
++  /\b(?:remembers?|recalls?|reali[sz]es?|wonders?|understands?|thinks?\s+(?:of|about|that|back))\b/i,
++  /\bwe\s+(?:see|hear|feel|realise|realize|understand)\b/i,
++];
++export function narratorWords(text) {
++  const t = String(text || '').replace(/"[^"]*"|“[^”]*”|\{[^}]*\}/g, ' ');
++  for (const re of NARR) { const m = re.exec(t); if (m) return m[0]; }
++  return null;
++}
+ 
+ export const PROP_READ = ['detail', 'present'];
+ // Continuity V1.1 (shot-plan/2): what a shot adds beyond shot-plan/1.
+@@ -46,6 +61,7 @@ function checkShots(p, seg, rhythm, contract, sw, v2, { objectState = false } =
+     const w = (f) => at(`shots[${i}]${f ? '.' + f : ''}`);
+     if (!Array.isArray(s.t) || s.t.length !== 2) E.push(issue('SP1', w('t'), 't must be [start, end]'));
+     for (const f of TEXT_FIELDS) if (typeof s[f] !== 'string' || !s[f].trim()) E.push(issue('SP1', w(f), `${f} is required`));
++    if (objectState) for (const f of NARR_FIELDS) { const hit = narratorWords(s[f]); if (hit) E.push(issue('SP-NARR', w(f), `"${hit}" is a narrator's sentence (what someone thinks, remembers or seems to the storyteller), not something the camera sees; the video model reads such words aloud as a line. Write the visible sign that plays it instead (eyes drop, shoulders sag, a long look, lips press together) and keep the script's meaning`)); }
+     if (typeof s.performance !== 'string') E.push(issue('SP1', w('performance'), 'performance is required (may be "" for an insert of an object)'));
+     if (!objectState && (typeof s.end_state !== 'string' || !s.end_state.trim())) E.push(issue('SP1', w('end_state'), 'end_state is required data for every shot'));
+     if (objectState && 'end_state' in s) E.push(issue('SP1', w('end_state'), 'object_state: End is printed from the ledger; write light or mood words in end_note (no object or person state)'));
+@@ -291,6 +307,26 @@ Explain in shot_count_reasoning (2-4 sentences) where you cut a beat into severa
  const stateWords = (p) => [p.anchor ? `at ${p.anchor}${p.zone ? ` [zone ${p.zone}]` : ''}${p.phrase ? ` (${p.phrase})` : ''}` : null, p.posture, p.facing ? `facing ${p.facing}` : null,
    ...Object.entries(p.appearance || {}).map(([a, v]) => `${a}=${v}`)].filter(Boolean).join(', ');
  const toWords = (e) => (typeof e.to === 'object' && e.to ? `${e.to.holder}${e.to.at ? ` at ${e.to.at}` : ''}${e.to.state ? ` (${e.to.state})` : ''}` : e.attr === 'scene_presence' ? `${e.to === 'present' ? 'ENTERS' : 'EXITS'}${e.initial_state?.anchor ? ` to ${e.initial_state.anchor}` : ''}` : `${e.attr} -> ${e.to}`);
@@ -9988,13 +10076,14 @@ index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..882b7a976d06c8c6ceb9d1e7c1cb6d0f
 +- Words the script puts on a phone, screen, paper or sign are written word for word inside double quotes.
 +- \`performance\` and dialogue \`emotion\` follow the parenthetical of that line: add detail, never contradict it; keep the face readable when the parenthetical is about the face or eyes.
 +- Do not add a visible event the script does not have (staging, posture and camera are yours).
++- A narrator's sentence in an ACTION (what someone thinks, remembers, realises, or how they seem: "For the first time he looks old", "She remembers his words") is played as the visible sign that shows it (eyes drop, shoulders sag, a long look); never copy its words: the video model speaks them aloud.
 +`;
 +}
 +
  export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLog, ctx = {}) {
    const { slice, locSpec } = ctx;
    // A move the script does not write ([ai]/[director]) carries its reason and its trigger, so the plan stages it as
-@@ -310,7 +329,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
+@@ -310,7 +346,8 @@ export function shotsBriefV11(seg, rhythm, contract, scene, film, cards, cardsLo
  Give every shot \`cam\`: {from: a camera place, an anchor or a CHAR-id (that person's eye line) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ${CAM_HEIGHTS.join('|')}, level?: an anchor level (the camera stands at that height)}.
  Camera places: ${cams || 'none (use anchors)'}.
  With \`cam\`, \`framing\` is only the subject, the size and what else is in frame: no camera place, no angle words, no frame left/right between people at different places (the code says them; two people on one anchor keep their side in \`framing\`, e.g. "Grace at frame right"). The code refuses a camera that cannot see a cast member or sees the back of a face read (CAM1-CAM3); fix the camera, never move a person.
@@ -10004,7 +10093,7 @@ index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..882b7a976d06c8c6ceb9d1e7c1cb6d0f
    const views = ['primary', 'secondary'].map((v) => (locSpec?.views?.[v] ? `- ${v} (${v === 'primary' ? 'upper' : 'lower'} half of the board): ${locSpec.views[v].camera}; shows ${(locSpec.views[v].visible_anchors || []).join(', ')}` : null)).filter(Boolean);
    const boards = (ctx.boards || []).map((b) => `- ${nm(b.who)}: ${b.image ?? `NO BOARD (${b.needed})`}${b.phrase ? ` — "${b.phrase}"` : ''}`);
    const trans = (ctx.transitions || []).map((t) => `- ${t.entity}: this segment keeps ${t.start ?? 'the start board'}; the change${t.events?.length ? ` (${t.events.join(', ')})` : ''} is played by the action and printed by code as Now:; the next segment uses ${t.target ?? 'a new board'}`);
-@@ -326,7 +346,7 @@ Required reactions: ${JSON.stringify(rhythm.required_reactions)}
+@@ -326,7 +363,7 @@ Required reactions: ${JSON.stringify(rhythm.required_reactions)}
  
  ## Lines (quote by beat + sentence number; never retype them)
  ${lines || '- none'}

@@ -335,12 +335,16 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
   const L3 = (spec?.locations || []).find((x) => x.id === locId);
   const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
+  const cameraViews = [];
   if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
     const st = v1?.expected?.shots?.[k];
     const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
     if (!view) continue;
     const key = view.key;
+    // PAM 21/12/2026 (tEST2: view-f4c9b1, view-b2ac58 bound with no row to make them): the reference rows are made from
+    // exactly the views bound here (references.mjs cameraSetupsOf), never from a second computation of the cameras.
+    cameraViews.push({ key, loc: locId, view, use: `${segId} shot ${k + 1}` });
     // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
     const bad = camRejected(key);
     if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
@@ -519,6 +523,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
     transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
+    ...(cameraViews.length ? { camera_views: cameraViews } : {}),
   };
 }
 

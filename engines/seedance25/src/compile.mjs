@@ -318,7 +318,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   };
   const nameOf = (id) => (shortNames ? callOf(id) : fullName(id));
   const personWords = new Set([...(contract.characters || []), ...(spec?.characters || [])].flatMap((c) => String(c.name || '').split(/\s+/)).filter((w) => /^[A-Z]/.test(w)));
-  const anchorText = (id) => { const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc) : `the ${idWords(id)}`; return LOCATIVE.test(d) ? d : `at ${d}`; };
+  // PAM 21/12/2026 (tEST2 EP01-S3-D "the racing saddle lies at the on the wooden saddle rack"): a place written as words
+  // that already start with a locative ("on the wooden saddle rack …"), not an anchor id, is said as it is.
+  const bareAt = (id) => { const w = noDot(String(id ?? '')); return os && !(loc?.anchors || []).some((x) => x?.id === id) && /\s/.test(w) && LOCATIVE.test(w) ? w : null; };
+  const anchorText = (id) => { const bare = bareAt(id); if (bare) return bare; const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc) : `the ${idWords(id)}`; return LOCATIVE.test(d) ? d : `at ${d}`; };
   // An object that stands (a bottle, a glass; spec prop "rests": "stands") is never said to lie (G5 repair).
   // G5 repair: a worn object is said with how it is worn when its contract state says ("on a fine chain at her throat").
   const wornHow = (pid, holder) => { const e = (contract.prop_states || []).filter((s) => s.prop === pid && s.holder === holder && (s.carry === 'worn' || s.state === 'worn') && Array.isArray(s.beats) && s.beats[0] <= seg.beats[1] && s.beats[1] >= seg.beats[0]).pop(); const w = e?.where ? noDot(String(e.where).replace(/\s*\([^)]*\)/g, '')) : ''; return os && w ? ` ${w}` : ''; };
@@ -328,7 +331,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   const ownerWords = (id) => { if (!os) return null; const w = idWords(id).split(' '); const c = (contract.characters || []).find((x) => callName(x.name, x.id).toLowerCase() === w[0]); return c && w.length > 1 ? `${callName(c.name, c.id)}'s ${w.slice(1).join(' ')}` : null; };
   const nounOf = (id) => {
     if (String(id).startsWith('PROP-')) return labelOf(id) || ownerWords(id) || `the ${idWords(id)}`;
-    const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc).replace(LOCATIVE, '').trim() : idWords(id);
+    const a = (loc?.anchors || []).find((x) => x?.id === id); const bare = bareAt(id); const d = bare ? bare.replace(LOCATIVE, '').trim() : a?.desc ? noDot(a.desc).replace(LOCATIVE, '').trim() : idWords(id);
     return /^the\b/i.test(d) ? d : `the ${d}`;
   };
   // An object at an anchor named after itself (the hope chest at anchor "the hope chest in front of the workbench") is
@@ -1022,6 +1025,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     if (silent.length) who += `${voiced.length ? ';' : ','} and ${joinNames(silent.map((s) => `${nameOf(s)}'s`))} ${silent.length === 1 ? 'mouth stays' : 'mouths stay'} closed`;
   } else if (voiced.length) who = `nobody speaks; ${voicedWords}${silent.length ? '; every other mouth stays closed' : ''}`;
   else if (silent.length) who = 'nobody speaks, and every mouth stays closed';
+  // PAM 21/12/2026 (tEST2 EP01-S2-C): "only Clara speaks" in a clip with the announcer's V.O. lines read as a contradiction;
+  // the model filled the end with announcer gibberish. A voice heard over a speaker or a phone is named, with its limit.
+  const voOnly = os ? [...new Set(seg.lines.filter((l) => l.channel && !speakers.includes(l.speaker)).map((l) => l.speaker))] : [];
+  if (voOnly.length) {
+    const vw = `${joinNames(voOnly.map((s) => nameOf(s)))}'s voice is heard only for the lines written for ${voOnly.length === 1 ? 'it' : 'them'}, word for word, once each`;
+    who = who ? (who.startsWith('nobody speaks') ? `${vw}; ${who.replace(/^nobody speaks[,;]?\s*/, '')}` : `${who}, on screen; ${vw}`) : vw;
+  }
   // A screen, page or photo of this segment shows only what a shot prints (the location board may show other content).
   const dspRest = displays.size ? 'screens, pages and photos show only what a shot says they show' : '';
   // C3 G3: a light that depends on a source whose state changes inside this segment is never stated for the whole segment.

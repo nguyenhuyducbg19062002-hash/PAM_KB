@@ -1331,6 +1331,17 @@ export function cameraSetupsOf(spec, sceneResults) {
   for (const r of sceneResults || []) {
     const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
     for (const p of r.plans || []) {
+      // PAM 21/12/2026: the views the resolver bound (resolution.camera_views) are the rows; the cameras are not computed
+      // a second time here (tEST2: the second computation used other people positions and missed 2 bound views, so
+      // Studio Tool made those two images with no prompt: a mountain street in place of the stall).
+      if (Array.isArray(p.resolution?.camera_views)) {
+        for (const c of p.resolution.camera_views) {
+          const had = out.get(c.key);
+          if (had) { if (!had.uses.includes(c.use)) had.uses.push(c.use); continue; }
+          out.set(c.key, { key: c.key, loc: c.loc || l.id, view: c.view, uses: [c.use] });
+        }
+        continue;
+      }
       const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
       (p.plan?.shots || []).forEach((s, k) => {
         if (!s.cam || s.place) return;

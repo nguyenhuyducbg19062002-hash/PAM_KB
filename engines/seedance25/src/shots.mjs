@@ -9,6 +9,21 @@ export const HOW = ['main', 'background', 'camera_beat', 'continued', 'offscreen
 export const READ = ['face', 'body', 'back', 'blurred', 'offscreen'];
 const CUTS = ['hard', 'match', 'dialogue', 'end'];
 const TEXT_FIELDS = ['purpose', 'framing', 'camera', 'action'];
+// SP-NARR (PAM 21/12/2026, tEST2 EP01-S3-C): the script's "For the first time he looks old." went into a shot's action
+// and Seedance spoke it as Victor's line ("…he looks his age, vulnerable and lost"). The printed fields of an
+// object_state plan hold only what the camera sees; quoted words (a sign, a screen) are not checked.
+const NARR_FIELDS = ['framing', 'action', 'performance', 'end_note'];
+const NARR = [
+  /\bfor the (?:first|last) time\b/i,
+  /\b(?:looks?|seems?|appears?)\s+(?:so\s+|suddenly\s+|very\s+)?(?:old|older|young|younger|(?:his|her|their) age|vulnerable|lost|small|defeated|broken)(?![\w-])/i,
+  /\b(?:remembers?|recalls?|reali[sz]es?|wonders?|understands?|thinks?\s+(?:of|about|that|back))\b/i,
+  /\bwe\s+(?:see|hear|feel|realise|realize|understand)\b/i,
+];
+export function narratorWords(text) {
+  const t = String(text || '').replace(/"[^"]*"|“[^”]*”|\{[^}]*\}/g, ' ');
+  for (const re of NARR) { const m = re.exec(t); if (m) return m[0]; }
+  return null;
+}
 
 export const PROP_READ = ['detail', 'present'];
 // Continuity V1.1 (shot-plan/2): what a shot adds beyond shot-plan/1.
@@ -46,6 +61,7 @@ function checkShots(p, seg, rhythm, contract, sw, v2, { objectState = false } = 
     const w = (f) => at(`shots[${i}]${f ? '.' + f : ''}`);
     if (!Array.isArray(s.t) || s.t.length !== 2) E.push(issue('SP1', w('t'), 't must be [start, end]'));
     for (const f of TEXT_FIELDS) if (typeof s[f] !== 'string' || !s[f].trim()) E.push(issue('SP1', w(f), `${f} is required`));
+    if (objectState) for (const f of NARR_FIELDS) { const hit = narratorWords(s[f]); if (hit) E.push(issue('SP-NARR', w(f), `"${hit}" is a narrator's sentence (what someone thinks, remembers or seems to the storyteller), not something the camera sees; the video model reads such words aloud as a line. Write the visible sign that plays it instead (eyes drop, shoulders sag, a long look, lips press together) and keep the script's meaning`)); }
     if (typeof s.performance !== 'string') E.push(issue('SP1', w('performance'), 'performance is required (may be "" for an insert of an object)'));
     if (!objectState && (typeof s.end_state !== 'string' || !s.end_state.trim())) E.push(issue('SP1', w('end_state'), 'end_state is required data for every shot'));
     if (objectState && 'end_state' in s) E.push(issue('SP1', w('end_state'), 'object_state: End is printed from the ledger; write light or mood words in end_note (no object or person state)'));
@@ -307,6 +323,7 @@ ${rows.join('\n') || '- none'}
 - Words the script puts on a phone, screen, paper or sign are written word for word inside double quotes.
 - \`performance\` and dialogue \`emotion\` follow the parenthetical of that line: add detail, never contradict it; keep the face readable when the parenthetical is about the face or eyes.
 - Do not add a visible event the script does not have (staging, posture and camera are yours).
+- A narrator's sentence in an ACTION (what someone thinks, remembers, realises, or how they seem: "For the first time he looks old", "She remembers his words") is played as the visible sign that shows it (eyes drop, shoulders sag, a long look); never copy its words: the video model speaks them aloud.
 `;
 }
 

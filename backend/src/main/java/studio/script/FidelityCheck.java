@@ -254,6 +254,9 @@ public final class FidelityCheck {
             - CHANGED_PERFORMANCE: the prompt's emotion / voice / gaze for a line contradicts the script's direction (script "voice shaking, eyes red" vs \
             prompt "low and level as a verdict"; the speaker turned away while the script wants the face). Mere paraphrase or a missing small nuance is NOT one.
             - ADDED: the prompt invents a visible event the script does not have (not mere staging detail such as camera or posture).
+            A narrator's sentence in the script (what someone thinks, remembers or realises, or how they seem: "For the first time he looks old", \
+            "She remembers her father's words") is covered by any visible sign that plays it (eyes drop, shoulders sag, a long look). Never ask for \
+            its words in a prompt: the video model speaks such words aloud.
             severity: high = the viewer would miss a story event (a kiss, an object handed over, someone arriving / leaving, a message the plot depends on); \
             medium = clearly noticeable; low = small detail.
             For each item write "fix": one concrete English instruction for the plan author (which segment, what the cut's action / performance must show).
