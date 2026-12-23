@@ -2,7 +2,7 @@
 // Output text is platform-neutral: image slots are written {{slot:N}} and resolved at export.
 // Every printed line carries a trace back to the field (and rhythm beat) it came from.
 import { joinNames, numberWord, sentenceEnd, cap, issue, norm, callName } from './util.mjs';
-import { objectStateOn, promptV1On, cutOn } from './objstate.mjs';
+import { objectStateOn, promptV1On, cutOn, OPS, namesOfProp } from './objstate.mjs';
 import { placeName } from './chain.mjs';
 import { NON_NAMED, representationOf, catalogInitial, resolveCharacter, coveredAttrs } from './resolver.mjs';
 import { WIDE_TYPES } from './shots.mjs';
@@ -346,6 +346,26 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     return !rest ? 'is in its place' : LOCATIVE.test(rest) ? `${restOf(pid)} ${rest}` : null;
   };
   const propAt = (pid, at) => selfAt(pid, at) || `${restOf(pid)} ${anchorText(at)}`;
+  // PAM 23/12/2026: the single words an object is called by in this film (head noun of its prompt noun, of its label,
+  // its aliases, the last word of its id) and whether a shot moves it (holder / carry after the shot, an op of the shot
+  // that changes it or is unmodelled, or a moving verb in the same sentence as one of its words).
+  const nounWords = (pid) => {
+    const sp = (spec?.props || []).find((p) => p.id === pid);
+    const ws = [contentWords(nounOf(pid)).pop(), ...(sp ? namesOfProp(sp) : []), idWords(pid).split(' ').pop()];
+    return [...new Set(ws.filter((w) => w && !/\s/.test(w) && w.length > 2).map((w) => w.toLowerCase().replace(/[^a-z0-9'-]/g, '')))].filter(Boolean);
+  };
+  const MOVE_VERB = /\b(snatch(?:es|ed|ing)?|grab(?:s|bed|bing)?|takes?|took|taking|seiz(?:es|ed|ing)|wrest(?:s|ed|ing)?|yank(?:s|ed|ing)?|pulls?|pulled|tugs?|tugged|hands?(?= (?:it|them|him|her|the|over|back))|handed|handing|gives?|gave|giving|pass(?:es|ed|ing)?(?= (?:it|them|the|over|back))|drops?|dropped|dropping|puts?|putting|sets?(?= (?:it|them|the|down))|setting|slips?|slipped|tucks?|tucked|stows?|stowed|pockets?(?= (?:it|them|the))|pocketed|toss(?:es|ed)?|throws?|threw|places?|placed|lays?|laid|carr(?:y|ies|ied|ying)|brings?|brought|lifts?|lifted|picks?|picked|fetch(?:es|ed)?|steals?|stole|returns?|returned|swaps?|swapped)\b/i;
+  const movedInWords = (s, pid) => {
+    const ws = nounWords(pid); if (!ws.length) return false;
+    const re = new RegExp(`\\b(${ws.map((w) => w.replace(/[-']/g, '.')).join('|')})\\b`, 'i');
+    return String(s.action || '').split(/[.;!?]\s+/).some((t) => re.test(t) && MOVE_VERB.test(t));
+  };
+  const movedInShot = (s, x, pid, ops, h, carry) => {
+    const a = x?.after?.props?.[pid];
+    if (a && (a.holder !== h || (a.carry && a.carry !== carry))) return true;
+    if (ops.some((o) => o.obj === pid && (o.op === 'other' || ['holder', 'carry', 'worn', 'unworn'].includes(OPS[o.op]?.change)))) return true;
+    return movedInWords(s, pid);
+  };
   // Facing is the BODY against a fixed thing (never the eyes, never the camera): spatial repair 2026-11-27.
   const facingText = (f) => { const m = FACING.exec(f || ''); return m ? (m[1] === 'away_from' ? `back to ${nounOf(m[2])}` : `body turned toward ${nounOf(m[2])}`) : null; };
   // A position phrase that names another person ("at Richard's left hand") holds only while that person stays where
@@ -718,6 +738,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     for (const q of s.props || []) {
       const st = x?.before?.props?.[q.id]; const h = st?.holder ?? q.holder; const carry = st?.carry ?? q.carry;
       if (!h || (q.to && q.to !== h) || !['hand', 'both_hands'].includes(carry) || !onFrame(h)) continue;
+      // PAM 23/12/2026 (IDEA_21_12_01 EP04-S3-B "Claire snatches the Birkin back … The caramel handbag stays in Duke's
+      // hand"; EP01-S4-B "Madison … slips it into her pocket … Madison's phone stays in Madison's hand"): the sentence
+      // is only for an object that keeps its holder through the shot. A shot that moves it (the ledger after the shot,
+      // an op of this shot that changes it or is unmodelled, or the shot's own words) must not be contradicted.
+      if (movedInShot(s, x, q.id, ops, h, carry)) continue;
       const other = [...ops.filter((o) => o.who !== h && o.obj === q.id).map((o) => o.who), ...mainWho.filter((w) => w !== h)].find((w) => onFrame(w));
       if (!other) continue;
       const nm = /^the /i.test(nameOf(h)) ? nameOf(h) : callName(nameOf(h), h);
@@ -743,6 +768,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       const place = cur.where ? noDot(String(cur.where).split(';')[0].replace(/\s*\([^)]*\)/g, '').trim()) : '';
       const where = place ? `is still ${place}` : cur.at ? `still ${propAt(o.obj, cur.at)}` : null;
       if (!where) continue;
+      // PAM 23/12/2026 (IDEA_21_12_01 EP03-S2-A "Duke drops the shawl into the open suitcase … The old shawl still lies
+      // on the rug beside the open suitcase when the shot ends"): "still" is for an object the shot works on in place.
+      // An op that moves it (put, give, knock, take, wear, remove), the shot's own words moving it, or a place that
+      // names the object itself ("the grey suitcase … beside the open suitcase") would contradict the shot.
+      if (['holder', 'worn', 'unworn'].includes(OPS[o.op]?.change) || movedInWords(s, o.obj) || (place && nounWords(o.obj).some((w) => new RegExp(`\\b${w}\\b`, 'i').test(place)))) continue;
       said.add(o.obj);
       put(S, 'action', `${cap(nounOf(o.obj))} ${where} when the shot ends.`, [`contract.prop_states ${o.obj} beats ${cur.beats[0]}-${cur.beats[1]} (changes at beat ${cur.beats[1] + 1}, after this clip)`, `shots[${i}].handling ${o.id}`], { asserts: [A(o.obj, 'holder', 'ground', `shot:${i + 1}`)] });
     }
@@ -878,13 +908,17 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       const inFrame = (s.cast || []).some((c) => c.who === spk && c.read !== 'offscreen');
       const tag = line.channel === 'voiceover' || line.channel === 'on_phone' ? ' (V.O.)' : inFrame ? '' : ', off screen';
       const vw = perf ? voiceWords(d.voice) : '';
-      put(S, 'dialogue', `${nameOf(spk)}'s line${tag} (${d.emotion}${vw ? `; ${vw}` : ''}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].emotion`, ...(vw ? [`shots[${i}].dialogue[${j}].voice`] : [])], { join: '\n' });
+      // PAM 23/12/2026: a line said together (ingest `together`) names every voice; the format "<names>'s line" stays
+      // the one SpeechFit and the dialogue lock read.
+      const voices = line.together?.length ? `${joinNames([spk, ...line.together].map((w) => nameOf(w)))}'s line, said together in one voice` : `${nameOf(spk)}'s line`;
+      put(S, 'dialogue', `${voices}${tag} (${d.emotion}${vw ? `; ${vw}` : ''}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].emotion`, ...(vw ? [`shots[${i}].dialogue[${j}].voice`] : [])], { join: '\n' });
     }
     // S2: a line heard over someone else's face; that face listens and does not mouth the words.
     if (cut) {
       const spk = new Set((s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)?.speaker).filter(Boolean));
       const heard = [...spk].some((w) => !(s.cast || []).some((c) => c.who === w && c.read !== 'offscreen'));
-      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
+      const co = new Set((s.dialogue || []).flatMap((d) => seg.lines.find((l) => l.beat === d.beat)?.together || []));
+      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !co.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
       if (heard && listeners.length) put(S, 'acting', `${joinNames(listeners.map((w) => callName(nameOf(w), w)))} ${listeners.length === 1 ? 'listens' : 'listen'} in silence, a natural reaction, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
     }
     if (!os && isEnd(s, i, n)) put(S, 'end', `End: ${sentenceEnd(s.end_state)}`, [`shots[${i}].end_state`, i === n - 1 ? 'printed: last shot' : 'printed: end_print'], { join: '\n' });
@@ -1012,7 +1046,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   }
 
   // 6. Throughout: light, stateless scenery (contract.fixed), who speaks; 7. audio tail.
-  const speakers = [...new Set(seg.lines.filter((l) => !l.channel).map((l) => l.speaker))];
+  // PAM 23/12/2026 (IDEA_21_12_01 EP14-S7 "only Claire speaks" for a line Claire, Grant and Madison say together):
+  // the voices of a line said together are speakers too, not closed mouths.
+  const speakers = [...new Set(seg.lines.filter((l) => !l.channel).flatMap((l) => [l.speaker, ...(l.together || [])]))];
   const seen = new Set(shots.flatMap((s) => (s.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who)));
   const voiced = heard.filter((x) => x.who && seen.has(x.who) && !speakers.includes(x.who));
   const silent = [...seen].filter((id) => !speakers.includes(id) && !voiced.some((x) => x.who === id));
@@ -1049,7 +1085,12 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   const fixedNow = (Array.isArray(contract.fixed) ? contract.fixed.filter((x) => typeof x === 'string') : []).map((x) => noDot(x));
   const nowPlaces = usedPlaces.filter((pl) => !pl.when);
   const fixedLine = otherTime && fixedNow.length ? (nowPlaces.length ? `in the present only (${nowPlaces.map((pl) => placeLabel(pl)).join(', ')}): ${fixedNow.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join('; ')}` : null) : null;
-  const thr = [placeLight || contract.location.light, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
+  // PAM 23/12/2026 (IDEA_19_12_01 EP02-S1-C): a night scene in a room whose location image had a daylit window showed day
+  // in the window and night through the open door. A night scene (no other time in the clip) says what every window and
+  // door shows outside.
+  const nightOut = !otherTime && /\b(night|nighttime|midnight|after dark)\b/i.test(contract.location.light || '') && !/\b(daylight|sunlight|sunlit|morning|afternoon)\b/i.test(contract.location.light || '')
+    ? 'outside every window and open door it is the same dark night, never daylight' : null;
+  const thr = [placeLight || contract.location.light, nightOut, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
   let throughout = `Throughout: ${thr.join('; ')}.`;
   if (perPlace && usedPlaces.every((pl) => pl.ambience?.length)) throughout += ` Ambience: ${usedPlaces.map((pl) => `at ${placeLabel(pl)} <${pl.ambience.join(', ')}>`).join('; ')}.`;
   else if (plan.audio?.ambience?.length) throughout += ` Ambience: <${plan.audio.ambience.join(', ')}>.`;

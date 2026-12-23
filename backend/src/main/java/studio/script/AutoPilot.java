@@ -107,6 +107,30 @@ final class AutoPilot {
         return out.toString();
     }
 
+    /**
+     * Chỗ bộ giao chưa qua gate (23/12/2026, IDEA_21_12_01: báo cáo ghi "mọi prompt đã qua toàn bộ gate" trong khi Seedance có 5 clip HELD
+     * và kiểm độ phủ CHƯA ĐẠT): clip Seedance có gate HELD (Tài liệu phụ/Seedance/clips.json) và báo cáo độ phủ CHƯA ĐẠT.
+     */
+    static List<String> openGates(Path delivered) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            Path extra = delivered.resolve(PipelineService.EXTRA_DIR);
+            Path clips = extra.resolve("Seedance").resolve("clips.json");
+            if (Files.isRegularFile(clips)) {
+                List<String> held = new java.util.ArrayList<>();
+                for (var c : new com.fasterxml.jackson.databind.ObjectMapper().readTree(clips.toFile()).path("clips"))
+                    if ("HELD".equals(c.path("gate").asText())) held.add(c.path("clip").asText());
+                if (!held.isEmpty()) out.add(held.size() + " clip Seedance bị giữ lại (HELD, chưa render được): " + String.join(", ", held)
+                        + " — lý do ở `" + PipelineService.EXTRA_DIR + "/Seedance/DECISIONS.md`.");
+            }
+            Path fid = extra.resolve(PipelineService.CHECKS_DIR).resolve(FidelityCheck.MD);
+            if (Files.isRegularFile(fid) && Files.readString(fid, StandardCharsets.UTF_8).contains("**CHƯA ĐẠT"))
+                out.add("Kiểm độ phủ kịch bản CHƯA ĐẠT — `" + PipelineService.EXTRA_DIR + "/" + PipelineService.CHECKS_DIR + "/" + FidelityCheck.MD + "`.");
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
     /** Nội dung BAO-CAO-SANG.md */
     static String report(Project p, String state, String log, double spentUsd, double nightBudget, String lengthWarning, boolean qcFlag, Path delivered,
                          List<String> checkFiles) {
@@ -115,9 +139,13 @@ final class AutoPilot {
         b.append("Chế độ 🤖 Tự động hoàn toàn").append(p.fullAutoSince > 0 ? " bật từ " + T.format(Instant.ofEpochMilli(p.fullAutoSince)) : "")
                 .append(" · lập lúc ").append(T.format(Instant.now())).append("\n\n");
         b.append("## Kết quả\n\n").append(state).append("\n\n");
-        if (delivered != null) b.append("Bộ giao: `").append(delivered).append("` — mọi prompt trong FINAL_VIDEO_PROMPTS.txt đã qua toàn bộ gate (engine không xuất khi còn segment trượt).\n\n");
+        List<String> open = delivered == null ? List.of() : openGates(delivered);
+        if (delivered != null) b.append("Bộ giao: `").append(delivered).append(open.isEmpty()
+                ? "` — mọi prompt trong FINAL_VIDEO_PROMPTS.txt đã qua toàn bộ gate (engine không xuất khi còn segment trượt).\n\n"
+                : "` — ⚠ bộ giao còn chỗ chưa qua gate (xem mục dưới), đừng render các clip đó trước khi sửa.\n\n");
         b.append("## Cần xem trước khi render\n\n");
         boolean any = false;
+        for (String o : open) { b.append("- 🔴 ").append(o).append("\n"); any = true; }
         if (qcFlag) { b.append("- 🔴 **KỊCH BẢN CHƯA ĐẠT QC** — máy đã chạy vòng sửa (RUN_PROMPT cho đúng một vòng) rồi đi tiếp bằng bản sau sửa. Đọc QC-REPORT trước khi render.\n"); any = true; }
         if (lengthWarning != null && !lengthWarning.isBlank()) { b.append("- 🟠 ").append(lengthWarning).append("\n"); any = true; }
         for (String f : checkFiles) { b.append("- Báo cáo kiểm tra: `").append(f).append("`\n"); any = true; }

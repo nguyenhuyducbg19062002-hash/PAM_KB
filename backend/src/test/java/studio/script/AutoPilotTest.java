@@ -62,6 +62,28 @@ class AutoPilotTest {
         assertTrue(AutoPilot.report(p, "x", "", 0, 0, null, false, null, List.of()).contains("Không có cảnh báo"));
     }
 
+    /** 23/12/2026 (IDEA_21_12_01): báo cáo ghi "mọi prompt đã qua toàn bộ gate" trong khi 5 clip Seedance HELD và độ phủ CHƯA ĐẠT */
+    @Test
+    void reportDoesNotClaimAllGatesPassedWhenClipsAreHeld() throws Exception {
+        Path out = tmp.resolve("KET QUA HELD");
+        Path sd = out.resolve(PipelineService.EXTRA_DIR).resolve("Seedance");
+        Path ck = out.resolve(PipelineService.EXTRA_DIR).resolve(PipelineService.CHECKS_DIR);
+        java.nio.file.Files.createDirectories(sd);
+        java.nio.file.Files.createDirectories(ck);
+        java.nio.file.Files.writeString(sd.resolve("clips.json"),
+                "{\"clips\":[{\"clip\":\"EP01-S1-A\",\"gate\":\"PASS\"},{\"clip\":\"EP07-S6-A+EP07-S7-A\",\"gate\":\"HELD\"}]}");
+        java.nio.file.Files.writeString(ck.resolve(FidelityCheck.MD), "# Độ phủ\n\n**CHƯA ĐẠT:** còn 2 chỗ\n");
+        Project p = new Project();
+        p.name = "IDEA_21_12_01";
+        String r = AutoPilot.report(p, "✅ Xong.", "", 0, 0, null, false, out, List.of());
+        assertFalse(r.contains("đã qua toàn bộ gate"));
+        assertTrue(r.contains("EP07-S6-A+EP07-S7-A") && r.contains("HELD"));
+        assertTrue(r.contains("Kiểm độ phủ kịch bản CHƯA ĐẠT"));
+        assertFalse(r.contains("Không có cảnh báo"));
+        // bộ giao sạch: câu cũ giữ nguyên
+        assertTrue(AutoPilot.report(p, "x", "", 0, 0, null, false, tmp.resolve("sach"), List.of()).contains("đã qua toàn bộ gate"));
+    }
+
     @Test
     void projectDefaultIsOff() {
         assertFalse(new Project().fullAuto, "dự án cũ không đổi hành vi");

@@ -31,8 +31,9 @@ public final class FidelityCheck {
     public static final String STEP = Steps.FIDELITY;
     public static final int MAX_FIX_ROUNDS = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** gom nhiều cảnh nhỏ vào một lượt chấm, tối đa ~chừng này ký tự */
-    private static final int BATCH_CHARS = 60_000;
+    /** gom nhiều cảnh nhỏ vào một lượt chấm, tối đa ~chừng này ký tự. 23/12/2026: 60 000 → 30 000 — phim IDEA_21_12_01
+     *  (prompt ~9 000 ký tự/clip) một lượt ôm 6–7 cảnh, người chấm bỏ sót "Claire giật lại túi … túi vẫn trong tay Duke" (EP04-S3-B). */
+    private static final int BATCH_CHARS = 30_000;
 
     public record Problem(String segment, int order, String scene, String planFile, String type, String severity,
                           String script, String prompt, String fix, String by) {
@@ -147,7 +148,8 @@ public final class FidelityCheck {
         List<String> todo = new ArrayList<>();
         for (var e : byScene.entrySet()) {
             String txt = sceneBlock(e.getKey(), e.getValue());
-            String h = sha(txt);
+            // lời dặn người chấm đổi thì chấm lại (23/12/2026: thêm loại "câu trạng thái chống lại hành động")
+            String h = sha(system + "\n" + txt);
             sceneText.put(e.getKey(), txt);
             sceneHash.put(e.getKey(), h);
             JsonNode c = cache.path(e.getKey());
@@ -247,7 +249,14 @@ public final class FidelityCheck {
             discrepancies, one per item:
             - MISSING_ACTION: an action the script shows happening is absent from every prompt of the scene (including events reduced to a start state, e.g. \
             script "Thomas kisses Sabrina" vs prompt "his hand at her waist").
-            - CHANGED_ACTION: shown, but different (another object, another person, the result instead of the action, a wrong direction of movement).
+            - CHANGED_ACTION: shown, but different (another object, another person, the result instead of the action, a wrong direction of movement). \
+            Also CHANGED_ACTION (severity at least medium): the action is written, but another sentence of the same shot, its Opening state or its \
+            "Throughout" line undoes or denies it, so the video model may not play it: "Claire snatches the bag back … The bag stays in Duke's hand"; \
+            "Duke drops the shawl into the suitcase … The shawl still lies on the rug when the shot ends"; a line the script gives to several people \
+            together ("CLAIRE & GRANT") while the prompt says "only Claire speaks" or keeps Grant's mouth closed.
+            - MISSING_ACTION also: a person the script has in the scene who acts, reacts, or is spoken to ("To Grant", "All three fall silent", \
+            "Claire, Grant and Madison watch") is absent from that segment's prompt (not in its Opening state and in no shot); and a person the \
+            previous beat already brought somewhere who is put back at another place and made to do the move again.
             - MISSING_TEXT: words the script puts on paper / a sign / a card / a folder (lettering that physically exists) are absent (code also checks \
             this; report only what you are sure of). Words on a phone or screen are NEVER expected in a prompt (the screen is only light; the editor adds \
             them): never report them, and never report a prompt for leaving them out.

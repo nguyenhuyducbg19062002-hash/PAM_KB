@@ -130,6 +130,17 @@ export function parseScreenplay(md) {
   const labels = new Set(scenes.flatMap((s) => s.beats.filter((b) => b.kind === 'line').map((b) => b.speakerLabel)));
   for (const s of scenes) for (const b of s.beats) {
     if (b.kind !== 'line') continue;
+    // PAM 23/12/2026 (IDEA_21_12_01 EP05-S3 "CLAIRE & GRANT", EP14-S7 "CLAIRE & GRANT & MADISON"): a cue that joins
+    // names with "&" or "AND" is one line said together. The first name is the speaker (as before); the others are
+    // kept in `together`, so the prompt does not close their mouths. A cue without a joined name is unchanged.
+    const names = b.speakerLabel.split(/\s*(?:&|\bAND\b)\s*/).map((x) => x.trim()).filter(Boolean);
+    if (names.length > 1) {
+      const idOf = (nm) => { const f = nm.split(/\s+/)[0]; return speakerId(f !== nm && labels.has(f) ? f : nm); };
+      b.speaker = idOf(names[0]);
+      const rest = [...new Set(names.slice(1).map(idOf))].filter((id) => id !== b.speaker);
+      if (rest.length) b.together = rest;
+      continue;
+    }
     const first = b.speakerLabel.split(/\s+/)[0];
     if (first !== b.speakerLabel && labels.has(first)) b.speaker = speakerId(first);
   }

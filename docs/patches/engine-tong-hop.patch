@@ -1,5 +1,5 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 74 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 76 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
@@ -9324,9 +9324,18 @@ index 80dbdf2f5e8c0b18f1e32eb5748f5f1421cbb76d..b8cce2f9d6a9fcf175c938f213d84d0a
      try { process.exit(writeOverview(dir)); } catch (e) { console.error(e.message); process.exit(1); }
    }
 diff --git a/engines/seedance25/src/compile.mjs b/engines/seedance25/src/compile.mjs
-index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a580f26129 100644
+index c23d44e32456ef60afb757a3e7933344929b3bc7..75e4c55898cf1225a0d39efaa2824039f1147a95 100644
 --- a/engines/seedance25/src/compile.mjs
 +++ b/engines/seedance25/src/compile.mjs
+@@ -2,7 +2,7 @@
+ // Output text is platform-neutral: image slots are written {{slot:N}} and resolved at export.
+ // Every printed line carries a trace back to the field (and rhythm beat) it came from.
+ import { joinNames, numberWord, sentenceEnd, cap, issue, norm, callName } from './util.mjs';
+-import { objectStateOn, promptV1On, cutOn } from './objstate.mjs';
++import { objectStateOn, promptV1On, cutOn, OPS, namesOfProp } from './objstate.mjs';
+ import { placeName } from './chain.mjs';
+ import { NON_NAMED, representationOf, catalogInitial, resolveCharacter, coveredAttrs } from './resolver.mjs';
+ import { WIDE_TYPES } from './shots.mjs';
 @@ -318,7 +318,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
    };
    const nameOf = (id) => (shortNames ? callOf(id) : fullName(id));
@@ -9348,7 +9357,34 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a5
      return /^the\b/i.test(d) ? d : `the ${d}`;
    };
    // An object at an anchor named after itself (the hope chest at anchor "the hope chest in front of the workbench") is
-@@ -532,6 +535,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -343,6 +346,26 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     return !rest ? 'is in its place' : LOCATIVE.test(rest) ? `${restOf(pid)} ${rest}` : null;
+   };
+   const propAt = (pid, at) => selfAt(pid, at) || `${restOf(pid)} ${anchorText(at)}`;
++  // PAM 23/12/2026: the single words an object is called by in this film (head noun of its prompt noun, of its label,
++  // its aliases, the last word of its id) and whether a shot moves it (holder / carry after the shot, an op of the shot
++  // that changes it or is unmodelled, or a moving verb in the same sentence as one of its words).
++  const nounWords = (pid) => {
++    const sp = (spec?.props || []).find((p) => p.id === pid);
++    const ws = [contentWords(nounOf(pid)).pop(), ...(sp ? namesOfProp(sp) : []), idWords(pid).split(' ').pop()];
++    return [...new Set(ws.filter((w) => w && !/\s/.test(w) && w.length > 2).map((w) => w.toLowerCase().replace(/[^a-z0-9'-]/g, '')))].filter(Boolean);
++  };
++  const MOVE_VERB = /\b(snatch(?:es|ed|ing)?|grab(?:s|bed|bing)?|takes?|took|taking|seiz(?:es|ed|ing)|wrest(?:s|ed|ing)?|yank(?:s|ed|ing)?|pulls?|pulled|tugs?|tugged|hands?(?= (?:it|them|him|her|the|over|back))|handed|handing|gives?|gave|giving|pass(?:es|ed|ing)?(?= (?:it|them|the|over|back))|drops?|dropped|dropping|puts?|putting|sets?(?= (?:it|them|the|down))|setting|slips?|slipped|tucks?|tucked|stows?|stowed|pockets?(?= (?:it|them|the))|pocketed|toss(?:es|ed)?|throws?|threw|places?|placed|lays?|laid|carr(?:y|ies|ied|ying)|brings?|brought|lifts?|lifted|picks?|picked|fetch(?:es|ed)?|steals?|stole|returns?|returned|swaps?|swapped)\b/i;
++  const movedInWords = (s, pid) => {
++    const ws = nounWords(pid); if (!ws.length) return false;
++    const re = new RegExp(`\\b(${ws.map((w) => w.replace(/[-']/g, '.')).join('|')})\\b`, 'i');
++    return String(s.action || '').split(/[.;!?]\s+/).some((t) => re.test(t) && MOVE_VERB.test(t));
++  };
++  const movedInShot = (s, x, pid, ops, h, carry) => {
++    const a = x?.after?.props?.[pid];
++    if (a && (a.holder !== h || (a.carry && a.carry !== carry))) return true;
++    if (ops.some((o) => o.obj === pid && (o.op === 'other' || ['holder', 'carry', 'worn', 'unworn'].includes(OPS[o.op]?.change)))) return true;
++    return movedInWords(s, pid);
++  };
+   // Facing is the BODY against a fixed thing (never the eyes, never the camera): spatial repair 2026-11-27.
+   const facingText = (f) => { const m = FACING.exec(f || ''); return m ? (m[1] === 'away_from' ? `back to ${nounOf(m[2])}` : `body turned toward ${nounOf(m[2])}`) : null; };
+   // A position phrase that names another person ("at Richard's left hand") holds only while that person stays where
+@@ -532,6 +555,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
      put(B, 'binding', board ? '(location only; take no people from it).' : '(location: architecture, materials and light only; take no people from it).', [`spec:layout ${img.layout ?? 'none'}`]);
    }
    for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${propDesc(img.bindings[0])} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
@@ -9359,7 +9395,51 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a5
    shortNames = cut;
    for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
  
-@@ -894,6 +901,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -711,6 +738,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     for (const q of s.props || []) {
+       const st = x?.before?.props?.[q.id]; const h = st?.holder ?? q.holder; const carry = st?.carry ?? q.carry;
+       if (!h || (q.to && q.to !== h) || !['hand', 'both_hands'].includes(carry) || !onFrame(h)) continue;
++      // PAM 23/12/2026 (IDEA_21_12_01 EP04-S3-B "Claire snatches the Birkin back … The caramel handbag stays in Duke's
++      // hand"; EP01-S4-B "Madison … slips it into her pocket … Madison's phone stays in Madison's hand"): the sentence
++      // is only for an object that keeps its holder through the shot. A shot that moves it (the ledger after the shot,
++      // an op of this shot that changes it or is unmodelled, or the shot's own words) must not be contradicted.
++      if (movedInShot(s, x, q.id, ops, h, carry)) continue;
+       const other = [...ops.filter((o) => o.who !== h && o.obj === q.id).map((o) => o.who), ...mainWho.filter((w) => w !== h)].find((w) => onFrame(w));
+       if (!other) continue;
+       const nm = /^the /i.test(nameOf(h)) ? nameOf(h) : callName(nameOf(h), h);
+@@ -736,6 +768,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+       const place = cur.where ? noDot(String(cur.where).split(';')[0].replace(/\s*\([^)]*\)/g, '').trim()) : '';
+       const where = place ? `is still ${place}` : cur.at ? `still ${propAt(o.obj, cur.at)}` : null;
+       if (!where) continue;
++      // PAM 23/12/2026 (IDEA_21_12_01 EP03-S2-A "Duke drops the shawl into the open suitcase … The old shawl still lies
++      // on the rug beside the open suitcase when the shot ends"): "still" is for an object the shot works on in place.
++      // An op that moves it (put, give, knock, take, wear, remove), the shot's own words moving it, or a place that
++      // names the object itself ("the grey suitcase … beside the open suitcase") would contradict the shot.
++      if (['holder', 'worn', 'unworn'].includes(OPS[o.op]?.change) || movedInWords(s, o.obj) || (place && nounWords(o.obj).some((w) => new RegExp(`\\b${w}\\b`, 'i').test(place)))) continue;
+       said.add(o.obj);
+       put(S, 'action', `${cap(nounOf(o.obj))} ${where} when the shot ends.`, [`contract.prop_states ${o.obj} beats ${cur.beats[0]}-${cur.beats[1]} (changes at beat ${cur.beats[1] + 1}, after this clip)`, `shots[${i}].handling ${o.id}`], { asserts: [A(o.obj, 'holder', 'ground', `shot:${i + 1}`)] });
+     }
+@@ -871,13 +908,17 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+       const inFrame = (s.cast || []).some((c) => c.who === spk && c.read !== 'offscreen');
+       const tag = line.channel === 'voiceover' || line.channel === 'on_phone' ? ' (V.O.)' : inFrame ? '' : ', off screen';
+       const vw = perf ? voiceWords(d.voice) : '';
+-      put(S, 'dialogue', `${nameOf(spk)}'s line${tag} (${d.emotion}${vw ? `; ${vw}` : ''}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].emotion`, ...(vw ? [`shots[${i}].dialogue[${j}].voice`] : [])], { join: '\n' });
++      // PAM 23/12/2026: a line said together (ingest `together`) names every voice; the format "<names>'s line" stays
++      // the one SpeechFit and the dialogue lock read.
++      const voices = line.together?.length ? `${joinNames([spk, ...line.together].map((w) => nameOf(w)))}'s line, said together in one voice` : `${nameOf(spk)}'s line`;
++      put(S, 'dialogue', `${voices}${tag} (${d.emotion}${vw ? `; ${vw}` : ''}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].emotion`, ...(vw ? [`shots[${i}].dialogue[${j}].voice`] : [])], { join: '\n' });
+     }
+     // S2: a line heard over someone else's face; that face listens and does not mouth the words.
+     if (cut) {
+       const spk = new Set((s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)?.speaker).filter(Boolean));
+       const heard = [...spk].some((w) => !(s.cast || []).some((c) => c.who === w && c.read !== 'offscreen'));
+-      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
++      const co = new Set((s.dialogue || []).flatMap((d) => seg.lines.find((l) => l.beat === d.beat)?.together || []));
++      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !co.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
+       if (heard && listeners.length) put(S, 'acting', `${joinNames(listeners.map((w) => callName(nameOf(w), w)))} ${listeners.length === 1 ? 'listens' : 'listen'} in silence, a natural reaction, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
+     }
+     if (!os && isEnd(s, i, n)) put(S, 'end', `End: ${sentenceEnd(s.end_state)}`, [`shots[${i}].end_state`, i === n - 1 ? 'printed: last shot' : 'printed: end_print'], { join: '\n' });
+@@ -894,6 +935,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
        if (camParts) {
          const k = camSpots.get(camParts.where);
          if (k) spot = `same spot as shot ${k}`; else { camSpots.set(camParts.where, i + 1); spot = camParts.where; }
@@ -9369,7 +9449,18 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a5
          const own = camParts.toward.every((tw) => String(tw).startsWith('CHAR-') && wordIn(callOf(tw), s.framing));
          const look = own ? (camParts.dir === 'at' ? '' : `looking ${camParts.dir.replace(/ at$/, '')}`) : `looking ${camParts.dir} ${camParts.target}`;
          spot = [spot, look].filter(Boolean).join(', ');
-@@ -1015,6 +1025,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+@@ -1002,7 +1046,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   }
+ 
+   // 6. Throughout: light, stateless scenery (contract.fixed), who speaks; 7. audio tail.
+-  const speakers = [...new Set(seg.lines.filter((l) => !l.channel).map((l) => l.speaker))];
++  // PAM 23/12/2026 (IDEA_21_12_01 EP14-S7 "only Claire speaks" for a line Claire, Grant and Madison say together):
++  // the voices of a line said together are speakers too, not closed mouths.
++  const speakers = [...new Set(seg.lines.filter((l) => !l.channel).flatMap((l) => [l.speaker, ...(l.together || [])]))];
+   const seen = new Set(shots.flatMap((s) => (s.cast || []).filter((c) => ['face', 'body'].includes(c.read)).map((c) => c.who)));
+   const voiced = heard.filter((x) => x.who && seen.has(x.who) && !speakers.includes(x.who));
+   const silent = [...seen].filter((id) => !speakers.includes(id) && !voiced.some((x) => x.who === id));
+@@ -1015,6 +1061,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
      if (silent.length) who += `${voiced.length ? ';' : ','} and ${joinNames(silent.map((s) => `${nameOf(s)}'s`))} ${silent.length === 1 ? 'mouth stays' : 'mouths stay'} closed`;
    } else if (voiced.length) who = `nobody speaks; ${voicedWords}${silent.length ? '; every other mouth stays closed' : ''}`;
    else if (silent.length) who = 'nobody speaks, and every mouth stays closed';
@@ -9383,6 +9474,42 @@ index c23d44e32456ef60afb757a3e7933344929b3bc7..ee6549646be4ec9829c1a3edc70df7a5
    // A screen, page or photo of this segment shows only what a shot prints (the location board may show other content).
    const dspRest = displays.size ? 'screens, pages and photos show only what a shot says they show' : '';
    // C3 G3: a light that depends on a source whose state changes inside this segment is never stated for the whole segment.
+@@ -1032,7 +1085,12 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const fixedNow = (Array.isArray(contract.fixed) ? contract.fixed.filter((x) => typeof x === 'string') : []).map((x) => noDot(x));
+   const nowPlaces = usedPlaces.filter((pl) => !pl.when);
+   const fixedLine = otherTime && fixedNow.length ? (nowPlaces.length ? `in the present only (${nowPlaces.map((pl) => placeLabel(pl)).join(', ')}): ${fixedNow.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join('; ')}` : null) : null;
+-  const thr = [placeLight || contract.location.light, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
++  // PAM 23/12/2026 (IDEA_19_12_01 EP02-S1-C): a night scene in a room whose location image had a daylit window showed day
++  // in the window and night through the open door. A night scene (no other time in the clip) says what every window and
++  // door shows outside.
++  const nightOut = !otherTime && /\b(night|nighttime|midnight|after dark)\b/i.test(contract.location.light || '') && !/\b(daylight|sunlight|sunlit|morning|afternoon)\b/i.test(contract.location.light || '')
++    ? 'outside every window and open door it is the same dark night, never daylight' : null;
++  const thr = [placeLight || contract.location.light, nightOut, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
+   let throughout = `Throughout: ${thr.join('; ')}.`;
+   if (perPlace && usedPlaces.every((pl) => pl.ambience?.length)) throughout += ` Ambience: ${usedPlaces.map((pl) => `at ${placeLabel(pl)} <${pl.ambience.join(', ')}>`).join('; ')}.`;
+   else if (plan.audio?.ambience?.length) throughout += ` Ambience: <${plan.audio.ambience.join(', ')}>.`;
+diff --git a/engines/seedance25/src/ingest.mjs b/engines/seedance25/src/ingest.mjs
+index 8456cb37d8a45ec3625b0ce435dbf5aa43199341..d7748b3520c13dde56e26c9746d71de8b7b8a9af 100644
+--- a/engines/seedance25/src/ingest.mjs
++++ b/engines/seedance25/src/ingest.mjs
+@@ -130,6 +130,17 @@ export function parseScreenplay(md) {
+   const labels = new Set(scenes.flatMap((s) => s.beats.filter((b) => b.kind === 'line').map((b) => b.speakerLabel)));
+   for (const s of scenes) for (const b of s.beats) {
+     if (b.kind !== 'line') continue;
++    // PAM 23/12/2026 (IDEA_21_12_01 EP05-S3 "CLAIRE & GRANT", EP14-S7 "CLAIRE & GRANT & MADISON"): a cue that joins
++    // names with "&" or "AND" is one line said together. The first name is the speaker (as before); the others are
++    // kept in `together`, so the prompt does not close their mouths. A cue without a joined name is unchanged.
++    const names = b.speakerLabel.split(/\s*(?:&|\bAND\b)\s*/).map((x) => x.trim()).filter(Boolean);
++    if (names.length > 1) {
++      const idOf = (nm) => { const f = nm.split(/\s+/)[0]; return speakerId(f !== nm && labels.has(f) ? f : nm); };
++      b.speaker = idOf(names[0]);
++      const rest = [...new Set(names.slice(1).map(idOf))].filter((id) => id !== b.speaker);
++      if (rest.length) b.together = rest;
++      continue;
++    }
+     const first = b.speakerLabel.split(/\s+/)[0];
+     if (first !== b.speakerLabel && labels.has(first)) b.speaker = speakerId(first);
+   }
 diff --git a/engines/seedance25/src/knowledge.mjs b/engines/seedance25/src/knowledge.mjs
 index ac69e2a3b830f02dd5d88a44846906ec2cbc128b..91bc514d6eb851885b1c4a67f647177addbe950b 100644
 --- a/engines/seedance25/src/knowledge.mjs
@@ -9555,7 +9682,7 @@ index 0000000000000000000000000000000000000000..badc68f504e26958fe2b4c42bbb25637
 +  return png(cv.px);
 +}
 diff --git a/engines/seedance25/src/references.mjs b/engines/seedance25/src/references.mjs
-index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e12a4a403 100644
+index e30b9145463d76d7a7836350cac80e07bc289c68..e0eeb9cdc2d84e56243bffabb004d8382c225466 100644
 --- a/engines/seedance25/src/references.mjs
 +++ b/engines/seedance25/src/references.mjs
 @@ -6,10 +6,12 @@
@@ -9573,7 +9700,43 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
  import { promptV1On, objectStateOn } from './objstate.mjs';
  
  export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
-@@ -783,26 +785,53 @@ function deltaEchoes(l, st, spec) {
+@@ -367,6 +369,26 @@ function checkSpecV2(spec, at, propIds, E) {
+ const DIFFERENTIATION = "DIFFERENTIATION RULES: this person is one member of an ensemble cast and must be told apart from every other character at a glance, even as a small thumbnail and even as a pure silhouette. Build the figure from the brief above, not from a generic template. Wardrobe follows who this person is — role, social position, habits, temperament, age and dramatic function — not a default office look: do not fall back to a dark suit, white shirt and tie unless the WARDROBE line says so, and even then give the garments this person's own cut, fit, fabric weight and wear. Do not idealize: this is not a fashion-catalog model, with no stock handsome or beautiful face, no uniformly symmetric features and no over-polished styling unless the brief calls for it; age, tiredness, severity or plain practicality must show wherever the brief lists them. Show personality through stance, gesture and expression. Add no scars, tattoos, glasses or makeup effects, and no jewelry or accessories beyond those named in the brief; nothing else is specified.";
+ const colourList = (cs) => cs.map((c) => `${c.part.toUpperCase()} — ${c.hex.toUpperCase()} — ${c.desc}`).join(' ');
+ const end = (s) => String(s).trim().replace(/[\s.]+$/, '') + '.';
++// PAM 23/12/2026 (IDEA_19_12_01 EP02-S1-C, Ryan's apartment): the location light "Warm table lamp and overhead light at
++// night; soft daylight through the north window in the daytime flashbacks" gave ONE location image with the lamps on and
++// sunlit greenery in the window. Every view image copied that window, and the video (a night scene) showed a daylit window
++// next to a door opening on the night. A location image shows one time: the clauses for other times (flashback, memory,
++// dream, "in the daytime scenes") are left out, and every window and glass door is told to show that same time outside.
++const OTHER_TIME = /\b(flash-?backs?|memor(?:y|ies)|dreams?|in the (?:daytime|day|night|evening|morning)(?:[- ]time)? (?:scenes?|flashbacks?)|in (?:the )?other scenes?)\b/i;
++const NIGHT_WORDS = /\b(night|nighttime|midnight|after dark|dark outside|late evening|dusk|twilight)\b/i;
++const DAY_WORDS = /\b(day|daylight|daytime|morning|noon|midday|afternoon|sunlight|sunlit|sunny|sunrise|overcast)\b/i;
++function lightForImage(light) {
++  const all = String(light || '').split(/\s*;\s*/).map((x) => x.trim()).filter(Boolean);
++  const keep = all.filter((x) => !OTHER_TIME.test(x));
++  const parts = keep.length ? keep : all.slice(0, 1);
++  const text = parts.join('; ');
++  if (!text) return '';
++  const night = NIGHT_WORDS.test(text) && !DAY_WORDS.test(text.replace(NIGHT_WORDS, ''));
++  const day = !night && DAY_WORDS.test(text) && !NIGHT_WORDS.test(text);
++  const outside = night ? ' It is night outside: every window and glass door shows the dark night outside (dark sky, street or garden lit only by lamps), never daylight or sunlit greenery.'
++    : day ? ' Every window and glass door shows the same daylight outside.' : ' Every window and glass door shows the outside at this same time of day.';
++  return end(text) + outside;
++}
+ 
+ export function specCharacterPrompt(c, style = DEFAULT_CHARACTER_STYLE) {
+   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
+@@ -384,7 +406,7 @@ const LOC_HEAD = 'Photorealistic location reference sheet of a real place in use
+ const LOC_AVOID = 'pencil sketch, graphite drawing, line art, monochrome, grayscale, black-and-white, hand-drawn or illustrated look, concept-sketch style, cartoon, anime, comic style, painterly or stylized rendering, desaturated or washed-out color, heavy cinematic color grade, camera noise, watermark, signature, extra text beyond the requested labels, people, human figures, silhouettes, faces, a showroom or catalogue look, real-estate or hotel advertising photography, HDR, over-saturated or glowing light with no source, plastic or CGI surfaces, perfectly clean untouched surfaces, a mechanically symmetric arrangement, a mirrored or flipped panel, panels that show different rooms or a different arrangement, objects that move between panels, warped perspective, a floor plan, callouts, color swatches, any footer or sidebar';
+ export function specLocationPrompt(l) {
+   const v = l.views;
+-  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${end(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
++  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${lightForImage(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
+ }
+ 
+ // A location state image is made by editing the base sheet, so the architecture cannot drift.
+@@ -783,26 +805,53 @@ function deltaEchoes(l, st, spec) {
  // A location rebuilt from its old four-camera sheet (references.json locations[].board.source_sheet, full-film
  // rollout 2026-11-27): the old sheet is image 1 and the design source of the place; the prompt sets only the camera.
  const SHEET_SOURCE = (n, panel) => `DESIGN SOURCE: image ${n} is the existing location sheet of this very place (several camera panels with captions). It sets the architecture, materials, colours, every door, window and fixed object and where each one is; build this view of that same place from its ${panel} panel; take nothing of its grid, panel borders, captions, labels or sheet layout.`;
@@ -9589,7 +9752,8 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
      designOnly(imgs),
 +    space ? framed(l, 'primary') : '',
      `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
-     `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
+-    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
++    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
      [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
      `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
    ].filter(Boolean).join(' ');
@@ -9613,7 +9777,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
 +    designOnly(imgs),
 +    `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
 +    `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
-+    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
++    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${lightForImage(l.light)} Real materials with their wear, true colour, even exposure so every corner is readable.`,
 +    `Each landmark appears exactly once. No people, no figures; no text other than the four compass letters; no arrows, measurements, grid or floor-plan lines; not a flat drawing, a diagram or a sketch. AVOID: ${LOC_AVOID.replace('a floor plan, ', '').replace('plastic or CGI surfaces, ', 'plastic or toy-like surfaces, ').replace('extra text beyond the requested labels', 'any text beyond the four compass letters')}.`,
 +  ].filter(Boolean).join(' ');
 +}
@@ -9630,7 +9794,25 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
      `Keep the locked topology exactly as in the input: ${end(l.plan || '')} Anchors: ${anchorList(l)}. The same number of steps, the same position, size and design of every door, pedestal, case, rail, scaffold and landmark, the same distances between them, the same materials, time of day, light and weather.`,
      [frameGuide(l, 'secondary'), orientation(l, base, spec, 'secondary', same)].filter(Boolean).join(' '),
      `Do not rebuild the place from scratch, do not mirror the input, do not add or move any landmark. One photograph, landscape 16:9. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
-@@ -1110,7 +1139,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
+@@ -848,7 +897,7 @@ export function envBoardPrompt(l, st, spec, imgs = numbered(stateImageProps(st,
+     `${LOC_HEAD.replace('location reference sheet', 'location reference board')} ${BOARD_ENV_LAYOUT(l)}`,
+     designOnly(imgs),
+     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (both photographs keep it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
+-    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
++    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
+     now.length ? `IN THIS STATE: ${now.join('; ')}.${placement}${trueSize(imgs)}` : placement.trim(),
+     sc?.text,
+     `TOP PHOTOGRAPH, PRIMARY VIEW: camera ${noDot(pv.camera)}; it shows ${(pv.visible_anchors || []).join(', ')}. ${[frameGuide(l, 'primary'), orientation(l, st, spec, 'primary', imgOf)].filter(Boolean).join(' ')}`,
+@@ -1026,7 +1075,7 @@ export function envBoardV2Prompt(l, st, spec, { imgs = [], sheet = false, from =
+     rules.length ? v2Section('REFERENCE IMAGE AUTHORITY', ...rules, V2_REF) : '',
+     // The light and time of day are kept even when an old sheet sets the look (a sheet image alone let a night place
+     // come out in daylight); Case D keeps the light of its approved board.
+-    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${end(l.light)}` : ''),
++    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${lightForImage(l.light)}` : ''),
+     v2Section('PERMANENT SPATIAL LAYOUT',
+       lock ? `${groundPlan(l, marks)}${imgs.length ? ' Where an object has a reference image, that image sets its look and this plan sets only its place, size and facing.' : ''}`
+         : byImage ? 'The fixed layout is the one image 1 shows: every door, window and fixed object stays at its place there; never swap the positions of objects.'
+@@ -1110,7 +1159,7 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
    keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
  // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
  // kind matters) gets no board; the Resolver describes it in words.
@@ -9639,7 +9821,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
    const ctx = { sources, filmDir, saveDir, spec }; const out = [];
    const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
    for (const c of spec.characters || []) {
-@@ -1170,12 +1199,21 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1170,12 +1219,21 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
      const base = baseState(l) || states[0];
      const work = (name) => ({ reference_id: name, output: `board-work/${name}.png` });
      const sheet = sheetInput(ctx, l);
@@ -9664,7 +9846,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
      for (const st of states.filter((s) => s.key !== 'base')) {
        const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
        const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
-@@ -1189,6 +1227,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
+@@ -1189,6 +1247,42 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
        out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
      }
    }
@@ -9707,7 +9889,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
    for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
    const jobs = out.filter((r) => r.prompt);
    jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
-@@ -1204,10 +1278,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
+@@ -1204,10 +1298,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
  }
  
  const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
@@ -9721,7 +9903,7 @@ index e30b9145463d76d7a7836350cac80e07bc289c68..9e34e05a41e69f155d8fb7b56ac70e4e
    const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
    const jobs = rows.filter((r) => r.prompt);
    // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
-@@ -1245,3 +1320,131 @@ ${table.join('\n')}
+@@ -1245,3 +1340,131 @@ ${table.join('\n')}
  `);
    return notes;
  }
@@ -10022,6 +10204,18 @@ index 6dd039d3f63d4912f6a96def8aa8d410c85ee90a..7904be4d7bd861151e66add43a178b17
    for (const l of looksNeeded) pending.notes.push(`${l.segment}: ${l.image ? `${l.image} has no image yet` : `no look/state of ${l.entity} shows ${Object.entries(l.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')}`} (${l.for}); render stays blocked (${l.image ? 'LOOK-STATE-NEEDED / REFERENCE_MISSING' : 'LOOK-STATE-NEEDED'}). Never put an older board in its place.`);
    const allExported = sceneResults.flatMap((r) => r.exported);
    const clipsOn = !!film.clips;
+diff --git a/engines/seedance25/src/segment.mjs b/engines/seedance25/src/segment.mjs
+index ce8610b661ef2a1f53109a0f54d229b717e1b7fd..807665be775201351a715aa176143c4c11471947 100644
+--- a/engines/seedance25/src/segment.mjs
++++ b/engines/seedance25/src/segment.mjs
+@@ -75,6 +75,7 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
+     const lines = scene.beats.filter((b) => b.n >= from && b.n <= to && b.kind === 'line').map((b) => ({
+       beat: b.n, speaker: b.speaker, channel: b.channel || null,
+       sentences: sentences(b.text), words: words(b.text), est_s: secs[b.n - 1],
++      ...(b.together?.length ? { together: b.together } : {}), // PAM 23/12/2026: a line said together (ingest.mjs)
+     }));
+     const speech = Math.round(lines.reduce((a, l) => a + l.est_s, 0) * 10) / 10;
+     const content = sum(beats);
 diff --git a/engines/seedance25/src/shots.mjs b/engines/seedance25/src/shots.mjs
 index fc2776c8c8b2bbbb4450bec9959f5f1eab18d105..e91a84fb33f8d9ba2602f75202a70e05e669ae34 100644
 --- a/engines/seedance25/src/shots.mjs

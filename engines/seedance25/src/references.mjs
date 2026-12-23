@@ -369,6 +369,26 @@ function checkSpecV2(spec, at, propIds, E) {
 const DIFFERENTIATION = "DIFFERENTIATION RULES: this person is one member of an ensemble cast and must be told apart from every other character at a glance, even as a small thumbnail and even as a pure silhouette. Build the figure from the brief above, not from a generic template. Wardrobe follows who this person is — role, social position, habits, temperament, age and dramatic function — not a default office look: do not fall back to a dark suit, white shirt and tie unless the WARDROBE line says so, and even then give the garments this person's own cut, fit, fabric weight and wear. Do not idealize: this is not a fashion-catalog model, with no stock handsome or beautiful face, no uniformly symmetric features and no over-polished styling unless the brief calls for it; age, tiredness, severity or plain practicality must show wherever the brief lists them. Show personality through stance, gesture and expression. Add no scars, tattoos, glasses or makeup effects, and no jewelry or accessories beyond those named in the brief; nothing else is specified.";
 const colourList = (cs) => cs.map((c) => `${c.part.toUpperCase()} — ${c.hex.toUpperCase()} — ${c.desc}`).join(' ');
 const end = (s) => String(s).trim().replace(/[\s.]+$/, '') + '.';
+// PAM 23/12/2026 (IDEA_19_12_01 EP02-S1-C, Ryan's apartment): the location light "Warm table lamp and overhead light at
+// night; soft daylight through the north window in the daytime flashbacks" gave ONE location image with the lamps on and
+// sunlit greenery in the window. Every view image copied that window, and the video (a night scene) showed a daylit window
+// next to a door opening on the night. A location image shows one time: the clauses for other times (flashback, memory,
+// dream, "in the daytime scenes") are left out, and every window and glass door is told to show that same time outside.
+const OTHER_TIME = /\b(flash-?backs?|memor(?:y|ies)|dreams?|in the (?:daytime|day|night|evening|morning)(?:[- ]time)? (?:scenes?|flashbacks?)|in (?:the )?other scenes?)\b/i;
+const NIGHT_WORDS = /\b(night|nighttime|midnight|after dark|dark outside|late evening|dusk|twilight)\b/i;
+const DAY_WORDS = /\b(day|daylight|daytime|morning|noon|midday|afternoon|sunlight|sunlit|sunny|sunrise|overcast)\b/i;
+function lightForImage(light) {
+  const all = String(light || '').split(/\s*;\s*/).map((x) => x.trim()).filter(Boolean);
+  const keep = all.filter((x) => !OTHER_TIME.test(x));
+  const parts = keep.length ? keep : all.slice(0, 1);
+  const text = parts.join('; ');
+  if (!text) return '';
+  const night = NIGHT_WORDS.test(text) && !DAY_WORDS.test(text.replace(NIGHT_WORDS, ''));
+  const day = !night && DAY_WORDS.test(text) && !NIGHT_WORDS.test(text);
+  const outside = night ? ' It is night outside: every window and glass door shows the dark night outside (dark sky, street or garden lit only by lamps), never daylight or sunlit greenery.'
+    : day ? ' Every window and glass door shows the same daylight outside.' : ' Every window and glass door shows the outside at this same time of day.';
+  return end(text) + outside;
+}
 
 export function specCharacterPrompt(c, style = DEFAULT_CHARACTER_STYLE) {
   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
@@ -386,7 +406,7 @@ const LOC_HEAD = 'Photorealistic location reference sheet of a real place in use
 const LOC_AVOID = 'pencil sketch, graphite drawing, line art, monochrome, grayscale, black-and-white, hand-drawn or illustrated look, concept-sketch style, cartoon, anime, comic style, painterly or stylized rendering, desaturated or washed-out color, heavy cinematic color grade, camera noise, watermark, signature, extra text beyond the requested labels, people, human figures, silhouettes, faces, a showroom or catalogue look, real-estate or hotel advertising photography, HDR, over-saturated or glowing light with no source, plastic or CGI surfaces, perfectly clean untouched surfaces, a mechanically symmetric arrangement, a mirrored or flipped panel, panels that show different rooms or a different arrangement, objects that move between panels, warped perspective, a floor plan, callouts, color swatches, any footer or sidebar';
 export function specLocationPrompt(l) {
   const v = l.views;
-  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${end(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
+  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${lightForImage(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
 }
 
 // A location state image is made by editing the base sheet, so the architecture cannot drift.
@@ -795,7 +815,7 @@ export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseSt
     designOnly(imgs),
     space ? framed(l, 'primary') : '',
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
-    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
+    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
     [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
     `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
   ].filter(Boolean).join(' ');
@@ -819,7 +839,7 @@ export function envSpacePrompt(l, spec, imgs = []) {
     designOnly(imgs),
     `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
     `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
-    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
+    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${lightForImage(l.light)} Real materials with their wear, true colour, even exposure so every corner is readable.`,
     `Each landmark appears exactly once. No people, no figures; no text other than the four compass letters; no arrows, measurements, grid or floor-plan lines; not a flat drawing, a diagram or a sketch. AVOID: ${LOC_AVOID.replace('a floor plan, ', '').replace('plastic or CGI surfaces, ', 'plastic or toy-like surfaces, ').replace('extra text beyond the requested labels', 'any text beyond the four compass letters')}.`,
   ].filter(Boolean).join(' ');
 }
@@ -877,7 +897,7 @@ export function envBoardPrompt(l, st, spec, imgs = numbered(stateImageProps(st, 
     `${LOC_HEAD.replace('location reference sheet', 'location reference board')} ${BOARD_ENV_LAYOUT(l)}`,
     designOnly(imgs),
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (both photographs keep it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
-    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
+    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
     now.length ? `IN THIS STATE: ${now.join('; ')}.${placement}${trueSize(imgs)}` : placement.trim(),
     sc?.text,
     `TOP PHOTOGRAPH, PRIMARY VIEW: camera ${noDot(pv.camera)}; it shows ${(pv.visible_anchors || []).join(', ')}. ${[frameGuide(l, 'primary'), orientation(l, st, spec, 'primary', imgOf)].filter(Boolean).join(' ')}`,
@@ -1055,7 +1075,7 @@ export function envBoardV2Prompt(l, st, spec, { imgs = [], sheet = false, from =
     rules.length ? v2Section('REFERENCE IMAGE AUTHORITY', ...rules, V2_REF) : '',
     // The light and time of day are kept even when an old sheet sets the look (a sheet image alone let a night place
     // come out in daylight); Case D keeps the light of its approved board.
-    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${end(l.light)}` : ''),
+    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${lightForImage(l.light)}` : ''),
     v2Section('PERMANENT SPATIAL LAYOUT',
       lock ? `${groundPlan(l, marks)}${imgs.length ? ' Where an object has a reference image, that image sets its look and this plan sets only its place, size and facing.' : ''}`
         : byImage ? 'The fixed layout is the one image 1 shows: every door, window and fixed object stays at its place there; never swap the positions of objects.'

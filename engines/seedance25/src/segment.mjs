@@ -75,6 +75,7 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
     const lines = scene.beats.filter((b) => b.n >= from && b.n <= to && b.kind === 'line').map((b) => ({
       beat: b.n, speaker: b.speaker, channel: b.channel || null,
       sentences: sentences(b.text), words: words(b.text), est_s: secs[b.n - 1],
+      ...(b.together?.length ? { together: b.together } : {}), // PAM 23/12/2026: a line said together (ingest.mjs)
     }));
     const speech = Math.round(lines.reduce((a, l) => a + l.est_s, 0) * 10) / 10;
     const content = sum(beats);
