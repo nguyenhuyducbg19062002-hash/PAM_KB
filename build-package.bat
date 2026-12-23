@@ -1,5 +1,5 @@
 @echo off
-rem Dong goi PAM Studio ban gui dong nghiep: dist\PAM-Studio\ + dist\PAM-Studio.zip (chay build.bat truoc).
+rem Dong goi PAM Studio: ra dung 1 file dist\PAM-Studio-Setup.exe (khong co Inno Setup: dist\PAM-Studio.zip). Chay build.bat truoc.
 setlocal
 if exist "D:\Dev\Java\bin\jlink.exe" set "JAVA_HOME=D:\Dev\Java"
 if not defined JAVA_HOME if exist "D:\IT\JDK 17\bin\jlink.exe" set "JAVA_HOME=D:\IT\JDK 17"

@@ -1,5 +1,5 @@
 // Đóng gói PAM Studio để gửi đồng nghiệp: một thư mục chạy được ngay, không cần cài Java / Node / Python.
-// Chạy bằng build-package.bat (sau build.bat). Kết quả: dist/PAM-Studio/ và dist/PAM-Studio.zip
+// Chạy bằng build-package.bat (sau build.bat). Kết quả: đúng 1 file dist/PAM-Studio-Setup.exe (không có Inno Setup: dist/PAM-Studio.zip)
 // Chỉ còn cần: Windows + Edge (có sẵn) + Claude Code đăng nhập tài khoản riêng (Dang-nhap-Claude.bat tự cài nếu thiếu).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,41 +50,28 @@ const GUIDE = path.join(ROOT, 'docs', 'HuongDan-PAMStudio.pdf');
 if (fs.existsSync(GUIDE)) fs.copyFileSync(GUIDE, path.join(OUT, 'HuongDan-PAMStudio.pdf'));
 else log('  (chưa có docs/HuongDan-PAMStudio.pdf — bộ cài sẽ thiếu hướng dẫn PDF)');
 
-log('Nén zip…');
+// 23/12/2026 (người dùng: "PAM có 3 4 cái không biết cái nào … chỉ làm 1 file thôi"): kết quả cuối chỉ còn MỘT file trong dist/:
+// PAM-Studio-Setup.exe (đã kèm hướng dẫn PDF, Start Menu → Hướng dẫn sử dụng). Máy không có Inno Setup thì một file PAM-Studio.zip.
+// Thư mục dựng dist/PAM-Studio/ chỉ là nguyên liệu cho bộ cài, xóa khi xong.
+const exe = path.join(ROOT, 'dist', 'PAM-Studio-Setup.exe');
 const zip = path.join(ROOT, 'dist', 'PAM-Studio.zip');
-fs.rmSync(zip, { force: true });
-execFileSync('powershell', ['-NoProfile', '-Command',
-  `Compress-Archive -Path '${OUT.replace(/'/g, "''")}' -DestinationPath '${zip.replace(/'/g, "''")}' -CompressionLevel Optimal`], { stdio: 'inherit' });
-const mb = (fs.statSync(zip).size / 1048576).toFixed(0);
-log(`Xong: ${OUT}\n      ${zip} (${mb} MB)`);
-
-// bộ cài .exe (Inno Setup 6) nếu máy có ISCC
+for (const old of [exe, zip, path.join(ROOT, 'dist', 'PAM-Studio-Gui-cho-nguoi-dung.zip')]) fs.rmSync(old, { force: true });
+fs.rmSync(path.join(ROOT, 'dist', 'Gui-cho-nguoi-dung'), { recursive: true, force: true });
 const iscc = [
   path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Inno Setup 6', 'ISCC.exe'),
   'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
   'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
 ].find((p) => fs.existsSync(p));
-const exe = path.join(ROOT, 'dist', 'PAM-Studio-Setup.exe');
-if (!iscc) {
-  log('Không thấy Inno Setup 6 (ISCC.exe) — bỏ qua bộ cài .exe; vẫn gửi được file zip.');
-} else {
+let result;
+if (iscc) {
   log('Dựng bộ cài .exe (Inno Setup)…');
   execFileSync(iscc, ['/Q', path.join(ROOT, 'packaging', 'pam-studio.iss')], { stdio: 'inherit' });
-  log(`      ${exe} (${(fs.statSync(exe).size / 1048576).toFixed(0)} MB)`);
+  result = exe;
+} else {
+  log('Không thấy Inno Setup 6 (ISCC.exe) — làm file zip giải nén chạy ngay.');
+  execFileSync('powershell', ['-NoProfile', '-Command',
+    `Compress-Archive -Path '${OUT.replace(/'/g, "''")}' -DestinationPath '${zip.replace(/'/g, "''")}' -CompressionLevel Optimal`], { stdio: 'inherit' });
+  result = zip;
 }
-
-// thư mục gửi người dùng: chỉ bộ cài + hướng dẫn (gửi cả thư mục hoặc file zip của nó)
-const SEND = path.join(ROOT, 'dist', 'Gui-cho-nguoi-dung');
-log('Thư mục gửi người dùng…');
-fs.rmSync(SEND, { recursive: true, force: true });
-fs.mkdirSync(SEND, { recursive: true });
-if (iscc && fs.existsSync(exe)) fs.copyFileSync(exe, path.join(SEND, 'PAM-Studio-Setup.exe'));
-else fs.copyFileSync(zip, path.join(SEND, 'PAM-Studio.zip')); // không có bộ cài thì gửi bản giải nén chạy ngay
-if (fs.existsSync(GUIDE)) fs.copyFileSync(GUIDE, path.join(SEND, 'HuongDan-PAMStudio.pdf'));
-fs.copyFileSync(path.join(ROOT, 'packaging', 'files', 'DOC-TRUOC.txt'), path.join(SEND, 'DOC-TRUOC.txt'));
-const sendZip = path.join(ROOT, 'dist', 'PAM-Studio-Gui-cho-nguoi-dung.zip');
-fs.rmSync(sendZip, { force: true });
-execFileSync('powershell', ['-NoProfile', '-Command',
-  `Compress-Archive -Path '${SEND.replace(/'/g, "''")}\\*' -DestinationPath '${sendZip.replace(/'/g, "''")}' -CompressionLevel Optimal`], { stdio: 'inherit' });
-for (const f of fs.readdirSync(SEND)) log(`      ${f} (${(fs.statSync(path.join(SEND, f)).size / 1048576).toFixed(1)} MB)`);
-log(`Gửi người dùng: ${SEND}\n             hoặc ${sendZip} (${(fs.statSync(sendZip).size / 1048576).toFixed(0)} MB)`);
+fs.rmSync(OUT, { recursive: true, force: true });
+log(`Xong — gửi người dùng đúng 1 file: ${result} (${(fs.statSync(result).size / 1048576).toFixed(0)} MB)`);

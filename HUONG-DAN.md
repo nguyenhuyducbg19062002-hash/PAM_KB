@@ -141,10 +141,8 @@ Tab ③, thẻ **🎬 Chuyển sang Google Flow Omni**: đưa vào một thư m�
 
 ## Gửi app cho đồng nghiệp
 
-Chạy `build.bat` rồi `build-package.bat` → `dist\PAM-Studio.zip` (~170 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy). Đồng nghiệp giải nén, chạy `Dang-nhap-Claude.bat` một lần (tự cài Claude Code nếu thiếu, đăng nhập tài khoản của họ), rồi mở `PAM Studio.bat`. Không cần cài gì khác.
+Chạy `build.bat` rồi `build-package.bat` → **đúng 1 file** `dist\PAM-Studio-Setup.exe` (~150 MB): app + Java 17 cắt gọn + Node + Python + 2 engine (không kèm phim đã chạy) + hướng dẫn PDF. Cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%\Programs\PAM-Studio`, tạo lối tắt Desktop + Start menu (có mục Hướng dẫn sử dụng (PDF)), lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
 
-Có Inno Setup 6 thì `build-package.bat` dựng thêm **bộ cài** `dist\PAM-Studio-Setup.exe` (~150 MB): cài cho riêng người dùng (không cần admin) vào `%LOCALAPPDATA%\Programs\PAM-Studio`, tạo lối tắt Desktop + Start menu, lần đầu tự mời cài/đăng nhập Claude Code; gỡ trong Settings → Apps (hỏi có xóa dữ liệu dự án không).
-
-**Gửi cho người dùng:** `build-package.bat` cũng tạo `dist\Gui-cho-nguoi-dung\` (và `dist\PAM-Studio-Gui-cho-nguoi-dung.zip`) gồm đúng 3 file: `PAM-Studio-Setup.exe` + `HuongDan-PAMStudio.pdf` + `DOC-TRUOC.txt`. Gửi thư mục / file zip đó là đủ. PDF cũng nằm trong thư mục cài (Start Menu → PAM Studio → Hướng dẫn sử dụng (PDF)).
+**Gửi cho người dùng:** chỉ file `PAM-Studio-Setup.exe` đó. Máy đóng gói không có Inno Setup 6 thì file duy nhất là `dist\PAM-Studio.zip` (giải nén, chạy `Dang-nhap-Claude.bat` một lần rồi mở `PAM Studio.bat`). Thư mục dựng `dist\PAM-Studio\` tự xóa sau khi đóng gói (23/12/2026).
 
 **Hướng dẫn PDF** (`docs/HuongDan-PAMStudio.pdf`, nguồn `docs/huong-dan/`): giao diện đổi thì chụp lại ảnh bằng `docs/huong-dan/shots.js` (chạy với một bản app riêng ở cổng 18096, `studio.home` tạm — không chụp bản đang dùng), sửa `guide.html`, rồi `node docs/huong-dan/pdf.js <playwright-core> docs/huong-dan/guide.html docs/HuongDan-PAMStudio.pdf`.
