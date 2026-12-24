@@ -151,16 +151,6 @@ class WriterPropsTest {
     }
 
     @Test
-    void seedancePropImageSummaryCountsReferenceRequired() throws Exception {
-        Path refs = Files.createDirectories(tmp.resolve("film").resolve("references"));
-        Files.writeString(refs.resolve("references.json"), "{\"props\":[{\"id\":\"PROP-WILL\",\"reference_class\":\"reference_required\"},"
-                + "{\"id\":\"PROP-PHONE\",\"reference_class\":\"text_eligible\"},{\"id\":\"PROP-KEYS\",\"reference_class\":\"optional\"}]}");
-        assertEquals("Ảnh đạo cụ (quy tắc v5): 1 món có ảnh / 3 đồ vật trong references.json (2 món prompt video tả bằng chữ).",
-                Seedance.propImageSummary(tmp.resolve("film")));
-        assertEquals("", Seedance.propImageSummary(tmp.resolve("none")));
-    }
-
-    @Test
     void bridgeCatalogueIsParsedEvenWithTextAround() throws Exception {
         Object[] c = WriterProps.parseCatalogue("Here it is:\n{\"props\":[{\"code\":\"PROP-01\",\"desc\":\"a round blue-gray cookie tin with a press-on lid\",\"episodes\":[1]},"
                 + "{\"desc\":\"a brown cloth ledger\"},{\"code\":\"X\",\"desc\":\"\"}],\"outfits\":[{\"who\":\"Kayla\",\"look\":\"pyjamas\",\"scenes\":\"S7\"},{\"who\":\"\",\"look\":\"x\"}]}\nDone.");

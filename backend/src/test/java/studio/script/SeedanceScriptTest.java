@@ -59,6 +59,21 @@ class SeedanceScriptTest {
         assertEquals(List.of(20, 25, 30), Seedance.choices(Seedance.S888));
     }
 
+    /** 24/12/2026: Claude chạy theo đúng SKILL chạy pipeline + CLAUDE.md của engine sếp, không thêm luật của PAM. */
+    @Test
+    void claudeFollowsTheOwnersSkillOnly() throws Exception {
+        java.nio.file.Path eng = java.nio.file.Path.of("..", "engines", "seedance25");
+        String skill = java.nio.file.Files.readString(eng.resolve(".claude/skills/chay-pipeline/SKILL.md"));
+        String claudeMd = java.nio.file.Files.readString(eng.resolve("CLAUDE.md"));
+        String sys = SeedanceRun.seedanceSystem(skill, claudeMd, true, "phim-x", "happywan-45s");
+        org.junit.jupiter.api.Assertions.assertTrue(sys.contains(skill) && sys.contains(claudeMd));
+        org.junit.jupiter.api.Assertions.assertTrue(sys.contains("--route happywan-45s"));
+        org.junit.jupiter.api.Assertions.assertFalse(sys.contains("SCRIPT FIDELITY") || sys.contains("CONTENT COMPLIANCE"));
+        // câu OVERVIEW.md mà app dò phải đúng chữ engine in ra
+        String intake = java.nio.file.Files.readString(eng.resolve("src/intake.mjs"));
+        org.junit.jupiter.api.Assertions.assertTrue(intake.contains(SeedanceRun.NON_ENGLISH));
+    }
+
     @Test
     void stageFromPending() {
         assertEquals("REFS", Seedance.stageOf("## LLM files owed\n- `references/references.json`", 10));

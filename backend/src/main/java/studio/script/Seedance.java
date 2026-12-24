@@ -26,25 +26,6 @@ public final class Seedance {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    /**
-     * Dòng báo sau khi xuất Excel (quy tắc ảnh đạo cụ v5, engine seedance25 14/12/2026): phim object_state chỉ làm ảnh món reference_required,
-     * món khác prompt video tả bằng chữ. Rỗng khi chưa có references/references.json.
-     */
-    static String propImageSummary(Path filmDir) {
-        try {
-            Path f = filmDir.resolve("references").resolve("references.json");
-            if (!Files.isRegularFile(f)) return "";
-            int all = 0, img = 0;
-            for (JsonNode p : JSON.readTree(f.toFile()).path("props")) {
-                all++;
-                if ("reference_required".equals(p.path("reference_class").asText("reference_required"))) img++;
-            }
-            return "Ảnh đạo cụ (quy tắc v5): " + img + " món có ảnh / " + all + " đồ vật trong references.json (" + (all - img) + " món prompt video tả bằng chữ).";
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
     /** nhánh video của dự án */
     public static final String OMNI = "OMNI", S888 = "SEEDANCE_888", HAPPYWAN = "SEEDANCE_HAPPYWAN";
     public static final List<String> ENGINES = List.of(OMNI, S888, HAPPYWAN);
@@ -226,11 +207,8 @@ public final class Seedance {
                 Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(name);
                 if (!m.matches()) continue;
                 String id = m.group(1).strip().toUpperCase(Locale.ROOT);
-                // bước trung gian của bảng địa điểm (ảnh 3D toàn cảnh .space, góc .primary / .secondary, góc bổ sung hướng khuất
-                // .look-n/e/s/w, sơ đồ vị trí máy .plan do PAM vẽ): engine đọc ở board-work/
-                Matcher step = Pattern.compile("(?i)^(.+)\\.(space|primary|secondary|plan|look-[nesw])$").matcher(id);
-                Path dst = step.matches() ? filmRefs.resolveSibling("board-work").resolve(step.group(1) + "." + step.group(2).toLowerCase(Locale.ROOT) + ".png")
-                        : filmRefs.resolve(id + ".png");
+                // SKILL mục 6: mỗi ảnh lưu thành films/<slug>/references/<Reference ID>.png, đúng tên ở cột B
+                Path dst = filmRefs.resolve(id + ".png");
                 if (Files.exists(dst) && Files.getLastModifiedTime(dst).compareTo(Files.getLastModifiedTime(f)) >= 0) continue;
                 Files.createDirectories(dst.getParent());
                 if (m.group(2).equalsIgnoreCase("png")) Files.copy(f, dst, StandardCopyOption.REPLACE_EXISTING);
@@ -245,88 +223,6 @@ public final class Seedance {
             }
         } catch (Exception e) {
             job.log("error", "Không đồng bộ được ảnh tham chiếu: " + e.getMessage());
-        }
-        return n;
-    }
-
-    /** Phim bật "không gian 3D" (film.json "space3d": "v1"). */
-    static boolean space3d(Path filmDir) {
-        try {
-            return "v1".equals(JSON.readTree(filmDir.resolve("film.json").toFile()).path("space3d").asText());
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** Kết quả `node src/cli.mjs camcheck`: số ảnh góc quay chưa kiểm + các ảnh trượt cần gửi Studio Tool tạo lại ({id, reason}). */
-    record CamCheck(int todo, List<String[]> redo) {}
-
-    static CamCheck camCheck(String out) {
-        if (out == null) return null;
-        String[] lines = out.strip().split("\\R");
-        for (int i = lines.length - 1; i >= 0; i--) {
-            if (!lines[i].strip().startsWith("{")) continue;
-            try {
-                JsonNode j = JSON.readTree(lines[i].strip());
-                List<String[]> redo = new ArrayList<>();
-                for (JsonNode x : j.path("redo")) redo.add(new String[] {x.path("id").asText(), x.path("reason").asText()});
-                return new CamCheck(j.path("todo").asInt(), redo);
-            } catch (Exception e) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Ảnh góc quay trượt bước kiểm (18/12/2026, docs/PHAN-TICH-ANH-GOC-QUAY): chuyển file trong "Ảnh tham chiếu" của thư mục giao vào
-     * "_loi/" (Studio Tool bỏ qua _loi → mã đó thành chưa có ảnh, bấm Tạo ảnh là tạo lại), kèm file lý do. Trả số file đã chuyển.
-     */
-    static int sendBack(Path deliverImages, List<String[]> redo, Job job) {
-        if (deliverImages == null || !Files.isDirectory(deliverImages) || redo.isEmpty()) return 0;
-        int n = 0;
-        try (var ls = Files.list(deliverImages)) {
-            List<Path> files = ls.filter(Files::isRegularFile).toList();
-            for (String[] r : redo) {
-                for (Path f : files) {
-                    Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(f.getFileName().toString());
-                    if (!m.matches() || !m.group(1).strip().equalsIgnoreCase(r[0])) continue;
-                    Path bad = deliverImages.resolve(RenderLedger.BAD_DIR);
-                    Files.createDirectories(bad);
-                    Files.move(f, bad.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                    Files.writeString(bad.resolve(r[0] + ".ly-do.txt"), r[1], StandardCharsets.UTF_8);
-                    n++;
-                }
-            }
-        } catch (Exception e) {
-            if (job != null) job.log("error", "Không chuyển được ảnh góc quay lỗi sang _loi: " + e.getMessage());
-        }
-        return n;
-    }
-
-    /**
-     * Ghép bảng địa điểm (chain): board-work/&lt;ID&gt;.primary.png + .secondary.png → references/&lt;ID&gt;.png bằng tools/pack_env_board.py
-     * của engine, khi bảng chưa có hoặc cũ hơn một trong hai góc (18/12/2026: trước đây bước này làm tay nên chạy tự động bị kẹt).
-     */
-    public static int packBoards(Path engine, Path film, String python, Job job) {
-        Path work = film.resolve("board-work");
-        if (python == null || python.isBlank() || !Files.isDirectory(work)) return 0;
-        int n = 0;
-        try (var ls = Files.list(work)) {
-            for (Path prim : ls.filter(f -> f.getFileName().toString().endsWith(".primary.png")).sorted().toList()) {
-                String id = prim.getFileName().toString().replaceFirst("\\.primary\\.png$", "");
-                Path sec = work.resolve(id + ".secondary.png");
-                Path out = film.resolve("references").resolve(id + ".png");
-                if (!Files.isRegularFile(sec)) continue;
-                if (Files.isRegularFile(out) && Files.getLastModifiedTime(out).compareTo(Files.getLastModifiedTime(prim)) >= 0
-                        && Files.getLastModifiedTime(out).compareTo(Files.getLastModifiedTime(sec)) >= 0) continue;
-                Files.createDirectories(out.getParent());
-                AgentTools.ProcResult r = AgentTools.exec(List.of(python, "-I", "tools/pack_env_board.py", prim.toString(), sec.toString(), out.toString()), engine, job, 2);
-                if (r.code() != 0) { job.log("error", "Không ghép được bảng địa điểm " + id + ": " + AgentTools.tail(r.out(), 400)); continue; }
-                n++;
-            }
-        } catch (Exception e) {
-            job.log("error", "Không ghép được bảng địa điểm: " + e.getMessage());
         }
         return n;
     }
@@ -359,8 +255,9 @@ public final class Seedance {
             }
         Path sx = extra.resolve("Seedance");
         Files.createDirectories(sx);
-        for (String rel : List.of("REPORT.md", "DECISIONS.md", "PENDING.md", "OVERVIEW.md", "work/INTAKE-REPORT.md", "work/PERFORMANCE-QC.md",
-                "work/CHAIN-REVIEW.md", "work/DIRECTOR-MOVES.md", "reference-prompts/REFERENCE-PROMPTS.txt", "clips.json")) {
+        // báo cáo của engine v6 (SKILL mục 6: DECISIONS.md, segment HELD, ảnh thiếu, cảnh báo trong PENDING.md; work/STORY-QC.md)
+        for (String rel : List.of("REPORT.md", "DECISIONS.md", "PENDING.md", "OVERVIEW.md", "work/INTAKE-REPORT.md", "work/STORY-QC.md",
+                "work/CHAIN-REVIEW.md", "work/DIRECTOR-MOVES.md", "work/SCRIPT-PREMISE.md", "clips.json")) {
             Path f = film.resolve(rel);
             if (Files.isRegularFile(f)) Files.copy(f, sx.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
         }
@@ -406,30 +303,9 @@ public final class Seedance {
             }
         }
         for (String sub : List.of("Ảnh tham chiếu", "phim")) Files.createDirectories(dest.resolve(sub));
-        m.put("plans", copyCameraPlans(film.resolve("board-work"), dest.resolve("Ảnh tham chiếu")));
         m.put("files", files);
         m.put("prompts", prompts);
         m.put("video", files.stream().filter(f -> f.endsWith("-video-prompts.xlsx")).findFirst().orElse(""));
         return m;
-    }
-
-    /**
-     * Sơ đồ vị trí máy (space3d, 18/12/2026, theo video FB "机位示意"): engine vẽ board-work/&lt;LOC&gt;.cam-xxxxxx.plan.png bằng code
-     * (không AI). Studio Tool dùng nó làm ảnh đầu vào số 4 của ảnh góc quay, nên chép sang "Ảnh tham chiếu" của thư mục giao
-     * (Studio Tool nhận ảnh theo tên file = mã). Chỉ chép file mới hoặc đã đổi; giữ giờ sửa để lúc đồng bộ ngược không chép lại.
-     */
-    static int copyCameraPlans(Path work, Path refs) throws java.io.IOException {
-        if (!Files.isDirectory(work)) return 0;
-        int n = 0;
-        try (var ls = Files.list(work)) {
-            for (Path f : ls.filter(x -> x.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".plan.png")).toList()) {
-                Path dst = refs.resolve(f.getFileName().toString());
-                if (Files.exists(dst) && Files.size(dst) == Files.size(f) && Files.getLastModifiedTime(dst).compareTo(Files.getLastModifiedTime(f)) >= 0) continue;
-                Files.createDirectories(refs);
-                Files.copy(f, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-                n++;
-            }
-        }
-        return n;
     }
 }
