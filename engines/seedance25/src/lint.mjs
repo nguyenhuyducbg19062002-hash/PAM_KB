@@ -1,19 +1,11 @@
-// M8 contradiction linter (code). L1-L12 of the design, checked on data + compiled text.
-// The linter compares; it never rewrites. It does not judge style and never counts "enough shots".
+// The contradiction linter (code). It compares data and compiled text; it never rewrites, never judges style and never
+// counts shots.
 import { issue, words, norm, sentences } from './util.mjs';
-import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, handoffCheck, STRUCTURAL_ATTRS } from './contract.mjs';
+import { expectedShotStates, handoffCheck, STRUCTURAL_ATTRS } from './contract.mjs';
 import { WIDE_TYPES } from './shots.mjs';
-import { cutOn } from './objstate.mjs';
 import { packingConfig } from './segment.mjs';
-import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock, animalFaceChecks } from './camera.mjs';
-import { animalsOf } from './references.mjs';
+import { checkCamera, cameraView, camPeople } from './camera.mjs';
 
-const RANGES = { // DESIGN §6.3 reference ranges: warnings only
-  'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
-  'humiliation-resistance': [10, 15], 'humiliation-reversal': [10, 15], 'action-montage': [12, 16], 'one-take': [1, 4],
-};
-const FREEZE = /\b(freez\w*|holds? still|motionless|frozen|stays still|does not move|doesn't move)\b/i;
-const NEG = /\b(no|not|never|don't|doesn't|without|nobody|nothing)\b/gi;
 const LENS = /\b\d{2,3}\s?mm\b/i;
 
 // Script position of each shot: the last source beat it carries (reactions inherit the previous one).
@@ -27,17 +19,14 @@ export function shotPositions(plan, rhythm, seg) {
   });
 }
 
-// continuity: true (a Continuity V1.1 film, P5): the rules V1.1 replaces are not run here, so one fault never
-// raises two blockers: L5 side_in_two_shots (CR-07, staging retired), L6 cast and prop holders (B1, B5, B8),
-// L7 end_print / end props (Now: is printed by code; B5, B8) and L9 image counts (route profile, B7). Every
-// other rule (L1-L4, L7 freeze warning, L8, L10-L12) runs as before. Without the flag nothing changes.
-export function lint({ film, contract, seg, rhythm, plan, ir, text, world = null, continuity = false }) {
-  const E = []; const W = []; const deps = [];
+// The compiled prompt of one segment against its plan and the script. People, places and objects against the state are
+// in lintContinuityShots below.
+export function lint({ film, seg, rhythm, plan, ir, text }) {
+  const E = []; const W = [];
   const shots = plan.shots; const n = shots.length;
   const wps = film.speech_wps;
   const sw = (i, f) => `shot ${i + 1}${f ? ' ' + f : ''}`;
   const rb = new Map((rhythm.beats || []).map((b) => [b.id, b]));
-  const name = new Map(contract.characters.map((c) => [c.id, c.name]));
 
   // L1 (neutral text): slots declared once, all used, in first-appearance order.
   const used = [...text.matchAll(/\{\{slot:(\d+)\}\}/g)].map((m) => +m[1]);
@@ -77,174 +66,31 @@ export function lint({ film, contract, seg, rhythm, plan, ir, text, world = null
     if (w) {
       const ratio = w / wps / len;
       if (ratio > 1) E.push(issue('L4', sw(i), `${w} words need ${(w / wps).toFixed(1)} s in a ${len} s window`));
-      else if (ratio >= 0.9) W.push(issue('L4', sw(i), `tight: speech fills ${Math.round(ratio * 100)} % of the ${len} s window`));
     }
     const mains = (s.beats || []).filter((b) => b.how === 'main');
-    const secondary = (s.beats || []).filter((b) => ['background', 'camera_beat'].includes(b.how));
     const hasAction = mains.some((b) => (rb.get(b.id)?.source_beats || []).some((x) => seg.lines.every((l) => l.beat !== x)));
     if (len < 1) E.push(issue('L4', sw(i), 'window shorter than 1 s'));
     if (hasAction && len < 2) E.push(issue('L4', sw(i), 'a shot with a main physical action needs at least 2 s'));
     if (mains.length > 1) E.push(issue('L4', sw(i), `${mains.length} main beats in one window (one main action per window)`));
     if (!mains.length && !(s.beats || []).some((b) => b.how === 'continued')) E.push(issue('L4', sw(i), 'no main (or continued) beat'));
-    if (secondary.length > 1) E.push(issue('L4', sw(i), `${secondary.length} secondary beats; at most one per window`));
   });
 
-  // L5: one fact, one owner.
   if (LENS.test(film.style_line || '') || LENS.test(film.texture_line || '')) E.push(issue('L5', 'film style', 'global style names a lens; lenses belong to shots'));
-  if (!continuity) for (const p of contract.staging.positions) if (p.side_in_two_shots) {
-    const other = p.side_in_two_shots === 'left' ? 'right' : 'left';
-    const re = new RegExp(`\\b${name.get(p.who)}\\b[^.;]{0,40}\\bon the ${other}\\b`, 'i');
-    shots.forEach((s, i) => { if (re.test(`${s.framing}. ${s.action}`)) E.push(issue('L5', sw(i), `${name.get(p.who)} placed on the ${other}; staging says ${p.side_in_two_shots}`)); });
-  }
+  // L10: the prompt budget of the route's segmenter (PACKING_DEFAULTS, config/routes.json); null = the route has no cap.
+  const budget = packingConfig(film).limits.prompt_chars;
+  if (budget != null && ir.chars > budget) W.push(issue('L10', 'text', `${ir.chars} characters (budget ${budget})`));
 
-  // L6: people and props agree with the contract; open decisions are declared.
-  const pos = shotPositions(plan, rhythm, seg);
-  const assumed = new Map();
-  for (const a of plan.assumptions || []) for (const k of a.shots || []) assumed.set(`${a.decision}:${k}`, a);
-  const lastHolder = new Map();
-  if (!continuity) shots.forEach((s, i) => {
-    const present = presentAt(contract, pos[i]);
-    for (const c of s.cast || []) if (c.read !== 'offscreen' && !present.includes(c.who)) E.push(issue('L6', sw(i), `${c.who} is not on set at beat ${pos[i]}`));
-    for (const p of s.props || []) {
-      const st = world ? worldStateAt(contract, world, p.id, pos[i]) : propStateAt(contract, p.id, pos[i]);
-      if (!st) { E.push(issue('L6', sw(i), `${p.id} has no state at beat ${pos[i]}`)); continue; }
-      if (st.inherited) {
-        // World on: an inherited object. Undecided -> the segment is not render-ready (blocker in the IR);
-        // assumed (loose, continuous time) -> not confirmed by the script.
-        if (st.status === 'unresolved') W.push(issue('WS1', sw(i), `${p.id} is shown, but its state here is undecided (${st.open_decision}); render waits for the Owner`));
-        else if (st.status === 'assumed' && p.read !== 'present') W.push(issue('WS2', sw(i), `${p.id} is only assumed to be here (loose object, continuous time); the script does not confirm it`));
-        if (st.holder !== null && ![st.holder].includes(p.holder)) E.push(issue('L6', sw(i), `${p.id} held by ${p.holder}; the world says ${st.holder} at beat ${pos[i]} (inherited)`));
-        const prev = lastHolder.get(p.id);
-        if (prev && prev.end !== p.holder) E.push(issue('L6', sw(i), `${p.id} jumps from ${prev.end} (shot ${prev.shot}) to ${p.holder} with no shot showing the change`));
-        lastHolder.set(p.id, { end: p.to || p.holder, shot: i + 1 });
-        continue;
-      }
-      if (st.holder === null) {
-        const a = assumed.get(`${st.open_decision}:${i + 1}`);
-        if (!a) E.push(issue('L6', sw(i), `${p.id} is shown at beat ${pos[i]}, where ${st.open_decision} is open; list this shot in assumptions`));
-        else deps.push({ decision: st.open_decision, shot: i + 1, prop: p.id, shows: p.holder, compatible: a.compatible });
-      } else if (![st.holder, st.to].includes(p.holder)) {
-        E.push(issue('L6', sw(i), `${p.id} held by ${p.holder}; contract says ${st.holder}${st.to ? ' -> ' + st.to : ''} at beat ${pos[i]}`));
-      }
-      const prev = lastHolder.get(p.id);
-      if (prev && prev.end !== p.holder) E.push(issue('L6', sw(i), `${p.id} jumps from ${prev.end} (shot ${prev.shot}) to ${p.holder} with no shot showing the change`));
-      lastHolder.set(p.id, { end: p.to || p.holder, shot: i + 1 });
-    }
-  });
-
-  // L7: shot contract + end-state printing.
-  shots.forEach((s, i) => {
-    if (!continuity && (s.props || []).some((p) => p.to) && i !== n - 1 && !s.end_print) E.push(issue('L7', sw(i), 'a prop changes place in this shot: set end_print so the next shot inherits it'));
-    const printed = i === n - 1 || s.end_print;
-    if (printed && FREEZE.test(s.end_state)) W.push(issue('L7', sw(i), `printed end state reads as a freeze: "${s.end_state}"`));
-    if (!printed && s.end_print === undefined && i < n - 1) { /* data only: fine */ }
-  });
-  const last = shots[n - 1];
-  if (last && !continuity) for (const [pid, st] of Object.entries(seg.end.props)) {
-    const shown = (last.props || []).find((p) => p.id === pid);
-    if (shown && st.holder && (shown.to || shown.holder) !== st.holder) E.push(issue('L7', sw(n - 1), `${pid} ends with ${shown.to || shown.holder}; segment end state says ${st.holder}`));
-  }
-
-  // L8: negatives outside the audio/subtitle policy and the image-role clauses.
-  // V1.1: the Opening state is code text (its "No one changes place in this clip." is the design's sentence, CR-04).
-  const body = ir.sections.filter((s) => !['audio_head', 'audio_tail', 'bindings', ...(continuity ? ['opening'] : [])].includes(s.key)).map((s) => s.text).join('\n')
-    .replace(/\{[^{}]*\}/g, '');
-  const negs = body.match(NEG) || [];
-  if (negs.length) W.push(issue('L8', 'text', `${negs.length} negative word(s) outside the audio/subtitle policy: ${[...new Set(negs.map((x) => x.toLowerCase()))].join(', ')}`));
-
-  // L9: image counts.
-  const nChar = ir.bindings.filter((b) => b.kind === 'character').length;
-  if (!continuity && nChar > 8) E.push(issue('L9', 'bindings', `${nChar} character images (max 8)`));
-  if (!continuity && ir.bindings.length > 30) E.push(issue('L9', 'bindings', `${ir.bindings.length} images (max 30)`));
-
-  // L10: length budget that does not grow with shot count. Cut v1 films: one budget, the segmenter's (CUT_PACKING),
-  // for the whole prompt; the old per-part budgets fired on every prompt of a 30 s clip and said nothing.
-  // A null budget (no prompt cap, Owner 2026-12-13) gives no length warning: the clip's other limits bound it.
-  const cutFilm = cutOn(film); const cutBudget = cutFilm ? packingConfig(film).limits.prompt_chars : null;
-  if (cutFilm) { if (cutBudget != null && ir.chars > cutBudget) W.push(issue('L10', 'text', `${ir.chars} characters (budget ${cutBudget})`)); }
-  else if (ir.chars > 4500) W.push(issue('L10', 'text', `${ir.chars} characters (budget 4,500)`));
-  else if (ir.chars > 4000) W.push(issue('L10', 'text', `${ir.chars} characters (warn at 4,000)`));
-  if (!cutFilm && ir.fixed_chars > 1800) W.push(issue('L10', 'text', `fixed part ${ir.fixed_chars} characters (budget 1,800)`));
-  const perShot = Math.max(120, Math.min(450, Math.floor(2700 / n)));
-  if (!cutFilm) ir.sections.filter((s) => s.key.startsWith('shot')).forEach((s, i) => { if (s.text.length > perShot + 200) W.push(issue('L10', sw(i), `${s.text.length} characters (about ${perShot} per shot plus dialogue)`)); });
-  shots.forEach((s, i) => { for (const f of ['purpose', 'framing', 'camera', 'action', 'performance', 'end_state']) if (words(s[f]) > 25) W.push(issue('L10', sw(i, f), `${words(s[f])} words (keep fields to ~25)`)); });
-
-  // L11: every rhythm beat and every required reaction is clearly shown (no separate shot required).
-  const carriers = new Map();
-  shots.forEach((s, i) => (s.beats || []).forEach((b) => { if (!carriers.has(b.id)) carriers.set(b.id, []); carriers.get(b.id).push({ i, how: b.how }); }));
-  for (const b of rhythm.beats || []) if (!carriers.has(b.id)) E.push(issue('L11', `rhythm ${b.id}`, 'beat is not shown in any shot'));
-  for (const [who, ids] of Object.entries(rhythm.required_reactions || {})) for (const id of ids) {
-    const cs = carriers.get(id) || [];
-    const beat = rb.get(id);
-    const need = beat?.who === who && beat?.readable === 'body' ? ['face', 'body'] : ['face'];
-    const ok = cs.some(({ i, how }) => how === 'offscreen_sound' || (shots[i].cast || []).some((c) => c.who === who && need.includes(c.read)));
-    if (!ok) E.push(issue('L11', `rhythm ${id}`, `required reaction of ${name.get(who) || who} is not planned in any shot that frames it readably (cast read ${need.join('/')}). This checks the plan only; whether the video conveys it is post-render QC R2`));
-  }
-  for (const b of rhythm.beats || []) if (b.who && b.kind !== 'required_reaction') {
-    const cs = carriers.get(b.id) || [];
-    if (cs.length && !cs.some(({ i, how }) => how === 'offscreen_sound' || (shots[i].cast || []).some((c) => c.who === b.who && ['face', 'body'].includes(c.read)))) {
-      W.push(issue('L11', `rhythm ${b.id}`, `${name.get(b.who) || b.who} carries this beat but is never readable in its shots`));
-    }
-  }
-
-  // L12: no cut without a reason; reference range is a warning only.
-  shots.forEach((s, i) => { if (!(s.beats || []).length) E.push(issue('L12', sw(i), 'shot carries no rhythm beat')); });
-  for (let i = 1; i < n; i++) {
-    const m1 = (shots[i - 1].beats || []).find((b) => b.how === 'main')?.id; const m2 = (shots[i].beats || []).find((b) => b.how === 'main')?.id;
-    if (m1 && m1 === m2 && norm(shots[i - 1].framing) === norm(shots[i].framing)) W.push(issue('L12', sw(i), 'same framing and same main beat as the previous shot'));
-  }
-  const range = RANGES[plan.scene_type] || RANGES[rhythm.scene_type];
-  const scaled = n * 30 / seg.duration_s;
-  if (range && (scaled < range[0] || scaled > range[1])) {
-    W.push(issue('L12', 'plan', `${n} shots in ${seg.duration_s} s (${scaled.toFixed(1)} per 30 s) is outside the ${plan.scene_type} reference ${range[0]}-${range[1]}; shot_count_reasoning must say why (reference only, never a quota)`));
-  }
-  return { errors: E, warnings: W, open_decision_dependencies: deps, shot_positions: pos };
+  // L11: every beat of the time plan is carried by a shot, and every shot carries one.
+  const carried = new Set(shots.flatMap((s) => (s.beats || []).map((b) => b.id)));
+  for (const b of rhythm.beats || []) if (!carried.has(b.id)) E.push(issue('L11', `rhythm ${b.id}`, 'beat is not shown in any shot'));
+  shots.forEach((s, i) => { if (!(s.beats || []).length) E.push(issue('L11', sw(i), 'shot carries no rhythm beat')); });
+  return { errors: E, warnings: W };
 }
 
-// Scene-level continuity between consecutive segments (prop holders, open decisions).
-export function continuity(scenePlans, contract) {
-  const findings = [];
-  for (let k = 1; k < scenePlans.length; k++) {
-    const A = scenePlans[k - 1]; const B = scenePlans[k];
-    for (const [pid, endA] of Object.entries(A.seg.end.props)) {
-      const startB = B.seg.start.props[pid];
-      const lastShown = [...A.plan.shots].reverse().find((s) => (s.props || []).some((p) => p.id === pid));
-      const firstShown = B.plan.shots.find((s) => (s.props || []).some((p) => p.id === pid));
-      const aHolder = lastShown ? (lastShown.props.find((p) => p.id === pid).to || lastShown.props.find((p) => p.id === pid).holder) : null;
-      const bHolder = firstShown ? firstShown.props.find((p) => p.id === pid).holder : null;
-      const od = endA.open_decision || startB?.open_decision;
-      if (od) {
-        findings.push({ level: 'open', boundary: `${A.seg.segment} -> ${B.seg.segment}`, prop: pid, decision: od,
-          msg: `${pid}: who holds it at this boundary is undecided (${od}). Last seen in ${A.seg.segment}: ${aHolder ?? 'not shown'}; first seen in ${B.seg.segment}: ${bHolder ?? 'not shown'}. Not resolved by leaving it out of frame.` });
-      } else if (aHolder && bHolder && aHolder !== bHolder) {
-        findings.push({ level: 'error', boundary: `${A.seg.segment} -> ${B.seg.segment}`, prop: pid, msg: `${pid} ends with ${aHolder} and starts with ${bHolder}` });
-      }
-    }
-    // Earlier shots: a visible holder change across the whole scene without a scripted transfer.
-  }
-  // Visible chain over the whole scene.
-  const prevBy = new Map();
-  for (const P of scenePlans) for (const [i, s] of P.plan.shots.entries()) for (const p of s.props || []) {
-    const prev = prevBy.get(p.id);
-    if (prev && prev.holder !== p.holder) {
-      const od = (contract.prop_states || []).find((x) => x.prop === p.id && x.holder === null)?.open_decision;
-      findings.push({ level: od ? 'open' : 'error', boundary: `${prev.where} -> ${P.seg.segment} shot ${i + 1}`, prop: p.id, decision: od,
-        msg: `${p.id} is seen with ${prev.holder} (${prev.where}) and next with ${p.holder} (${P.seg.segment} shot ${i + 1}); no shot shows the change${od ? ` — depends on ${od}` : ''}` });
-    }
-    prevBy.set(p.id, { holder: p.to || p.holder, where: `${P.seg.segment} shot ${i + 1}` });
-  }
-  return findings;
-}
-
-// ---- Continuity V1.1 linter (P3) -----------------------------------------------------------------------
-// Only for a film with film.json "continuity": "v1.1" (the caller checks continuityEnabled; the old lint()
-// above is unchanged). It reads the V1.1 world (fold, slice, expected shot state) and never rewrites a file.
-//   errors   = B codes: structured data proves the contradiction (block; exit 11 once wired into the runner).
-//   warnings = W codes (and the state model §6 cross-check EVT-POS): read from prose or not certain. A
-//              warning never becomes an error here, whatever the prose says.
+// ---- People, places and objects against the state ---------------------------------------------------------------------
+//   errors   = B codes: structured data proves the contradiction (block).
+//   warnings = W codes (and EVT-POS): read from prose or not certain; a warning never becomes an error here.
 //   info     = I codes: recorded, never acted on.
-// Not here: B12 (contract validator, P1), the first half of B11 (shot-plan/2 validator, P1), B4/B6/B7
-// (Resolver/export, P4), B10 (compiler IR, P5).
 const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/; // a crowd or an unnamed voice is never "missing"
 const TIME_GAP = new Set(['first', 'gap', 'location_change']);
 const LIST = (v) => (Array.isArray(v) ? v : []);
@@ -259,9 +105,8 @@ const nameAlts = (n, shared = new Set()) => { const w = n.split(/\s+/); const l 
 const shownIn = (s) => [...new Set([...LIST(s.cast).filter((c) => c?.read !== 'offscreen').map((c) => c.who), ...LIST(s.visible_entities).filter((v) => v?.read === 'present').map((v) => v.who)])];
 const listedIn = (s) => new Set([...LIST(s.cast).map((c) => c?.who), ...LIST(s.visible_entities).map((v) => v?.who)]);
 
-// ---- Contract level: B2, B3, B8 (inheritance), W4, W6 ----------------------------------------------------
+// ---- Contract level: B2, B3, B8 (inheritance), W4 ----------------------------------------------------
 export function lintContinuityContract({ world, key, contract }) {
-  const SHARED = sharedLast(contract);
   const E = []; const W = []; const I = [];
   const at = (w) => `contracts/${key}.json${w ? ' ' + w : ''}`;
   const rec = world?.scenes?.get(key)?.ledger;
@@ -286,23 +131,6 @@ export function lintContinuityContract({ world, key, contract }) {
       // B12: reported by the scene-contract/2 validator; not counted twice.
     } else I.push(issue(`I-${f.kind}`, at(f.event_id || ''), f.msg));
   }
-  // W6: a phrase that names another person goes stale when that person moves (or leaves) and this one has
-  // no new position event since (state model §4.2).
-  const events = rec.events || [];
-  const idx = new Map(events.map((e, i) => [e.event_id, i]));
-  const seen = new Set();
-  events.forEach((e, i) => {
-    if (e.kind !== 'person' || !['anchor', 'scene_presence'].includes(e.attr)) return;
-    const re = new RegExp(`\\b(?:${nameAlts(nm(e.who), SHARED)})\\b`, 'i');
-    const snap = ledgerAt(world, key, e.land);
-    for (const [who, p] of Object.entries(snap?.people || {})) {
-      if (who === e.who || p.presence !== 'present' || !p.phrase || !re.test(p.phrase)) continue;
-      const set = p.trace?.phrase?.event_id && idx.has(p.trace.phrase.event_id) ? idx.get(p.trace.phrase.event_id) : -1;
-      if (set > i || seen.has(`${who}|${e.event_id}`)) continue;
-      seen.add(`${who}|${e.event_id}`);
-      W.push(issue('W6', at(e.event_id), `${nm(who)}'s position phrase "${p.phrase}" names ${nm(e.who)}, who ${e.attr === 'anchor' ? `moves to ${e.to}` : e.to === 'absent' ? 'leaves' : 'enters'} here; ${nm(who)} has no position event since, so the phrase may no longer be true (give ${nm(who)} an anchor event with a new phrase if it is not)`));
-    }
-  });
   return { errors: E, warnings: W, info: I };
 }
 
@@ -329,6 +157,9 @@ function anchorPattern(id) {
 const LOCATIVE = '(?:on|onto|upon|at|by|beside|near|against|in|atop|to|reaches|around)\\s+(?:the\\s+)?';
 const GAZE = /\b(looks?|looking|glances?|glancing|stares?|staring|gazes?|peers?|watch(?:es)?|watching|nods?|points?|gestures?|calls?|shouts?|eyes)\b/i;
 const NOT_DONE = /\b(not|never|no longer|tries to|try to|trying to|struggles? to|fails? to|cannot|can't|unable to|almost|about to)\b/i;
+// "sets the photo upright", "lays the photo on the passenger seat", "leaves the pen hanging": the place or posture is the
+// object's, not the person's (P2, 2026-12-15: W1-W3 read these as the person).
+const OBJECT_VERB = /\b(?:sets?|puts?|leaves?|lays?|places?|props?|stands?|holds?|drops?|slides?|pushes|pulls?|lifts?|raises?|throws?|keeps?)\s+(?:the|a|an|it|its|his|her|their|one|both)\b/i;
 const POSTURE_WORDS = {
   standing: /\b(?:stands|standing|stood)\b(?!\s+up)|\bupright\b|\bon (?:his|her|their) feet\b/gi,
   sitting: /\b(?:sits|sitting|seated)\b(?!\s+(?:up|down))/gi,
@@ -337,6 +168,9 @@ const POSTURE_WORDS = {
   lying: /\b(?:lies|lying|sprawled|sprawls|prone|supine)\b(?!\s+down)/gi,
   climbing: /\b(?:climbs|climbing)\b/gi,
 };
+// A clause with no name is about the one person in frame only when nothing else is its subject ("then sits up",
+// "he slides down"; not "black water slides down the walls").
+const ownVerb = (lead) => /\b(?:he|she|they)\b/i.test(lead) || !lead.replace(/\b(?:and|then|now|again|finally|still|\w+ly)\b/gi, '').replace(/[^a-z]/gi, '');
 const CHANGE_VERBS = [
   { attrs: ['posture', 'anchor', 'scene_presence'], re: /\b(?:rises|gets up|getting up|stands up|sinks|collapses|falls|kneels down|sits down|lies down|goes down|drops to (?:his|her|their) knees)\b/gi, what: 'posture' },
   { attrs: ['anchor', 'posture', 'scene_presence'], re: /\b(?:walks (?:to|over|across|down|up)|steps (?:down|up|forward|back)|climbs (?:to|up|down)|crosses to|moves to|slides down|is dragged|backs away)\b/gi, what: 'position' },
@@ -347,13 +181,13 @@ const ATTR_SYNONYMS = { wet: ['wet', 'soaked', 'drenched'], spit_on_face: ['spit
 const attrWords = (a) => ATTR_SYNONYMS[a] || [a.split('_')[0]];
 const clausesOf = (text) => String(text || '').split(/[.;:!?\n]+|\s[—–]\s/).map((c) => c.trim()).filter(Boolean);
 const PRONOUN = /\b(him|her|them|his|their)\b/i;
-const PROSE_FIELDS = ['framing', 'action', 'end_state'];
+const PROSE_FIELDS = ['framing', 'action'];
 
 // ---- Shot Plan level: B1, B5, B8 (shots), B9, B11 (omission), W1, W2, W3, W5, W7, I5 ---------------------
-// world / key / contract / seg / slice: the V1.1 fold of this scene and the slice of this segment.
+// world / key / contract / seg / slice: the fold of this scene and the slice of this segment.
 // rhythm (optional): only for the EVT-POS cross-check. spec (optional): environment_view anchors (W5) and
 // the location's anchors (W1).
-export function lintContinuityShots({ world, key, contract, seg, slice, plan, rhythm = null, spec = null, space3d = false }) {
+export function lintContinuityShots({ world, key, contract, seg, slice, plan, rhythm = null, spec = null }) {
   const SHARED = sharedLast(contract);
   const E = []; const W = []; const I = []; const deps = [];
   const shots = plan?.shots || [];
@@ -379,9 +213,6 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         : `${p.event_id} begins in shot ${p.shots[0]}, after the shot that completes it (${p.shots[1]})`;
     E.push(issue('B9', atPlan, msg));
   }
-  // CAM9 / CAM10 (2026-12-20): animals at their eye level, at most 2 / 3 readable faces in a close / medium shot.
-  const af = animalFaceChecks({ plan, animals: animalsOf(spec), expected: x, where: (k) => sw(k) });
-  E.push(...af.errors); W.push(...af.warnings);
   const openHere = new Set(slice.open_motion || []);
   shots.forEach((s, k) => LIST(s.state_event_refs).forEach((r) => {
     if (byId.has(r?.event_id)) return;
@@ -450,8 +281,8 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     const cluster = new Set(shownIn(s).filter((w) => st.may_appear.includes(w)).flatMap(zonesOf));
     const listed = listedIn(s);
     for (const v of s.visible_entities) if (v?.read === 'offscreen') {
-      if (v.why === 'behind_camera') I.push(issue('I5', sw(k, 'visible_entities'), `${nm(v.who)} is present behind the camera`));
-      else W.push(issue('W5', sw(k, 'visible_entities'), `${nm(v.who)} is kept out of this ${s.shot_type} shot as ${v.why}: check the frame really hides them`));
+      // The author listed them and gave the reason: nothing in the data contradicts it, so it is information (P2, 2026-12-15).
+      I.push(issue('I5', sw(k, 'visible_entities'), v.why === 'behind_camera' ? `${nm(v.who)} is present behind the camera` : `${nm(v.who)} is kept out of this ${s.shot_type} shot as ${v.why}`));
     }
     for (const [w, p] of Object.entries(st.before.people)) {
       // Someone entering or leaving during this shot is not certain to be in it: not checked here.
@@ -500,7 +331,6 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
   const namesIn = (clause) => people.flatMap((w) => [...clause.matchAll(nameRe.get(w))].map((m) => ({ w, i: m.index, end: m.index + m[0].length })));
   const nearestBefore = (clause, i) => namesIn(clause).filter((n) => n.end <= i).sort((p, q) => q.end - p.end)[0] || null;
   const anchorRes = LIST(loc?.anchors).map((a) => a?.id).filter(Boolean).map((id) => ({ id, re: new RegExp(`\\b${LOCATIVE}(?:${anchorPattern(id)})`, 'gi') }));
-  const camViews = [];
   shots.forEach((s, k) => {
     const st = x.shots[k];
     const playing = st.playing.map((id) => byId.get(id)).filter(Boolean);
@@ -513,7 +343,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         .sort((p, q) => q.len - p.len).filter((h, j, all) => !all.slice(0, j).some((o) => h.i < o.i + o.len && o.i < h.i + h.len));
       for (const h of hits) {
         if (GAZE.test(clause.slice(Math.max(0, h.i - 30), h.i))) continue;
-        const n = nearestBefore(clause, h.i); if (!n) continue;
+        const n = nearestBefore(clause, h.i); if (!n || OBJECT_VERB.test(clause.slice(n.end, h.i))) continue;
         const w = n.w;
         const allowed = new Set([...pv(w, 'anchor'), ...playing.filter((e) => e.who === w && e.attr === 'anchor').map((e) => e.to), ...playing.filter((e) => e.who === w && e.attr === 'scene_presence').map((e) => e.initial_state?.anchor)].filter(Boolean));
         if (allowed.size && !allowed.has(h.id)) W.push(issue('W1', sw(k, f), `"${clause}": places ${nm(w)} at ${h.id}; the ledger has ${[...allowed].join(' / ')} at this shot`));
@@ -522,7 +352,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
       for (const [posture, re] of Object.entries(POSTURE_WORDS)) for (const m of clause.matchAll(re)) {
         const n = nearestBefore(clause, m.index); if (!n) continue;
         const w = n.w;
-        if (NOT_DONE.test(clause.slice(n.end, m.index))) continue;
+        if (NOT_DONE.test(clause.slice(n.end, m.index)) || OBJECT_VERB.test(clause.slice(n.end, m.index))) continue;
         const allowed = new Set([...pv(w, 'posture'), ...playing.filter((e) => e.who === w && e.attr === 'posture').map((e) => e.to), ...(playsFor(w, ['anchor', 'scene_presence']) ? ['climbing', 'standing'] : [])].filter(Boolean));
         if (allowed.size && !allowed.has(posture)) W.push(issue('W2', sw(k, f), `"${clause}": reads as ${nm(w)} ${posture.replace(/_/g, ' ')}; the ledger has ${[...allowed].join(' / ')} at this shot`));
       }
@@ -530,8 +360,8 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         // W3: a lasting change written in the action / end state with no event of that person playing here.
         for (const cv of CHANGE_VERBS) for (const m of clause.matchAll(cv.re)) {
           const n = nearestBefore(clause, m.index);
-          const named1 = shown.filter((y) => nameRe.has(y)); const w = n ? n.w : (!namesIn(clause).length && named1.length === 1 ? named1[0] : null);
-          if (!w || NOT_DONE.test(clause.slice(n ? n.end : 0, m.index))) continue;
+          const named1 = shown.filter((y) => nameRe.has(y)); const w = n ? n.w : (!namesIn(clause).length && named1.length === 1 && ownVerb(clause.slice(0, m.index)) ? named1[0] : null);
+          if (!w || NOT_DONE.test(clause.slice(n ? n.end : 0, m.index)) || (/^leaves$/i.test(m[0]) && OBJECT_VERB.test(clause.slice(m.index)) && !/^leaves\s+the\s+(?:room|house|hall|office|building|table|stage)\b/i.test(clause.slice(m.index)))) continue;
           if (!playsFor(w, cv.attrs)) W.push(issue('W3', sw(k, f), `"${clause}": ${nm(w)} changes ${cv.what} ("${m[0]}") with no ${cv.attrs.join('/')} event of ${nm(w)} playing in this shot; a lasting change needs a contract event (or a proposed_event for the Owner)`));
         }
         if (APPEARANCE_VERBS.test(clause) && !NOT_DONE.test(clause)) {
@@ -547,7 +377,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
       // W7: body orientation reversed against the active facing target (never gaze; never toward a person).
       for (const w of shown.filter((y) => nameRe.has(y))) {
         const facing = st.before.people[w]?.facing || st.after.people[w]?.facing;
-        const fm = /^(toward|away_from):(.+)$/.exec(facing || ''); if (!fm) continue;
+        const fm = /^(toward|away_from):(.+)$/.exec(facing || ''); if (!fm || fm[2].startsWith('CHAR-')) continue;
         if (playsFor(w, ['facing'])) continue;
         if (!mentions(clause, w) && !PRONOUN.test(clause)) continue;
         const T = idWords(fm[2]).map(esc).join('\\s+');
@@ -560,22 +390,11 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     }
     sideAndEyeline(s, k, st);
     // Camera as data (2026-11-27): a shot with `cam` is checked on the ground plan (CAM1-CAM3).
-    E.push(...checkCamera({ loc, shot: s, people: camPeople(st, byId).people, props: st.before.props, nameOf: nm, where: sw(k, 'cam'), issue }));
-    if (space3d && s.cam) {
-      const people = camPeople(st, byId).people; const V = cameraView({ loc, cam: s.cam, people, props: st.before.props, shotType: s.shot_type });
-      camViews.push({ k, shot: s, people, V });
-      // B1 / B3 (PAM 2026-12-20): the script's camera direction, and a view image the model cannot flip (camera.mjs)
-      const lock = lockOf(loc);
-      if (V?.C && !inLock(lock, V.C.axis)) E.push(issue('CAM6', sw(k, 'cam'), `the camera looks ${Math.round(((V.C.axis % 360) + 360) % 360)}° (0 = north, 90 = east), against the script's camera direction (references.json layout.look_lock: toward ${lock.toward}, ${lock.within}° each side): place the camera so it looks that way (a face then reads in profile or three-quarter), or let the shot be heard off screen`));
-      const view = !s.place && shotView(loc, s, people);
-      if (view?.poor && !view.close) E.push(issue('CAM7', sw(k, 'cam'), `from this camera spot the wide view holds fewer than two fixed landmarks of ${loc.id} well inside the frame, and turning it up to 45° does not help: its camera view image would have nothing to fix left and right, and the image model flips it. Move the camera so two landmarks stand behind the people (a corner looking across the place often does), or, if that side of the place really has fixed things (a door, a panel, lockers), add them to layout.landmarks in references.json; never invent objects`));
-    }
+    E.push(...checkCamera({ loc, shot: s, people: camPeople(st, byId).people, props: st.before.props, nameOf: nm, where: sw(k, 'cam'), issue, warn: W }));
   });
-  // Space first (space3d v1): the line between two people and the 30-degree cut (warnings only; src/camera.mjs axisNotes).
-  if (space3d) W.push(...axisNotes(camViews, { nameOf: nm, where: (k) => sw(k, 'cam') }).map((w) => issue(w.rule, w.where, w.msg)));
 
   // ---- Spatial repair 2026-11-27 -------------------------------------------------------------------------
-  // L5 (V1.1): the V1 rule "side_in_two_shots" read from the data V1.1 keeps. A position phrase "at <Y>'s left
+  // L5: the V1 rule "side_in_two_shots" read from the data V1.1 keeps. A position phrase "at <Y>'s left
   // hand" / "to <Y>'s right" is a relation in real space (Y's own body). When Y's phrase says Y faces the square and
   // the shot's camera is placed in front of Y (environment_view primary, "from the square", "from below", "from the
   // foot of the steps") or behind Y (secondary, "from behind", "from the top of the steps"), the relation fixes the
@@ -586,21 +405,17 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
   function sideAndEyeline(s, k, st) {
     const prose = (...f) => f.map((x) => s[x]).filter(Boolean).join('. ');
     const shot = prose('framing', 'camera');
-    const front = s.environment_view === 'primary' || /\bfrom (?:the square|below|the foot of the steps)\b/i.test(shot);
-    const back = s.environment_view === 'secondary' || /\bfrom (?:behind|the top of the steps|the landing)\b/i.test(shot);
     const shownHere = new Set(shownIn(s));
-    const sideOf = (w) => { const m = new RegExp(`\\b(?:${nameAlts(nm(w), SHARED)})\\b[^.;]{0,40}?\\bat frame (left|right)\\b`, 'i').exec(prose('framing', 'action')); return m ? m[1].toLowerCase() : null; };
+    // P2 (2026-12-15): with `cam` the ground plan itself says who is on which side; no words about the place are read.
     const opp = (x) => (x === 'left' ? 'right' : 'left');
-    if (front !== back) for (const [x, px] of Object.entries(st.before.people)) {
-      if (!px?.phrase || px.presence !== 'present' || !shownHere.has(x)) continue;
-      for (const [y, py] of Object.entries(st.before.people)) {
-        if (y === x || !shownHere.has(y) || !nameRe.has(y)) continue;
-        const rel = new RegExp(`\\b(?:${nameAlts(nm(y), SHARED)})'s\\s+(left|right)\\b`, 'i').exec(px.phrase);
-        if (!rel || !/\bfacing the square\b/i.test(py?.phrase || '')) continue;
-        const want = front ? opp(rel[1].toLowerCase()) : rel[1].toLowerCase(); // in front of Y, Y's left is frame right
-        const sx = sideOf(x); const sy = sideOf(y);
-        if (sx && sx !== want) E.push(issue('L5', sw(k, 'framing'), `${nm(x)} is put at frame ${sx}; ${nm(x)} stands at ${nm(y)}'s ${rel[1]} ("${px.phrase}") and the camera is ${front ? 'in front of' : 'behind'} ${nm(y)}, who faces the square, so ${nm(x)} is at frame ${want}`));
-        if (sy && sy !== opp(want)) E.push(issue('L5', sw(k, 'framing'), `${nm(y)} is put at frame ${sy}; ${nm(x)} stands at ${nm(y)}'s ${rel[1]} and the camera is ${front ? 'in front of' : 'behind'} ${nm(y)}, so ${nm(y)} is at frame ${opp(want)}`));
+    if (s.cam && !s.cam.insert) {
+      const { people: pp, moving } = camPeople(st, byId);
+      const row = (cameraView({ loc, cam: s.cam, people: pp, props: st.before.props, shotType: s.shot_type })?.seen || []).filter((o) => shownHere.has(o.who) && (o.inFrame || o.edge) && !moving(o.who));
+      const said = (w) => { for (const clause of clausesOf(prose('framing', 'action'))) for (const m of clause.matchAll(/\bframe[- ](left|right)\b/gi)) if (nearestBefore(clause, m.index)?.w === w) return m[1].toLowerCase(); return null; };
+      const [L, R] = [row[0], row[row.length - 1]];
+      if (row.length >= 2 && R.rel - L.rel >= 5) for (const [o, is] of [[L, 'left'], [R, 'right']]) {
+        if (row.some((q) => q !== o && q.pos.anchor === o.pos.anchor) || said(o.who) !== opp(is)) continue;
+        E.push(issue('L5', sw(k, 'framing'), `${nm(o.who)} is put at frame ${opp(is)}; from this camera ${nm(o.who)} (${o.pos.anchor}) is at frame ${is}: change the side or the camera, never the person`));
       }
     }
     const lvl = (a) => (LIST(loc?.anchors).find((q) => q?.id === a)?.level ?? null);

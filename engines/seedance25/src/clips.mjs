@@ -5,7 +5,7 @@
 // and renumbered, and each location is bound to its own scene. The join text is the one rendered and passed in
 // _experiments/joined-clips-test-2026-11-29 (REVIEW.md: 3/3 clips, 5/5 criteria).
 import { numberWord } from './util.mjs';
-import { layoutTail, boardRun, SLOT } from './compile.mjs';
+import { audioHeadText, layoutTail, SLOT } from './compile.mjs';
 import { clipConfig } from './segment.mjs';
 
 const LOADS = ['speech_s', 'turns', 'action_beats', 'lines'];
@@ -65,20 +65,20 @@ export function joinClip({ film, parts }) {
   // 2. Bindings paragraph.
   const units = parts.map((p) => bindingUnits(sec(p, 'bindings')));
   // A scene's own shot numbers in its text ("in shots 1-2: …" of a look, "(shots 3-4)" of an Opening place, "from shot
-  // 3", "same spot as shot 1" of a camera line) become the clip's shot numbers.
+  // 3") become the clip's shot numbers.
   const before = parts.map((p, k) => parts.slice(0, k).reduce((a, q) => a + q.ir.sections.filter((x) => /^shot\d+$/.test(x.key)).length, 0));
   const span = (w, a, b, off) => `${w} ${+a + off}${b ? `-${+b + off}` : ''}`;
   const shift = (t, k) => (!before[k] ? t : t
     .replace(/\bin (shots?) (\d+)(?:-(\d+))?:/g, (m, w, a, b) => `in ${span(w, a, b, before[k])}:`)
     .replace(/\((shots?) (\d+)(?:-(\d+))?\)/g, (m, w, a, b) => `(${span(w, a, b, before[k])})`)
-    .replace(/\b(same spot as shot|from shot) (\d+)\b/g, (m, w, a) => `${w} ${+a + before[k]}`));
+    .replace(/\bfrom shot (\d+)\b/g, (m, a) => `from shot ${+a + before[k]}`));
   units.forEach((x, k) => { for (const u of x.units) u.parts = u.parts.map((t) => shift(t, k)); });
   const unitOf = (img) => { const k = img.part; const old = [...slotMaps[k]].find(([, nw]) => nw === img.slot)?.[0]; return { k, u: units[k].units.find((u) => u.slot === old) }; };
   const entityImages = new Map(); for (const i of merged.filter((x) => x.kind === 'character')) entityImages.set(i.entity, (entityImages.get(i.entity) || 0) + 1);
   const out = [];
   const chars = merged.filter((i) => i.kind === 'character');
   const runs = [];
-  for (const img of chars) { const lay = boardRun(img); if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
+  for (const img of chars) { const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy'; if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
   for (const run of runs) {
     let t = '';
     run.imgs.forEach((img, j) => {
@@ -122,15 +122,21 @@ export function joinClip({ film, parts }) {
     const span = `(${starts[k]}-${starts[k] + p.seg.duration_s}s)`;
     if (k === 0) blocks.push(`SCENE 1 — ${labels[0]} ${span}${locRef}.`);
     else {
-      const samePlace = loc && parts[k - 1].resolution.images.some((i) => i.kind === 'location' && imageKey(i) === imageKey(loc));
-      blocks.push(samePlace
+      const before = loc ? parts[k - 1].resolution.images.filter((i) => i.kind === 'location' && i.entity === loc.entity) : [];
+      blocks.push(before.length && !before.some((i) => imageKey(i) === imageKey(loc))
+        // the same place in another board (night, dawn): never "a different place"
+        ? `HARD CUT at ${starts[k]}s to another time at the same place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k}'s action continues after the cut: the same place, its light and state as that image shows them, only the people named below.`
+        : before.length
         ? `HARD CUT at ${starts[k]}s to the next scene in the same place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k}'s action continues after the cut: only the people named below.`
         : `HARD CUT at ${starts[k]}s to a different place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k} continues after the cut: new place, new light, only the people named below.`);
     }
     const opening = sec(p, 'opening');
-    // Prompt V1: inside a joined clip only the first scene opens on the clip before (the seam sentence).
+    // Inside a joined clip only the first scene opens on the clip before (the seam sentence).
     const openText = opening && k > 0 && opening.sentences?.some((x) => (x.trace || []).some((t) => /^seam:/.test(t))) ? opening.sentences.filter((x) => !(x.trace || []).some((t) => /^seam:/.test(t))).map((x, j) => (j ? x.join : '') + x.text).join('') : opening?.text;
     if (openText) blocks.push(remap(shift(openText.replace('No one changes place in this clip.', 'No one changes place in this scene.'), k), k));
+    // Acting v2 (U11): each scene's attitude paths in its own block; register and carry-over sentence once, in the head.
+    const arc = (sec(p, 'performance')?.sentences || []).find((x) => x.kind === 'arc');
+    if (arc) blocks.push(remap(`Performance in scene ${k + 1}: ${arc.text.replace(/^Performance:\s*/, '')}`, k));
     for (const s of shotsOf(p)) {
       shotNo++;
       const m = SHOT_HEAD.exec(s.text);
@@ -142,7 +148,11 @@ export function joinClip({ film, parts }) {
     if (thr) blocks.push(remap(thr.replace(/^Throughout:\s*/, `Throughout scene ${k + 1}: `).trim(), k));
   });
   const tail = [film.texture_line, sec(parts[0], 'audio_tail')?.text].filter(Boolean);
-  const text = [bindings, sec(parts[0], 'audio_head')?.text, head, ...blocks, ...tail].filter(Boolean).join('\n\n') + '\n';
+  const perfHead = (() => { const ps = parts.map((p) => sec(p, 'performance')).find(Boolean); if (!ps) return ''; const t = ps.sentences.filter((x) => x.kind === 'performance').map((x) => x.text).join(' '); return /^Performance:/.test(t) ? t : t ? `Performance: ${t}` : ''; })();
+  // The audio policy covers every scene of the clip, not only the first.
+  const audio = parts.map((p) => p.ir.audio || {}); const any = (f) => audio.some((a) => a[f]);
+  const audioHead = sec(parts[0], 'audio_head') ? audioHeadText({ music: any('music'), vo: any('vo'), phone: any('phone'), video: any('video'), heard: [...new Set(audio.flatMap((a) => a.heard || []))], captions: any('captions') }) : '';
+  const text = [bindings, audioHead, head, perfHead, ...blocks, ...tail].filter(Boolean).join('\n\n') + '\n';
   return { text, images: merged.map(({ part, ...i }) => i), cuts: starts.slice(1), duration_s: total, shots: nShots };
 }
 

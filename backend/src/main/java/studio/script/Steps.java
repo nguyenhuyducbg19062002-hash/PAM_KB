@@ -29,7 +29,7 @@ public final class Steps {
             "CONFLICTS", "VOICETAGS", "SUMMARIES", "TRANSLATE", "INPUT");
 
     /** Bước Claude của nhánh Seedance (theo PENDING.md của engine). */
-    public static final List<String> SEEDANCE = List.of("REFS", "CONTRACTS", "RHYTHM", "SHOTS");
+    public static final List<String> SEEDANCE = List.of("REFS", "CONTRACTS", "DIRECT");
 
     /** Khóa hợp lệ: bước của app, hoặc một STAGE của Omni (engine có thể thêm STAGE mới — chấp nhận mọi tên chữ hoa). */
     public static boolean valid(String step) {

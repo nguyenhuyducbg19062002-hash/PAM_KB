@@ -1,5 +1,5 @@
-// Render route profiles (Continuity V1.1, config/routes.json). Each route carries its own image limit;
-// the core has no image-limit constant. Read only for films with "continuity": "v1.1".
+// Render route profiles (config/routes.json). Each route carries its own image limit;
+// the core has no image-limit constant.
 import { join, readJSON } from './util.mjs';
 
 export const PROMPT_PREFIXES = ['numbered'];

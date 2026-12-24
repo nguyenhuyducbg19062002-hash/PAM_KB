@@ -1,40 +1,37 @@
 // Scene Contract (one per scene, written by the LLM from a code-generated brief).
 // This module validates it and writes the brief. It never fills anything in.
-import { norm, issue } from './util.mjs';
+import { norm, issue, callName } from './util.mjs';
 import { chainArrivals } from './chain.mjs';
 import { sceneText } from './ingest.mjs';
 import { DOWN } from './premise.mjs';
-import { objectStateOn, promptV1On, objectStateFlagError, checkObjectState, objectStateBrief, seenChars, opsOf } from './objstate.mjs';
+import { checkObjectState, objectStateBrief, seenChars, opsOf } from './objstate.mjs';
 
 export const TURN_TYPES = ['information', 'pressure', 'state_change', 'resistance', 'power_reversal', 'relationship'];
 export const HOLDER_PLACES = ['ground', 'offscreen'];
 
 const isVerbatim = (quote, text) => !!quote && norm(text).includes(norm(quote));
 
-export function validateContract(c, scene, ctx) { return checkContract(c, scene, ctx, false); }
-
 // Owner decisions in a scene-contract/2 (error classes, Owner 2026-11-30; README "Errors and Owner decisions").
 // An open decision is the record of one class C (creative) or D (missing evidence) question. Only the Owner closes
-// it (object_state films: also the pipeline by policy, see POLICY_RULES): "chosen" (one option, or the Owner's own instruction) or "rejected" (every option refused: it keeps blocking,
+// it (also the pipeline by policy, see POLICY_RULES): "chosen" (one option, or the Owner's own instruction) or "rejected" (every option refused: it keeps blocking,
 // nothing may use it). Either needs the Owner's own words (owner_quote, or chosen_note on decisions recorded before
 // 2026-11-30): an option the AI recommends is never an approval. Optional scope fields let the code block exactly
 // the segments that depend on it: who + beats [from, to]; premise [SP-… gap ids] it settles; recommended {key, why}.
 export const DECISION_CLASSES = ['C', 'D'];
-// I (Owner, 2026-12-03: pipeline autonomy; object_state films). The pipeline closes an open decision itself when the
+// I (Owner, 2026-12-03: pipeline autonomy). The pipeline closes an open decision itself when the
 // option it takes adds no event and changes no meaning ("none ..." / "no ..."): chosen_by "policy", policy {rule, why}.
 // An option that adds an event or changes what the story means stays with the Owner (escalation), as do canon,
 // render, images and errata. Policy rules, in order: the option that needs no new event; no invented object; the
 // prop chain stays consistent; the reading the script's own words support most directly.
 export const POLICY_RULES = ['no-new-event', 'no-invented-object', 'consistent-chain', 'script-reading'];
 export const policyEligible = (o) => !!o && o.adds_event === false && /^(none|no)\b/i.test(String(o.changes_meaning || '').trim());
-export const decided = (d, os) => !!d && d.status === 'chosen' && (d.chosen_by === 'owner' || (os && d.chosen_by === 'policy'));
-function checkDecisionV2(d, { at, nBeats, chars, E, os = false }) {
+export const decided = (d) => !!d && d.status === 'chosen' && ['owner', 'policy'].includes(d.chosen_by);
+function checkDecisionV2(d, { at, nBeats, chars, E }) {
   const w = at(d.id || 'open_decisions');
   if ('class' in d && !DECISION_CLASSES.includes(d.class)) E.push(issue('C6', w, 'class must be "C" (creative: the Owner chooses) or "D" (missing evidence: the Owner answers a question)'));
   if (d.chosen_by === 'policy' && d.status === 'chosen') {
     const o = (d.options || []).find((x) => x.key === d.chosen);
-    if (!os) E.push(issue('C6', w, 'chosen_by "policy" is for object_state films; elsewhere only the Owner chooses'));
-    else if (!policyEligible(o)) E.push(issue('C6', w, `option ${d.chosen} adds an event or changes the meaning: that choice is the Owner's (escalate: leave it open with recommended)`));
+    if (!policyEligible(o)) E.push(issue('C6', w, `option ${d.chosen} adds an event or changes the meaning: that choice is the Owner's (escalate: leave it open with recommended)`));
     if (!(d.policy && POLICY_RULES.includes(d.policy.rule) && String(d.policy.why || '').trim())) E.push(issue('C6', w, `policy {rule ${POLICY_RULES.join('|')}, why}`));
   } else if (['chosen', 'rejected'].includes(d.status) && !(String(d.owner_quote || d.chosen_note || '').trim())) E.push(issue('C6', w, `status "${d.status}" needs the Owner's own words in owner_quote (an AI recommendation is not an approval)`));
   if (d.status === 'rejected' && 'chosen' in d) E.push(issue('C6', w, 'a rejected decision has no chosen option; add new options and set it open again, or record what the Owner chose'));
@@ -43,17 +40,13 @@ function checkDecisionV2(d, { at, nBeats, chars, E, os = false }) {
   if ('beats' in d && !(Array.isArray(d.beats) && d.beats.length === 2 && Number.isInteger(d.beats[0]) && Number.isInteger(d.beats[1]) && d.beats[0] >= 1 && d.beats[1] >= d.beats[0] && d.beats[1] <= nBeats)) E.push(issue('C6', w, `beats [from, to]: the beats (1-${nBeats}) whose staging depends on the answer`));
   if ('who' in d && ![].concat(d.who).every((x) => chars.has(x))) E.push(issue('C6', w, 'who: the character id(s) whose state depends on the answer'));
 }
-// Continuity V1.1 (film.json "continuity": "v1.1"): scene-contract/2 keeps every scene-contract/1 check
-// except staging (C4), and records state changes as atomic state_events (checkStateEvents below).
-export function validateContractV2(c, scene, ctx) { return checkContract(c, scene, ctx, true); }
-
-function checkContract(c, scene, { assetExists, spec = null, script = null, objectState = false }, v2) {
+// scene-contract/2: facts of the scene, with every state change an atomic state_event (checkStateEvents below).
+export function validateContractV2(c, scene, { assetExists, spec = null, script = null }) {
   const E = []; const W = [];
   const at = (w) => `contracts/${scene.key}.json${w ? ' ' + w : ''}`;
   const text = sceneText(scene);
   const nBeats = scene.beats.length;
-  const schema = v2 ? 'scene-contract/2' : 'scene-contract/1';
-  if (c.schema !== schema) E.push(issue('C0', at('schema'), `schema must be "${schema}"`));
+  if (c.schema !== 'scene-contract/2') E.push(issue('C0', at('schema'), 'schema must be "scene-contract/2"'));
   if (c.scene !== scene.key) E.push(issue('C0', at('scene'), `scene must be "${scene.key}"`));
 
   const chars = new Map((c.characters || []).map((ch) => [ch.id, ch]));
@@ -88,27 +81,12 @@ function checkContract(c, scene, { assetExists, spec = null, script = null, obje
     if (!(s >= 0.5 && s <= 15)) E.push(issue('C3', at('beat_timing'), `action beat ${b.n} needs action_s between 0.5 and 15`));
   }
 
-  if (!v2) {
-  // Staging: one position per character, origin + why when chosen by AI.
-  const st = c.staging || {};
-  const seen = new Set();
-  for (const p of st.positions || []) {
-    if (!chars.has(p.who)) E.push(issue('C4', at('staging'), `position for unknown character ${p.who}`));
-    if (seen.has(p.who)) E.push(issue('C4', at('staging'), `${p.who} has more than one position`));
-    seen.add(p.who);
-    if (!p.text) E.push(issue('C4', at('staging'), `${p.who} position needs a prompt sentence in "text"`));
-    if (p.from_beat && (p.from_beat < 1 || p.from_beat > nBeats)) E.push(issue('C4', at('staging'), `${p.who} from_beat out of range`));
-  }
-  for (const id of chars.keys()) if (!seen.has(id)) E.push(issue('C4', at('staging'), `${id} has no position`));
-  if (!['script', 'ai'].includes(st.origin)) E.push(issue('C4', at('staging.origin'), 'staging.origin must be "script" or "ai"'));
-  if (st.origin === 'ai' && !st.why) E.push(issue('C4', at('staging.why'), 'an AI-chosen arrangement must say why'));
-  for (const m of st.moves || []) if (!m.quote || !isVerbatim(m.quote, text)) E.push(issue('C4', at('staging.moves'), 'a move needs a verbatim script quote (unscripted moves are open decisions)'));
-  } else {
+  {
     for (const k of ['staging', 'wardrobe_notes']) if (k in c) E.push(issue('C0', at(k), `${k} is scene-contract/1; in scene-contract/2 presence, positions, posture, facing and appearance are state_events and initial`));
     const ods = new Map((c.open_decisions || []).map((d) => [d.id, d]));
-    checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, script, at, E, W, objectState });
-    // C3 G1 (film.json "object_state": "v1"): handling, carry, labels, light by state, places, distant figures.
-    if (objectState) checkObjectState(c, scene, { spec, chars, props, at, E, W });
+    checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, script, at, E, W });
+    // Handling, carry, labels, light by state, places, distant figures.
+    checkObjectState(c, scene, { spec, chars, props, at, E, W });
   }
 
   // Turns: four kinds of change are never merged; a power reversal needs verbatim evidence.
@@ -118,15 +96,15 @@ function checkContract(c, scene, { assetExists, spec = null, script = null, obje
     if (t.type === 'power_reversal' && !t.evidence) E.push(issue('C5', at('emotional_turns'), `power_reversal at beat ${t.beat} needs verbatim "evidence" showing the balance of power change; a refusal alone is "resistance"`));
   }
 
-  // Open decisions: the Owner closes them; in an object_state film the pipeline closes those policy allows (I).
+  // Open decisions: the Owner closes them; the pipeline closes those policy allows (I).
   const ods = new Map((c.open_decisions || []).map((d) => [d.id, d]));
   for (const d of c.open_decisions || []) {
     if (!d.id || !d.what) E.push(issue('C6', at('open_decisions'), 'open decision needs id and what'));
     if (!Array.isArray(d.options) || d.options.length < 2) E.push(issue('C6', at(d.id), 'open decision needs at least two options'));
     for (const o of d.options || []) if (!o.key || !o.text || typeof o.adds_event !== 'boolean' || !o.changes_meaning) E.push(issue('C6', at(d.id), 'every option needs key, text, adds_event, changes_meaning'));
-    if (d.status === 'chosen' && (!(d.chosen_by === 'owner' || (objectState && d.chosen_by === 'policy')) || !d.chosen)) E.push(issue('C6', at(d.id), objectState ? 'status "chosen" needs chosen_by "owner" | "policy" and chosen' : 'only the Owner chooses: status "chosen" needs chosen_by "owner" and chosen'));
-    if (!['open', 'chosen', ...(v2 ? ['rejected'] : [])].includes(d.status)) E.push(issue('C6', at(d.id), `status must be open or chosen${v2 ? ' or rejected' : ''}`));
-    if (v2) checkDecisionV2(d, { at, nBeats, chars, E, os: objectState });
+    if (d.status === 'chosen' && (!(d.chosen_by === 'owner' || (d.chosen_by === 'policy')) || !d.chosen)) E.push(issue('C6', at(d.id), 'status "chosen" needs chosen_by "owner" | "policy" and chosen'));
+    if (!['open', 'chosen', 'rejected'].includes(d.status)) E.push(issue('C6', at(d.id), `status must be open or chosen${' or rejected'}`));
+    checkDecisionV2(d, { at, nBeats, chars, E, os: true });
   }
 
   // Prop states: a continuous chain per prop; an unscripted change of holder must be an open decision.
@@ -143,32 +121,23 @@ function checkContract(c, scene, { assetExists, spec = null, script = null, obje
         else if (ods.get(s.open_decision).status === 'chosen') E.push(issue('C7', at(pid), `beats ${a}-${b}: ${s.open_decision} is chosen; write the chosen state instead of null`));
       } else {
         if (!chars.has(s.holder) && !HOLDER_PLACES.includes(s.holder)) E.push(issue('C7', at(pid), `holder "${s.holder}" must be a character id or ${HOLDER_PLACES.join('|')}`));
-        const byOwner = ['owner', ...(objectState ? ['policy'] : [])].includes(s.origin) && decided(ods.get(s.decision), objectState);
+        const byOwner = ['owner', 'policy'].includes(s.origin) && decided(ods.get(s.decision));
         if (!byOwner && (s.origin !== 'script' || !s.quote)) E.push(issue('C7', at(pid), `beats ${a}-${b}: a known holder needs origin "script" and a quote, or origin "owner" and a decision the Owner has chosen`));
         const before = prevTo ?? (i > 0 ? chain[i - 1].holder : undefined);
         if (i > 0 && before !== null && before !== undefined && before !== s.holder && !s.transfer_quote && !byOwner) {
-          E.push(issue('C7', at(pid), `holder changes ${before} -> ${s.holder} at beat ${a} with no scripted transfer: ${objectState ? 'a change the beat forces (put down to free a hand) is a bridge op with transfer_quote = the words of that beat; a change that adds an event is an open decision' : 'record an open decision instead of deciding'}`));
+          E.push(issue('C7', at(pid), `holder changes ${before} -> ${s.holder} at beat ${a} with no scripted transfer: ${'a change the beat forces (put down to free a hand) is a bridge op with transfer_quote = the words of that beat; a change that adds an event is an open decision'}`));
         }
       }
       if (s.to && !chars.has(s.to) && !HOLDER_PLACES.includes(s.to)) E.push(issue('C7', at(pid), `to "${s.to}" invalid`));
       for (const f of ['at', 'state', 'to_state']) if (f in s && (typeof s[f] !== 'string' || !s[f].trim())) E.push(issue('C7', at(pid), `${f} must be a non-empty string when given`));
+      // "where" is printed as where the thing is while these beats last; a change told in it ("in the box, then dropped
+      // into his palm") is not printed, and the prompt falls back to the spot's words (a camera "on the floor" that was
+      // hidden in a light, the-perfect-couple 2026-12-21).
+      if (s.holder === 'ground' && typeof s.where === 'string' && /\bthen\b/i.test(s.where)) W.push(issue('C7w', at(pid), `beats ${a}-${b}: where says a change ("${s.where}"): write only where it is until the change; the change is to / to_state / to_carry`));
       prevEnd = b; prevTo = s.to;
     });
   }
   return { errors: E, warnings: W };
-}
-
-// ---- Continuity V1.1: film flag and scene-contract/2 state events ------------------------------------
-// Only films with film.json "continuity": "v1.1" (and "world_state": true) use the V1.1 rules. A film
-// without the key (or with null/false) runs the old path unchanged.
-export const CONTINUITY_VERSION = 'v1.1';
-export const continuityEnabled = (film) => film?.continuity === CONTINUITY_VERSION && worldEnabled(film);
-export function continuityFlagError(film) {
-  const v = film?.continuity;
-  if (v === undefined || v === null || v === false) return objectStateFlagError(film);
-  if (v !== CONTINUITY_VERSION) return `film.json "continuity" must be "${CONTINUITY_VERSION}" or absent; got ${JSON.stringify(v)}`;
-  if (!worldEnabled(film)) return `film.json "continuity": "${CONTINUITY_VERSION}" needs "world_state": true`;
-  return objectStateFlagError(film);
 }
 
 export const POSTURES = ['standing', 'sitting', 'kneeling', 'down_on_hand', 'lying', 'held', 'climbing'];
@@ -186,7 +155,7 @@ const INITIAL_STATE_FIELDS = ['anchor', 'phrase', 'posture', 'facing', 'side'];
 export const SIDES = ['beyond'];
 const FACING_RE = /^(toward|away_from):(\S+)$/;
 
-function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, script, at, E, W = [], objectState = false }) {
+function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, script, at, E, W = [] }) {
   const loc = (spec?.locations || []).find((l) => l.id === c.location?.id);
   const anchors = loc && Array.isArray(loc.anchors) ? new Set(loc.anchors.map((a) => a.id)) : null;
   const fixtures = new Set((spec?.props || []).filter((p) => p.persistence === 'fixture').map((p) => p.id));
@@ -203,7 +172,6 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
     if (!ORIGINS.includes(o)) { E.push(issue('CS2', where, `cause.origin must be ${ORIGINS.join(' | ')}`)); return; }
     if (o === 'script' && !cause.quote) E.push(issue('CS2', where, 'origin "script" needs a verbatim quote'));
     if ((o === 'ai' || o === 'director') && !cause.why) E.push(issue('CS2', where, `origin "${o}" needs why (only a start state the script leaves open, or a physical consequence a scripted action forces)`));
-    if (o === 'policy' && !objectState) E.push(issue('CS2', where, 'origin "policy" is for object_state films'));
     if (o === 'owner' || o === 'policy') {
       if (!cause.decision) E.push(issue('CS2', where, `origin "${o}" needs the decision code in "decision"`));
       if (!cause.quote) E.push(issue('CS2', where, `origin "${o}" needs the verbatim quote of the beat the decision is anchored to`));
@@ -275,7 +243,7 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
     //     2026-11-30, after 077): an Owner decision, a start state, or an errata of the script's premise.
     const od = e.cause.decision ? ods.get(e.cause.decision) : null;
     if (fb > own + 1) {
-      if (!decided(od, objectState)) E.push({ ...issue('CS10', w, `${e.who} ${e.attr} -> ${e.to} at ${span} is made for beat ${fb}, more than one beat later: a move placed early only to reach a later state is not the Director's to add. Play it at beat ${fb}, make it a start state, list an open decision, or (a premise gap of the script) ask the Owner for an errata`), class: 'C' });
+      if (!decided(od)) E.push({ ...issue('CS10', w, `${e.who} ${e.attr} -> ${e.to} at ${span} is made for beat ${fb}, more than one beat later: a move placed early only to reach a later state is not the Director's to add. Play it at beat ${fb}, make it a start state, list an open decision, or (a premise gap of the script) ask the Owner for an errata`), class: 'C' });
       return;
     }
     // (b) The transition into the very next beat: the trigger in its own beat, the motive (what the person wants
@@ -293,7 +261,8 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
     const m = FACING_RE.exec(typeof v === 'string' ? v : '');
     if (!m) { E.push(issue('CS3', where, `facing must be "toward:<anchor|fixture>" or "away_from:<anchor|fixture>"${allowNone ? ' or "none"' : ''}`)); return; }
     const target = m[2];
-    if (target.startsWith('CHAR-')) { E.push(issue('CS3', where, `facing is the body's orientation to a fixed anchor or fixture, never to a character (${target}): looking at someone is acting in the shot, not state`)); return; }
+    // P2 (Owner 2026-12-15): who faces whom is state too. It holds until one of the two moves (applyEvent drops it).
+    if (target.startsWith('CHAR-')) { if (!(c.characters || []).some((x) => x?.id === target)) E.push(issue('CS3', where, `${target} is not a character of this contract`)); return; }
     // Without the spec's anchors the target cannot be checked (a fixture may be inherited, not in props).
     if (anchors && !anchors.has(target) && !fixtures.has(target)) E.push(issue('CS3', where, `${target} is neither an anchor of ${c.location?.id} nor a fixture prop`));
   };
@@ -336,7 +305,9 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
     if (!chars.has(e.who)) E.push(issue('CS1', w, `who "${e.who}" is not a character of this contract (objects change through prop_states)`));
     if (e.initial === true) {
       for (const k of ['beat', 'order', 'until_beat']) if (k in e) E.push(issue('CS1', w, `an initial event applies at scene start and has no ${k}`));
-      if (STRUCTURAL_ATTRS.includes(e.attr)) E.push(issue('CS5', w, `${e.attr} at scene start goes in initial[] (initial_state), not in an initial event`));
+      // P2: how people who are already there stand to each other when the scene starts (a facing, or a phrase on the anchor
+      // they are at) is a start state too: no shot has to play it.
+      if (STRUCTURAL_ATTRS.includes(e.attr) && e.attr !== 'facing' && !(e.attr === 'anchor' && e.phrase)) E.push(issue('CS5', w, `${e.attr} at scene start goes in initial[] (initial_state), not in an initial event`));
     } else {
       if ('initial' in e) E.push(issue('CS1', w, 'initial must be true or absent'));
       if (!Number.isInteger(e.beat) || e.beat < 1 || e.beat > nBeats) E.push(issue('CS1', w, `beat must be 1..${nBeats}`));
@@ -399,11 +370,11 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
   const fixedItem = (x) => (typeof x === 'string' ? !!x.trim() : !!x && typeof x === 'object' && typeof x.text === 'string' && !!x.text.trim() && Number.isInteger(x.beat) && x.beat >= 1 && x.beat <= nBeats
     && (!('until_beat' in x) || (Number.isInteger(x.until_beat) && x.until_beat >= x.beat && x.until_beat <= nBeats)) && (!('state' in x) || (typeof x.state === 'string' && !!x.state.trim() && Number.isInteger(x.until_beat) && x.until_beat > x.beat)) && Object.keys(x).every((k) => ['text', 'beat', 'until_beat', 'state'].includes(k)));
   if ('fixed' in c && (!Array.isArray(c.fixed) || !c.fixed.every(fixedItem))) E.push(issue('CS8', at('fixed'), 'fixed: prompt sentences for scenery with no state (positions and objects are state events and prop_states); a sentence true only at some beats is {text, beat, until_beat?, state?} (text = what happens at beat, printed once; state = how it stays until until_beat, printed in a later segment)'));
-  // RC4 (object_state films): a note that lasts past its beat says how it stays; the compiler never guesses whether its
+  // RC4: a note that lasts past its beat says how it stays; the compiler never guesses whether its
   // text is an event (a knock, a slap: printed once) or a lasting fact.
-  if (objectState) for (const [i, x] of (Array.isArray(c.fixed) ? c.fixed : []).entries()) if (x && typeof x === 'object' && Number.isInteger(x.until_beat) && x.until_beat > x.beat && !(typeof x.state === 'string' && x.state.trim())) E.push(issue('CS8', at(`fixed[${i}]`), `"${String(x.text).slice(0, 60)}" lasts to beat ${x.until_beat}: write state, the sentence a later segment prints (what is still true: "the door stands open", never the knock again; a note that is itself lasting repeats its text)`));
+  for (const [i, x] of (Array.isArray(c.fixed) ? c.fixed : []).entries()) if (x && typeof x === 'object' && Number.isInteger(x.until_beat) && x.until_beat > x.beat && !(typeof x.state === 'string' && x.state.trim())) E.push(issue('CS8', at(`fixed[${i}]`), `"${String(x.text).slice(0, 60)}" lasts to beat ${x.until_beat}: write state, the sentence a later segment prints (what is still true: "the door stands open", never the knock again; a note that is itself lasting repeats its text)`));
   for (const [i, x] of (Array.isArray(c.fixed) ? c.fixed : []).entries()) if (/\bbeats?\s+\d/i.test(typeof x === 'string' ? x : x?.text || '')) E.push(issue('CS8', at(`fixed[${i}]`), `"${String(typeof x === 'string' ? x : x.text).slice(0, 60)}…" names a beat: a string of fixed is printed in every segment of the scene; write {text, beat, until_beat?} without the beat number, or a display for a screen, page or photo`));
-  checkDisplays(c, { text, nBeats, spec, script, scene, at, E, W, objectState });
+  checkDisplays(c, { text, nBeats, spec, script, scene, at, E, W });
 
   // CS11 (RC5, class A): a place phrase is printed in every later Opening state until the person moves again, so it
   // names where the person stays, never a passing action ("bursting around the corner", "lunging at Brynn",
@@ -412,9 +383,9 @@ function checkStateEvents(c, { scene, text, nBeats, chars, props, ods, spec, scr
     ...(Array.isArray(ini) ? ini : []).map((x, i) => [x?.initial_state?.phrase, at(`initial[${i}].initial_state.phrase`)]),
     ...(Array.isArray(evs) ? evs : []).flatMap((e, i) => [[e?.phrase, at(`state_events[${i}].phrase`)], [e?.initial_state?.phrase, at(`state_events[${i}].initial_state.phrase`)]]),
   ].filter(([p]) => typeof p === 'string');
-  // CS11b (C3 G1, object_state only; Owner point 4: a repetition is redundancy, a warning, not a broken sentence): a
+  // CS11b (Owner point 4: a repetition is redundancy, a warning, not a broken sentence): a
   // phrase that repeats its anchor's description makes the prompt say the place twice.
-  if (objectState) {
+  {
     const descOf = (id) => (loc?.anchors || []).find((a) => a?.id === id)?.desc || '';
     const core = (t) => norm(t).replace(/^(standing|sitting|seated|kneeling|lying)s+/, '');
     const withAnchor = [...(Array.isArray(ini) ? ini : []).map((x, i) => [x?.initial_state?.anchor, x?.initial_state?.phrase, at(`initial[${i}]`)]), ...(Array.isArray(evs) ? evs : []).flatMap((e, i) => [[e?.initial_state?.anchor, e?.initial_state?.phrase, at(`state_events[${i}].initial_state`)], [e?.attr === 'anchor' ? e.to : null, e?.phrase, at(`state_events[${i}]`)]])];
@@ -443,30 +414,32 @@ const OPENING_MOVES = /^(opens|enters|walks|follows|crosses|comes|arrives|runs|h
 export const DISPLAY_FIELDS = ['id', 'surface', 'beat', 'until_beat', 'shows', 'depicts', 'quote', 'from_scene', 'from_quote'];
 // What a picture shows is often written in a parenthetical ("showing her a still of …"): quotes may come from it.
 const withParens = (sc) => sc.beats.map((b) => [b.parenthetical, b.text].filter(Boolean).join(' ')).join(' ');
-export function checkDisplays(c, { text, nBeats, spec, script, scene, at, E, W = [], objectState = false }) {
+export function checkDisplays(c, { text, nBeats, spec, script, scene, at, E, W = [] }) {
   if (!('displays' in c)) return;
   if (!Array.isArray(c.displays)) { E.push(issue('CS9', at('displays'), 'displays: a list of {id, surface, beat, until_beat?, shows, depicts?, quote, from_scene?, from_quote?}')); return; }
   const ids = new Set();
   const known = new Set([...(spec?.characters || []).map((x) => x.id), ...(c.characters || []).map((x) => x.id)]);
   c.displays.forEach((d, i) => {
     const w = at(`displays[${i}]`);
-    for (const k of Object.keys(d || {})) if (!DISPLAY_FIELDS.includes(k) && !(objectState && ['prop', 'caption', 'carrier'].includes(k))) E.push(issue('CS9', w, `"${k}" is not a field (${DISPLAY_FIELDS.join(', ')})`));
-    // (object_state) caption: true = words laid over the picture for the audience (the script's AUDIENCE CAPTION):
+    for (const k of Object.keys(d || {})) if (!DISPLAY_FIELDS.includes(k) && !(['prop', 'caption', 'device', 'place'].includes(k))) E.push(issue('CS9', w, `"${k}" is not a field (${DISPLAY_FIELDS.join(', ')})`));
+    // caption: true = words laid over the picture for the audience (the script's AUDIENCE CAPTION):
     // no surface in the scene, no prop; the compiler prints it in the shot that plays its beat.
-    const caption = objectState && d?.caption === true;
-    if (objectState && 'caption' in (d || {}) && d.caption !== true) E.push(issue('CS9', w, 'caption: true, or leave it out'));
+    const caption = d?.caption === true;
+    if ('caption' in (d || {}) && d.caption !== true) E.push(issue('CS9', w, 'caption: true, or leave it out'));
     if (caption && ('prop' in d || 'surface' in d || 'depicts' in d)) E.push(issue('CS9', w, 'a caption is laid over the picture: no surface, prop or depicts'));
-    // (object_state, prompt V1) carrier: the references.json prop whose image is the display's designed look (a notice only one
-    // person sees, drawn the same in every scene); it is a design, not an object of the scene: no prop_states.
-    if (objectState && 'carrier' in (d || {}) && (caption || 'prop' in d || !(spec?.props || []).some((p) => p.id === d.carrier && p.reference_class === 'reference_required'))) E.push(issue('CS9', w, 'carrier: a references.json prop with reference_class reference_required (the designed look of the display); not with caption or prop'));
     if (typeof d?.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(d.id)) E.push(issue('CS9', w, 'id: short lower-case words joined by "-"'));
     else if (ids.has(d.id)) E.push(issue('CS9', w, `id ${d.id} is used twice`)); else ids.add(d.id);
     if (caption) { /* no surface */ } else if (typeof d?.surface !== 'string' || !d.surface.trim()) E.push(issue('CS9', w, 'surface: the noun phrase of the screen, page or photo (e.g. "the tablet in her hands")'));
-    // object_state films: the compiler prints "<surface>[, turned to X,] shows <shows>", so surface is one plain noun
+    // The compiler prints "<surface>[, turned to X,] shows <shows>", so surface is one plain noun
     // phrase (no comma, no "which/that/who" clause). A warning: a word check supports a reading, it never proves one,
     // and it never stops an existing film.
-    else if (objectState && (/[,;]/.test(d.surface) || /\b(which|that|who|whose)\b/i.test(d.surface))) W.push(issue('CS9w', w, `surface: one plain noun phrase, no comma or "which/that/who" clause ("${d.surface}"); who can see it goes in the shot, what it shows goes in shows`));
+    else if ((/[,;]/.test(d.surface) || /\b(which|that|who|whose)\b/i.test(d.surface))) W.push(issue('CS9w', w, `surface: one plain noun phrase, no comma or "which/that/who" clause ("${d.surface}"); who can see it goes in the shot, what it shows goes in shows`));
 
+    if ('device' in (d || {}) && !(spec?.devices || []).some((x) => x.id === d.device)) E.push(issue('CS9', w, `device: an id of references.json devices (${(spec?.devices || []).map((x) => x.id).join(', ') || 'none declared'})`));
+    if ('place' in (d || {})) {
+      const m = /^(LOC-[A-Z0-9-]+)(?:@([a-z0-9-]+))?$/.exec(d.place || ''); const L = m && (spec?.locations || []).find((x) => x.id === m[1]);
+      if (!L || (m[2] && !(L.states || []).some((s) => s.key === m[2]))) E.push(issue('CS9', w, 'place: the place and state the picture shows, as references.json has it ("LOC-ID@state", or "LOC-ID" for its base image)'));
+    }
     if (!Number.isInteger(d?.beat) || d.beat < 1 || d.beat > nBeats) E.push(issue('CS9', w, `beat: the script beat (1-${nBeats}) where the surface shows this`));
     if ('until_beat' in d && !(Number.isInteger(d.until_beat) && d.until_beat >= d.beat && d.until_beat <= nBeats)) E.push(issue('CS9', w, 'until_beat: a beat from beat to the last beat'));
     if (typeof d?.shows !== 'string' || !d.shows.trim()) E.push(issue('CS9', w, 'shows: what is seen, standing alone (who, where, when, how it looks), the words after "<surface> shows"'));
@@ -481,10 +454,11 @@ export function checkDisplays(c, { text, nBeats, spec, script, scene, at, E, W =
   });
 }
 
-// Displays of a contract shown within a segment's beat range [a, b].
+// Displays a segment with beats [a, b] may frame: its own, and the pages, screens and photos of earlier beats of the scene
+// (a page keeps its words after the beat that reads it); a caption only in its own beats.
 export function displaysIn(contract, beats) {
   const [a, b] = beats || [1, Infinity];
-  return (contract?.displays || []).filter((d) => d.beat <= b && (d.until_beat ?? d.beat) >= a);
+  return (contract?.displays || []).filter((d) => d.beat <= b && (d.caption !== true || (d.until_beat ?? d.beat) >= a));
 }
 
 // Structured state at a script beat (used by segmenter, linter, continuity).
@@ -492,7 +466,7 @@ export function presentAt(c, beat) {
   if (c?.schema === 'scene-contract/2') return presentAtV2(c, beat);
   return (c.staging?.positions || []).filter((p) => !p.from_beat || p.from_beat <= beat).map((p) => p.who);
 }
-// scene-contract/2 (Continuity V1.1): presence comes from initial[] and enter/exit events, read from the
+// scene-contract/2 : presence comes from initial[] and enter/exit events, read from the
 // contract alone (the segmenter, rhythm and knowledge modules call this without the world). A character of
 // the contract with no enter event is present from beat 1 (listed in initial[], or inherited across a
 // continuous boundary); an enter makes them present from its beat (they play it there); an exit keeps them
@@ -500,7 +474,7 @@ export function presentAt(c, beat) {
 function presentAtV2(c, beat) {
   const ini = new Set((c.initial || []).map((x) => x.who));
   const pres = (c.state_events || []).filter((e) => e && !e.initial && e.attr === 'scene_presence' && Number.isInteger(e.beat));
-  // C3 G1: a figure seen only far away (characters[].seen, object_state films) is not a person of the room.
+  // A figure seen only far away (characters[].seen) is not a person of the room.
   return (c.characters || []).filter((ch) => !ch?.seen).map((ch) => ch.id).filter((who) => {
     const mine = pres.filter((e) => e.who === who).sort((a, b) => a.beat - b.beat || (a.order ?? 0) - (b.order ?? 0));
     let present = ini.has(who) || !mine.length || mine[0].kind !== 'enter';
@@ -515,19 +489,6 @@ export function propStateAt(c, prop, beat) {
   return (c.prop_states || []).find((s) => s.prop === prop && s.beats[0] <= beat && beat <= s.beats[1]) || null;
 }
 
-// ---- World state across scenes (opt-in: film.json "world_state": true) -------------------------------
-// A Scene Contract records what its own script changes. The world is the fold of every contract's
-// prop_states (and persistent wardrobe notes) in film order, so an object nobody mentions keeps its
-// last known state: leaving it out of a contract never removes it. Inheritance is controlled:
-//   fixture  (references.json props[].persistence) stays at its location until a contract changes it;
-//   personal stays with the character holding it (lapses when left on the ground across a time gap);
-//   loose    is only "assumed" across a CONTINUOUS boundary and lapses at any time gap.
-// An object inside a fixture (`at`: a fixture's ID) takes the fixture's persistence.
-// A change no scene shows (state at the end of scene A differs from the start of scene B) is never
-// decided here: scenes in between that would show the object get an "unresolved" state and a WS-
-// blocker; with no scene in between and no time passing it is a conflict. Nothing here edits a contract.
-export const PERSISTENCE = ['fixture', 'personal', 'loose'];
-export const worldEnabled = (film) => film?.world_state === true;
 const isChar = (h) => typeof h === 'string' && h.startsWith('CHAR-');
 const specProp = (spec, id) => (spec?.props || []).find((p) => p.id === id);
 export function persistenceOf(spec, id, at) {
@@ -541,7 +502,7 @@ const stateOf = (spec, id, e) => e.state ?? specProp(spec, id)?.default_state ??
 export const entryStart = (spec, id, e) => ({ holder: e.holder, at: e.holder === 'ground' ? (e.at ?? null) : null, state: stateOf(spec, id, e), where: e.where || '', ...(e.carry ? { carry: e.carry } : {}) });
 export const entryEnd = (spec, id, e) => {
   const holder = e.to || e.holder;
-  // C3 G1: carry (object_state films only; other contracts have none, so their state is as before).
+  // Carry.
   const carry = e.to && e.to !== e.holder ? e.to_carry : (e.to_carry ?? e.carry);
   return { holder, at: holder === 'ground' ? (e.at ?? null) : null, state: e.to_state ?? stateOf(spec, id, e), where: e.where || '', ...(carry ? { carry } : {}) };
 };
@@ -558,13 +519,7 @@ export function compareStates(a, b, aLoc, bLoc, samePlace = (x, y) => x === y) {
 }
 const describe = (s) => (s.holder === 'ground' ? `on the ground${s.at ? ` at ${s.at}` : ''}` : s.holder === null ? 'undecided' : `with ${s.holder}`) + (s.state ? ` (${s.state})` : '');
 
-export function buildWorld({ film, script, contracts, spec }) {
-  // Continuity V1.1 extends this same fold with people (presence, anchor, posture, facing, appearance) and
-  // atomic events; films without the flag take the object-only fold below, unchanged.
-  if (continuityEnabled(film)) return buildWorldV11({ film, script, contracts, spec });
-  return foldObjects({ film, script, contracts, spec });
-}
-// `boundaries` (V1.1 only): scene key -> 'first' | 'continuous' | 'gap' | 'location_change'. Without it the
+// `boundaries`: scene key -> 'first' | 'continuous' | 'gap' | 'location_change'. Without it the
 // boundary is read from the heading as before (CONTINUOUS, else a time gap). A change of place is a time
 // gap for objects (state model §9).
 function foldObjects({ film, script, contracts, spec, boundaries = null }) {
@@ -613,7 +568,9 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
     for (const id of [...new Set((c.prop_states || []).map((s) => s.prop))]) {
       const ch = chainOf(c, id); const first = ch[0]; const last = ch[ch.length - 1];
       const prev = next.get(id); const f = entryStart(spec, id, first);
-      if (prev && prev.holder !== 'offscreen' && prev.status !== 'unresolved' && first.holder !== null) {
+      // A thing first seen in a place of another time (a memory: `places` with `when`) is not that thing moving now.
+      const otherTime = (Array.isArray(c.places) ? c.places : []).some((pl) => pl?.when && pl.beats?.[0] <= first.beats[0] && pl.beats?.[1] >= first.beats[0]);
+      if (prev && prev.holder !== 'offscreen' && prev.status !== 'unresolved' && first.holder !== null && !otherTime) {
         const cmp = compareStates(prev, f, prev.loc, loc, samePlace);
         if (cmp === 'differs') jumps.push({ id, from: prev, to: f, fromScene: prev.from_scene, fromIdx: prev.from_idx, toScene: key, toIdx: idx, toBeat: first.beats[0], assumed: prev.status === 'assumed' });
         else if (cmp === 'unknown' && prev.holder === 'ground') findings.push({ level: 'warn', kind: 'unverifiable', prop: id, scenes: [prev.from_scene, key], msg: `${id}: ${prev.from_scene} ends ${describe(prev)} and ${key} starts ${describe(f)}; one side names a place or state the other does not, so the pipeline cannot tell whether it moved. Add \`at\`/\`state\` to both entries.` });
@@ -621,7 +578,7 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
       // S3 (root-cause audit 2026-11-30): an object left UNDECIDED (open decision) stays undecided across every
       // boundary until a scene shows the change (transfer_quote). A later scene that simply states where it is
       // depends on that decision: its segments are blocked by the same decision id, never PASS.
-      if (boundaries && prev && prev.status === 'unresolved' && first.holder !== null && !first.transfer_quote) { // V1.1 films only (V1 output unchanged)
+      if (boundaries && prev && prev.status === 'unresolved' && first.holder !== null && !first.transfer_quote) {
         const blocker = prev.od || prev.blocker || `WS-${id}-undecided`;
         reappear.push({ scene: key, id, beat: first.beats[0], blocker });
         findings.push({ level: 'open', kind: 'unresolved-reappears', prop: id, scenes: [prev.from_scene, key], blocker, msg: `${id} is undecided at the end of ${prev.from_scene} (${blocker}); ${key} states it ${describe(f)} from beat ${first.beats[0]} without showing the change: render of that scene waits for ${blocker}.` });
@@ -648,10 +605,13 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
     for (let k = j.fromIdx + 1; k <= j.toIdx; k++) {
       const S = scenes.get(order[k]); if (!S) continue;
       if (S.boundary === 'gap' || S.boundary === 'location_change') gap = true;
-      if (k < j.toIdx && !S.missing && S.inherited.has(j.id)) inter.push(order[k]);
+      // A thing standing in an ADJOINING place (the kitchen lamps, seen from the yard scene) that this scene never
+      // lists is not a state the scene depends on: only its own place, or a person in it who carries the thing, counts.
+      const it = S.inherited?.get(j.id);
+      if (k < j.toIdx && !S.missing && it && (isChar(it.holder) || it.loc === S.location)) inter.push(order[k]);
     }
     const what = `${j.id} is ${describe(j.from)} at the end of ${j.fromScene} and ${describe(j.to)} from ${j.toScene} beat ${j.toBeat}; no scene shows the change`;
-    if (j.assumed) { findings.push({ level: 'warn', kind: 'assumed-moved', prop: j.id, scenes: [j.fromScene, j.toScene], msg: `${what}. Its earlier place was only assumed (loose object, continuous time).` }); continue; }
+    if (j.assumed) { findings.push({ level: 'warn', kind: 'assumed-moved', prop: j.id, scenes: [j.fromScene, j.toScene], from: { holder: j.from.holder, at: j.from.at ?? null, loc: j.from.loc ?? null }, to: { holder: j.to.holder, at: j.to.at ?? null }, msg: `${what}. Its earlier place was only assumed (loose object, continuous time).` }); continue; }
     if (inter.length) {
       for (const k of inter) {
         const S = scenes.get(k);
@@ -703,78 +663,8 @@ export function segmentWorld(world, key, contract, seg, spec) {
   return { scene: key, segment: seg.segment, location: contract.location?.id, items, wardrobe: [...S.wardrobe.values()], conflicts };
 }
 
-// What the Shot Plan must know beyond its own contract: the lock records this, so a plan written
-// before an inherited fact existed (or changed) is STALE; an empty digest means nothing new.
-// Contract-own facts are already locked through the contract; "assumed" loose objects are hints the
-// plan need not follow, so neither makes a plan STALE.
-// An object the chosen location image already shows (and that does not change here) is carried by the
-// image whatever the plan lists, so it is left out too; a different image choice changes the digest.
-export function worldDigest(sw, depicted = []) {
-  const facts = (sw?.items || []).filter((it) => !(depicted.includes(it.id) && !it.changing)).map((it) => ({ id: it.id, spans: it.spans.filter((s) => s.source === 'inherited' && s.status !== 'assumed').map((s) => ({ beats: s.beats, holder: s.holder, at: s.at ?? null, state: s.state ?? null, status: s.status, blocker: s.blocker || s.od || null })) }))
-    .filter((x) => x.spans.length).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const w = (sw?.wardrobe || []).map((x) => ({ who: x.who, text: x.text })).sort((a, b) => (a.who < b.who ? -1 : 1));
-  return JSON.stringify({ facts, wardrobe: w, conflicts: (sw?.conflicts || []).map((x) => x.blocker) });
-}
-export const EMPTY_WORLD_DIGEST = JSON.stringify({ facts: [], wardrobe: [], conflicts: [] });
-
-// State of one object at a script beat: the contract first, then what was inherited (world on).
-export function worldStateAt(contract, sw, prop, beat) {
-  const own = propStateAt(contract, prop, beat);
-  if (own) return own;
-  const it = sw?.items.find((x) => x.id === prop);
-  const sp = it?.spans.find((s) => s.beats[0] <= beat && beat <= s.beats[1]) || (it && it.spans.find((s) => s.source === 'inherited'));
-  if (!sp) return null;
-  return { prop, beats: sp.beats, holder: sp.status === 'unresolved' ? null : sp.holder, inherited: true, status: sp.status, open_decision: sp.od || sp.blocker || null };
-}
-
-// Contract brief section (world on): what the scene inherits, and the delta rule.
-export function inheritedBrief(world, key, spec) {
-  const S = world?.scenes.get(key);
-  if (!S || S.missing) return '';
-  const rows = [...S.inherited.values()].map((it) => `- ${it.id} (${it.persistence}, ${it.status}${it.from_scene ? ` from ${it.from_scene}` : ''}): ${describe(it)}${it.where ? ` — ${it.where}` : ''}${it.blocker ? ` — UNDECIDED (${it.blocker})` : it.od ? ` — UNDECIDED (${it.od})` : ''}`);
-  const w = [...S.wardrobe.values()].map((x) => `- ${x.who} (from ${x.from_scene}, ${x.persist}): ${x.text}`);
-  const pending = world.incomplete && world.order.indexOf(world.incomplete) < S.idx ? `\nIncomplete: ${world.incomplete} has no valid contract yet, so this list may miss changes made there.\n` : '';
-  return `
-## Inherited at scene start (code, from earlier contracts in film order; boundary: ${S.boundary})
-${rows.join('\n') || '- nothing'}
-${w.length ? `Wardrobe carried:\n${w.join('\n')}\n` : ''}${pending}
-Write only what this scene's script changes. An inherited object you do not list stays as above; it is not removed by leaving it out. If the script shows it in another place, state or hand, write that state with its quote; add \`transfer_quote\` when the script shows the change. If the script contradicts an inherited state without showing the change, record an open decision. Never remove an object without a quote. Optional fields per prop_states entry: \`at\` (the prop ID or zone it lies in or on), \`state\` (one word, e.g. shrouded, standing) and \`to_state\` (its state at the end of the entry).
-`;
-}
-
-export function contractBrief(scene, film, assetIds, inherited = '') {
-  const beats = scene.beats.map((b) => b.kind === 'line'
-    ? `${b.n}. LINE ${b.speakerLabel}${b.parenthetical ? ` (${b.parenthetical})` : ''}${b.channel ? ` [channel: ${b.channel}]` : ''}: "${b.text}"`
-    : `${b.n}. ACTION: ${b.text}`).join('\n');
-  return `# Brief: Scene Contract ${scene.key}
-
-You are the lead. Write \`contracts/${scene.key}.json\` (one file, JSON). Copy facts from the script; never add events.
-Then run the pipeline again: \`node src/cli.mjs run ${film.dir}\`.
-
-## Script (${scene.heading})
-Listed characters: ${scene.listed.join(', ') || '(none)'}
-${beats}
-
-## Reference images available (asset ids)
-${assetIds.join(', ')}
-
-## What the contract must hold
-- \`characters\` [{id, name (short name used in the prompt), role}], \`location\` {id, name, desc (noun phrase for the binding line), light (one prompt sentence)}, \`props\` [{id, desc}].
-- \`wardrobe_notes\` [{who, text (one prompt sentence), quote (verbatim)}]: only what the script states that an image may not show.
-- \`beat_timing\` [{beat, action_s}] for every ACTION beat: seconds the action needs on screen.
-- \`staging\`: {positions: [{who, text (one prompt sentence), level, side_in_two_shots?, from_beat?, quote?}], fixed: [prompt sentences that stay true], moves: [] (only scripted moves, each with a verbatim quote), origin "script"|"ai", why}. Where the script is silent choose ONE arrangement for the whole scene and say why; it is listed for the Owner. When a position carries meaning (higher/lower, near/far, who blocks whom), name in its \`text\` the physical thing that creates it (a step, an edge, a doorway, a desk), and check every position against the location description and image: a position must be one place a person can stand, not two places that are apart in the location. If the location gives the relation only weakly, say so in \`why\`.
-- \`emotional_turns\` [{beat, type, what, evidence?}]: only the scene's MAIN turns (each changes the situation for the rest of the scene; the segmenter cuts after them). type ∈ ${TURN_TYPES.join(' | ')}. Keep these apart:
-  state_change = someone's feeling changes, power does not; resistance = the weaker side refuses or defies, the stronger side still holds its tools; power_reversal = the ability to impose passes to the other side inside this scene (needs a verbatim \`evidence\` quote); payoff is a rhythm beat, not a turn type.
-- \`prop_states\` [{prop, beats:[from,to], holder (character id | "ground" | "offscreen" | null), to?, where?, origin:"script", quote, transfer_quote?, open_decision?}]: a continuous chain from the prop's first beat to the end of the scene. If the script never shows how a prop changes hands, write that range with holder null and an open decision. Never pick a transfer yourself, and never treat "not shown" as resolved.
-- \`open_decisions\` [{id, what, options:[{key, text, adds_event, changes_meaning}], affects, status:"open", listed_for_owner:true}].
-- \`inner\` [{who, wants, hides}], \`audience\` (one sentence), \`continuity\` {from_previous_scene?, to_next_scene?}, \`sensitive\` [], \`failure_flags\` [].
-
-Every \`quote\`, \`transfer_quote\` and \`evidence\` must be copied verbatim from the script above (the validator checks).
-${inherited}`;
-}
-
-// ==== Continuity V1.1, P2: one ledger for people and objects, atomic events, segment slice =============
-// Reached only through buildWorld() of a film with "continuity": "v1.1" (or directly by tests). The object
+// ==== one ledger for people and objects, atomic events, segment slice =============
+// Reached through buildWorld() (or directly by tests). The object
 // fold above (fixture / personal / loose, WS- blockers) is reused unchanged; V1.1 adds people to the same
 // world: scene_presence, anchor (+ phrase), posture, facing, and the appearance attributes the reference
 // spec tracks (characters[].tracked). Rules: CONTINUITY_STATE_MODEL_V1.1.md §3–§9. Nothing here edits a
@@ -806,8 +696,8 @@ export function propChangeEvents(c, spec = null) {
       const { where: _w1, ...st } = entryStart(spec, pid, s); const { where: _w2, ...en } = entryEnd(spec, pid, s);
       const mk = (beat, edge, to, from) => ({
         kind: 'prop', who: pid, attr: from && from.holder === to.holder && (from.at ?? null) === (to.at ?? null) ? 'state' : 'at',
-        // C3 G5: an entry that starts and ends in one beat changes twice there (taken, then dropped); its end edge folds
-        // at `to_order` (object_state contracts only write it; without it the order is as before).
+        // An entry that starts and ends in one beat changes twice there (taken, then dropped); its end edge folds
+        // at `to_order`.
         beat, ...(Number.isInteger(edge === 'end' && Number.isInteger(s.to_order) ? s.to_order : s.order) ? { order: edge === 'end' && Number.isInteger(s.to_order) ? s.to_order : s.order } : {}), to, from, edge, entry_beats: s.beats,
         origin: s.origin ?? null, cause: { origin: s.origin ?? null, ...(s.transfer_quote || s.quote ? { quote: s.transfer_quote || s.quote } : {}), ...(s.decision ? { decision: s.decision } : {}) },
         ...(s.holder === null && s.open_decision ? { od: s.open_decision } : {}),
@@ -851,8 +741,29 @@ const TIME_PASSES_RE = /\b(LATER|NEXT\s+(DAY|MORNING|NIGHT|EVENING)|THE\s+NEXT|(
 const headTime = (h) => { const parts = String(h || '').split(/\s[—–-]\s/); return parts.length > 1 ? parts[parts.length - 1].trim().toUpperCase() : ''; };
 // The time of day a heading gives. "CONTINUOUS", "LATER", "MOMENTS LATER" are not a time of day: the scene keeps
 // the time of the scene before it (S1, root-cause audit 2026-11-30: "CONTINUOUS -> NIGHT" was read as a time gap).
-const NOT_A_TIME = /^(CONTINUOUS|LATER|MOMENTS LATER|SAME TIME|SAME)$/i;
-export const effectiveTime = (heading, prevTime = '') => { const t = headTime(heading); return !t || NOT_A_TIME.test(t) || TIME_PASSES_RE.test(t) ? prevTime : t; };
+const NOT_A_TIME = /^(CONTINUOUS|LATER|MOMENTS LATER|SAME TIME|SAME|INTERCUT)$/i;
+// "— NIGHT — CONTINUOUS", "— DAY — LATER" (the Writer's layout since P3, 2026-12-15) say both: the light part is the time.
+const LIGHT_PART = /^(DAY|NIGHT|DAWN|SUNRISE|MORNING|NOON|MIDDAY|AFTERNOON|DUSK|SUNSET|EVENING|MIDNIGHT)$/;
+const lightPart = (h) => String(h || '').split(/\s[—–-]\s/).slice(1).map((x) => x.trim().toUpperCase()).filter((x) => LIGHT_PART.test(x)).pop();
+export const effectiveTime = (heading, prevTime = '') => { const t = headTime(heading); return !t || NOT_A_TIME.test(t) || TIME_PASSES_RE.test(t) ? (prevTime !== 'FLASH' && lightPart(heading)) || prevTime : t; }; // after a FLASH: as before
+// Time of day in three families: what a place looks like, and so which board of it may be shown.
+export const TIMES = ['day', 'evening', 'night'];
+const FAMILY = { DAY: 'day', MORNING: 'day', NOON: 'day', MIDDAY: 'day', AFTERNOON: 'day', SUNRISE: 'evening', DAWN: 'evening', DUSK: 'evening', SUNSET: 'evening', EVENING: 'evening', NIGHT: 'night', MIDNIGHT: 'night' };
+export const timeFamily = (w) => FAMILY[String(w || '').trim().toUpperCase()] || null;
+export function timeOfDay(heading) {
+  const tail = String(heading || '').split(/\s[—–-]\s/).slice(1).join(' - ').toUpperCase();
+  return [...tail.matchAll(/\b(DAY|NIGHT|DAWN|SUNRISE|MORNING|NOON|MIDDAY|AFTERNOON|DUSK|SUNSET|EVENING|MIDNIGHT)\b/g)].map((m) => FAMILY[m[1]]).pop() || null;
+}
+const lightContradicts = (light, tod) => (tod === 'night' ? /\b(daylight|sunlight|sunlit|sunshine|sun|daytime|midday|noon|morning|afternoon)\b/i : tod === 'day' ? /\b(night|nighttime|moonlight|moonlit|midnight|dusk)\b/i : /\b(midday|noon|midnight)\b/i).test(light);
+const TOD_WORD = /\b(day|daytime|daylight|sun\w*|morning|noon|midday|afternoon|dawn|dusk|evening|night|nighttime|midnight|moon\w*)\b/i;
+// The scene's contract with the light it really has: carried from the scene before in the same moment and place, and
+// always with its time of day in words (the video model knows only the prompt).
+export function withEnvironment(contract, env) {
+  if (!env?.light || !contract?.location) return contract;
+  const t = env.light.trim(); const light = env.tod && !TOD_WORD.test(t) ? `${env.tod[0].toUpperCase()}${env.tod.slice(1)}; ${t[0].toLowerCase()}${t.slice(1)}` : t;
+  return light === contract.location.light ? contract : { ...contract, location: { ...contract.location, light } };
+}
+
 // Boundary between two scenes (S1): time (continuous | gap | undecided) and place (same | moved), decided by ONE
 // function for the brief, the fold, the linter and the gate. Order: the contract's time_passes (it wins, also when
 // the place changes), then the heading (CONTINUOUS; LATER, NEXT DAY, MONTAGE, ...; a different time of day).
@@ -902,6 +813,16 @@ export function contractEvents(c, sceneKey, spec = null) {
   });
   propChangeEvents(c, spec).forEach((p, j) => events.push({ ...p, scene: sceneKey, event_id: eventIdFor(sceneKey, p), land: p.beat, seq: 2000 + j }));
   events.sort(foldOrder);
+  // A place phrase describes the person in the posture they take there: "on the floor against the cabinets" is written
+  // for the sitting that follows the walk in the same beat. It holds only while that posture does (phrase_posture), so
+  // the shot that ends the walk does not already seat them (the-perfect-couple EP08-S2-B, 2026-12-21).
+  events.forEach((e, k) => {
+    if (e.kind !== 'person' || e.attr !== 'anchor' || !e.phrase || !postureBound(e.phrase)) return;
+    const next = events.slice(k + 1).filter((x) => x.kind === 'person' && x.who === e.who && x.beat === e.beat);
+    const stop = next.findIndex((x) => x.attr === 'anchor' || x.attr === 'scene_presence');
+    const post = (stop < 0 ? next : next.slice(0, stop)).filter((x) => x.attr === 'posture').pop();
+    if (post) e.phrase_posture = post.to;
+  });
   const byBeat = new Map();
   for (const e of events) (byBeat.get(e.beat) || byBeat.set(e.beat, []).get(e.beat)).push(e);
   for (const [beat, list] of byBeat) if (list.length > 1 && list.some((e) => !Number.isInteger(e.order))) f('conflict', 'order-missing', `beat ${beat} has ${list.length} events and not all have "order": folded in source order until the contract gives one (B12)`, { beat, events: list.map((e) => e.event_id) });
@@ -943,6 +864,37 @@ function revertAppearance(p, who, a, catalog, why, scene) {
   p.trace[`appearance.${a}`] = { source: 'reset', reset: why, scene, previous, persistence: t.persistence ?? null, policy: t.policy ?? null, ...(initial !== undefined ? { to: 'catalog' } : {}) };
 }
 
+// P2 (2026-12-15): a relation between two people ("toward:CHAR-x"; in director/1 films also a place phrase that names
+// the other person) ends when one of them moves or leaves later than it was set. Ended here, in the ledger, so the
+// Opening state, the camera, the briefs and the next clip all read the same thing.
+function endRelations(snap, ev, catalog) {
+  const later = (t) => !t || t.scene !== ev.scene || (t.land ?? 0) < (ev.land ?? 0);
+  const name = catalog?.relations?.get(ev.who);
+  for (const [w, p] of Object.entries(snap.people)) {
+    const to = /^(?:toward|away_from):(CHAR-.+)$/.exec(p.facing || '')?.[1];
+    if (to && (w === ev.who || to === ev.who) && later(p.trace.facing)) { p.facing = null; p.trace.facing = traceOf(ev, { cleared: 'relation' }); }
+    if (w !== ev.who && p.phrase && name?.test(p.phrase) && later(p.trace.phrase)) { p.phrase = null; p.trace.phrase = traceOf(ev, { cleared: 'relation' }); }
+  }
+}
+
+// A place phrase holds for the posture it was written in ("on the edge of the west armchair, leaning toward the phone"
+// is a way of sitting): when the posture changes it rests (phrase_held) and comes back if that posture does
+// (the-perfect-couple EP01-S2, 2026-12-21: "stands on the edge of the west armchair").
+// Only a phrase that says a way of being there does ("on the floor against the cabinets", "on the edge of the
+// armchair", "on a folding chair", "kneeling over the forms"); a place on its own ("against the pedestal", "one step
+// below Rick") holds in any posture.
+const POSTURE_PHRASE = /\b(?:on (?:the )?(?:floor|ground|bed|sofa|couch|stool|bench|lap)|on (?:a|the|his|her|their|an) (?:[\w'’-]+ ){0,2}(?:chair|armchair|stool|seat|bed|sofa|couch|bench|step ?ladder)|in (?:a|the|his|her|their) (?:[\w'’-]+ ){0,2}(?:chair|armchair|seat)|on the edge of|seated|sitting|kneeling|lying|curled|crouch\w*|squatting|perched)\b/i;
+export const postureBound = (phrase) => POSTURE_PHRASE.test(String(phrase || ''));
+function setPhrase(p, phrase, posture) {
+  delete p.phrase_held; p.phrase = phrase; if (phrase && posture && postureBound(phrase)) p.phrase_posture = posture; else delete p.phrase_posture;
+  fitPhrase(p);
+}
+function fitPhrase(p) {
+  if (!p.phrase_posture || !p.posture) return;
+  if (p.phrase && p.posture !== p.phrase_posture) { p.phrase_held = p.phrase; p.phrase = null; }
+  else if (!p.phrase && p.phrase_held && p.posture === p.phrase_posture) { p.phrase = p.phrase_held; delete p.phrase_held; }
+}
+
 // One event onto a snapshot. `report(level, kind, msg, extra)` records data problems for the linter.
 function applyEvent(snap, ev, catalog, report = () => {}) {
   if (ev.kind === 'prop') {
@@ -952,27 +904,38 @@ function applyEvent(snap, ev, catalog, report = () => {}) {
   const p = personOf(snap, ev.who, catalog);
   const x = { who: ev.who, attr: ev.attr, event_id: ev.event_id, beat: ev.beat ?? null };
   if (ev.attr === 'scene_presence') {
+    endRelations(snap, ev, catalog);
     if (ev.to === 'present') {
       if (p.presence === 'present') report('conflict', 'enter-while-present', `${ev.event_id}: ${ev.who} enters but is already present`, x);
       const s = ev.initial_state || {};
       p.presence = 'present';
       for (const k of POS_KEYS) p[k] = s[k] ?? null;
+      setPhrase(p, p.phrase, p.posture);
       if (s.side) p.side = s.side; else delete p.side;
       p.trace.presence = traceOf(ev);
       for (const k of POS_KEYS) p.trace[k] = traceOf(ev, { via: 'initial_state' });
     } else {
       if (p.presence !== 'present') report('conflict', 'exit-while-absent', `${ev.event_id}: ${ev.who} exits but is not present`, x);
-      p.presence = 'absent'; p.trace.presence = traceOf(ev); delete p.side;
+      p.presence = 'absent'; p.trace.presence = traceOf(ev); delete p.side; delete p.phrase_held; delete p.phrase_posture;
       for (const k of POS_KEYS) { p[k] = null; p.trace[k] = traceOf(ev, { cleared: 'exit' }); }
     }
     return;
   }
   const structural = STRUCTURAL_ATTRS.includes(ev.attr);
+  if (ev.attr === 'anchor' && ev.kind !== 'initial-event') endRelations(snap, ev, catalog);
   if (p.presence !== 'present' && ev.kind !== 'initial-event') report('warn', 'change-while-absent', `${ev.event_id}: ${ev.who} changes ${ev.attr} while not present in the scene`, x);
   const cur = structural ? p[ev.attr] : p.appearance[ev.attr];
   if ('from_expected' in ev && ev.from_expected !== (cur ?? null)) report('conflict', 'from-mismatch', `${ev.event_id}: from "${ev.from_expected}" but the ledger has ${JSON.stringify(cur ?? null)}`, { ...x, ledger: cur ?? null, from: ev.from_expected });
-  if (ev.attr === 'anchor') { delete p.side; p.anchor = ev.to; p.phrase = ev.phrase ?? null; p.trace.anchor = traceOf(ev); p.trace.phrase = traceOf(ev); }
-  else if (ev.attr === 'posture') { p.posture = ev.to; p.trace.posture = traceOf(ev); }
+  if (ev.attr === 'anchor') {
+    // A walk to another spot ends a body turned toward a thing she walks away from ("toward the long desk" after she
+    // has gone into the study); toward the spot she walks to, or away from something, still holds; a facing event of
+    // the same beat after it sets a new one (the-perfect-couple EP10-S4-A, EP14-S1-A, EP14-S2-A, 2026-12-21).
+    const tw = /^toward:(?!CHAR-)(.+)$/.exec(p.facing || '')?.[1];
+    if (ev.kind !== 'initial-event' && ev.to !== p.anchor && tw && tw !== ev.to) { p.facing = null; p.trace.facing = traceOf(ev, { cleared: 'moved' }); }
+    delete p.side; p.anchor = ev.to; p.trace.anchor = traceOf(ev); p.trace.phrase = traceOf(ev);
+    setPhrase(p, ev.phrase ?? null, ev.phrase_posture ?? p.posture);
+  }
+  else if (ev.attr === 'posture') { p.posture = ev.to; p.trace.posture = traceOf(ev); fitPhrase(p); }
   else if (ev.attr === 'facing') { p.facing = ev.to === 'none' ? null : ev.to; p.trace.facing = traceOf(ev); }
   else { p.appearance[ev.attr] = ev.to; p.trace[`appearance.${ev.attr}`] = traceOf(ev, { persistence: ev.persistence, policy: ev.policy, segment_scope: !!ev.segment_scope, ...(ev.representation ? { representation: ev.representation } : {}) }); }
 }
@@ -980,10 +943,13 @@ function applyEvent(snap, ev, catalog, report = () => {}) {
 // People across a scene boundary. continuous: everything carries (a segment-scoped value has already ended
 // with its segment). first / gap / location_change: everyone absent; anchor, posture, facing reset;
 // appearance by persistence (until_gap ends; until_changed, until_event and permanent carry).
-function crossPeople(people, boundary, sceneKey, catalog) {
+// placeChanged: the scene is in an adjoining place (references adjoins), which the boundary counts as the same place:
+// an anchor of one is not a spot of the other, so who goes on into it is placed by its contract, as after any other
+// change of place (the-perfect-couple EP06-S2, 2026-12-21: Marcus and the Odoms "at the backdrop" on the sidewalk).
+function crossPeople(people, boundary, sceneKey, catalog, placeChanged = false) {
   const out = cloneSnap(people);
   const timeGap = !timeContinuous(boundary); // S1: continuous_move is the same moment (mud and blood stay)
-  const reset = boundary !== 'continuous'; // another place or time: nobody is there until initial[] says so
+  const reset = boundary !== 'continuous' || placeChanged; // another place or time: nobody is there until initial[] says so
   for (const [who, p] of Object.entries(out)) {
     for (const a of Object.keys(p.appearance)) {
       const t = p.trace[`appearance.${a}`] || {};
@@ -991,9 +957,10 @@ function crossPeople(people, boundary, sceneKey, catalog) {
       else if (timeGap && t.persistence === 'until_gap') revertAppearance(p, who, a, catalog, `${boundary} (until_gap, ${t.policy})`, sceneKey);
     }
     if (reset) {
-      if (p.presence === 'present') p.trace.presence = { source: 'reset', reset: boundary, scene: sceneKey, policy: 'default(presence)' };
-      p.presence = 'absent';
-      for (const k of POS_KEYS) { if (p[k] !== null) p.trace[k] = { source: 'reset', reset: boundary, scene: sceneKey, previous: p[k], policy: k === 'facing' ? 'default(facing)' : 'default(position-posture)' }; p[k] = null; }
+      const why = boundary === 'continuous' && placeChanged ? 'adjoining place' : boundary;
+      if (p.presence === 'present') p.trace.presence = { source: 'reset', reset: why, scene: sceneKey, policy: 'default(presence)' };
+      p.presence = 'absent'; delete p.phrase_held; delete p.phrase_posture;
+      for (const k of POS_KEYS) { if (p[k] !== null) p.trace[k] = { source: 'reset', reset: why, scene: sceneKey, previous: p[k], policy: k === 'facing' ? 'default(facing)' : 'default(position-posture)' }; p[k] = null; }
     }
   }
   return out;
@@ -1002,7 +969,7 @@ function crossPeople(people, boundary, sceneKey, catalog) {
 // Objects when the scene starts: what the object fold carried in, then the contract's own opening entries.
 function propsAtStart(S, c, sceneKey, spec) {
   const props = {};
-  // C3 G1: how an object is held carries only into the same moment; after a time gap or a change of place it is unknown.
+  // How an object is held carries only into the same moment; after a time gap or a change of place it is unknown.
   for (const [id, it] of S?.inherited || new Map()) props[id] = { holder: it.holder ?? null, at: it.at ?? null, state: it.state ?? null, ...(it.carry && timeContinuous(S.boundary) ? { carry: it.carry } : {}), status: it.status, ...(it.od ? { od: it.od } : {}), ...(it.blocker ? { blocker: it.blocker } : {}), trace: { source: 'inherited', scene: it.from_scene ?? null } };
   for (const pid of [...new Set((c.prop_states || []).map((s) => s.prop))]) {
     const first = chainOf(c, pid)[0];
@@ -1024,17 +991,55 @@ function applyInitials(snap, initials, boundary, sceneKey, catalog, report) {
     }
     p.presence = 'present'; p.trace.presence = traceOf(x);
     for (const k of POS_KEYS) { p[k] = s[k] ?? null; p.trace[k] = traceOf(x, { via: 'initial_state' }); }
+    setPhrase(p, p.phrase, p.posture);
     if (s.side) p.side = s.side; else delete p.side;
   }
-  for (const e of initials.filter((i) => i.kind === 'initial-event')) applyEvent(snap, e, catalog, report);
+  for (const e of initials.filter((i) => i.kind === 'initial-event')) {
+    const p = personOf(snap, e.who, catalog);
+    if (e.attr === 'anchor' && e.to !== p.anchor) { report('conflict', 'redeclared', `${e.event_id}: ${e.who} starts the scene at ${JSON.stringify(p.anchor)}; an initial anchor event only adds a phrase there, it never moves anyone (inherited canon kept)`, { who: e.who, attr: 'anchor', inherited: p.anchor, declared: e.to, event_id: e.event_id }); continue; }
+    applyEvent(snap, e, catalog, report);
+  }
 }
 
 function stateAfter(rec, beat, catalog, { segFrom = null, report } = {}) {
   const snap = cloneSnap(rec.start);
-  for (const e of rec.events) if (e.land <= beat) applyEvent(snap, e, catalog, report);
+  // The director's staging of a segment holds from its first beat, after everything that landed before it.
+  const staged = (rec.staging || []).filter((x) => x.beat <= (segFrom ?? beat)).sort((a, b) => a.beat - b.beat); let k = 0;
+  for (const e of rec.events) if (e.land <= beat) { while (k < staged.length && staged[k].beat <= e.land) applyStaging(snap, staged[k++], rec.key); applyEvent(snap, e, catalog, report); }
+  while (k < staged.length) applyStaging(snap, staged[k++], rec.key);
   if (segFrom !== null) expireSegmentScoped(snap, segFrom, rec.key, catalog);
   return snap;
 }
+// Staging is the director's (P4, 2026-12-15): shots.json `staging` [{who, phrase?, facing?, why}] says how people who are
+// there stand to each other when that segment opens. It goes over the contract's phrase and facing, on the same spot,
+// and every later reader (Opening state, camera, next segment, next scene) gets it from the ledger. It never moves
+// anyone to another anchor, in or out: that is an event of the story.
+// What the contract says of a phrase or a facing the director has staged over it.
+const contractValue = (p, k) => { const t = p.trace?.[k]; return t && 'was' in t && t.staged === p[k] ? t.was : p[k] ?? null; };
+function applyStaging(snap, x, scene) {
+  const p = snap.people[x.who]; if (p?.presence !== 'present') return;
+  const set = (k, v) => {
+    const was = contractValue(p, k); p[k] = v;
+    p.trace[k] = { source: 'event', event_id: `EVT-${x.segment}-INIT-STAGING`, scene, beat: x.beat, land: x.beat, origin: 'director', from: `segments/${x.segment}/shots.json staging`, staged: v, was };
+  };
+  if (typeof x.phrase === 'string') { set('phrase', x.phrase.trim() || null); delete p.phrase_held; if (p.phrase && p.posture && postureBound(p.phrase)) p.phrase_posture = p.posture; else delete p.phrase_posture; }
+  if (typeof x.facing === 'string') set('facing', x.facing === 'none' ? null : x.facing);
+}
+export function checkStaging(list, { seg, slice, spec, locationId }) {
+  const E = []; const at = (i) => `segments/${seg.segment}/shots.json staging[${i}]`;
+  if (list === undefined) return E;
+  if (!Array.isArray(list)) return [issue('STG', `segments/${seg.segment}/shots.json staging`, 'staging: a list of {who, phrase?, facing?, why}')];
+  const anchors = new Set(((spec?.locations || []).find((l) => l.id === locationId)?.anchors || []).map((a) => a.id));
+  list.forEach((x, i) => {
+    if (slice.start?.people?.[x?.who]?.presence !== 'present') E.push(issue('STG', at(i), `${x?.who} is not there when the segment opens: only someone present can be staged`));
+    for (const k of Object.keys(x || {})) if (!['who', 'phrase', 'facing', 'why'].includes(k)) E.push(issue('STG', at(i), `"${k}" is not staging (who, phrase, facing, why): another anchor, posture, an entrance or an exit is an event of the contract`));
+    if (!x?.phrase && !x?.facing) E.push(issue('STG', at(i), 'phrase (where they stand to the others, in plain words) or facing'));
+    const f = x?.facing === undefined || x.facing === 'none' ? null : /^(?:toward|away_from):(.+)$/.exec(x.facing);
+    if (f === null && x?.facing !== undefined && x.facing !== 'none' || f && !anchors.has(f[1]) && slice.start?.people?.[f[1]]?.presence !== 'present') E.push(issue('STG', at(i), `facing "${x.facing}": "toward:<CHAR-id or anchor>", "away_from:..." or "none"; a person faced is there`));
+  });
+  return E;
+}
+
 // Tears, sweat, spit set by an event that completed before this segment have ended with that segment.
 function expireSegmentScoped(snap, segFrom, sceneKey, catalog) {
   for (const [who, p] of Object.entries(snap.people)) for (const a of Object.keys(p.appearance)) {
@@ -1044,30 +1049,45 @@ function expireSegmentScoped(snap, segFrom, sceneKey, catalog) {
   }
 }
 
-export function buildWorldV11({ film, script, contracts: inContracts, spec }) {
-  // C3 G1: without film.json "object_state": "v1" the fold never reads carry (a contract that has it anyway folds as before).
-  const os = objectStateOn(film);
-  const contracts = os ? inContracts : stripCarry(inContracts);
+export function buildWorld({ film, script, contracts, spec, staging = null }) {
   const order = [...(film.scenes || [])];
   const adj = new Map();
   for (const l of spec?.locations || []) for (const o of l.adjoins || []) { (adj.get(l.id) || adj.set(l.id, new Set()).get(l.id)).add(o); (adj.get(o) || adj.set(o, new Set()).get(o)).add(l.id); }
   const samePlace = (a, b) => a === b || !!adj.get(a)?.has(b);
   const boundaries = new Map(); const info = new Map(); const extra = [];
-  let prevTime = '';
+  let prevTime = ''; const env = new Map(); let lights = new Map(); let tod = null;
   order.forEach((key, idx) => {
     const sc = script.scenes.find((s) => s.key === key); const prev = idx ? script.scenes.find((s) => s.key === order[idx - 1]) : null;
+    // Adjoining places (a studio and the sidewalk outside it) are one place for the boundary (the same moment goes on:
+    // segments and clips join across it as before) and for objects (foldObjects); their people's spots are not shared
+    // (crossPeople, placeChanged).
     const b = sceneBoundaryV11({ prev, scene: sc, prevContract: idx ? contracts.get(order[idx - 1]) : null, contract: contracts.get(key), samePlace, prevTime });
     prevTime = effectiveTime(sc?.heading, prevTime);
     boundaries.set(key, b.kind); info.set(key, b);
+    // Time of day and light (P4, 2026-12-15): from the script's heading, else carried while no time passes; never guessed.
+    const c = contracts.get(key); const same = timeContinuous(b.kind);
+    const said = timeOfDay(sc?.heading); const own = timeFamily(c?.time_of_day);
+    if (!same) lights = new Map();
+    tod = said || (same ? tod : own);
+    const loc = c?.location?.id; const carried = loc && lights.get(loc);
+    const light = carried && !c.location.light_change ? carried : c?.location?.light || null;
+    if (loc && light) lights.set(loc, light);
+    const e = { tod, from: said ? 'heading' : same ? 'carried from the scene before' : own ? 'contract time_of_day' : null, light, ...(carried && carried !== c.location.light && !c.location.light_change ? { light_kept: true } : {}) };
+    env.set(key, e);
+    if (c && !tod && !same) extra.push({ level: 'conflict', kind: 'time-open', scenes: [key], msg: `${key}: the heading ("${sc?.heading || ''}") names no time of day and time passes before it: write time_of_day (day | evening | night) in the contract, from the script's own words` });
+    if (c && said && own && said !== own) extra.push({ level: 'conflict', kind: 'time-conflict', scenes: [key], msg: `${key}: the heading says ${said}, the contract's time_of_day says ${own}` });
+    if (c && tod && light && lightContradicts(light, tod)) extra.push({ level: 'conflict', kind: 'light-conflict', scenes: [key], msg: `${key}: it is ${tod} (${e.from}), but the light says "${light}"` });
     if (b.undecided) extra.push({ level: 'warn', kind: 'boundary-undecided', scenes: [key], msg: `${key}: ${b.reason} ("${sc?.heading || ''}"). Set time_passes in the contract if time does not pass.` });
   });
   const world = foldObjects({ film, script, contracts, spec, boundaries });
   const catalog = catalogOf(spec);
+  catalog.relations = new Map((spec?.characters || []).map((x) => [x.id, new RegExp(`\\b(?:${[...new Set([x.name, String(x.name).split(' ').pop(), callName(x.name, x.id)])].map((s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`)]));
   let people = {};
   for (const who of catalog.keys()) people[who] = newPerson(who, catalog);
   for (const key of order) {
     const S = world.scenes.get(key); const c = contracts.get(key); const b = info.get(key);
-    const startPeople = crossPeople(people, b.kind, key, catalog);
+    const prevLoc = contracts.get(order[order.indexOf(key) - 1])?.location?.id;
+    const startPeople = crossPeople(people, b.kind, key, catalog, !!(prevLoc && c?.location?.id && prevLoc !== c.location.id));
     const findings = [];
     const report = (level, kind, msg, x = {}) => findings.push({ level, kind, scenes: [key], msg, ...x });
     if (!c || S?.missing) {
@@ -1078,7 +1098,7 @@ export function buildWorldV11({ film, script, contracts: inContracts, spec }) {
     findings.push(...ev.findings);
     const start = { people: startPeople, props: propsAtStart(S, c, key, spec) };
     applyInitials(start, ev.initials, b.kind, key, catalog, report);
-    const rec = { key, boundary: b.kind, boundary_reason: b.reason, location: c.location?.id ?? null, start, initials: ev.initials, events: ev.events, findings };
+    const rec = { key, boundary: b.kind, boundary_reason: b.reason, location: c.location?.id ?? null, ...(staging?.get(key)?.length ? { staging: staging.get(key) } : {}), start, initials: ev.initials, events: ev.events, findings };
     // Events of one person and attr must not overlap in time (a multi-beat move still running when the next starts).
     const lastLand = new Map();
     for (const e of ev.events) {
@@ -1091,7 +1111,7 @@ export function buildWorldV11({ film, script, contracts: inContracts, spec }) {
     world.findings.push(...findings);
   }
   world.findings.push(...extra);
-  return Object.assign(world, { version: CONTINUITY_VERSION, boundaries: info, catalog, ...(os ? { objectState: true } : {}) });
+  return Object.assign(world, { boundaries: info, env, catalog });
 }
 
 // Ledger of a scene after a beat (beat 0 = scene start, after initial[]), for the linter and the briefs.
@@ -1107,14 +1127,10 @@ export function ledgerAt(world, key, beat) {
 // and initial events across a scene boundary). The full ledger never goes into a prompt.
 const publicEvent = (e) => Object.fromEntries(Object.entries({
   event_id: e.event_id, beat: e.beat, order: e.order, until_beat: e.until_beat, kind: e.kind, who: e.who, attr: e.attr, to: e.to,
-  phrase: e.phrase, via: e.via, initial_state: e.initial_state, look_note: e.look_note, origin: e.origin,
+  phrase: e.phrase, phrase_posture: e.phrase_posture, via: e.via, initial_state: e.initial_state, look_note: e.look_note, origin: e.origin,
   persistence: e.persistence, policy: e.policy, segment_scope: e.segment_scope || undefined, representation: e.representation, source: e.source,
   od: e.od, // an object that becomes undecided inside the segment keeps its open decision in the shot states (B5)
 }).filter(([, v]) => v !== undefined));
-const stripCarry = (contracts) => {
-  if (![...contracts.values()].some((c) => (c?.prop_states || []).some((s) => s && ('carry' in s || 'to_carry' in s)))) return contracts;
-  return new Map([...contracts].map(([k, c]) => [k, { ...c, prop_states: (c.prop_states || []).map((s) => { if (!s || typeof s !== 'object') return s; const { carry: _c, to_carry: _t, ...r } = s; return r; }) }]));
-};
 
 export function sliceSegment(world, key, contract, seg, spec) {
   const S = world?.scenes.get(key); const rec = S?.ledger;
@@ -1125,8 +1141,8 @@ export function sliceSegment(world, key, contract, seg, spec) {
   const end = stateAfter(rec, to, cat, { segFrom: from });
   const events = rec.events.filter((e) => e.land >= from && e.land <= to);
   // Who the segment is about: the contract's people, everyone present at its start, everyone an event moves.
-  // C3 G1: a person seen only far away is not a person of the room (object_state films only).
-  const distant = new Set(world.objectState ? seenChars(contract).map((x) => x.id) : []);
+  // A person seen only far away is not a person of the room.
+  const distant = new Set(seenChars(contract).map((x) => x.id));
   const who = new Set((contract?.characters || []).map((x) => x.id).filter((id) => !distant.has(id)));
   for (const [w, p] of Object.entries(start.people)) if (p.presence === 'present') who.add(w);
   for (const e of events) if (e.kind !== 'prop') who.add(e.who);
@@ -1147,12 +1163,10 @@ export function sliceSegment(world, key, contract, seg, spec) {
     objects: segmentWorld(world, key, contract, seg, spec),
     // S2: who comes here from another place in the same moment (first segment of a continuous_move scene).
     arrived_from: from === 1 ? chainArrivals(world, key) : {},
-    // C3 G1 (object_state films only): places of a montage, distant figures, and the handling ops of these beats.
-    ...(world.objectState ? {
-      places: (contract?.places || []).filter((p) => Array.isArray(p.beats) && p.beats[0] <= to && p.beats[1] >= from),
-      seen: seenChars(contract),
-      handling: opsOf(contract).filter((o) => o.beat >= from && o.beat <= to),
-    } : {}),
+    // Places of a montage, distant figures, and the handling ops of these beats.
+    places: (contract?.places || []).filter((p) => Array.isArray(p.beats) && p.beats[0] <= to && p.beats[1] >= from),
+    seen: seenChars(contract),
+    handling: opsOf(contract).filter((o) => o.beat >= from && o.beat <= to),
   };
 }
 
@@ -1169,7 +1183,8 @@ export function handoffCheck(endSlice, startSlice) {
     const p = a.people[who]; const q = b.people[who];
     if (!q) { if (p.presence === 'present' && samePlace) diffs.push({ entity: who, attr: 'presence', end: 'present', start: '(not in slice)', explained: null }); continue; }
     const keys = samePlace ? ['presence', ...POS_KEYS] : [];
-    for (const k of keys) if ((p[k] ?? null) !== (q[k] ?? null)) diffs.push({ entity: who, attr: k, end: p[k], start: q[k], explained: q.trace[k]?.source === 'event' && q.trace[k]?.event_id?.includes('-INIT-') ? q.trace[k].event_id : null });
+    // A scene in an adjoining place places its people anew (crossPeople): that reset explains a spot that is not carried.
+    for (const k of keys) if ((p[k] ?? null) !== (q[k] ?? null)) diffs.push({ entity: who, attr: k, end: p[k], start: q[k], explained: q.trace[k]?.source === 'event' && q.trace[k]?.event_id?.includes('-INIT-') ? q.trace[k].event_id : q.trace[k]?.source === 'reset' && q.trace[k]?.reset === 'adjoining place' ? 'adjoining place' : null });
     for (const k of new Set([...Object.keys(p.appearance), ...Object.keys(q.appearance)])) {
       if ((p.appearance[k] ?? null) === (q.appearance[k] ?? null)) continue;
       const t = q.trace[`appearance.${k}`] || {};
@@ -1230,22 +1245,21 @@ export function expectedShotStates(slice, plan, catalog = null) {
   return { segment: slice.segment, complete: !unplaced.length && !issues.length && !unknown.length, shots: out, unplaced, unknown_refs: unknown, issues };
 }
 
-// What a Shot Plan of this segment was written against (V1.1): the slice's state and its event ids, and
-// the ids of the boards the Resolver chose (P4). Traces and image files are left out, so a re-ordered
-// earlier contract with the same result, or a board image added later, does not make a plan STALE; any
-// change to an inherited person or object state, to an event id or to a chosen board does.
+// What a segment's direction was written against: the slice's state and its events. Traces, boards and image files are
+// left out, so a re-ordered earlier contract with the same result, or a board made later, does not make a plan STALE;
+// so is staging: it is direction, not an input of direction (the prompt and the camera checks read the staged state).
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 const stateOnly = (snap) => ({
-  people: Object.fromEntries(Object.entries(snap.people).map(([w, p]) => [w, { presence: p.presence, anchor: p.anchor, phrase: p.phrase, posture: p.posture, facing: p.facing, ...(p.side ? { side: p.side } : {}), appearance: p.appearance }])),
+  people: Object.fromEntries(Object.entries(snap.people).map(([w, p]) => [w, { presence: p.presence, anchor: p.anchor, phrase: contractValue(p, 'phrase'), posture: p.posture, facing: contractValue(p, 'facing'), ...(p.side ? { side: p.side } : {}), appearance: p.appearance }])),
   props: Object.fromEntries(Object.entries(snap.props).map(([id, x]) => [id, { holder: x.holder, at: x.at ?? null, state: x.state ?? null, status: x.status ?? null, od: x.od ?? null, blocker: x.blocker ?? null }])),
 });
-export function worldDigestV11(slice, boards = []) {
-  if (!slice || slice.incomplete) return JSON.stringify({ v: CONTINUITY_VERSION, incomplete: true });
-  return JSON.stringify(canon({ v: CONTINUITY_VERSION, boundary: slice.boundary.kind, start: stateOnly(slice.start), events: slice.events.map((e) => ({ id: e.event_id, to: e.to })), end: stateOnly(slice.end), conflicts: (slice.conflicts || []).map((x) => x.blocker), boards: [...new Set(boards)].sort() }));
+export function worldDigestV11(slice) {
+  if (!slice || slice.incomplete) return JSON.stringify({ incomplete: true });
+  return JSON.stringify(canon({ boundary: slice.boundary.kind, start: stateOnly(slice.start), events: slice.events.map((e) => ({ id: e.event_id, to: e.to })), end: stateOnly(slice.end), conflicts: (slice.conflicts || []).map((x) => x.blocker) }));
 }
 
-// ==== Continuity V1.1, P5: briefs ========================================================================
-// What a scene inherits, read from the V1.1 fold (people and objects), for the contract brief. A scene whose
+// ==== briefs ========================================================================
+// What a scene inherits, read from the fold (people and objects), for the contract brief. A scene whose
 // contract is not written yet still has its people at start (crossed from the previous scene); objects come
 // from the end of the previous scene that has a ledger, as the object fold carries them.
 const personLine = (w, p) => [p.anchor ? `at ${p.anchor}${p.phrase ? ` (${p.phrase})` : ''}` : null, p.posture, p.facing, ...Object.entries(p.appearance || {}).map(([a, v]) => `${a}=${v}`)].filter(Boolean).join(', ');
@@ -1262,6 +1276,7 @@ export function inheritedBriefV11(world, key) {
     const prev = world.order.slice(0, world.order.indexOf(key)).reverse().map((k) => world.scenes.get(k)?.ledger).find((r) => r && !r.missing);
     if (prev) objects = Object.entries(prev.end.props || {}).map(([id, x]) => `- ${id} (at the end of ${prev.key}): ${describe(x)}`);
   }
+  const env = world.env?.get(key); const prevEnv = world.env?.get(world.order[world.order.indexOf(key) - 1]);
   const timeGap = b?.kind !== 'continuous'; // positions reset unless same moment AND same place (S1)
   return `
 ## Inherited at scene start (code, from the World State fold; boundary: ${b?.kind ?? 'unknown'} — ${b?.reason ?? ''})
@@ -1270,7 +1285,7 @@ ${present.join('\n') || '- nobody'}
 ${carried.length ? `Appearance carried (persists until an event changes it):\n${carried.join('\n')}\n` : ''}Objects:
 ${objects.join('\n') || '- nothing tracked'}
 
-${boundaryAdvice(b, world.scenes.get(world.order[world.order.indexOf(key) - 1])?.location ?? null)}
+${prevEnv?.light ? `Light and weather of the scene before: "${prevEnv.light}"${timeGap ? '' : ' (the same moment and place: the code keeps it)'}\n` : ''}${boundaryAdvice(b, world.scenes.get(world.order[world.order.indexOf(key) - 1])?.location ?? null)}
 Write only what this scene's script changes. Whatever you do not mention stays as above: leaving a person or an object out never removes them${timeGap ? '' : '; in a CONTINUOUS scene do not list an inherited person in `initial` again'}.
 `;
 }
@@ -1283,64 +1298,27 @@ function boundaryAdvice(b, prevLoc) {
   return '';
 }
 
-export function contractBriefV11(scene, film, spec, inherited = '') {
+// The ids of the film, once for every contract (briefs/contract-ids.md).
+export function contractIds(spec) {
+  const chars = (spec?.characters || []).map((c) => `- ${c.id} ${c.name || ''}${Object.keys(c.tracked || {}).length ? `; tracked: ${Object.entries(c.tracked).map(([a, d]) => `${a} (start ${d.initial}${d.values ? `; ${d.values.join('|')}` : ''})`).join(', ')}` : ''}`).join('\n');
+  const locs = (spec?.locations || []).map((l) => `- ${l.id}: anchors ${(l.anchors || []).map((a) => `${a.id} [${a.zone}]${a.desc ? ` "${a.desc}"` : ''}`).join(', ')}`).join('\n');
+  const props = (spec?.props || []).map((p) => `- ${p.id} (${p.persistence || 'loose'}, ${p.reference_class}${p.states?.length ? `; states ${p.states.map((s) => s.key ?? s).join('|')}` : ''})`).join('\n');
+  return `# IDs of the film (references.json)\n\nCharacters:\n${chars || '- none'}\nLocations (anchors [zone]):\n${locs || '- none'}\nProps (persistence, reference_class):\n${props || '- none'}\n`;
+}
+export function contractBriefV11(scene, film, spec, inherited = '', { handbook = 'knowledge/CONTRACT.md', env = null } = {}) {
   const beats = scene.beats.map((b) => (b.kind === 'line'
     ? `${b.n}. LINE ${b.speakerLabel}${b.parenthetical ? ` (${b.parenthetical})` : ''}${b.channel ? ` [channel: ${b.channel}]` : ''}: "${b.text}"`
     : `${b.n}. ACTION: ${b.text}`)).join('\n');
-  const chars = (spec?.characters || []).map((c) => `- ${c.id} ${c.name || ''}${Object.keys(c.tracked || {}).length ? `; tracked: ${Object.entries(c.tracked).map(([a, d]) => `${a} (start ${d.initial}${d.values ? `; ${d.values.join('|')}` : ''})`).join(', ')}` : ''}`).join('\n');
-  const locs = (spec?.locations || []).map((l) => `- ${l.id}: anchors ${(l.anchors || []).map((a) => `${a.id} [${a.zone}]${a.desc ? ` "${a.desc}"` : ''}`).join(', ')}`).join('\n');
-  const props = (spec?.props || []).map((p) => `- ${p.id} (${p.persistence || 'loose'}, ${p.reference_class})`).join('\n');
-  return `# Brief: Scene Contract ${scene.key} (scene-contract/2, Continuity V1.1)
+  const time = env?.tod ? `It is ${env.tod} (${env.from}).` : 'The heading does not say the time of day and time passes before this scene: write `time_of_day` from the script\'s own words.';
+  return `# Scene Contract ${scene.key}
 
-You are the lead. Write \`contracts/${scene.key}.json\` (one file, JSON). Copy facts from the script; never add events, lines or moves.
-Then run the pipeline again: \`node src/cli.mjs run ${film.dir}\`.
+Write \`contracts/${scene.key}.json\` (one file, JSON). Read first, once per session: \`${handbook}\` (the fields) and \`briefs/contract-ids.md\` (the ids of this film).
 
 ## Script (${scene.heading})
 Listed characters: ${scene.listed.join(', ') || '(none)'}
 ${beats}
 
-## IDs (references.json, references/2)
-Characters:
-${chars || '- none'}
-Locations (anchors [zone]):
-${locs || '- none'}
-Props (persistence, reference_class):
-${props || '- none'}
-${inherited}
-## What the contract must hold
-- \`schema\` "scene-contract/2", \`scene\` "${scene.key}". No \`staging\`, no \`wardrobe_notes\`: positions, posture, facing and appearance are state.
-- \`characters\` [{id, name, role}], \`location\` {id, name, desc (noun phrase for the binding line), light (one prompt sentence)}, \`props\` [{id, desc}], \`beat_timing\` [{beat, action_s}] for every ACTION beat.
-- \`initial\` [{who, initial_state {anchor, phrase?, posture?, facing?, side?}, cause}]: only who is already there when the scene starts after a time gap or a change of place (or in the first scene). initial_state is where they are BEFORE beat 1 happens: if beat 1 makes them go somewhere or answer something (a knock, a call, an entrance), the start is where they were, and the move is an event at beat 1. In a CONTINUOUS scene inherited people are already there: do not list them.
-- \`state_events\` [{beat, order?, until_beat?, who, attr, to, from?, kind?, initial_state?, phrase?, cause, persistence?, representation?, look_note?}]: one event changes exactly ONE attr of one character.
-  attr: \`scene_presence\` (to "present" with kind "enter" and initial_state; to "absent" with kind "exit"; someone first seen through a glass door or a window from outside enters with initial_state.side "beyond" at that door or window, and their next anchor event brings them in), \`anchor\` (an anchor id; \`phrase\` = short prompt words for the new place: where the person stays once there, never the movement or a passing gesture, because it is printed in every later clip's Opening state until they move again), \`posture\` (standing | sitting | kneeling | down_on_hand | lying | held | climbing; only a posture that matters), \`facing\` ("toward:<anchor|fixture>" / "away_from:<anchor|fixture>" / "none": the BODY against a fixed thing, only when it matters for the action or a cut; never toward a character), or a tracked appearance attribute (values above; \`look_note\` = one sentence when it opens a new look).
-  \`cause\`: {origin "script", quote (verbatim)} | {origin "ai" or "director", why (only a start state the script leaves open, or a physical consequence a scripted action forces), forced_by {quote: the verbatim words of the move's own beat whose action needs it}} | {origin "owner", decision (a chosen Owner decision), quote}. A move with no words of its own beat as evidence is refused (CS10); a down posture the script does not write, followed by the person's scripted rise, is read as made for that rise.
-  A change of place or posture with origin "ai"/"director" is played at its own beat, and only when the situation makes THIS person do it (their want, their character), not because a later beat needs a state. A move into the very next beat sets \`for_beat\` (that beat), \`trigger\` {quote: words of its own beat}, \`motive\` (what the person wants then) and \`alternatives\` [{option, why_not}] starting with {option: "none"} (why they cannot simply stay as they are). A move for a beat further ahead is refused (CS10): play it at the beat that needs it, make it a start state, or list an open decision. If the script itself needs a state it never writes (Script premise gaps below), that is the Writer's gap: list it for the Owner, never fill it with a move.
-  A beat with two or more events (prop changes included) gives each a distinct \`order\` (1, 2, …): the order they happen in. A move that plays over several beats sets \`until_beat\`.
-- \`prop_states\` [{prop, beats:[from,to], holder (character id | "ground" | "offscreen" | null), to?, at?, state?, to_state?, order?, where?, origin:"script", quote, transfer_quote?, open_decision?}]: a continuous chain per prop; ${objectStateOn(film) ? 'an unscripted change of holder the beat forces (put down to free a hand) is a bridge op with transfer_quote = the words of that beat; one that adds an event is an open decision (holder null).' : 'an unscripted change of holder is an open decision (holder null), never chosen by you.'}
-- \`emotional_turns\` [{beat, type, what, evidence?}] (type ∈ ${TURN_TYPES.join(' | ')}; power_reversal needs verbatim evidence), \`open_decisions\` [{id, what, options:[{key, text, adds_event, changes_meaning}], affects, status:"open", listed_for_owner:true, class?, who?, beats?, premise?, recommended?}].
-  Open decisions are for the Owner, and only for what the Owner must decide: class "C" (creative: the script's events, a person's motive, a relation or outcome change with the answer; several readings) or "D" (evidence: where a person or object is cannot be found in the script, the earlier scenes or the references; ask one precise question). Give 2-3 real options, \`recommended\` {key, why}, \`who\` and \`beats\` [from, to] (the staging that depends on the answer: the code blocks render of those segments, and of later ones that inherit the answer, and nothing else), and \`premise\` [SP-… ids] for the script premise gaps it settles. ${objectStateOn(film) ? 'Decide it yourself when one option adds no event and changes no meaning (adds_event false, changes_meaning "none ..."): status "chosen", chosen_by "policy", chosen, policy {rule no-new-event|no-invented-object|consistent-chain|script-reading, why}; it is listed for later review. Leave it open (with recommended) only when every workable option adds an event or changes what the story means, or a fact is missing that the script, earlier scenes and references do not give: that is the Owner\'s.' : 'Never set status "chosen" yourself: only the Owner\'s own words (owner_quote) close it.'} A technical fault (class A) or a missing step the script makes certain (class B: stands up before walking to the door when the script has seated them; picks up an object whose place is known) is not a decision: fix or play it yourself, with evidence (forced_by).
-- \`displays\` [{id, surface, beat, until_beat?, shows, depicts?, quote, from_scene?, from_quote?}] for every screen, page or photo whose content the script gives (a livestream, a message, a document, a photo, footage on a wall screen): \`surface\` = noun phrase ("the giant screen behind the stage", "Brynn's phone"); \`beat\` = where it is shown; \`shows\` = what is seen, written to stand alone because each clip is rendered alone (who, where, when, how it looks; text in quotes); \`depicts\` = ids of the people seen in it; \`quote\` = verbatim script text of this scene; a picture of an earlier moment adds \`from_scene\` and \`from_quote\` (verbatim text of that scene) and describes that moment from it. Never put screen, page or photo content in \`fixed\`.
-- Optional: \`reference_class_raise\` [{id, quote}] (the script reads a prop's identifying detail), \`time_passes\` true/false (only when the heading does not say), \`fixed\` [prompt sentences for scenery that is true for the WHOLE scene, no beat numbers: they are printed in every clip of the scene; a sentence true only at some beats (an insert, a flash, a sound) is {text, beat, until_beat?, state?} without the beat number in the text: text is what HAPPENS at that beat and is printed once, in the shot that plays it; when it lasts (until_beat), state is how it STAYS ("the guests keep their distance from him"), printed in a later segment; never repeat the event as a state; in an object_state film state is required with until_beat, and a note that is itself lasting repeats its text there], \`inner\` [{who, wants, hides}], \`audience\`, \`sensitive\` [], \`failure_flags\` [].
-
-${objectStateOn(film) ? objectStateBrief(scene, promptV1On(film)) : ''}Every \`quote\`, \`transfer_quote\` and \`evidence\` is copied verbatim from the script above (the validator checks). The compiler prints positions and looks from these events; do not write them anywhere else.
-`;
-}
-
-// Rhythm brief input for a scene-contract/2 contract: rhythm.mjs (unchanged) lists "staging positions"; here they
-// are read from the ledger (who is present at scene start, and who enters at which beat), as one line each.
-// With `slice` (one segment), the positions are those at the SEGMENT start, then each entrance, move or change
-// of posture inside the segment with its beat (F2: the brief of a later segment showed the scene start).
-export function rhythmContractView(contract, world, key, slice = null) {
-  const rec = world?.scenes?.get(key)?.ledger;
-  const nm = (w) => (contract.characters || []).find((c) => c.id === w)?.name || w;
-  const line = (w, s) => `${nm(w)}${s?.anchor ? ` at ${s.anchor}${s.phrase ? `, ${s.phrase}` : ''}` : ''}${s?.posture ? ` (${s.posture})` : ''}`;
-  const positions = [];
-  for (const [w, p] of Object.entries((slice ? slice.start : rec?.start)?.people || {})) if (p.presence === 'present') positions.push({ who: w, text: line(w, p) });
-  for (const e of (slice ? slice.events : rec?.events) || []) {
-    if (e.kind !== 'person') continue;
-    if (e.attr === 'scene_presence' && (e.to === 'present' || slice)) positions.push({ who: e.who, text: e.to === 'present' ? line(e.who, e.initial_state) : `${nm(e.who)} leaves`, from_beat: e.beat });
-    else if (slice && (e.attr === 'anchor' || e.attr === 'posture')) positions.push({ who: e.who, text: line(e.who, e.attr === 'anchor' ? { anchor: e.to, phrase: e.phrase } : { posture: e.to }), from_beat: e.beat });
-  }
-  const fixed = (Array.isArray(contract.fixed) ? contract.fixed : []).map((x) => (typeof x === 'string' ? x : `Beat ${x.beat}${x.until_beat ? `-${x.until_beat}` : ''}: ${x.text}`));
-  return { ...contract, staging: { positions, fixed, moves: [], origin: 'state_events' } };
+${objectStateBrief(scene)}
+${time}
+${inherited}`;
 }

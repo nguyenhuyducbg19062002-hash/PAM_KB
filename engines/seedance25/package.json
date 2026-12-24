@@ -3,10 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Seedance 2.5 / 30 s golden path: screenplay -> contract -> segment -> rhythm -> knowledge -> shots -> compile -> lint -> manual export. No network.",
+  "description": "Seedance 2.5 clips up to 30 s: screenplay -> contract -> segment -> direction -> prompt -> checks -> export. No network.",
   "engines": { "node": ">=18" },
   "scripts": {
-    "run:golden": "node src/cli.mjs run films/the-street",
     "test": "node tests/run-tests.mjs"
   }
 }

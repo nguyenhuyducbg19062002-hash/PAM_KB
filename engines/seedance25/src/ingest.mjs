@@ -21,6 +21,11 @@ const BARE_CUE = /^\*\*([A-Z0-9 .'\-&]+?)\*\*\s*(\(.*|["“].*)$/;
 const PART = /^\s*(?:\(([^)]*)\)\s*)?["“]([^"”]*)["”]/;
 // On-screen text (screenplay SUPER): an action beat that also keeps the exact text to be shown.
 const SUPER = /^SUPER:\s*(.+)$/;
+// The Writer's Scene Intent (P3, 2026-12-15): "> SCENE INTENT: …" (what a moment means to the people in it) and "> HIDDEN FROM VIEWER: …"
+// (what the audience must not know yet); a ">" line right under one continues it. Never a beat, a line or on-screen
+// text: kept beside the beats as scene.intent [{after, kind, text}]. A scene without it has no such key.
+const INTENT = /^>\s*\**\s*(SCENE INTENT|HIDDEN FROM VIEWER)\s*\**\s*:\s*\**\s*(.*)$/;
+const NOT_INTENT = /^>\s*(?:🎣|📺|END\b)/u;
 
 // Parts of a colon-less cue, or null when the rest of the line is not only (paren) "quote" parts.
 // A direction after the last quoted part, with no words after it ("line." (but he hands over a card)),
@@ -31,6 +36,10 @@ const TRAILING = /^\s*\(([^)]*)\)\s*$/;
 // no quote inside. A speech tag ("she says.") is not one, and text after the last part still stops the
 // intake (2026-12-11, r041 the-house-i-built-for-her line 795).
 const BETWEEN = /^\s*([A-Z][^"“”(]*[.!?])\s*(?=["“(])/;
+// A whole sentence after the last quoted part ("line—" He can't finish it.) is the same action, written without brackets
+// and placed last: same shape as BETWEEN (capital first, end mark last, no quote or bracket inside), so a speech tag
+// or loose words ("No." and then he leaves) still stop the intake (2026-12-15, r045 the-million-dollar-junk line 821).
+const TRAILING_SENTENCE = /^\s*([A-Z][^"“”()]*[.!?])\s*$/;
 export function bareCueParts(line) {
   const m = line.match(BARE_CUE);
   if (!m || !/[A-Z]/.test(m[1])) return null;
@@ -48,7 +57,7 @@ export function bareCueParts(line) {
     parts.push({ parenthetical: (p[1] || '').trim(), text: p[2] });
     rest = rest.slice(p[0].length);
   }
-  const t = parts.length ? rest.match(TRAILING) : null;
+  const t = parts.length ? (rest.match(TRAILING) || rest.match(TRAILING_SENTENCE)) : null;
   if (!parts.length || (rest.trim() && !(t && t[1].trim()))) return null;
   return t ? { label: m[1].trim(), parts, trailing: t[1].trim() } : { label: m[1].trim(), parts };
 }
@@ -68,6 +77,10 @@ function unquote(s) {
 
 export function channelOf(paren) {
   const p = (paren || '').toUpperCase();
+  // "(V.O., phone)" is a phone voice the people in the room may hear, and "(on video)" a recording that plays in the
+  // scene; only a bare V.O. is for the audience alone (the-favorite-daughter-in-law, 2026-12-22).
+  if (/\b(?:V\.?O|O\.?S)\b[\s.,;/-]*(?:(?:ON|OVER|THROUGH|VIA)\s+)?(?:THE\s+|A\s+)?(?:SPEAKER)?PHONE(?![A-Z])/.test(p)) return 'on_phone';
+  if (/(?:^|[\s.,;/-])(?:ON|IN)\s+(?:THE\s+|A\s+)?(?:VIDEO|RECORDING|VOICEMAIL)(?![A-Z])/.test(p)) return 'on_video';
   if (/\bV\.?O\b/.test(p)) return 'voiceover';
   if (/\bO\.?S\b/.test(p)) return 'offscreen';
   // Heard through a phone only when the cue says so ("(PHONE)", "(on the phone)", "(over speakerphone)").
@@ -79,11 +92,11 @@ export function channelOf(paren) {
 export function parseScreenplay(md) {
   const lines = md.replace(/^﻿/, '').split(/\r?\n/);
   const scenes = [];
-  let episode = null; let scene = null;
+  let episode = null; let scene = null; let note = null;
   const flush = () => { if (scene) scenes.push(scene); scene = null; };
   for (const raw of lines) {
     const line = raw.trim();
-    let m;
+    let m; const open = note; note = null;
     if ((m = line.match(EPISODE))) { flush(); episode = { key: 'EP' + pad(m[1]), title: m[2].trim() }; continue; }
     if (!episode) continue;
     if ((m = line.match(SCENE))) {
@@ -92,6 +105,8 @@ export function parseScreenplay(md) {
       continue;
     }
     // A markdown heading is "#" + space; an action line may start with "#" ("#109: MR 2/6.", 2026-12-10, r040 the-last-key).
+    if (scene && (m = line.match(INTENT))) { note = { after: scene.beats.length, kind: m[1] === 'SCENE INTENT' ? 'intent' : 'hidden', text: norm(m[2]) }; (scene.intent ||= []).push(note); continue; }
+    if (open && line.startsWith('>') && !NOT_INTENT.test(line)) { open.text = norm(`${open.text} ${line.slice(1)}`); note = open; continue; }
     if (!scene || !line || line === '---' || line.startsWith('>') || /^#+(\s|$)/.test(line)) continue;
     if (!scene.heading && (m = line.match(HEADING))) { scene.heading = m[1].trim(); continue; }
     if ((m = line.match(CHARS))) { scene.listed = m[1].split(',').map((s) => s.trim()).filter(Boolean); continue; }
@@ -130,17 +145,6 @@ export function parseScreenplay(md) {
   const labels = new Set(scenes.flatMap((s) => s.beats.filter((b) => b.kind === 'line').map((b) => b.speakerLabel)));
   for (const s of scenes) for (const b of s.beats) {
     if (b.kind !== 'line') continue;
-    // PAM 23/12/2026 (IDEA_21_12_01 EP05-S3 "CLAIRE & GRANT", EP14-S7 "CLAIRE & GRANT & MADISON"): a cue that joins
-    // names with "&" or "AND" is one line said together. The first name is the speaker (as before); the others are
-    // kept in `together`, so the prompt does not close their mouths. A cue without a joined name is unchanged.
-    const names = b.speakerLabel.split(/\s*(?:&|\bAND\b)\s*/).map((x) => x.trim()).filter(Boolean);
-    if (names.length > 1) {
-      const idOf = (nm) => { const f = nm.split(/\s+/)[0]; return speakerId(f !== nm && labels.has(f) ? f : nm); };
-      b.speaker = idOf(names[0]);
-      const rest = [...new Set(names.slice(1).map(idOf))].filter((id) => id !== b.speaker);
-      if (rest.length) b.together = rest;
-      continue;
-    }
     const first = b.speakerLabel.split(/\s+/)[0];
     if (first !== b.speakerLabel && labels.has(first)) b.speaker = speakerId(first);
   }
@@ -156,6 +160,38 @@ export function ingest(md, sourceFile) {
     stats: { scenes: scenes.length, beats: scenes.reduce((a, s) => a + s.beats.length, 0), lines: lineCount },
     scenes,
   };
+}
+
+// A script finished before 2026-12-15 has the Writer's meaning in a file of its own (Performance Map). Its words become
+// the scene's intent, so the rest of the pipeline knows one form only: the script's. Nothing is judged or anchored here.
+// A Map written for another script is refused; a block written for another version of its scene is left out and named.
+export function readPerformanceMap(script, mapMd) {
+  if (script.scenes.some((s) => s.intent?.length)) return ['the script has its own Scene Intent: the separate Performance Map is not used'];
+  const text = String(mapMd || '').replace(/^\uFEFF/, ''); const notes = []; const found = new Set();
+  const sha = /script[^\n]{0,40}?sha-?256\s*[:=]?\s*`?([0-9a-f]{64})/i.exec(text);
+  if (sha && sha[1].toLowerCase() !== script.source.sha256) throw new Error(`the Performance Map was written for another script (sha256 ${sha[1].slice(0, 12)}..., this one is ${script.source.sha256.slice(0, 12)}...): ask the Writer for the Map of this script`);
+  const bag = (s) => new Set(norm(s).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean));
+  let ep = null; let scene = null; let entry = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); let m;
+    if ((m = /^#\s+EPISODE\s+(\d+)\b/i.exec(line))) { ep = `EP${pad(m[1])}`; scene = null; continue; }
+    if (/^#{1,3}\s+(Sources|Appendix)\b/i.test(line)) { ep = null; scene = null; continue; }
+    if (ep && (m = /^##\s+Sc\s*(\d+)\s*[—–-]+\s*(.*)$/i.exec(line))) {
+      const key = `${ep}-S${m[1]}`; scene = script.scenes.find((s) => s.key === key) || null; entry = null;
+      const head = bag(scene?.heading || ''); const other = [...bag(m[2])].filter((w) => !head.has(w));
+      if (scene && other.length) { notes.push(`${key}: the Performance Map block was written for another version of this scene ("${m[2]}"): not used`); scene = null; }
+      if (scene) { scene.intent = []; found.add(key); }
+      continue;
+    }
+    if (!scene || !line || /^(---+|WHY:|PURPOSE:|BEATS:|EXIT:|Basis:)/i.test(line)) { if (/^(Basis|PURPOSE|WHY):/i.test(line)) entry = null; continue; }
+    const add = (kind, s) => { entry = { after: 0, kind, text: norm(s) }; scene.intent.push(entry); };
+    if ((m = /^(\d+)\.\s+(.+?)\s*(?:←|<-)\s*(.*)$/.exec(line))) { add('intent', `${m[2]}, at ${m[3]}:`); continue; }
+    if ((m = /^(POWER|ENTRY):\s*(.*)$/i.exec(line))) { if (!/^none\b/i.test(m[2])) add('intent', `${m[1].toUpperCase() === 'POWER' ? 'Power' : 'Coming in'}: ${m[2]}`); continue; }
+    if ((m = /^[-•]\s*(.+?):\s*(.*)$/.exec(line))) { add('intent', `${m[1]}, leaving the scene: ${m[2]}`); continue; }
+    if (entry) entry.text = norm(`${entry.text} ${line.replace(/^Meaning:\s*/i, '').replace(/^Don['’]?t play:\s*/i, 'Not: ')}`);
+  }
+  for (const s of script.scenes) if (found.has(s.key)) s.intent = s.intent.flatMap((x) => { const h = /\s*HIDDEN FROM VIEWER:?\s*/i.exec(x.text); return h ? [{ ...x, text: x.text.slice(0, h.index) }, { ...x, kind: 'hidden', text: x.text.slice(h.index + h[0].length) }] : [x]; }).filter((x) => x.text);
+  return notes;
 }
 
 // Full scene text, used for verbatim quote checks.

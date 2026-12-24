@@ -147,7 +147,7 @@ export function loadConfirmations(filmDir, film) {
 export function applyConfirmations(items, conf, script) {
   const errors = []; const byItem = new Map();
   conf.list.forEach((c, i) => {
-    const w = `review-confirmations.json confirmations[${i}]`;
+    const w = `review-confirmations.json confirmations[${i}]`; const n0 = errors.length;
     if (typeof c.item !== 'string' || /[*?,\s]/.test(c.item)) { errors.push({ rule: 'RV1', where: w, msg: 'item: exactly one REVIEW item id (no wildcard, no list)' }); return; }
     if (!['owner', 'operator'].includes(c.decided_by)) errors.push({ rule: 'RV1', where: w, msg: 'decided_by: owner | operator' });
     if (c.decided_by === 'owner' && !c.owner_quote) errors.push({ rule: 'RV1', where: w, msg: 'an Owner confirmation quotes the Owner (owner_quote)' });
@@ -157,7 +157,7 @@ export function applyConfirmations(items, conf, script) {
       const sc = script.scenes.find((s) => s.key === e.scene);
       if (!sc || !e.quote || !sceneText(sc).includes(norm(e.quote))) errors.push({ rule: 'RV1', where: w, msg: `evidence quote is not verbatim text of ${e.scene}: "${e.quote}"` });
     }
-    byItem.set(c.item, c);
+    if (errors.length === n0) byItem.set(c.item, c); // a confirmation with a fault confirms nothing
   });
   const known = new Set(items.map((x) => x.id));
   for (const id of byItem.keys()) if (!known.has(id)) errors.push({ rule: 'RV1', where: `review-confirmations.json ${id}`, msg: 'no such REVIEW item in this run (data changed, or a wrong id)' });
@@ -173,11 +173,10 @@ export function applyConfirmations(items, conf, script) {
 }
 
 // ---- S4: just before this scene (briefs) ------------------------------------------------------------------------
-// Only where the cut is the same moment or undecided: after a real time gap the scene stands on its own. The digest is
-// a STALE input of the scene's FIRST segment (rhythm and shots), so a plan written without it is reviewed once.
+// Only where the cut is the same moment or undecided: after a real time gap the scene stands on its own.
 export function chainContext({ world, key, script, spec, prevLast, prevPending = null }) {
   const b = world.boundaries?.get(key);
-  if (!b || b.kind === 'first' || !(timeCont(b.kind) || b.undecided)) return { text: '', digest: null };
+  if (!b || b.kind === 'first' || !(timeCont(b.kind) || b.undecided)) return '';
   const order = world.order; const prevKey = order[order.indexOf(key) - 1];
   const psc = script.scenes.find((s) => s.key === prevKey);
   const tail = (psc?.beats || []).slice(-3).map((x) => `- ${prevKey} beat ${x.n}${x.speakerLabel ? ` ${x.speakerLabel}` : ''}: ${x.text}`);
@@ -187,12 +186,12 @@ export function chainContext({ world, key, script, spec, prevLast, prevPending =
     `## Immediately before this scene (code; ${b.kind}${b.undecided ? ', UNDECIDED' : ''}: ${b.reason})`,
     `The audience has just seen the end of ${prevKey} (${placeName(spec, world.scenes.get(prevKey)?.location)}):`,
     ...tail,
-    ...(last ? [`- last planned shot (${prevLast.seg.segment}): ${last.action}${last.end_state ? ` End: ${last.end_state}` : ''}`] : []),
+    ...(last ? [`- last planned shot (${prevLast.seg.segment}): ${last.action}`] : []),
     ...(!last && prevPending ? [`- last shot (${prevPending}): not planned yet; this brief is written again once it is`] : []),
     ...Object.entries(arrivals).map(([w, a]) => `- ${w} comes here from ${placeName(spec, a.location)} (${a.scene}) in the same moment${a.exited ? '' : ', with no exit played'}: the first shots must read as what follows that ending (their goal now comes from it), never as a fresh start.`),
     '',
   ];
-  return { text: `\n${lines.join('\n')}\n`, digest: fingerprint({ b: [b.kind, b.reason], tail, last: last ? [last.action, last.end_state] : null, arrivals }) };
+  return `\n${lines.join('\n')}\n`;
 }
 
 // ---- S9: the chain, boundary by boundary ----------------------------------------------------------------------
@@ -207,7 +206,7 @@ export function chainReviewMarkdown({ film, world, script, spec, scenes }) {
     const sc = script.scenes.find((s) => s.key === r.key); const psc = script.scenes.find((s) => s.key === p.key);
     L.push(`## ${p.key} -> ${r.key} — ${b?.kind}${b?.undecided ? ' (UNDECIDED)' : ''}`, `${b?.reason || ''}; ${placeName(spec, world.scenes.get(p.key)?.location)} -> ${placeName(spec, world.scenes.get(r.key)?.location)}`, '');
     L.push(`- Before (script): ${(psc?.beats || []).slice(-2).map((x) => `b${x.n} ${x.text}`).join(' / ')}`);
-    L.push(`- End of ${p.segs?.at(-1)?.segment ?? '?'}: ${lastP && lastP.seg.segment === p.segs?.at(-1)?.segment ? lastP.plan.shots.at(-1)?.end_state : '(no current plan: STALE or not written)'}`);
+    L.push(`- End of ${p.segs?.at(-1)?.segment ?? '?'}: ${lastP && lastP.seg.segment === p.segs?.at(-1)?.segment ? lastP.plan.shots.at(-1)?.action : '(no current plan: STALE or not written)'}`);
     L.push(`- After (script): ${(sc?.beats || []).slice(0, 2).map((x) => `b${x.n} ${x.text}`).join(' / ')}`);
     const firstOk = firstP && firstP.seg.segment === r.segs?.[0]?.segment;
     const op = firstOk ? (firstP.text.split('\n').find((l) => /^(Opening state\b|In the present, outside this clip:)/.test(l)) || '(no Opening state: nobody placed)') : '(no current prompt: STALE or not written)';

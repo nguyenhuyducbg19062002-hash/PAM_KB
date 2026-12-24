@@ -1,7 +1,6 @@
-// C3 G1 — Contract / World-State schema "object_state": "v1" (Owner, 2026-12-02; C3_SCHEMA_FIX_PLAN.md rev 2 §2, §10).
-// Opt-in: film.json "object_state": "v1" on a Continuity V1.1 film. Without the flag nothing here runs and every prompt
-// is byte-identical. Nothing here knows a film: every id, label and verb class comes from the film's data or from the
-// closed, film-independent tables below.
+// Objects in hands: what each action beat handles, how a person has an object, and the chain of both (Owner, 2026-12-02).
+// Nothing here knows a film: every id, label and verb class comes from the film's data or from the closed,
+// film-independent tables below.
 //
 // Contract fields (validated here, folded in contract.mjs):
 //   handling   [{beat, ops: "none" | [{id "b<beat>-<n>", op, who, obj, to?, from?, carry_after?, with?, note?}]}]
@@ -13,30 +12,10 @@
 //   places                           [{id, location, beats:[a,b], present?}]: required for a montage heading
 //   characters[].seen "distant"      a person seen only far away: identity_ref, basis {beat, quote}, decided_by
 //   displays[].prop                  the prop the screen, page or photo is
-import { issue, norm, callName } from './util.mjs';
-
-export const OBJECT_STATE_VERSION = 'v1';
-export const objectStateOn = (film) => film?.object_state === OBJECT_STATE_VERSION && film?.continuity === 'v1.1' && film?.world_state === true;
-// Prompt V1 (Owner 2026-12-08, PROMPT_EXECUTION_PROPOSAL.md): the experiment compiler mode; object_state films only, opt-in.
-export const promptV1On = (film) => objectStateOn(film) && film?.prompt === 'v1';
-// Cut rhythm (Owner 2026-12-09, docs/CUT_TEST_ROOT_FIX.md S1-S6): a beat carried by several shots, one state change
-// per shot, the holder kept when another person acts on a held object, room after a beat that needs its reaction, the
-// ledger kept out of the prompt. object_state films only; every new film gets it from tools/production_preset.mjs.
-export const CUT_VERSION = 'v1';
-export const cutOn = (film) => objectStateOn(film) && film?.cut === CUT_VERSION;
-// The compiler's lean mode (no Now:/End: lines, no repeated audio tail, no closed-mouth list; the seam sentence) is
-// shared by prompt V1 and cut v1.
-export const leanPromptOn = (film) => promptV1On(film) || cutOn(film);
-export function objectStateFlagError(film) {
-  if (!film || !('object_state' in film) || film.object_state === null || film.object_state === false) return null;
-  if (film.object_state !== OBJECT_STATE_VERSION) return `film.json "object_state" must be "${OBJECT_STATE_VERSION}" or absent; got ${JSON.stringify(film.object_state)}`;
-  if (!(film.continuity === 'v1.1' && film.world_state === true)) return 'film.json "object_state": "v1" needs "continuity": "v1.1" and "world_state": true';
-  return null;
-}
+import { issue, norm, callName, LOCATIVE } from './util.mjs';
 
 export const CARRY = ['hand', 'both_hands', 'pocket', 'bag', 'lap', 'worn', 'eye'];
 export const HANDS_OF = { hand: 1, both_hands: 2 };
-export const VISIBLE_CARRY = ['hand', 'both_hands', 'lap', 'eye', 'worn'];
 // Closed table of operations (film-independent). hands: free hands needed DURING the op beyond the hand already holding
 // obj (Owner point 2: the object acted on is never counted twice). change: what the op does to the object's state.
 export const OPS = {
@@ -80,7 +59,7 @@ export function opCost(o, contract, spec) {
   return { s: +((Number(ov.s) > 0 ? Number(ov.s) : OP_SECONDS) + (fromStore ? OP_SECONDS : 0)).toFixed(2), hands: Number.isInteger(ov.hands) ? ov.hands : null, fromStore };
 }
 const OP_FIELDS = new Set(['id', 'op', 'who', 'obj', 'to', 'from', 'carry_after', 'with', 'note', 'both', 'during_move', 'cause']);
-const PLACE_FIELDS = new Set(['id', 'location', 'beats', 'present', 'desc', 'light', 'ambience', 'when', 'look']);
+const PLACE_FIELDS = new Set(['id', 'location', 'beats', 'present', 'desc', 'light', 'ambience', 'when', 'look', 'time_of_day']);
 // A beat the script opens as another time (FLASHBACK, a MEMORY, a DREAM, a VISION ...): its opening capitals name it.
 // It plays in a place with "when" (which time) and "look" (the visible sign that tells the audience), never as now.
 const TIME_SHIFT_RE = /\b(FLASH-?BACKS?|FLASH-?FORWARDS?|MEMORY|MEMORIES|DREAMS?|VISIONS?|FANTASY|IMAGINED|IMAGINES)\b/;
@@ -103,7 +82,6 @@ export function timeShiftBeats(scene) {
 }
 const SEEN_FIELDS = new Set(['id', 'name', 'role', 'seen', 'identity_ref', 'basis', 'decided_by', 'owner_quote']);
 export const MONTAGE_RE = /\b(MONTAGE|VARIOUS LOCATIONS)\b/i;
-export const LOCATIVE = /^(on|onto|at|by|beside|near|in|inside|against|under|behind|before|outside|atop|over|above|below|across|along|between|next to|in front of)\b/i; // = compile.mjs:255 (tests check)
 
 const isChar = (h) => typeof h === 'string' && h.startsWith('CHAR-');
 const wordsOf = (s) => String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
@@ -346,37 +324,19 @@ export function checkSpecObjectState(spec, postures) {
   return { errors: E, warnings: W };
 }
 
-// What the handling declarations say, for the run note and the reports. Declared is never verified (Owner point 2).
-export function handlingSummary(c, scene) {
-  const action = scene.beats.filter((b) => b.kind === 'action').map((b) => b.n);
-  const byBeat = new Map((Array.isArray(c?.handling) ? c.handling : []).map((h) => [h.beat, h]));
-  const beats = action.map((n) => { const h = byBeat.get(n); return { beat: n, status: !h ? 'MISSING' : h.ops === 'none' ? 'DECLARED_NONE' : 'DECLARED_OPS', ops: Array.isArray(h?.ops) ? h.ops.map((o) => ({ id: o.id, op: o.op, status: o.op === 'other' ? 'UNMODELED' : 'DECLARED_UNVERIFIED' })) : [] }; });
-  const ops = beats.flatMap((b) => b.ops);
-  return { beats, counts: { action_beats: action.length, none: beats.filter((b) => b.status === 'DECLARED_NONE').length, missing: beats.filter((b) => b.status === 'MISSING').length, ops: ops.length, unmodeled: ops.filter((o) => o.status === 'UNMODELED').length, simultaneous: opsOf(c).filter((o) => o.with).length, transfers: opsOf(c).filter((o) => o.op === 'give').length } };
+// What this scene's contract has to hold because of its own script (a montage, another time, words on screen).
+export function objectStateBrief(scene) {
+  const L = [`Action beats (each needs beat_timing and handling): ${scene.beats.filter((b) => b.kind === 'action').map((b) => b.n).join(', ') || 'none'}.`];
+  if (MONTAGE_RE.test(scene.heading || '')) L.push('This is a MONTAGE: `places` [{id, location (a references.json location), beats: [a, b], present?: [ids], desc?}], every beat in exactly one place.');
+  const shift = timeShiftBeats(scene);
+  if (shift.length) L.push(`Beats ${shift.join(', ')} are another time (the script marks them): \`places\` [{id, location, beats: [a, b], present?, desc?, light?, when (which time), look (the visible sign that tells the audience it is not now: light, colour, texture or a detail; the same for the same time across the film)}]; the present is a place without when.`);
+  const words = screenTextBeats(scene);
+  if (words.length) L.push(`Words on screen: ${words.map((t) => `beat ${t.n} "${t.text}"`).join('; ')}. Each is a display at that beat: a caption (told to the audience) or on its surface (a person in the story sees it).`);
+  return L.join('\n');
 }
 
-// The brief section for a contract when the flag is on.
-export function objectStateBrief(scene, v1 = false) {
-  const action = scene.beats.filter((b) => b.kind === 'action').map((b) => b.n);
-  const montage = MONTAGE_RE.test(scene.heading || '');
-  return `
-## Object state (film.json "object_state": "v1")
-- \`handling\` [{beat, ops}] for EVERY action beat (${action.join(', ') || 'none'}): ops = "none" (you declare the beat handles no object; this is a declaration, checked against the shots later, never proof) or a list in the order they happen: {id "b<beat>-<n>" (n = 1, 2, … in order), op, who, obj, to?, from?, carry_after?, with?, both?, note?}.
-  op: ${Object.keys(OPS).join(' | ')}. A held object that is put down is \`put\` (the same hand, no extra hand); handing it to another person is \`give\` with \`to\`; changing how it is held is \`shift\` with \`carry_after\`; two ops at the same moment: the second has \`with\` = the first's id; anything else is \`other\` with a note (counted as one hand, \`both: true\` for two).
-  A preparation the script does not write but the beat needs to be possible (put the cup down before lifting the box, close the lid, open the door, free a hand to take what is handed over) is a bridge op at that same beat, before the op it serves: \`cause\` {origin "director", forced_by {quote: the verbatim words of this beat that need it}} (with its prop_states change). Never a new event, line or motive; never earlier than its beat.
-  Every object an action beat handles (a coat picked up, glasses poured, a lamp switched off, gloves pulled on) is a prop with prop_states; scenery nobody touches stays in \`fixed\`.
-- \`prop_states[].carry\` when the holder is a person: ${CARRY.join(' | ')}; \`to_carry\` when \`to\` is a person. A switch, open or close needs the prop's \`states\` in references.json and a \`state\`/\`to_state\` change at that beat.
-- \`props[].label\`: the short name the prompt uses ("the copper kettle"); \`aliases\` (optional): other single words the script uses for it.
-- \`location.light\` holds only light that never changes in the scene; a light that a beat switches is a prop with states, and \`location.light_by_state\` [{text, when: {PROP-ID: state}}] gives the light for each state. \`fixed\` and \`location.light\` never describe a handled object.
-${montage ? '- This is a MONTAGE: `places` [{id, location (a references.json location), beats:[a,b], present?: [ids], desc?}], every beat in exactly one place.\n' : ''}${timeShiftBeats(scene).length ? `- Beats ${timeShiftBeats(scene).join(', ')} are another time (the script marks them): \`places\` [{id, location, beats:[a,b], present?, desc?, light?, when (which time), look (the visible sign that tells the audience it is not now: light, colour, texture or a detail; the same look for the same time across the film)}]; the present is a place without when. Every shot then names its place.\n` : ''}- A person seen only far away (through a window, down a street): \`characters\` entry {id, name, seen: "distant", identity_ref: "not_required" | "required", basis: {beat, quote (verbatim words that put them far away)}, decided_by: "director" | "owner" (+ owner_quote)}; no initial or state events for them.
-${screenTextBeats(scene).length ? `- Words on screen (the video shows them; they are not subtitles): ${screenTextBeats(scene).map((t) => `beat ${t.n} "${t.text}"`).join('; ')}. Each is a display at that beat whose \`shows\` has the words exactly. Words told to the audience (a date, a place, "PREVIOUS LIFE") are a caption laid over the picture: {id, caption: true, beat, shows (the words in quotes and how they look: size, colour, where on the frame), quote}, no surface. Words a person in the story sees (a phone, a sign, a notice in the air) are a display on that surface.\n` : ''}- \`displays[].prop\`: the prop that the screen, page or photo is (its holder is then the display's owner). \`surface\` is the thing that carries the content ("her phone", "the page", "the air before his eyes"), never the content itself; \`shows\` is only the content (the words in quotes, the picture), because the prompt prints "<surface> shows <shows>".
-${v1 ? `- Prompt V1: \`props[].desc\` says what the object is, never where it is or what it stands on (the ledger places it, once). A display on a designed carrier (a references.json prop for a recurring notice or interface) names it in \`carrier\` (its image only; it is no object of the scene: no prop_states); its \`shows\` puts the words on short lines in quotes, split where the script splits them (" — ").
-` : ''}`;
-}
-
-// ---- C3 G2: Rhythm Map and Shot Plan (film.json "object_state": "v1") -------------------------------------------------
-const textOfShot = (s) => [s.framing, s.action, s.performance, ...(Array.isArray(s.acting) ? s.acting.map((a) => [a.perceives, a.instinct, a.then, a.end].join(' ')) : [])].filter(Boolean).join(' ');
-const hasPhrase = (text, phrase) => { const t = ` ${wordsOf(text).join(' ')} `; const p = wordsOf(phrase).join(' '); return !!p && t.includes(` ${p} `); };
+// ---- Rhythm Map and Shot Plan ----------------------------------------------------------------------------------
+const textOfShot = (s) => [s.framing, s.action, s.performance].filter(Boolean).join(' ');
 
 // Rhythm: enough time for the declared ops of each script beat; Story Clarity evidence names what it is (ref).
 export function checkRhythmObjectState(rhythm, { seg, contract, spec = null }) {
@@ -433,7 +393,7 @@ export function checkPlanObjectState(plan, { seg, slice, expected, contract, rhy
       if (!o) { E.push(issue('SP-OS1', w('handling'), `${id} is not a handling op of ${seg.segment} (${[...opIds.keys()].join(', ') || 'none'})`)); continue; }
       if (where.has(id)) E.push(issue('SP-OS1', w('handling'), `${id} is played twice (shots ${where.get(id) + 1} and ${k + 1}): one op, one shot`));
       where.set(id, k);
-      if (!shotSrc[k].has(o.beat)) E.push(issue('SP-OS1', w('handling'), `${id} belongs to script beat ${o.beat}, which this shot's rhythm beats do not carry`));
+      if (shotSrc[k].size && !shotSrc[k].has(o.beat)) E.push(issue('SP-OS1', w('handling'), `${id} belongs to script beat ${o.beat}, which this shot's rhythm beats do not carry`));
       if (o.obj && !(s.props || []).some((p) => p.id === o.obj)) E.push(issue('SP-OS2', w('props'), `${id} (${o.op}) handles ${o.obj}: list it in props with its holder and carry`));
     }
   });
@@ -463,15 +423,6 @@ export function checkPlanObjectState(plan, { seg, slice, expected, contract, rhy
   shots.forEach((s, k) => {
     for (const c of s.cast || []) if (distant.has(c.who)) E.push(issue('SP-OS4', at(`shots[${k}].cast`), `${c.who} is seen only far away: visible_entities {who, read: "distant"}, not cast`));
     for (const v of s.visible_entities || []) if ((v.read === 'distant') !== distant.has(v.who)) E.push(issue('SP-OS4', at(`shots[${k}].visible_entities`), distant.has(v.who) ? `${v.who} is seen only far away: read "distant"` : `${v.who} is not a distant figure of this contract: read "present" or "offscreen"`));
-  });
-  // Words (secondary, REVIEW): a registered object named in the shot's words but not in its props.
-  shots.forEach((s, k) => {
-    const text = textOfShot(s);
-    for (const p of contract.props || []) {
-      if ((s.props || []).some((x) => x.id === p.id)) continue;
-      const n = namesOfProp(p).find((x) => hasPhrase(text, x));
-      if (n) W.push(issue('SP-OS5', at(`shots[${k}]`), `the words name "${n}" (${p.id}) but props does not list it: list it with holder and carry, or reword (REVIEW)`));
-    }
   });
   // SP-OS6 sounds the script names in these beats (music, a laugh into a mic, a bell): each is heard in the plan (audio
   // source or ambience, or the words of the shot that plays its beat), or declared not heard here with a reason. A
@@ -513,34 +464,10 @@ export function checkPlanObjectState(plan, { seg, slice, expected, contract, rhy
   return { errors: E, warnings: W };
 }
 
-export function rhythmBriefObjectState(slice) {
-  const ops = slice?.handling || [];
-  return ['', '## Object state (film.json "object_state": "v1")',
-    `- Handling ops of these beats (the contract's declarations): ${ops.length ? ops.map((o) => `${o.id} ${o.who} ${o.op} ${o.obj}${o.to ? ` -> ${o.to}` : ''}${o.with ? ` (with ${o.with})` : ''}`).join('; ') : 'none'}.`,
-    `- Every op takes about ${OP_SECONDS} s of hands, one after another unless declared together: give each script beat enough est_s (RM-OS1). A beat that plays a walk and several ops is split, never squeezed.`,
-    '- Story Clarity evidence gives "ref": the display or prop id it is, or null when it is heard.', ''].join('\n');
-}
-export function shotsBriefObjectState(slice, contract, scene = null, seg = null, v1 = false) {
-  const ops = slice?.handling || [];
-  const L = ['', '## Object state (film.json "object_state": "v1")',
-    `- "handling" on each shot: the op ids it plays. Every op of this segment in exactly one shot: ${ops.map((o) => `${o.id} (beat ${o.beat}: ${o.who} ${o.op} ${o.obj})`).join('; ') || 'none'}.`,
-    `- A shot lists in "props" every object it handles or its words name, with "holder" and "carry" (${CARRY.join(' | ')}) exactly as the ledger has them at that shot.`,
-    '- No "end_state": the compiler prints End from the ledger. "end_note" (optional) is light or mood only.',
-    '- "display[].focus": sharp | soft. Evidence the audience must read is face-on and sharp.'];
-  L.push('- "audio.source" (optional) [{sound, who?}]: music or a voice heard in the scene that is not a line (a singer, a radio, humming, a cry); "who" when a person makes it. Without it the prompt bans all music and keeps every non-speaking mouth closed.');
-  const snd = scene && seg ? scriptSounds(scene, seg) : [];
-  if (snd.length) L.push(`- Sounds the script names here: ${snd.map((s) => `beat ${s.n} (${s.words.join(', ')}): "${s.text.slice(0, 90)}"`).join('; ')}. Each is heard: audio.source (music, a voice through a mic, a laugh; "who" when a person without a line here makes it), ambience, or the shot that plays that beat; a word that is no sound of this scene goes in audio.not_heard [{beat, why}].`);
-  if (Array.isArray(contract?.places)) L.push(`- MONTAGE: every shot has "place" (${contract.places.map((p) => `${p.id} beats ${p.beats.join('-')}`).join('; ')}).`);
-  if (seenChars(contract).length) L.push(`- Seen only far away: ${seenChars(contract).map((x) => x.id).join(', ')}: visible_entities {who, read: "distant"}; never cast.`);
-  // Prompt V1 (Đ7, the level under test): room for the picture to land.
-  if (v1) L.push("- Room to land (prompt V1): the last line of the clip ends at least 1.5 s before the clip ends, and its shot holds after it; an action the audience must see happen (a blow, a fall, a hand-over) gets a shot long enough for the action and the first reaction, never squeezed into the clip's last two seconds. A clip that goes straight on from the one before opens on that clip's last moment (the compiler writes that sentence).");
-  return [...L, ''].join('\n');
-}
-
-// ---- C3 G4: QC on the final prompt, as a gate (film.json "object_state": "v1") -------------------------------------------
+// ---- QC on the final prompt, as a gate --------------------------------------------------------------------------
 // Every FAIL here is a REVIEW item that keeps its segment from render-ready until the data is fixed or the item is
 // confirmed (review-confirmations.json, reason + verbatim evidence + scope). An op the schema cannot model ("other") is
-// UNMODELED: never a PASS, always an item. Word checks stay in the report only (src/semcheck.mjs).
+
 const VISIBLE_HANDS = ['hand', 'both_hands', 'lap', 'eye'];
 const segAsserts = (ir, keys) => (ir?.sections || []).filter((s) => keys(s.key)).flatMap((s) => (s.sentences || []).flatMap((x) => (x.asserts || []).map((a) => ({ ...a, text: x.text }))));
 export function requiredProps(snap, { seg, slice, contract, rhythm, plan, spec = null }) {
@@ -561,10 +488,20 @@ export function requiredProps(snap, { seg, slice, contract, rhythm, plan, spec =
   }
   return out;
 }
+// Objects one person releases at the same moment (a put or give joined by `with`): held together in one palm before.
+export function palmSets(contract) {
+  const out = new Map(); const REL = ['put', 'give'];
+  for (const h of contract?.handling || []) {
+    const ops = Array.isArray(h?.ops) ? h.ops : []; const groups = [];
+    for (const o of ops) { if (!REL.includes(o?.op) || !o.obj || !o.who) continue; const g = o.with && groups.find((x) => x.ids.includes(o.with) && x.who === o.who); if (g) { g.ids.push(o.id); g.objs.push(o.obj); } else groups.push({ who: o.who, ids: [o.id], objs: [o.obj] }); }
+    for (const g of groups) if (g.objs.length > 1) out.set(g.who, [...(out.get(g.who) || []), g.objs]);
+  }
+  return out;
+}
 const same = (a, z) => a && z && a.holder === z.holder && (a.at ?? null) === (z.at ?? null) && (a.state ?? null) === (z.state ?? null) && (a.carry ?? null) === (z.carry ?? null);
 
-export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha = (s) => s, lean = false }) {
-  const items = []; const unverified = [];
+export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha = (s) => s }) {
+  const items = [];
   const segId = p.seg.segment; const shots = p.plan?.shots || []; const n = shots.length;
   const add = (rule, tag, reason, evidence = [], data = {}) => items.push({ id: `${rule}-${segId}${tag ? `-${tag}` : ''}`, rule, scene: p.seg.scene, segments: [segId], reason, evidence, fingerprint: sha(JSON.stringify({ rule, segId, tag, data })).slice(0, 16), ...(rule === 'HAND_OCCUPANCY' ? { data: { who: data.who, held: data.held || [] } } : {}) });
   // Q1 (plan rev 2 §10.1, step 2): the Opening states what the segment needs at its start; End states what changed.
@@ -575,13 +512,13 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
   for (const [pid, why] of reqStart) if (p.slice?.start?.props?.[pid]?.holder !== 'offscreen' && !open.some((a) => a.who === pid && a.attr === 'holder')) add('REQUIRED_NOT_STATED', pid.replace(/^PROP-/, ''), `${pid} (${why}) is ${describeState(p.slice.start.props[pid])} at the start of ${segId}, but the Opening does not say it`, [`ledger start: ${JSON.stringify(p.slice.start.props[pid])}`], { pid });
   const endA = segAsserts(p.ir, (k) => k === `shot${n}`).filter((a) => a.at === `after:${n}`);
   const reqEnd = requiredProps(p.slice?.end, { seg: p.seg, slice: p.slice, contract, rhythm: p.rhythm, plan: p.plan, spec });
-  // The lean prompt (prompt V1 / cut v1) prints no End line by design: there a change is stated by the shot that
+  // The prompt prints no End line by design: a change is stated by the shot that
   // plays it, as a handling op or as the object's event completed in a shot (an object that comes in with its
   // holder). A change no shot plays is still an item (r040 the-last-key, 2026-12-10).
   const hOps = new Map((p.slice?.handling || []).map((o) => [o.id, o]));
   const evWho = new Map((p.slice?.events || []).map((e) => [e.event_id, e.who]));
-  const played = new Set(lean ? [...shots.flatMap((s) => s.handling || []).map((id) => hOps.get(id)?.obj),
-    ...(p.expected?.shots || []).flatMap((x) => x.completes || []).map((id) => evWho.get(id))].filter(Boolean) : []);
+  const played = new Set([...shots.flatMap((s) => s.handling || []).map((id) => hOps.get(id)?.obj),
+    ...(p.expected?.shots || []).flatMap((x) => x.completes || []).map((id) => evWho.get(id))].filter(Boolean));
   for (const [pid] of reqEnd) {
     const a = p.slice?.start?.props?.[pid]; const z = p.slice?.end?.props?.[pid];
     if (!z || same(a, z)) continue;
@@ -594,13 +531,15 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
   }
   // The cut into this segment must have been checked against a compiled segment before it (Owner: never skipped).
   if (prevCut && prevCut.status === 'NOT_CHECKED') add('BOUNDARY_NOT_CHECKED', '', `the cut into ${segId} was not checked: ${prevCut.why}`, [], { why: prevCut.why });
-  // Q2 hands, in op order; Q3 load; Q4 preparation; unmodelled ops.
+  // Q2 hands, in op order; Q3 load; Q4 preparation.
   const opById = new Map((p.slice?.handling || []).map((o) => [o.id, o]));
+  // Small things in one palm ("a house key and the wedding ring already in his palm"): objects one person puts down or
+  // hands over at the same moment (`with`) are held in one hand until then, so they count as one hand, not one each.
+  const palms = palmSets(contract);
+  const handLoad = (who, H) => { let t = [...H.values()].reduce((s2, c) => s2 + HANDS_OF[c], 0); for (const set of palms.get(who) || []) { const inHand = set.filter((q) => H.get(q) === 'hand').length; if (inHand > 1) t -= inHand - 1; } return t; };
   shots.forEach((s, k) => {
     const x = p.expected?.shots?.[k];
     const ops = (s.handling || []).map((id) => opById.get(id)).filter(Boolean);
-    for (const o of ops.filter((o) => o.op === 'other')) unverified.push({ id: o.id, shot: k + 1, note: o.note });
-    for (const o of ops.filter((o) => o.op === 'other')) add('UNMODELED_OP', o.id, `shot ${k + 1} plays ${o.id} (${o.note || 'other'}): not in the op table; counted as ${o.both ? 'two hands' : 'one hand'}, its state is not checked`, [], { o });
     // hands: per person, groups of simultaneous ops, the object acted on counted once (Owner point 2)
     const held = new Map(); // who -> Map(pid -> carry)
     for (const [pid, st] of Object.entries(x?.before?.props || {})) if (isChar(st?.holder) && HANDS_OF[st.carry]) { if (!held.has(st.holder)) held.set(st.holder, new Map()); held.get(st.holder).set(pid, st.carry); }
@@ -608,7 +547,7 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
     for (const g of groups) {
       const byWho = new Map(); for (const o of g) if (o.who && OPS[o.op]?.hands) byWho.set(o.who, [...(byWho.get(o.who) || []), o]);
       for (const [who, list] of byWho) {
-        const H = held.get(who) || new Map(); const load = [...H.values()].reduce((t, c) => t + HANDS_OF[c], 0);
+        const H = held.get(who) || new Map(); const load = handLoad(who, H);
         const extra = list.reduce((t, o) => { const after = chainState(contract, spec, o.obj, o.beat)?.after; const need = o.op === 'take' ? (HANDS_OF[after?.carry] || 1) : 1; const inH = H.has(o.obj); const oc = opCost(o, contract, spec); const base = oc.hands ?? OPS[o.op].hands(inH, need, o, H.get(o.obj)); return t + (o.op === 'use' && o.both && inH && H.get(o.obj) === 'hand' ? 1 : base); }, 0);
         if (load + extra > 2) add('HAND_OCCUPANCY', `S${k + 1}-${who.replace(/^CHAR-/, '')}`, `shot ${k + 1}: ${who} holds ${[...H].map(([q, c]) => `${q} (${c})`).join(', ') || 'nothing'} (${load} hand${load === 1 ? '' : 's'}) and ${list.map((o) => `${o.id} ${o.op} ${o.obj || `(${o.note || "unnamed"})`}`).join(' + ')} needs ${extra} more: more than two hands. Add the bridge op that frees a hand before it at this beat (put, give, shift to a pocket or bag; cause {origin "director", forced_by {quote}}), or move the op to its own shot`, [], { who, load, extra, ids: list.map((o) => o.id), held: [...H.keys()] });
         // RC3: the receiver of a give takes it into a hand: their load is checked too.
@@ -623,7 +562,7 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
         }
       }
     }
-    // Time (ops, postures, walking, speech) is checked once, by perfcheck SHOT_OVERLOAD (RC6, 2026-12-03).
+    // Time (ops, postures, walking, speech) is checked once, by storycheck SHOT_OVERLOAD (RC6, 2026-12-03).
     for (const o of ops) {
       if (!['take', 'wear', 'use'].includes(o.op)) continue;
       const b = chainState(contract, spec, o.obj, o.beat)?.before; const box = b?.at && String(b.at).startsWith('PROP-') ? b.at : null; if (!box) continue;
@@ -646,19 +585,6 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
     if (d) { const ok = shots.some((s) => (s.display || []).some((v) => v.id === ref && v.side === 'face' && v.focus !== 'soft')); if (!ok) add('EVIDENCE_NOT_READABLE', `T${c.turn}`, `turn ${c.turn}: evidence ${ref} (${d.surface}) is never shown face-on and sharp in ${segId}`, [], { ref }); }
     else if (String(ref).startsWith('PROP-') && !shots.some((s) => (s.props || []).some((q) => q.id === ref))) add('EVIDENCE_NOT_READABLE', `T${c.turn}`, `turn ${c.turn}: evidence ${ref} is in no shot of ${segId}`, [], { ref });
   }
-  return { items, unverified };
+  return { items };
 }
 const describeState = (s) => (!s ? 'absent' : s.holder === 'ground' ? `on the ground${s.at ? ` at ${s.at}` : ''}${s.state ? ` (${s.state})` : ''}` : `with ${s.holder}${s.carry ? ` (${s.carry})` : ''}${s.state ? ` (${s.state})` : ''}`);
-
-export function objectStateQcMarkdown(rows) {
-  const L = ['# OBJECT-STATE QC (G4 gate)', '', 'Every row below is a REVIEW item: its segment is not render-ready until the data is fixed or the item is confirmed in review-confirmations.json. UNMODELED ops are never PASS. Word checks (secondary) are listed separately and do not block.', ''];
-  for (const r of rows) {
-    L.push(`## ${r.segment}`);
-    if (!r.items.length && !r.words.length) L.push('- no item');
-    for (const x of r.items) L.push(`- **${x.status === 'confirmed' ? 'CONFIRMED' : 'REVIEW'}** ${x.rule} (${x.id}): ${x.reason}`);
-    for (const w of r.words) L.push(`- word check (${w.status}) ${w.code}: ${w.msg}`);
-    if (r.coverage) L.push(`- coverage: ${r.coverage.with_asserts}/${r.coverage.sentences} sentences carry ledger asserts; ${r.coverage.free_text} free-text sentences (${r.coverage.free_chars}/${r.coverage.chars} chars) are checked by words only`);
-    L.push('');
-  }
-  return L.join('\n');
-}

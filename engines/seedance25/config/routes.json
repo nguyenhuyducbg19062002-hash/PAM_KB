@@ -1,32 +1,12 @@
 {
   "schema": "routes/1",
-  "_note": "Continuity V1.1 render routes (used only by films with film.json \"continuity\": \"v1.1\"). duration_pad_s (render 1 s longer than duration_s, a tail pause) and prompt_prefix \"numbered\" (\"N. \" before each prompt) are the Owner's deliberate practice, not errors. max_render_s caps the padded render. Limits are per route. PAM Studio (2026-12-13, boss's request for the Seedance branches): two routes only. 888api-30img = Seedance 888API (30 images, 30 s); happywan-45s = Seedance HJ-Happywan (50 images, 45 s). Both: no prompt cap (prompt_chars null), up to 4 scenes per clip, clips may cross an episode boundary. The old 10-image routes (888api-manual-ui, 888api-api-tool) are removed in PAM Studio. tools/production_preset.mjs --max-s N picks a shorter clip than the route's max_render_s.",
+  "_note": "Render routes. Values re-tested by the Owner on 888API, 2026-11-26. duration_pad_s (render 1 s longer than duration_s, a tail pause) and prompt_prefix \"numbered\" (\"N. \" before each prompt) are the Owner's deliberate practice, not errors. max_render_s caps the padded render (a 30 s segment renders 30 s, no tail); Owner, 2026-11-30. Limits are per route; there is no system-wide image limit. 888api-30img (Owner 2026-12-13, \"duyệt phương án này\"): a 888API model that takes 30 reference images, 30 s, about 4.5 CNY per render; the default route of tools/production_preset.mjs; its packing: no prompt cap (prompt_chars null), up to 4 scenes per clip, clips may cross an episode boundary. Not render-tested by this pipeline (the Owner chose to go without a test render). happywan-45s: HJ-Happywan (Owner 2026-12-11): up to 45 s and 50 reference images per video at a fixed price per video, the same Seedance prompt form; values given by the Owner, not yet render-tested by this pipeline. A film takes a route's length, image limit and optional packing (max_segments, cross_episode, prompt_chars) from tools/production_preset.mjs --route.",
   "routes": {
-    "888api-30img": {
-      "max_images": 30,
-      "duration_pad_s": 1,
-      "max_render_s": 30,
-      "prompt_prefix": "numbered",
-      "verified": "owner-stated 2026-12-13 (888API models with 30 images); not render-tested",
-      "packing": {
-        "max_segments": 4,
-        "cross_episode": true,
-        "prompt_chars": null,
-        "decided": "Owner 2026-12-13: model with 30 images, no prompt cap, up to 4 scenes per clip, clips may cross an episode boundary"
-      }
-    },
-    "happywan-45s": {
-      "max_images": 50,
-      "duration_pad_s": 1,
-      "max_render_s": 45,
-      "prompt_prefix": "numbered",
-      "verified": "owner-stated 2026-12-11 (HJ-Happywan limits); not yet render-tested",
-      "packing": {
-        "max_segments": 4,
-        "cross_episode": true,
-        "prompt_chars": null,
-        "decided": "PAM Studio 2026-12-13 (boss): no prompt cap (was 12 000), up to 4 scenes per clip, clips may cross an episode boundary; 45 s, 50 images"
-      }
-    }
+    "888api-manual-ui": { "max_images": 10, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-tested" },
+    "888api-api-tool": { "max_images": 10, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-tested" },
+    "888api-30img": { "max_images": 30, "duration_pad_s": 1, "max_render_s": 30, "prompt_prefix": "numbered", "verified": "owner-stated 2026-12-13 (888API models with 30 images); not render-tested",
+      "packing": { "max_segments": 4, "cross_episode": true, "prompt_chars": null, "decided": "Owner 2026-12-13: model with 30 images, no prompt cap, up to 4 scenes per clip, clips may cross an episode boundary; EP41 measure: 94 -> 77 clips, mean 22.4 -> 27.7 s" } },
+    "happywan-45s": { "max_images": 50, "duration_pad_s": 1, "max_render_s": 45, "prompt_prefix": "numbered", "verified": "owner-stated 2026-12-11 (HJ-Happywan limits); not yet render-tested",
+      "packing": { "max_segments": 4, "cross_episode": true, "prompt_chars": 18000, "decided": "Owner 2026-12-11, \"Duyệt phương án B\": a fixed price per video, so clips are filled toward 45 s: up to 4 scenes per clip, clips may cross an episode boundary, prompt budget 12 000 characters; raised to 18 000 by the Owner 2026-12-22 (\"Nới lên 18.000\"): the prompts of director/1 are longer, an estimated 15-31 % of the 45 s clips of four films pass 12 000, the longest about 16 900 (not yet render-tested)" } }
   }
 }

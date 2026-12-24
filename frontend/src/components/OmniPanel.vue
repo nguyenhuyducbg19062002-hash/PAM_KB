@@ -135,7 +135,7 @@ const props = defineProps({ id: String, project: Object, save: Function })
 const emit = defineEmits(['changed'])
 const seed = computed(() => (props.project.videoEngine || 'OMNI') !== 'OMNI')
 const STAGES_OMNI = ['SPEAKERS', 'SPECS', 'BRIEF', 'STAGING', 'PLANS', 'FIX', 'CONFLICTS', 'VOICETAGS', 'SUMMARIES', 'DONE']
-const STAGES_SEED = ['INTAKE', 'REFS', 'CONTRACTS', 'RHYTHM', 'SHOTS', 'FIX', 'EXPORT', 'DONE']
+const STAGES_SEED = ['INTAKE', 'REFS', 'CONTRACTS', 'DIRECT', 'FIX', 'EXPORT', 'DONE']
 const STAGES = computed(() => (seed.value ? STAGES_SEED : STAGES_OMNI))
 const info = ref({})
 const fc = ref(null)

@@ -16,8 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Nhánh Seedance (13/12/2026, yêu cầu của sếp): engine engines/seedance25 (gói Seedance25-Pipeline v4 + route happywan-45s, không trần ký tự,
- * tối đa 4 cảnh / clip, clip nối qua tập). Lớp này chỉ làm phần code (không gọi Claude, không tạo luồng): chuẩn bị đầu vào, đọc PENDING.md,
+ * Nhánh Seedance (13/12/2026, yêu cầu của sếp): engine engines/seedance25 = gói Seedance25-Pipeline v6 "director/1" của sếp (24/12/2026;
+ * config/routes.json lấy của gói Happywan nên có cả 888api-30img — 30 s, 30 ảnh, không trần ký tự — và happywan-45s — 45 s, 50 ảnh,
+ * 36 s thoại, prompt ≤ 18.000 ký tự; tối đa 4 cảnh / clip, clip nối qua tập). Lớp này chỉ làm phần code (không gọi Claude, không tạo luồng): chuẩn bị đầu vào, đọc PENDING.md,
  * đồng bộ ảnh, chép bộ giao. Vòng Claude nằm ở SeedanceRun.run (luật R-DEV-2/3).
  */
 public final class Seedance {
@@ -179,7 +180,19 @@ public final class Seedance {
         return bad;
     }
 
-    /** bước hiện tại theo PENDING.md: REFS / CONTRACTS / RHYTHM / SHOTS / FIX */
+    /** Kiến trúc engine v6: phim tạo bằng engine cũ (film.json không có "pipeline": "director/1") không chạy tiếp được. */
+    public static final String PIPELINE = "director/1";
+
+    /** film.json "pipeline" của phim ("" khi chưa có / không đọc được). */
+    static String pipelineOf(Path filmDir) {
+        try {
+            return JSON.readTree(filmDir.resolve("film.json").toFile()).path("pipeline").asText("");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** bước hiện tại theo PENDING.md: REFS / CONTRACTS / DIRECT (đạo diễn: rhythm.json + shots.json một lượt mỗi cảnh, v6) / FIX */
     public static String stageOf(String pending, int exit) {
         if (exit == 11) return "FIX";
         String p = pending == null ? "" : pending;
@@ -187,16 +200,19 @@ public final class Seedance {
         String part = owed < 0 ? p : p.substring(owed);
         if (part.contains("references/references.json")) return "REFS";
         if (part.contains("contracts/")) return "CONTRACTS";
-        if (part.contains("rhythm.json")) return "RHYTHM";
-        if (part.contains("shots.json")) return "SHOTS";
+        if (part.contains("rhythm.json") || part.contains("shots.json")) return "DIRECT";
         return exit == 0 ? "EXPORT" : "RUN";
     }
 
     /** các file engine yêu cầu viết / sửa trong PENDING.md */
     public static List<String> owedFiles(String pending) {
         List<String> out = new ArrayList<>();
-        Matcher m = Pattern.compile("`((?:references|contracts|segments)/[^`]+?\\.json)`").matcher(pending == null ? "" : pending);
-        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        // v6 ghi một lượt đạo diễn là `segments/S/rhythm.json + segments/S/shots.json` (hai file trong một cặp dấu `)
+        Matcher q = Pattern.compile("`([^`]+)`").matcher(pending == null ? "" : pending);
+        while (q.find()) {
+            Matcher m = Pattern.compile("(?:references|contracts|segments)/[^\\s+`]+?\\.json").matcher(q.group(1));
+            while (m.find()) if (!out.contains(m.group())) out.add(m.group());
+        }
         return out;
     }
 

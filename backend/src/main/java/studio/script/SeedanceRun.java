@@ -25,7 +25,7 @@ final class SeedanceRun {
 
 
     static final String SEEDANCE_RULES = """
-            SCRIPT FIDELITY (PAM Studio, checked after export): each shot brief lists its segment's script beats word for word — write the plan from them. Every action beat of the script must be played in the shot plan of the segment that \
+            SCRIPT FIDELITY (PAM Studio, checked after export): the direction brief of each scene lists its script beats — write rhythm and shots from them. Every action beat of the script must be played in the shot plan of the segment that \
             owns that beat — who does what, to whom, with what: entrances, exits, hand-overs, kisses, touches, props handled. Never reduce an event \
             the script shows happening to an opening state, a look or a later result. Words the script puts on a phone / screen / paper / sign \
             (SUPER, TEXT, ON SCREEN, messages, emails) appear word for word in quotes. Acting follows the script's parenthetical for that line \
@@ -37,8 +37,11 @@ final class SeedanceRun {
                 : "You are operating Seedance25-Pipeline from inside \"PAM Studio\" (no human at the keyboard). ")
                 + "The app runs `node src/cli.mjs run films/" + slug + "` itself; on exit 10 or 11 it hands you films/" + slug + "/PENDING.md.\n"
                 + "Ground rules:\n"
-                + "- Write or fix ONLY the files PENDING.md lists, inside films/" + slug + "/: references/references.json, references/performance.json, "
-                + "contracts/*.json, segments/*/rhythm.json, segments/*/shots.json (and script-errata.json never). Read each file's brief in films/" + slug + "/briefs/ first.\n"
+                + "- Write or fix ONLY the files PENDING.md lists, inside films/" + slug + "/: references/references.json, "
+                + "contracts/*.json, segments/*/rhythm.json + shots.json, review-confirmations.json (and script-errata.json never). Read each file's brief in films/" + slug + "/briefs/ first, "
+                + "and the handbook it names (knowledge/CONTRACT.md for a Scene Contract, knowledge/DIRECTOR.md for a direction pass; knowledge/SCENES.md only where the brief sends you).\n"
+                + "- STALE: when the run names a stale direction, rewrite what no longer holds; if all of it still holds you may run "
+                + "`node src/cli.mjs run films/" + slug + " --accept <SEG> --reason \"<why>\"` for that segment by name.\n"
                 + "- Never edit input/, state.json, clips.json, DECISIONS.md, film.json, export/, handoff/ or any code. Never use --accept all.\n"
                 + "- You may run `node src/cli.mjs run films/" + slug + "` to check your work (no network, no cost). Never render, never call a paid API.\n"
                 + "- Open decisions: close them by policy where CLAUDE.md allows (object_state film); otherwise leave status \"open\". Never set chosen_by \"owner\".\n"
@@ -64,7 +67,8 @@ final class SeedanceRun {
         if (ps.rules.block(p.rules()).isBlank()) throw new IllegalStateException("Chưa chọn bộ quy chuẩn nội dung nào — quy chế làm video bắt buộc ở mọi bước.");
         String route = Seedance.route(p);
         int sec = Seedance.clipSeconds(p);
-        job.log("stage", "▶ Nhánh " + Seedance.label(p.videoEngine) + " · clip tối đa " + sec + " s · tối đa 4 cảnh / clip, nối qua tập, không trần ký tự prompt");
+        job.log("stage", "▶ Nhánh " + Seedance.label(p.videoEngine) + " (engine v6 director/1) · clip tối đa " + sec + " s · tối đa 4 cảnh / clip, nối qua tập, "
+                + ("happywan-45s".equals(route) ? "prompt ≤ 18.000 ký tự, ≤ 36 s thoại / clip" : "không trần ký tự prompt"));
 
         if (p.film.isBlank()) {
             job.stage = "Seedance: chuẩn bị kịch bản";
@@ -104,6 +108,11 @@ final class SeedanceRun {
         String slug = p.film;
         String film = "films/" + slug;
         Path fd = Seedance.filmDir(root, slug);
+        // Engine v6 (24/12/2026) chỉ chạy phim "director/1"; phim tạo bằng engine cũ thì engine dừng với lỗi tiếng Anh — báo rõ ở đây.
+        if (Files.isRegularFile(fd.resolve("film.json")) && !Seedance.PIPELINE.equals(Seedance.pipelineOf(fd)))
+            throw new IllegalStateException("Phim " + slug + " được tạo bằng engine Seedance cũ (trước gói v6 của sếp 24/12/2026), engine mới không chạy tiếp được. "
+                    + "Bấm \"Chạy lại từ đầu\" để tạo lại phim bằng engine mới (ảnh tham chiếu đã có trong thư mục giao vẫn dùng lại nếu trùng mã), "
+                    + "hoặc dùng bản PAM cũ (tag git truoc-seedance-v6) để làm nốt phim này.");
         String claudeMd = Files.readString(root.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
         String system = seedanceSystem(claudeMd, ps.claude.useCli(), slug)
                 + "\n\n===== CONTENT COMPLIANCE (applies to every reference, contract, plan and prompt you write) =====\n" + ps.rules.omniBlock(p.rules());
@@ -199,7 +208,7 @@ final class SeedanceRun {
                 if (crash && ++crashFixes <= 2) {
                     job.log("error", "⚠ Engine Seedance dừng vì lỗi đọc file (exit " + r.code() + ") — giao Claude sửa file gây lỗi (lần " + crashFixes + "/2).");
                     ps.runAgent(job, root, node, system, "The pipeline CRASHED (exit " + r.code() + ") while validating files you wrote. The stack trace below names the "
-                            + "validator; find the field in your files (references/performance.json, references/references.json, contracts/*.json, segments/*/*.json) that has "
+                            + "validator; find the field in your files (references/references.json, contracts/*.json, segments/*/*.json) that has "
                             + "a wrong type — most often null where an object or array is expected — and fix it (leave the field out instead of null). Do not touch code.\n\n"
                             + "Film: " + film + "\n\n--- run output ---\n" + AgentTools.tail(r.out(), 8_000), s, "sửa lỗi đọc file", film, slug, "FIX");
                     continue;
@@ -218,8 +227,7 @@ final class SeedanceRun {
             job.stage = "Seedance: " + switch (p.omniStage) {
                 case "REFS" -> "hồ sơ ảnh tham chiếu";
                 case "CONTRACTS" -> "scene contract";
-                case "RHYTHM" -> "rhythm map";
-                case "SHOTS" -> "shot plan";
+                case "DIRECT" -> "đạo diễn (rhythm + shot plan)";
                 case "FIX" -> "sửa file bị engine từ chối";
                 default -> "việc của Claude";
             } + (owed.isEmpty() ? "" : " (" + owed.size() + " file)");

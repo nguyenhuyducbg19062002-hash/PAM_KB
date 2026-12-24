@@ -1,59 +1,47 @@
-# Seedance25-Pipeline — gói sản xuất v5
+# Seedance25-Pipeline — gói sản xuất v6 (chưa nghiệm thu bằng video)
 
-Phiên bản: dc11ac06 (v4) cộng các thay đổi chưa commit (2026-12-14). Có đủ mọi thứ của v4.
+Đóng gói 2026-12-23 từ nhánh `master`, commit `67457ba3`, cộng bản sửa file hướng dẫn cho Codex (`.agents`). Thay cho gói v5 (2026-12-14). Gói này dành cho 888API: video tối đa 30 s, 30 ảnh tham chiếu. Làm video 45 s bằng HJ-Happywan thì dùng gói `Happywan-2026-12-22`.
 
-## Mới trong v5 (Owner 2026-12-14, sau lần chạy kịch bản số 38)
+## Cấu hình mặc định
 
-- **Đạo cụ chỉ tạo ảnh khi cần:** chỉ món khán giả phải nhận ra là cùng một vật, xuất hiện từ 2 cảnh trở lên, mới có ảnh tham chiếu. Mọi đồ khác (điện thoại, chìa khóa, micro…) được tả bằng chữ trong prompt video và không chặn render. Kịch bản số 38 giảm từ 257 xuống 145 ảnh.
-- **Sửa prompt nói vật "vẫn nằm yên"** trong lúc nhân vật đang cầm nó lên.
-- **Cảnh chuyển sang nơi khác dùng đúng ảnh của nơi đó lúc ấy** (ví dụ xưởng còn phủ khăn bụi), không phải luôn lấy ảnh gốc.
+- **Route `888api-30img`:** clip tối đa 30 s, 30 ảnh, không có trần ký tự prompt.
+- **Gom clip:** tối đa 4 cảnh liền nhau trong một clip; clip được nối qua tập (khi dựng, cắt ở mốc "HARD CUT at …s" ghi trong prompt).
+- Model 10 ảnh: thêm `--route 888api-manual-ui` vào lệnh `production_preset` bên dưới.
 
-Nhân vật và địa điểm giữ nguyên như v4: mỗi người có tên một ảnh, mỗi bộ trang phục khác thêm một ảnh; mỗi nơi một ảnh, mỗi lần nơi đó thay đổi rõ thêm một ảnh.
+## Mới so với v5
 
-## Có từ v4 (Owner duyệt 2026-12-13)
-
-- **Route mặc định `888api-30img`:** dành cho model 888API nhận 30 ảnh tham chiếu (khoảng 4,5 tệ/lượt), clip tối đa 30 s.
-- **Bỏ trần ký tự prompt:** clip vẫn bị giới hạn bởi 30 s, 24 s thoại và 30 ảnh.
-- **Một clip gom tối đa 4 cảnh liền nhau và được nối qua tập.** Clip nối qua tập có cột Clip ID chứa segment của hai tập. Khi dựng, cắt ở mốc "HARD CUT at …s" ghi trong prompt.
-- **Sửa ghép clip 3–4 cảnh:** số shot được đánh lại liền mạch, và một ảnh dùng cho nhiều cảnh được ghi đủ các cảnh.
-
-Đo trên tập 41: từ 94 clip (trung bình 22,4 s) xuống 77 clip (trung bình 27,7 s), không còn clip dưới 20 s. Prompt dài nhất ước tính khoảng 9.700 ký tự.
-
-Muốn chạy như v3 (model 10 ảnh, 2 cảnh, trần 6.500 ký tự) thì khi tạo phim chạy:
-`node tools/production_preset.mjs films/<slug> --route 888api-manual-ui`
-
-Lưu ý:
-- Phim đã tạo từ trước giữ nguyên cấu hình của nó.
-- Khi render bằng model 30 ảnh, upload ảnh theo đúng thứ tự @Image 1, 2, … ở cột D của Excel video.
+- Kiến trúc `director/1`: mỗi cảnh được đạo diễn trong một lượt; bỏ các lớp diễn xuất cũ và genre DNA.
+- Cẩm nang đạo diễn viết lại, thêm ghi chú theo loại cảnh (`knowledge/`).
+- Ảnh bối cảnh theo trạng thái của nơi đó; hình trên màn hình có ảnh riêng.
+- Prompt nói mỗi sự việc một lần; hai clip chỉ nối khi thật sự liền nhau.
+- Sửa lỗi trạng thái, vị trí, đồ cầm tay, góc máy, giọng qua điện thoại và video.
+- Nhận mọi kịch bản, kể cả bản tự sửa sau khi Writer giao.
 
 ## Cần cài sẵn
 
 - Node.js 18 trở lên.
-- Python 3 với `openpyxl` và `Pillow`, để xuất 2 file Excel: `pip install openpyxl pillow`.
+- Python 3 với `openpyxl` và `Pillow`: `pip install openpyxl pillow`.
 - Claude Code (mở thư mục này làm thư mục làm việc).
 
 ## Cách chạy một phim mới
 
-1. Giải nén, rồi mở thư mục `Seedance25-Pipeline` trong Claude Code.
-2. Gửi kèm 2 file của Writer (`final script.md` và `characters.md`; có thể thêm Performance Map) và gõ: **chạy pipeline**.
-3. Claude tự làm hết các bước (skill `chay-pipeline`) và trả về 2 file Excel: một file ảnh tham chiếu, một file prompt video.
+1. Giải nén vào một thư mục mới (không chép đè lên gói cũ), rồi mở `Seedance25-Pipeline` trong Claude Code.
+2. Gửi kèm `final script.md` và `characters.md`, rồi gõ: **chạy pipeline**.
+3. Claude trả về 2 file Excel: ảnh tham chiếu và prompt video. Khi render, upload ảnh theo đúng thứ tự ở cột D của Excel video.
 
-Lệnh tay nếu cần (thay `<slug>` bằng tên phim):
+Lệnh tay nếu cần:
 
 ```
-node src/cli.mjs init films/<slug> --script <script.md> --characters <characters.md> [--performance-map <map.md>]
+node src/cli.mjs init films/<slug> --script <script.md> --characters <characters.md>
 node src/cli.mjs overview films/<slug>
 node tools/production_preset.mjs films/<slug>
 node src/cli.mjs run films/<slug>
 ```
 
-Mã thoát của `run`:
-- exit 10: còn file cần Claude viết;
-- exit 11: có file cần sửa;
-- exit 0: xong.
+Mã thoát của `run`: 10 = còn file cần Claude viết; 11 = có file cần sửa; 0 = xong.
+
+Phim đang làm dở bằng gói cũ: làm nốt bằng gói cũ, hoặc `init` lại từ đầu.
 
 ## Gói này không có
 
-- Phim thử nghiệm và phim đối chứng, video, bộ test của nhà phát triển, báo cáo audit cũ.
-- CLAUDE.md và README.md vẫn nhắc tới chúng (the-street, the-thiefs-daughter…). Bỏ qua những dòng đó; chúng không ảnh hưởng việc sản xuất.
-- Sửa code pipeline thì làm ở repo gốc, không làm trong gói này.
+Phim cũ, video, bộ test và báo cáo của nhà phát triển. `CLAUDE.md`, `README.md` và `films/README.md` vẫn nhắc tới chúng; bỏ qua những dòng đó, chúng không ảnh hưởng việc sản xuất.

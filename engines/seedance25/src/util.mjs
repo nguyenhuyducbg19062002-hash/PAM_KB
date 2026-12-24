@@ -27,7 +27,8 @@ export const words = (s) => norm(s).split(' ').filter((w) => /[\p{L}\p{N}]/u.tes
 export function sentences(text) {
   const t = norm(text);
   if (!t) return [];
-  return t.split(/(?<=[.!?…])\s+(?=["'(\p{Lu}\p{N}])/u).map((s) => s.trim()).filter(Boolean);
+  // A title before a name ("We're your first, Mr. Wright?") ends no sentence.
+  return t.split(/(?<=[.!?…])(?<!\b(?:Mr|Mrs|Ms|Dr|Det|Sgt|St)\.)\s+(?=["'(\p{Lu}\p{N}])/u).map((s) => s.trim()).filter(Boolean);
 }
 
 export const speechSeconds = (w, wps) => Math.round((w / wps) * 10) / 10;
@@ -49,20 +50,12 @@ export function joinNames(names) {
 }
 
 export const issue = (rule, where, msg) => ({ rule, where, msg });
-// A crowd or an unnamed voice: never a named person with continuity of its own (resolver, lint, camera).
-export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
-// The film-set card (Owner 2026-12-20): how this pipeline makes a film, in the words of a film crew; the code checks
-// the rest. One text for the reference brief and the shot brief.
-export const FILM_SET = `## Film set (how this pipeline makes a film)
-- The 3D space image is the set: built once, empty, measured; every location image and camera view is a photograph of it. A place is never redrawn per shot.
-- Set dressing (furniture, fixed objects, practical lights) stands in the set at its point; actors stand only on their marks (anchors).
-- Casting: one board per person or animal; nobody ever appears in a set image.
-- Prop table: a hero prop has its own image; every other prop is said in words.`;
 
 // The name a person is called by in a short direction ("Harold: eyes down."). A character id is made from the script's
 // own speaker label (CHAR-HAROLD from **HAROLD**), so the call name is the first word of the full name that the id
 // carries; a title or a first name the script never uses ("Deacon Harold Pierce", id CHAR-HAROLD) is skipped. With no
 // such word (an id made another way) it is the first word, as before.
+const TITLE = /^(Mr|Mrs|Ms|Miss|Dr|Det|Sgt|Officer|Aunt|Auntie|Uncle|Grandma|Grandpa|Pastor|Reverend|Rev|Deacon)\.?$/i;
 export function callName(full, id) {
   const ws = String(full || '').split(/\s+/).filter(Boolean);
   if (!ws.length) return String(full || '');
@@ -71,5 +64,16 @@ export function callName(full, id) {
   // A role named by a noun phrase ("Ops manager", "Court officer") is called by all of it, never by its first word
   // ("Ops's hand"; r040 the-last-key, 2026-12-10). A first name before a lower-case word is the same phrase.
   if ((hit ?? ws[0]) === ws[0] && ws.length > 1 && /^[a-z]/.test(ws[1])) return ws.join(' ');
-  return hit || ws[0];
+  // A title is never a name on its own ("Mr. Reyes", id CHAR-MR-REYES, is never "Mr."): the title and the name after it.
+  const name = hit || ws[0]; const k = ws.indexOf(name);
+  if (TITLE.test(name) && ws[k + 1]) return `${name} ${ws[k + 1]}`;
+  return name;
 }
+// Whether a noun phrase is said with a plural verb ("the bills are", "the stack of bills is", "the canvas is"): its head
+// is the last word before the first preposition. One rule for every sentence the compiler writes about an object.
+export function isPlural(noun) {
+  const head = String(noun || '').split(/ (?:along|on|of|in|at|across|over|above|beside|behind|under|from|with|by)\b/i)[0].trim().split(/\s+/).pop() || '';
+  return /[^s'’]s$/i.test(head) && !/(?:us|is)$|^(?:canvas|lens|gas|news|atlas)$/i.test(head);
+}
+// The place words a place phrase starts with ("at the desk"): one list for the contract, the camera and the compiler.
+export const LOCATIVE = /^(on|onto|at|by|beside|near|in|inside|against|under|behind|before|outside|atop|over|above|below|across|along|between|next to|in front of)\b/i;

@@ -9,7 +9,7 @@
 //                            the script seated her): played at its own beat with words of that beat as evidence
 //                            (CS10). Listed in work/DIRECTOR-MOVES.md; the segment is AUTO_FIXED.
 //   C OWNER_APPROVAL_REQUIRED a creative question (a script premise gap, a move for a later beat, an open decision
-//                            of class C): its segments are PENDING_OWNER. In an object_state film (Owner, 2026-12-03)
+//                            of class C): its segments are PENDING_OWNER. (Owner, 2026-12-03)
 //                            a decision whose option adds no event and changes no meaning is closed by policy
 //                            (contract.mjs policyEligible) and listed for later review; only the rest waits.
 //   D NEEDS_EVIDENCE         a fact nobody has written (an undecided object state, a pronoun with two possible
@@ -20,11 +20,6 @@
 // blocked part is blocked; nothing else is. The status of a segment is computed from data on every run.
 import { premiseGapId } from './premise.mjs';
 
-// REVIEW (S7, 2026-11-30): a check could not prove the chain (missing data, an ellipsis to confirm); never PASS, never
-// render-ready until one confirmation per item (reason, verbatim evidence, scope) matches the item's current data.
-// REPAIR (2026-12-03): a QC BLOCK sent back to its author file (exit 11); HELD: a BLOCK the bounded repair could not
-// fix, or a code fault (HOLD): isolated, not render-ready, the rest of the film continues.
-export const GATES = ['PASS', 'AUTO_FIXED', 'REVIEW', 'REPAIR', 'HELD', 'PENDING_OWNER', 'PENDING_EVIDENCE', 'BLOCKED_DEPENDENCY'];
 const SEVERITY = { PASS: 0, AUTO_FIXED: 1, REVIEW: 2, REPAIR: 3, BLOCKED_DEPENDENCY: 4, HELD: 5, PENDING_EVIDENCE: 6, PENDING_OWNER: 7 };
 export const NOT_READY = ['REVIEW', 'REPAIR', 'HELD', 'PENDING_OWNER', 'PENDING_EVIDENCE', 'BLOCKED_DEPENDENCY'];
 export const worstGate = (list) => list.reduce((w, g) => (SEVERITY[g] > SEVERITY[w] ? g : w), 'PASS');
@@ -52,11 +47,11 @@ export function collectDecisions(contracts) {
 
 // Premise gaps with their status: closed by an Owner-chosen decision that names the gap in `premise`; otherwise
 // open (and the decision proposing options, if any, is named). An errata removes the gap from the script itself.
-export function premiseStatus(gaps, decisions, { os = false } = {}) {
+export function premiseStatus(gaps, decisions) {
   return gaps.map((g) => {
     const id = g.id || premiseGapId(g);
     const d = [...decisions.values()].find((x) => (x.premise || []).includes(id));
-    const closed = !!(d && d.status === 'chosen' && (d.chosen_by === 'owner' || (os && d.chosen_by === 'policy')));
+    const closed = !!(d && d.status === 'chosen' && (d.chosen_by === 'owner' || d.chosen_by === 'policy'));
     return { ...g, id, decision: d?.id ?? null, decision_status: d?.status ?? null, open: !closed };
   });
 }
@@ -123,7 +118,7 @@ export function blockerClass(id, { key, contract, decisions }) {
   return { class: d.class || 'C', scope: own ? 'own' : 'dependency' };
 }
 
-// ---- QC levels and the bounded repair loop (RC6, Owner 2026-12-03; object_state films) ----------------------------
+// ---- QC levels and the bounded repair loop (RC6, Owner 2026-12-03) ----------------------------
 // Every QC finding has ONE level, by how certain its data is, and goes to ONE place:
 //   BLOCK  structured and certain: goes back to the file whose author wrote it (contract, or the segment's shots.json)
 //          as an exit-11 error, all findings of that file together; bounded by REPAIR_ROUNDS rounds per scene.
@@ -131,7 +126,7 @@ export function blockerClass(id, { key, contract, decisions }) {
 //          and listed for a code fix; nothing is asked of an author.
 //   NOTE   wording matches, duplicates of an authority, signals: report only, never blocking.
 // A check may set the level of one finding itself (item.level) when certainty depends on the case.
-export const QC_BLOCK = { HAND_OCCUPANCY: 'contract', MISSING_PREPARATION_ACTION: 'contract', SHOT_OVERLOAD: 'shots', EVIDENCE_NOT_READABLE: 'shots', INVISIBLE_STORY_EVIDENCE: 'shots', PERSONA_VIOLATION: 'shots' };
+export const QC_BLOCK = { HAND_OCCUPANCY: 'contract', MISSING_PREPARATION_ACTION: 'contract', SHOT_OVERLOAD: 'shots', EVIDENCE_NOT_READABLE: 'shots', INVISIBLE_STORY_EVIDENCE: 'shots', WRONG_PERSON: 'shots' };
 export const QC_HOLD = new Set(['REQUIRED_NOT_STATED', 'END_MISSING_CHANGE', 'LIGHT_STATE']);
 export const qcLevel = (it) => it.level || (QC_HOLD.has(it.rule) ? 'HOLD' : QC_BLOCK[it.rule] ? 'BLOCK' : 'NOTE');
 export const qcFile = (it, scene) => (QC_BLOCK[it.rule] === 'contract' ? `contracts/${scene}.json` : `segments/${it.segments[0]}/shots.json`);

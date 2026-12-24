@@ -1,19 +1,19 @@
 ---
 name: chay-pipeline
-description: Seedance25-Pipeline — từ "final script.md" + "characters.md" của Writer chạy toàn bộ pipeline (intake, reference spec, scene contract, segment, rhythm, shot plan, compile, lint, export) và xuất 2 file Excel giống hero-name - Excel tạo ảnh tham chiếu và Excel prompt video. Dùng khi Owner gõ "chạy pipeline" (hoặc "run pipeline") trong repo này, kèm hai file đó. Không phải skill cinematic-grace. Không tạo ảnh, không render, không gọi API trả tiền.
+description: Seedance25-Pipeline — từ "final script.md" + "characters.md" của Writer chạy toàn bộ pipeline (intake, reference spec, scene contract, đạo diễn, prompt, kiểm tra, export) và xuất 2 file Excel giống hero-name - Excel tạo ảnh tham chiếu và Excel prompt video. Dùng khi Owner gõ "chạy pipeline" (hoặc "run pipeline") trong repo này, kèm hai file đó. Không phải skill cinematic-grace. Không tạo ảnh, không render, không gọi API trả tiền.
 ---
 
 # Chạy pipeline: script + characters → 2 file Excel
 
 Owner đưa `final script.md` và `characters.md`. Đầu ra là 2 file trong `films/<slug>/handoff/`:
 - `<slug>-reference-prompts.xlsx`: sheet `reference-prompts`, các cột STT | Reference ID | Prompt tạo reference | ID reference.
-- `<slug>-video-prompts.xlsx`: sheet `seedance` (STT | Clip ID | Thời lượng | ID reference | Prompt Seedance; phim có `clips`: mỗi dòng là một clip render, Clip ID = các segment nối bằng `+`; phim cũ không có `clips`: Segment ID), sheet `Ghi chú` và sheet `Trang thai`.
+- `<slug>-video-prompts.xlsx`: sheet `seedance` (STT | Clip ID | Thời lượng | ID reference | Prompt Seedance; phim có `clips`: mỗi dòng là một clip render, Clip ID = các segment nối bằng `+`), sheet `Ghi chú` và sheet `Trang thai`.
 
-Owner tự tạo ảnh và render video. Đọc `AGENTS.md` và `README.md` trước khi làm; mọi quy tắc trong đó vẫn áp dụng. Trả lời Owner bằng tiếng Việt.
+Owner tự tạo ảnh và render video. Đọc `CLAUDE.md` và `README.md` trước khi làm; mọi quy tắc trong đó vẫn áp dụng. Trả lời Owner bằng tiếng Việt.
 
 ## 1. Đầu vào và tên phim
 
-- Lấy đường dẫn hai file từ tin nhắn của Owner. Nếu tin nhắn không có, tìm trong `inbox/` ở gốc repo. Không thấy thì hỏi Owner.
+- Lấy đường dẫn hai file từ tin nhắn của Owner. Kịch bản mới chỉ có hai file này: Scene Intent nằm ngay trong cảnh (`> SCENE INTENT:`, `> HIDDEN FROM VIEWER:`) và pipeline tự đọc. Chỉ kịch bản cũ mới có file thứ ba, Performance Map (`*Performance-Map.md`, trong `export/` của run Writer hoặc cạnh script): có thì truyền `--performance-map`. Nếu tin nhắn không có, tìm trong `inbox/` ở gốc repo. Không thấy thì hỏi Owner.
 - Đặt `<slug>` theo tên phim trong dòng `#` đầu tiên của script, viết kebab-case chữ thường. Nếu Owner đã đặt tên thì dùng tên đó.
 - Nếu `films/<slug>/` đã có thì dừng lại và hỏi Owner: chạy tiếp phim đó hay đặt tên khác. `init` không bao giờ ghi đè một phim.
 - **Chạy lại một phim đã có** (Owner vừa thêm ảnh, hoặc chọn xong một quyết định mở): bỏ qua mục 2, đi thẳng tới mục 3 rồi mục 5.
@@ -24,46 +24,44 @@ Owner tự tạo ảnh và render video. Đọc `AGENTS.md` và `README.md` trư
 ## 2. Intake
 
 ```
-node src/cli.mjs init films/<slug> --script "<final script.md>" --characters "<characters.md>" --title "<tên phim>"
+node src/cli.mjs init films/<slug> --script "<final script.md>" --characters "<characters.md>" [--performance-map "<Performance-Map.md>"] --title "<tên phim>"
 node src/cli.mjs overview films/<slug>
 node tools/production_preset.mjs films/<slug>
 ```
 
+- Kịch bản nào cũng chạy, kể cả bản Owner tự sửa (Owner 21/12/2026). `init` không dừng vì nguồn và không hỏi Owner: nó chỉ ghi vào `film.json` `source.origin` là bản Writer niêm phong (`writer-v2`), bản đã sửa sau niêm phong (`edited`) hay không có `handover.json` (`unsealed`). Không sửa hay tự viết `handover.json`.
 - Nếu `overview` dừng với exit 1, không sửa file của Writer. Báo Owner đúng các dòng mà `work/INTAKE-REPORT.md` nêu, rồi dừng.
 - Nếu `OVERVIEW.md` báo có thoại không phải tiếng Anh, đó là quyết định của Owner: hỏi Owner trước khi đi tiếp.
-- `production_preset` đưa mọi scene vào phim và bật cấu hình sản xuất: episode-packing kèm `clips` (gom segment của tối đa 4 scene liền nhau, được nối qua tập, thành clip render sát 30 s; không trần ký tự prompt; Owner 2026-12-13), world_state, Continuity V1.1, route `888api-30img` (model 888API nhận 30 ảnh; muốn cấu hình cũ 10 ảnh thì thêm `--route 888api-manual-ui`), và kiến trúc sản xuất `"performance": "dna/1"` + `"object_state": "v1"` (mặc định cho mọi phim mới, không bật tay; README "Pipeline authority"). Excel video có một dòng cho mỗi clip.
+- `production_preset` đưa mọi scene vào phim và đặt route `888api-30img` (30 ảnh, clip tối đa 4 cảnh liền nhau, không trần ký tự prompt; cấu hình 10 ảnh: thêm `--route 888api-manual-ui`).
 
 ## 3. Vòng chạy
 
 Lặp lại `node src/cli.mjs run films/<slug>` cho tới khi được exit 0.
 
-- **Exit 10:** đọc `films/<slug>/PENDING.md`. Với mỗi file được liệt kê, viết file đó theo đúng brief trong `briefs/`, rồi chạy lại.
-- **Exit 11:** sửa đúng file bị nêu tên theo lỗi ghi trong `PENDING.md`, rồi chạy lại.
-- **`STALE`:** viết lại file theo brief của nó. Chỉ dùng `--accept <SEG>` theo tên, sau khi đã kiểm file với phần đầu vào vừa thay đổi. Không bao giờ dùng `--accept all`.
+- **Exit 10:** đọc `PENDING.md`, viết từng file được nêu theo brief của nó, rồi chạy lại.
+- **Exit 11:** sửa đúng file bị nêu tên, rồi chạy lại. Lỗi của một file được báo đủ trong một lần: sửa hết rồi mới chạy.
+- **`STALE`:** xem đầu vào nào đã đổi, viết lại phần không còn đúng. Nếu đọc lại thấy mọi thứ vẫn đúng: `--accept <SEG> --reason "<vì sao>"`, theo tên từng segment, không bao giờ `--accept all`.
 - **Exit 1:** dừng và báo lỗi cho Owner.
 
-Thứ tự viết do pipeline quyết định:
-1. `references/references.json`;
-2. mỗi scene một `contracts/<scene>.json`;
-3. mỗi segment một `segments/<seg>/rhythm.json`;
-4. mỗi segment một `segments/<seg>/shots.json`. Trong cùng một scene, viết theo thứ tự thời gian.
+Thứ tự do pipeline giao:
 
-Phim dài thì có thể giao các file độc lập cho subagent chạy song song: contract của các scene khác nhau, rhythm map, shot plan của các scene khác nhau. Mỗi subagent nhận đường dẫn brief, đường dẫn file cần viết và các quy tắc ở mục 4. Sau đó phiên chính chạy `run` để kiểm.
+1. `references/references.json` (`briefs/references.md`).
+2. `contracts/<scene>.json`: **ghi lại sự thật** của cảnh (ai, ở đâu, cầm gì, điều gì thay đổi ở beat nào, ngày hay đêm, ánh sáng). Không đạo diễn ở bước này. Đọc `knowledge/CONTRACT.md` và `briefs/contract-ids.md` một lần mỗi phiên.
+3. `segments/<seg>/rhythm.json` + `shots.json`: **một lượt đạo diễn cho cả cảnh**. Đọc một lần mỗi phiên: `knowledge/DIRECTOR.md`, cả kịch bản và hồ sơ nhân vật. Công cụ Read trả tối đa khoảng 25 nghìn token mỗi lần, nên đọc tiếp tới dòng cuối. Sau đó mỗi cảnh chỉ cần đọc `briefs/direct-<scene>.md`.
+
+Giao việc: một phiên viết nhiều cảnh liền nhau theo thứ tự phim, để chỉ đọc sổ tay và kịch bản một lần. Phim dài thì chia cho vài subagent, mỗi subagent một dải cảnh liên tục. Giao cho subagent: đường dẫn repo, dải cảnh, câu "đọc sổ tay và brief rồi viết các file được nêu", và mục 4. Không chép brief, kịch bản hay quy tắc vào lời giao việc. Trước khi trả bài, mỗi subagent tự chạy `run films/<slug> --scene <KEY>` (in lỗi của riêng cảnh đó ra màn hình, không đụng báo cáo của phim) và sửa hết. Viết xong contract của cả phim, phiên chính chạy `run` toàn phim cho sạch rồi mới giao phần đạo diễn.
 
 ## 4. Quy tắc khi viết file
 
-- Chỉ viết `references/references.json`, `contracts/*.json`, `segments/*/rhythm.json` và `segments/*/shots.json`. Không sửa tay mọi file khác, kể cả `input/`.
-- Không thêm sự kiện, câu thoại hay động tác mà script không có. Phản ứng do mình diễn giải thì ghi `origin: "director"`.
-- Không tự chọn một quyết định mở: để `status` là `"open"`. Pipeline vẫn xuất prompt; chỉ việc render của các segment đó bị chặn.
-- Phân loại lỗi (README "Errors and Owner decisions"): lỗi nhóm A (kỹ thuật, `(class A)` trong `PENDING.md`) và B (bước kịch bản làm cho chắc chắn, như đứng dậy trước khi ra cửa) thì tự sửa, không hỏi Owner. Nước đi `ai`/`director` phải có `cause.forced_by {quote}` là chữ nguyên văn của chính beat đó. Pipeline tự thêm hành động cầu nối (đặt vật xuống, rảnh một tay, mở cửa, đổi tư thế) đúng beat của nó, dạng op class B có `cause.forced_by`. Nhóm C (sáng tạo) và D (thiếu dữ kiện): tìm trong kịch bản, cảnh trước, contract, references trước; nếu còn mở thì ghi quyết định mở với `class`, `who`, `beats`, `premise`, 2–3 phương án và `recommended`. Phim có `object_state`: phương án không thêm sự kiện và không đổi ý nghĩa thì pipeline tự chọn (`chosen_by: "policy"`, `policy {rule, why}`), ghi vào `DECISIONS.md` để Owner xem sau; chỉ để mở cho Owner khi mọi phương án đều thêm sự kiện hay đổi ý nghĩa, hoặc thiếu dữ kiện cốt lõi. Không bao giờ tự đặt `chosen_by: "owner"`. Lỗi QC mức BLOCK quay về file tác giả (exit 11), tối đa 2 lần viết lại mỗi file; không tiến triển thì segment `HELD`, phần còn lại chạy tiếp.
-- Contract ghi lại những gì scene đó làm thay đổi. Bỏ một đồ vật ra khỏi contract không làm nó biến mất.
+- Chỉ viết các file ở mục 3. Không sửa tay file khác, kể cả `input/`.
+- Không thêm sự kiện, câu thoại hay động cơ mà kịch bản không có. Động tác cầu nối mà kịch bản làm cho chắc chắn (đứng dậy rồi mới ra cửa, đặt cốc xuống rồi mới bê hộp) thì ghi ở đúng beat của nó, với `cause.forced_by` là chữ nguyên văn của beat đó.
+- Scene Intent cho biết khoảnh khắc có nghĩa gì; đạo diễn quyết định cách thể hiện. Điều ghi `HIDDEN FROM VIEWER` không được hiện hay nói ra.
+- Thiếu dữ kiện hoặc câu hỏi sáng tạo: tìm trong kịch bản, cảnh trước, references trước. Nếu vẫn còn thì ghi quyết định mở (2–3 phương án, có đề xuất) và viết tiếp phần còn lại. Không tự đặt `chosen_by: "owner"`.
 - Quy tắc của Owner cho `references.json`:
-  - Ảnh nhân vật là ảnh photoreal, dùng `board.layout: "char-board-5/v1"` (5 góc). Mỗi look là một board riêng.
-  - Mỗi địa điểm dùng `board: { "layout": "env-board-2/v1", "generation": "one-pass", "template": "env-master/v2" }` và có `layout` (khóa không gian; định dạng ở README, mục "Location board prompts").
-  - Thêm `ground` cho nơi có bậc, nhiều khu, hoặc người quay về nhiều hướng, theo brief.
-  - Điền `setting` (thời đại và vùng) khi script có nêu.
-  - Không có ảnh cũ nào làm nguồn, nên không dùng `source_sheet`.
-- Mỗi clip tối đa số ảnh của route (`888api-30img`: 30; `888api-manual-ui`: 10). Clip nối qua tập thì lúc dựng cắt ở mốc HARD CUT mà prompt ghi. Prompt có tiền tố số và render thêm 1 s là thói quen của Owner, không phải lỗi.
+  - Nhân vật: ảnh photoreal, `board.layout: "char-board-5/v1"` (5 góc). Mỗi look là một board riêng.
+  - Địa điểm: `board: {"layout": "env-board-2/v1", "generation": "one-pass", "template": "env-master/v2"}` và có `layout`.
+  - Ghi `time` cho mỗi địa điểm. Chỉ khi kịch bản thật sự dùng nơi đó ở thời điểm khác thì thêm một `states[]` có `time` riêng (ảnh `LOC-X@night`), sửa từ board đầu để giữ nguyên kiến trúc. Nơi không có cửa sổ, ánh sáng giờ nào cũng như nhau: `"any"`.
+  - Thêm `ground` cho nơi có bậc, nhiều khu, hoặc người quay về nhiều hướng. Điền `setting` khi script nêu thời đại, vùng.
 
 ## 5. Xuất Excel (sau exit 0)
 
@@ -77,7 +75,7 @@ Cả hai công cụ tự mở lại file vừa ghi để kiểm. Nếu một cô
 ## 6. Báo cáo cho Owner (tiếng Việt, ngắn)
 
 - Đường dẫn hai file Excel; số ảnh cần tạo; số segment và số clip render; tổng thời lượng.
-- Danh sách quyết định chờ Owner lấy từ `DECISIONS.md` (chỉ nhóm C và D còn mở, mỗi mục có phương án, đề xuất và các segment/clip bị chặn), các quyết định pipeline đã tự chọn ("Taken by the pipeline") và các segment `HELD`, cùng cảnh báo trong `PENDING.md`.
+- Quyết định chờ Owner và quyết định pipeline đã tự chọn (`DECISIONS.md`), segment `HELD`, ảnh còn thiếu, cảnh báo đáng đọc trong `PENDING.md`.
 - Việc tiếp theo của Owner:
   1. Tạo ảnh theo Excel tham chiếu, đi từ trên xuống. Ảnh ở cột D phải có trước dòng đó.
   2. Lưu mỗi ảnh thành `films/<slug>/references/<Reference ID>.png`, đúng tên ở cột B.

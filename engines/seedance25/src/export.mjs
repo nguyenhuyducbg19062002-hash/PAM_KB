@@ -2,7 +2,7 @@
 // IDs stay stable in data; only here are they turned into slots and platform tokens.
 import { rmSync, readFileSync } from 'node:fs';
 import { join, exists, copyFile, writeJSON, writeText, readText, readJSON, listDir, sha256, issue } from './util.mjs';
-import { findReference, offStyle, characterStyle, referenceSources } from './references.mjs';
+import { characterStyle } from './references.mjs';
 import { renderDuration } from './routes.mjs';
 
 // L3: export manages only the files it generates. A QC sheet carries the hash of its generated body;
@@ -40,62 +40,37 @@ export function lintTokens(text, bindings, platform) {
   return E;
 }
 
-export function blockersFor(seg, contract, plan, ir = null) {
+function decisionBlockers(seg, contract, plan) {
   const [from, to] = seg.beats;
   const ids = new Set();
   for (const s of contract.prop_states || []) if (s.holder === null && s.beats[0] <= to && s.beats[1] >= from - 1 && s.open_decision) ids.add(s.open_decision);
   for (const a of plan.assumptions || []) ids.add(a.decision);
-  const open = [...ids].filter((id) => (contract.open_decisions || []).find((d) => d.id === id)?.status === 'open');
-  if (!ir?.world) return open;
-  // World on: an open decision of an earlier scene (carried in) still counts; WS-/LOCATION-STATE- blockers
-  // are undecided or impossible states the pipeline found and never resolves itself.
-  return [...new Set([...open, ...ir.world.blockers])];
+  return [...ids].filter((id) => (contract.open_decisions || []).find((d) => d.id === id)?.status === 'open');
 }
 
-export function renderSpec({ film, seg, plan, ir, contract, platform, refs, promptText }) {
-  const blocked = blockersFor(seg, contract, plan, ir);
-  const missing = refs.filter((r) => r.missing).map((r) => r.image_id || r.asset_id);
-  const offStyleIds = refs.filter((r) => r.off_style).map((r) => r.asset_id);
-  const fallback = ir?.world?.fallback || [];
-  return {
-    schema: 'renderspec/1', segment: seg.segment, platform: platform.id, reference_token: platform.token,
-    model_tier: film.render.model_tier, mode: 'reference', duration_s: seg.duration_s, ratio: film.render.ratio,
-    resolution: film.render.resolution, generate_audio: film.render.generate_audio, seed: -1, draft: false,
-    references: refs, prompt_file: 'prompt.txt', prompt_sha256: sha256(promptText), prompt_chars: promptText.length,
-    planned_shots: plan.shots.length, planned_cut_times_s: plan.shots.slice(0, -1).map((s) => s.t[1]),
-    render_blocked_by: blocked, reference_missing: missing, assumptions: plan.assumptions || [],
-    ...(characterStyle(film) ? { character_style: characterStyle(film), reference_off_style: offStyleIds } : {}),
-    ...(ir?.world ? { world: ir.world } : {}),
-    status: blocked.length ? `EXPORTED — render blocked by ${blocked.join(', ')} (Owner decision)` : missing.length ? 'EXPORTED — REFERENCE_MISSING' : offStyleIds.length ? `EXPORTED — REFERENCE_STYLE (${offStyleIds.join(', ')} not ${characterStyle(film)})` : fallback.length ? `EXPORTED — LOCATION_STATE_FALLBACK (${fallback.join(', ')} not in the location image; bound as props)` : 'EXECUTION_READY',
-    chain: { first_frame_from: null, return_last_frame: true },
-  };
-}
-
-export function qcSheet({ seg, plan, rhythm, contract, spec }) {
+function qcSheet({ seg, plan, rhythm, contract, spec }) {
   const name = new Map(contract.characters.map((c) => [c.id, c.name]));
-  const reacts = Object.entries(rhythm.required_reactions || {}).flatMap(([who, ids]) => ids.map((id) => {
-    const shots = plan.shots.map((s, i) => ((s.beats || []).some((b) => b.id === id) ? i + 1 : null)).filter(Boolean);
-    return `${name.get(who)} ${id} (shot ${shots.join(', ')})`;
-  }));
-  const main = (rhythm.beats || []).filter((b) => ['resistance', 'power_reversal', 'payoff', 'cliffhanger'].includes(b.kind)).map((b) => `${b.id} ${b.kind}`);
+  const does = new Map((rhythm.beats || []).map((b) => [b.id, b.function]));
+  const reacts = (rhythm.beats || []).filter((b) => b.kind === 'reaction').map((b) => `${name.get(b.who) || b.who} ${b.id} (shot ${plan.shots.map((s, i) => ((s.beats || []).some((x) => x.id === b.id) ? i + 1 : null)).filter(Boolean).join(', ')})`);
+  const main = (seg.turns || []).map((t) => `beat ${t.beat} ${t.what}`);
   const rows = (items) => items.map(([id, what, pass, fail, na]) => `| ${id} | ${what} | ${pass} | ${fail} |${na === undefined ? '' : ` ${na} |`} |  |`).join('\n');
   return `# QC review ${seg.segment} (${spec.platform})
 
 Render file: \`renders/${seg.segment}.mp4\` (put there by the Owner). Watch at normal speed first; judge acting, reactions, emotion and rhythm **only from the video**.
 Every item reads the same way: **PASS = good**. Use N/A only where its condition is absent, with one sentence why. Every FAIL: second(s) + one sentence.
 
-The linter only confirmed that every beat and reaction is *in the plan* and framed to be readable on paper. It does not know whether the video conveys them: that is what this sheet decides.
+The code only confirmed that every beat is *in the plan*. Whether the video conveys it is what this sheet decides.
 
 Planned: ${spec.duration_s} s, ${spec.planned_shots} shots, cuts at ${spec.planned_cut_times_s.join(', ')} s.
-Required reactions: ${reacts.join('; ') || 'none'}. Main beat(s): ${main.join(', ') || 'none'}.
+Reactions the director added: ${reacts.join('; ') || 'none'}. Turns: ${main.join('; ') || 'none'}.
 Open decisions: ${spec.render_blocked_by.length ? spec.render_blocked_by.join(', ') + ' — fill B6 against the option the Owner chose' : 'none'}.
 
-| Shot | Time | Purpose |
+| Shot | Time | What the audience must get |
 | --- | --- | --- |
-${plan.shots.map((s, i) => `| ${i + 1} | ${s.t[0]}-${s.t[1]} s | ${s.purpose} |`).join('\n')}
+${plan.shots.map((s, i) => `| ${i + 1} | ${s.t[0]}-${s.t[1]} s | ${(s.beats || []).filter((b) => b.how === 'main').map((b) => does.get(b.id)).filter(Boolean).join('; ').replace(/\|/g, '/')} |`).join('\n')}
 
 ## Tier A — technical signals (pointers, never verdicts)
-Not implemented in the golden path. When a render exists: ffprobe duration/audio/resolution (T1–T2 may FAIL from this alone); ffmpeg scene-change points vs planned cuts → list "suspected cut points" to watch; frame grab at each shot middle. Scene-change detection does not decide whether a shot is right.
+When a render exists: ffprobe duration/audio/resolution (T1–T2 may FAIL from this alone); ffmpeg scene-change points vs planned cuts → list "suspected cut points" to watch; frame grab at each shot middle. Scene-change detection does not decide whether a shot is right.
 
 | Signal | Value | Where to look |
 | --- | --- | --- |
@@ -123,7 +98,7 @@ ${rows([
 | --- | --- | --- | --- | --- | --- | --- |
 ${rows([
     ['R1', 'Early hook', 'the hook reads within ~2 s', 'first 2 s are set-up', 'a continuation segment with no intended hook (say why)'],
-    ['R2', 'Required reactions', 'every reaction listed above is seen and understood at normal speed', 'any is missing, tiny, blurred or cut away', 'no required reactions'],
+    ['R2', 'Reactions', 'the reactions the story needs are seen and understood at normal speed', 'one is missing, tiny, blurred or cut away', 'no one reacts here'],
     ['R3', 'Size at the peak', 'the strongest moment is framed close enough to read', 'it lands in a wide or on a back', '—'],
     ['R4', 'No repetition', 'each shot adds information, a view or a reaction', 'a shot repeats the previous one', 'single-shot segment'],
     ['R5', 'No shot too long', 'no shot leaves the viewer waiting', 'a shot drags (give number)', '—'],
@@ -134,64 +109,33 @@ ${rows([
     ['R10', 'Within model capacity', 'visible shots ≈ planned, in order, no freezing or merging (Tier A only says where to look)', 'merged, frozen, reordered or missing shots', '—'],
   ])}
 
-Is it flat? Why (one sentence):
+## Acting (A)
 
-**Decision:** Go on = all B0 PASS (or N/A with reason) and no R item FAIL. Fix = a FAIL that points to one layer (design §13.3). Try more = a FAIL that points nowhere or looks random (migration §5.2 conditional tests only).
+| # | Item | PASS when | FAIL when | N/A when | Result | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+${rows([
+    ['A1', 'Intent reads', 'what each person wants from the others reads at normal speed', 'reads neutral or friendly', 'no pressure in this segment'],
+    ['A2', 'Pressure is shared', 'watchers the script makes react add visible pressure, each in their own way', 'they stand still with neutral faces', 'no watchers'],
+    ['A3', 'Change lands', 'a turn the prompt directs is seen or heard, with what caused it', 'one state throughout although the prompt directs a turn', 'no turn directed'],
+    ['A4', 'Voice moves with the line', 'each speaker\'s pace, pitch, stress and force follow what each line does (a favour, a threat, a turn to the room)', 'every line of one speaker comes out in the same read (for example the same slow, low delivery) although the lines do different things', 'one line per speaker or fewer'],
+  ])}
+A louder, higher or more forceful delivery is not overacting by itself: judge whether it fits what the line does at that moment. Judge the acting by what the video shows (alive, readable, holds attention), not only by whether it matches the character profile; write a FAIL against the profile only when the result reads false on screen.
+
+**Decision:** Go on = all B0 PASS (or N/A with reason) and no R item FAIL. Fix = a FAIL that points to one layer. Try more = a FAIL that points nowhere or looks random.
 `;
 }
 
-export function exportSegment({ film, filmDir, platforms, seg, plan, rhythm, contract, ir, text }) {
-  const out = [];
-  for (const pid of film.export.platforms) {
-    const platform = { id: pid, ...platforms[pid] };
-    if (!platforms[pid]) throw new Error(`platform "${pid}" is not in config/platforms.json`);
-    const dir = join(filmDir, 'export', pid, seg.segment);
-    if (exists(join(dir, 'NOT-CURRENT.md'))) rmSync(join(dir, 'NOT-CURRENT.md'));
-    const sources = referenceSources(film, filmDir);
-    // A location bound in a world state uses that state's image (<ID>@<state>); the ID stays the same.
-    const found = ir.bindings.map((b) => findReference(sources, b.image || b.id));
-    const names = ir.bindings.map((b, i) => `${String(b.slot).padStart(2, '0')}_${b.image || b.id}.${found[i]?.ext || 'jpg'}`);
-    const wanted = new Set(names);
-    for (const f of listDir(join(dir, 'refs'))) if (GENERATED_REF.test(f) && !wanted.has(f)) rmSync(join(dir, 'refs', f));
-    const promptText = resolveTokens(text, platform);
-    const refs = ir.bindings.map((b, i) => {
-      const ref = found[i]; const file = `refs/${names[i]}`;
-      if (ref) copyFile(ref.path, join(dir, file));
-      return { slot: b.slot, token: tokenFor(platform, b.slot), kind: 'image', asset_id: b.id, role: b.kind, ...(b.image ? { image_id: b.image, state: b.state } : {}), file: ref ? file : null, missing: !ref || undefined,
-        ...(ref?.character_style ? { style: ref.character_style } : {}), ...(offStyle(film, ref) ? { off_style: true } : {}) };
-    });
-    const spec = renderSpec({ film, seg, plan, ir, contract, platform, refs, promptText });
-    const tokenErrors = lintTokens(promptText, ir.bindings, platform);
-    writeText(join(dir, 'prompt.txt'), promptText);
-    writeJSON(join(dir, 'renderspec.json'), spec);
-    const qc = writeQc(dir, qcSheet({ seg, plan, rhythm, contract, spec }));
-    out.push({ platform: pid, dir, spec, tokenErrors, promptText, qcKept: qc.kept });
-  }
-  return out;
-}
-
-export function writeFinalPrompts(filmDir, film, exported) {
-  for (const pid of film.export.platforms) {
-    const blocks = exported.filter((e) => e.platform === pid).map((e) => {
-      const refs = e.spec.references.map((r) => `${r.token} = ${r.file ?? 'MISSING ' + (r.image_id || r.asset_id)}`).join(' | ');
-      return `=== ${e.spec.segment} | ${e.spec.duration_s} s | ${e.spec.status} ===\nUPLOAD ORDER: ${refs}\n\n${e.promptText}`;
-    });
-    writeText(join(filmDir, 'export', pid, 'FINAL_VIDEO_PROMPTS.txt'), blocks.join('\n\n') + '\n');
-  }
-}
-
-// ---- Continuity V1.1 export (P4) ---------------------------------------------------------------------------
-// Only for films with "continuity": "v1.1"; the functions above stay the path of every other film.
+// ---- export of one segment --------------------------------------------------------------------------------
 // The payload is the Resolver's distinct image files (src/resolver.mjs), numbered in order; a board still to be
 // made keeps its slot (no file, render blocked by B6). Every image file is recorded with its sha256 at export
 // (CTRL-ASSET-1): a file whose bytes change under the same id makes the existing export NOT current until the
-// new image is accepted by name; the Shot Plan does not become STALE (its digest has board ids, not bytes).
+// new image is accepted by name; the Shot Plan does not become STALE (the direction does not depend on image bytes).
 
-// Render blockers of one V1.1 segment: open decisions (prop chains, plan assumptions, an owner-origin event
+// Render blockers of one segment: open decisions (prop chains, plan assumptions, an owner-origin event
 // whose decision is still open), conflicts and undecided inherited objects the shots show, and the
 // Resolver's B6/B7 codes.
 export function blockersForV11({ seg, contract, plan, slice, resolution, gateBlockers = [] }) {
-  const out = [...blockersFor(seg, contract, plan, null)];
+  const out = [...decisionBlockers(seg, contract, plan)];
   // Owner gate (src/gate.mjs): premise gaps and scoped decisions that this segment's staging depends on.
   out.push(...gateBlockers);
   const [from, to] = seg.beats;
@@ -206,7 +150,7 @@ export function blockersForV11({ seg, contract, plan, slice, resolution, gateBlo
 }
 
 const fileHash = (path) => (path && exists(path) ? sha256(readFileSync(path)) : null);
-// The images of an earlier V1.1 export whose file changed under the same id (CTRL-ASSET-1). A file that
+// The images of an earlier export whose file changed under the same id (CTRL-ASSET-1). A file that
 // was missing then and exists now is not a change (adding a board only lifts its blocker).
 export function assetDrift(prevSpec, images) {
   if (prevSpec?.schema !== 'renderspec/2') return [];
@@ -220,11 +164,11 @@ export function assetDrift(prevSpec, images) {
   return out;
 }
 
-// A V1.1 film names its route (Owner decision, P5): film.json render.route, or an explicit argument. There is
+// A film names its route (Owner decision, P5): film.json render.route, or an explicit argument. There is
 // no default, and never "the first route of config/routes.json".
 export function selectRoute(film, routes, routeId = null) {
   const id = routeId || film.render?.route;
-  if (!id) throw new Error('film.json render.route is required for a Continuity V1.1 film (one id of config/routes.json); there is no default route');
+  if (!id) throw new Error('film.json render.route is required for a film (one id of config/routes.json); there is no default route');
   if (!routes?.[id]) throw new Error(`route "${id}" is not in config/routes.json`);
   return { id, ...routes[id], selected_by: routeId ? 'argument' : 'film.json render.route' };
 }
@@ -327,12 +271,12 @@ export function qcCheckpoints({ slice, plan, expected, resolution, spec, contrac
   return rows;
 }
 
-export function qcSheetV11({ seg, plan, rhythm, contract, spec, renderspec, checkpoints }) {
+export function qcSheetV11({ seg, plan, rhythm, contract, renderspec, checkpoints }) {
   const head = qcSheet({ seg, plan, rhythm, contract, spec: renderspec });
   const rows = checkpoints.map((c, i) => `| C${i + 1} | ${c.when} | ${c.time} | ${c.expect.join('; ').replace(/\|/g, '/')} |  |  |`).join('\n');
   const log = renderspec.render_log;
   return `${head}
-## Continuity checkpoints (V1.1)
+## Continuity checkpoints
 Write one of: **PASS** · **FAIL <attribute> <time>** · **KNOWN_DEVIATION** (seen, accepted, does not change canon). Watch each checkpoint in the same viewing; no other record is needed.
 Attributes a worn garment covers are not listed and not judged.
 
@@ -374,7 +318,7 @@ export function exportSegmentV11({ film, filmDir, platforms, routes, routeId = n
 Image file(s) changed under the same id since this export:
 ${drift.map((d) => `- ${d.image_id}: sha256 ${d.was.slice(0, 12)} at export, now ${String(d.now).slice(0, 12)}`).join('\n')}
 
-The prompt, refs/ and renderspec.json here were exported with the old image: do not render from them. Check the new image against its board acceptance (one look, one person or animal, no text; for a location both views and the anchors), then accept it by segment name; the next export replaces this one. The Shot Plan is not STALE: no state and no board id changed.
+The prompt, refs/ and renderspec.json here were exported with the old image: do not render from them. Check the new image against its board acceptance (one look, one person, no text; for a location both views and the anchors), then accept it by segment name; the next export replaces this one. The Shot Plan is not STALE: no state and no board id changed.
 `);
       out.push({ platform: pid, dir, notCurrent: true, drift, spec: readJSON(specPath), tokenErrors: [], promptText: null, qcKept: false });
       continue;
@@ -389,13 +333,13 @@ The prompt, refs/ and renderspec.json here were exported with the old image: do 
     writeText(join(dir, 'prompt.txt'), promptText);
     writeJSON(specPath, renderspec);
     const checkpoints = qcCheckpoints({ slice, plan, expected, resolution, spec, contract, nextSegment });
-    const qc = writeQc(dir, qcSheetV11({ seg, plan, rhythm, contract, spec, renderspec, checkpoints }));
+    const qc = writeQc(dir, qcSheetV11({ seg, plan, rhythm, contract, renderspec, checkpoints }));
     out.push({ platform: pid, dir, spec: renderspec, tokenErrors, promptText, qcKept: qc.kept, checkpoints, drift });
   }
   return out;
 }
 
-// FINAL_VIDEO_PROMPTS.txt of a V1.1 film: upload order from renderspec/2 images (a board still to be made is
+// FINAL_VIDEO_PROMPTS.txt of a film: upload order from renderspec/2 images (a board still to be made is
 // named MISSING in its slot). An export that is not current says so in its header.
 // Film-wide number of a segment (1 = first segment of the first scene in film.json "scenes"): the same STT as the
 // video workbook (tools/export_video_xlsx.py), also when a run exports only one scene.

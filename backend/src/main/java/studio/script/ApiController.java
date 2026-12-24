@@ -787,10 +787,10 @@ public class ApiController {
     /** Các bước Omni hiện trên thanh tiến độ, theo thứ tự engine chạy. */
     static final List<String> OMNI_STEPS = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX", "VOICETAGS", "SUMMARIES");
     /** Các bước của nhánh Seedance (theo PENDING.md của engine). */
-    static final List<String> SEED_STEPS = List.of("INTAKE", "REFS", "CONTRACTS", "RHYTHM", "SHOTS", "FIX", "EXPORT");
+    static final List<String> SEED_STEPS = List.of("INTAKE", "REFS", "CONTRACTS", "DIRECT", "FIX", "EXPORT");
     private static final Map<String, String> SEED_LABEL = Map.of(
-            "INTAKE", "Seedance đọc KB", "REFS", "Ảnh tham chiếu", "CONTRACTS", "Scene contract", "RHYTHM", "Nhịp cảnh",
-            "SHOTS", "Shot plan", "FIX", "Sửa lỗi", "EXPORT", "Xuất Excel");
+            "INTAKE", "Seedance đọc KB", "REFS", "Ảnh tham chiếu", "CONTRACTS", "Scene contract", "DIRECT", "Đạo diễn (nhịp + shot plan)",
+            "FIX", "Sửa lỗi", "EXPORT", "Xuất Excel");
     private static final Map<String, String> OMNI_LABEL = Map.of(
             "SPEAKERS", "Người nói", "SPECS", "Hồ sơ NV/bối cảnh", "BRIEF", "Brief", "STAGING", "Dàn cảnh",
             "PLANS", "Viết plan", "FIX", "Sửa lỗi", "VOICETAGS", "Giọng", "SUMMARIES", "Tóm tắt");

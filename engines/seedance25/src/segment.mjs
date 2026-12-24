@@ -1,81 +1,26 @@
-// M2 segmenter (code). Cuts a scene into generations of at most max_s seconds.
-// 1. Estimate content seconds per beat: speech (words / wps) or the contract's action_s.
-// 2. A scene whose content fits in max_s * fill is one segment.
-// 3. Otherwise sections end after each turn beat (trailing beats join the last section), so a
-//    segment carries one main turn where possible; forced splits from resegment.json apply next;
-//    a section that is still too long is split at beat boundaries (never inside a line).
-// Names: sections A, B, ...; a split section becomes A1, A2.
+// Segmenter (code): cuts a scene into generations of at most max_s seconds, by what each beat needs. A cut is only
+// ever at a beat boundary (never inside a line). Segments are named A, B, … in the order of the scene.
 import { words, sentences, speechSeconds } from './util.mjs';
 import { presentAt, propStateAt } from './contract.mjs';
-import { cutOn } from './objstate.mjs';
 
 export function beatSeconds(scene, contract, wps) {
   const timing = new Map((contract.beat_timing || []).map((t) => [t.beat, t.action_s]));
   return scene.beats.map((b) => (b.kind === 'line' ? speechSeconds(words(b.text), wps) : (timing.get(b.n) ?? 2)));
 }
 
-function splitBalanced(beats, secs, k) {
-  // beats: array of beat numbers; secs: seconds per beat (same index). Greedy to the running target.
-  const total = secs.reduce((a, b) => a + b, 0);
-  const parts = []; let cur = []; let acc = 0; let done = 0;
-  beats.forEach((b, i) => {
-    cur.push(b); acc += secs[i];
-    const target = (total * (parts.length + 1)) / k;
-    if (parts.length < k - 1 && done + acc >= target - secs[i] / 2 && i < beats.length - 1) { parts.push(cur); done += acc; cur = []; acc = 0; }
-  });
-  if (cur.length) parts.push(cur);
-  return parts;
-}
-
-// ranges (episode-packing only): the beat ranges planEpisodes chose for this scene; without them the scene is
-// packed on its own exactly as need-packing does.
+// ranges (segment.algorithm "episode-packing"): the beat ranges planEpisodes chose for this scene; without them the
+// scene is packed on its own.
 export function segmentScene(scene, contract, film, resegment = {}, ranges = null) {
-  const alg = (film.segment || {}).algorithm;
-  if (alg === 'need-packing' || alg === 'episode-packing') return packScene(scene, contract, film, resegment, alg === 'episode-packing' ? ranges : null);
-  const { max_s = 30, min_s = 8, fill = 0.75 } = film.segment || {};
-  const wps = film.speech_wps;
-  const cap = max_s * fill;
-  const secs = beatSeconds(scene, contract, wps);
-  const all = scene.beats.map((b) => b.n);
-  const sum = (bs) => Math.round(bs.reduce((a, n) => a + secs[n - 1], 0) * 10) / 10;
-  const turns = new Set((contract.emotional_turns || []).map((t) => t.beat));
-
-  let sections;
-  if (sum(all) <= cap) sections = [all];
-  else {
-    sections = []; let cur = [];
-    for (const n of all) { cur.push(n); if (turns.has(n)) { sections.push(cur); cur = []; } }
-    if (cur.length) { if (sections.length) sections[sections.length - 1].push(...cur); else sections.push(cur); }
-  }
-
-  const out = [];
-  sections.forEach((sec, si) => {
-    const letter = String.fromCharCode(65 + si);
-    const baseId = sections.length === 1 && sum(sec) <= cap ? `${scene.key}-A` : `${scene.key}-${letter}`;
-    let parts = [sec];
-    const forced = Object.entries(resegment).filter(([, r]) => r.scene === scene.key && sec.includes(r.split_after_beat) && r.split_after_beat !== sec[sec.length - 1]);
-    if (forced.length) {
-      const cuts = forced.map(([, r]) => r.split_after_beat).sort((a, b) => a - b);
-      parts = []; let cur = [];
-      for (const n of sec) { cur.push(n); if (cuts.includes(n)) { parts.push(cur); cur = []; } }
-      if (cur.length) parts.push(cur);
-    }
-    parts = parts.flatMap((p) => (sum(p) > cap ? splitBalanced(p, p.map((n) => secs[n - 1]), Math.ceil(sum(p) / cap)) : [p]));
-    parts.forEach((p, pi) => out.push({ id: parts.length > 1 ? `${baseId}${pi + 1}` : baseId, beats: p }));
-  });
-
-  return out.map(({ id, beats }) => describe(scene, contract, secs, id, beats, Math.min(max_s, Math.max(min_s, Math.ceil(sum(beats) / fill)))));
+  return packScene(scene, contract, film, resegment, film.segment?.algorithm === 'episode-packing' ? ranges : null);
 }
 
-// One segment's data (shared by both algorithms; the legacy field order is kept so existing
-// segment.json files and their input locks do not change).
+// One segment's data.
 function describe(scene, contract, secs, id, beats, duration, extra) {
     const from = beats[0]; const to = beats[beats.length - 1];
     const sum = (bs) => Math.round(bs.reduce((a, n) => a + secs[n - 1], 0) * 10) / 10;
     const lines = scene.beats.filter((b) => b.n >= from && b.n <= to && b.kind === 'line').map((b) => ({
       beat: b.n, speaker: b.speaker, channel: b.channel || null,
       sentences: sentences(b.text), words: words(b.text), est_s: secs[b.n - 1],
-      ...(b.together?.length ? { together: b.together } : {}), // PAM 23/12/2026: a line said together (ingest.mjs)
     }));
     const speech = Math.round(lines.reduce((a, l) => a + l.est_s, 0) * 10) / 10;
     const content = sum(beats);
@@ -102,8 +47,7 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
     };
 }
 
-// ---- Need-based packing (film.json segment.algorithm = "need-packing") ------------------------------
-// Replaces the fixed fill ratio and the mandatory cut after every turn (HERO-NAME-SEGMENTER-AUDIT.md).
+// ---- Need-based packing (one scene) -----------------------------------------------------------------------
 // 1. What each beat needs, from what the beat is: its words (speech) or the contract's action_s, plus a
 //    reaction allowance where the scene gives one (a main turn, by type; a change of speaker; a scripted
 //    "(beat)" or "(pause)"), plus one opening allowance per segment. A contract may set its own
@@ -113,7 +57,7 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
 //    turns, action beats, lines, predicted prompt length); a single beat that alone breaks a limit stays
 //    alone and is flagged. Forced cuts from resegment.json are kept.
 // 3. Dynamic programming picks, in this order: the fewest segments; the fewest avoidable short segments
-//    (< short_s); the fewest cuts inside one speaker's run of lines (cut v1: or between a line and the action beat right after it); the most cuts right after a turn;
+//    (< short_s); the fewest cuts inside one speaker's run of lines (or between a line and the action beat right after it); the most cuts right after a turn;
 //    the most even lengths. Duration = ceil(need), clamped to [min_s, max_s]: no fixed padding.
 // 4. resegment.json "extend" entries (RM5 feedback: the Rhythm Map needs more than the duration but still
 //    fits max_s) raise that segment's duration instead of cutting it.
@@ -123,23 +67,12 @@ export const PACKING_DEFAULTS = {
   turn_reaction_s: { information: 1.0, pressure: 1.0, state_change: 1.5, resistance: 1.5, power_reversal: 2.0, relationship: 1.5 },
   segment_open_s: 1.0,
   short_s: 15,
-  // Load limits per segment: the highest loads the hero-name V1 segments carried without a lint error
-  // (speech 21.9 s, 3 turns, 5 action beats, 6 lines) with a small margin, and the prompt budget.
-  limits: { speech_s: 24, turns: 3, action_beats: 6, lines: 8, prompt_chars: 4250 },
-  // Compiled prompt length = base + per_beat*beats + per_person*people on set + per_prop*props + per_second*duration.
-  // Fitted on the 78 hero-name segments of 2026-11-25 (residual sd 246 chars); prompt_chars keeps about 1 sd under the 4,500 budget.
-  prompt_model: { base: 1464, per_beat: 72, per_person: 75, per_prop: 41, per_second: 50 },
-};
-
-// Cut v1 films (Owner 2026-12-11, "Duyệt cả hai": clips as close to 30 s as the prompt allows, prompts kept lean).
-// The prompt model is refitted on the lean compiler's output (the-last-key, 159 segments compiled 2026-12-11, residual
-// sd 716 chars); the old one predicted 1,700 chars short, so "4,250" really meant about 5,900. One budget for a
-// segment and for a clip, in real characters: 6,500, under the longest prompts the Owner rendered well (the-last-key,
-// up to 7,888) and the point past which packing stops gaining (5,500: 160 clips; 6,500: 128; 7,900: 122). Turns,
-// action beats and lines have no cap: those caps were the hero-name V1 maxima, never a fault seen on video, and the
-// cut v1 renders carried 14-18 shots in 30 s. Speech keeps its cap (24 s of words in 30 s).
-export const CUT_PACKING = {
+  // Clips as close to 30 s as the prompt allows (Owner 2026-12-11). prompt_chars is in real characters of the compiled
+  // prompt; a route without a cap sets it to null. Turns, action beats and lines have no cap: none was ever a fault
+  // seen on video. Speech keeps its cap (24 s of words in 30 s).
   limits: { speech_s: 24, turns: null, action_beats: null, lines: null, prompt_chars: 6500 },
+  // Predicted prompt length = base + per_beat*beats + per_person*people + per_prop*props + per_second*duration
+  // (fitted on 159 compiled segments of the-last-key, 2026-12-11, residual sd 716 chars).
   prompt_model: { base: 1238, per_beat: 258, per_person: 69, per_prop: 71, per_second: 70 },
 };
 
@@ -149,7 +82,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const better = (s, t) => { for (let k = 0; k < s.length; k++) if (s[k] !== t[k]) return s[k] < t[k]; return false; };
 
 export function packingConfig(film) {
-  const s = film.segment || {}; const d = cutOn(film) ? { ...PACKING_DEFAULTS, ...CUT_PACKING } : PACKING_DEFAULTS; const p = s.packing || {};
+  const s = film.segment || {}; const d = PACKING_DEFAULTS; const p = s.packing || {};
   return { max_s: s.max_s ?? 30, min_s: s.min_s ?? 8, ...d, ...p,
     turn_reaction_s: { ...d.turn_reaction_s, ...(p.turn_reaction_s || {}) }, limits: { ...d.limits, ...(p.limits || {}) }, prompt_model: { ...d.prompt_model, ...(p.prompt_model || {}) } };
 }
@@ -207,11 +140,11 @@ function sceneModel(scene, contract, film, resegment = {}) {
     if (cfg.limits.prompt_chars != null && load.predicted_prompt_chars > cfg.limits.prompt_chars) over.push(`predicted prompt ${load.predicted_prompt_chars} > ${cfg.limits.prompt_chars} chars`);
     return { need, duration, load, over };
   };
-  // Cut v1 (Owner unlock 2026-12-11, the-last-key render 2026-12-10): a line and the action beat right after it are
+  // (Owner unlock 2026-12-11, the-last-key render 2026-12-10): a line and the action beat right after it are
   // one exchange (a call and the answer to it: "Hey. Wrench. Seats." / "Marcus keeps walking."). A cut there ends a
   // clip on the cue with no answer and opens the next on a reaction to nothing seen. It weighs like a cut inside one
   // speaker's lines, and outranks the cut after a turn (a turn line split from its reaction is not a good turn cut).
-  const exchange = cutOn(film);
+  const exchange = true;
   const cutKind = (c) => { // the cut after beat c
     if (c >= n) return 'scene_end';
     if (forced.has(c)) return 'forced';
@@ -302,15 +235,15 @@ function packScene(scene, contract, film, resegment = {}, given = null) {
 //    reference images <= clips.max_images (and the route's limit).
 // 3. Dynamic programming over the episode's beats picks, in this order: the fewest clips; the fewest segments
 //    whose beats differ from `keep` (the segments already on disk, so the fewest Director files to redo); the
-//    fewest avoidable short segments; the fewest cuts inside one speaker's lines (cut v1: or between a line and the action beat after it); the most cuts after a turn;
+//    fewest avoidable short segments; the fewest cuts inside one speaker's lines (or between a line and the action beat after it); the most cuts after a turn;
 //    the fullest clips.
 // Scenes without a valid contract break the episode into runs; a clip never spans them.
 export const CLIP_DEFAULTS = { max_segments: 2, max_images: 10, max_prompt_chars: 7200, join_same_scene: false };
 
 export function clipConfig(film) {
   const pc = packingConfig(film); const c = film.clips || {};
-  // Cut v1: a clip has the same prompt budget as a segment (one number, CUT_PACKING).
-  return { ...CLIP_DEFAULTS, ...(cutOn(film) ? { max_prompt_chars: pc.limits.prompt_chars } : {}), max_s: pc.max_s, ...c, limits: { ...pc.limits, ...(c.limits || {}) } };
+  // A clip has the same prompt budget as a segment (one number).
+  return { ...CLIP_DEFAULTS, max_prompt_chars: pc.limits.prompt_chars, max_s: pc.max_s, ...c, limits: { ...pc.limits, ...(c.limits || {}) } };
 }
 
 // disk(scene): the segments of that scene already compiled on disk, [{ beats: [a, b], images: [image ids], chars,

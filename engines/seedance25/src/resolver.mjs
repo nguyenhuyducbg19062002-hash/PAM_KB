@@ -1,6 +1,4 @@
-// Continuity V1.1 Reference Resolver (P4). Code only: no LLM, no network, no image generation.
-// Called only for films with film.json "continuity": "v1.1" (contract.mjs continuityEnabled); the old
-// compile/export path never imports this module.
+// Reference Resolver. Code only: no LLM, no network, no image generation.
 //
 // For one segment, from the World State slice (P2), the Shot Plan (shot-plan/2) and references/2:
 //  1. One board per entity. The character look / location state whose `depicts` matches the ledger at the
@@ -14,16 +12,16 @@
 //  4. O-4 representation overrides (Owner, with decision, reason and QC evidence), both ways.
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
-import { camPeople, shotView } from './camera.mjs';
-import { lookImageId, animalsOf } from './references.mjs';
-import { issue, NON_NAMED } from './util.mjs';
+import { lookImageId } from './references.mjs';
+import { issue } from './util.mjs';
+import { timeFamily } from './contract.mjs';
 
 export const CLASS_RANK = { optional: 0, text_eligible: 1, reference_required: 2 };
 // Conversion order (b): present < body < detail. A face read is a detail read of a person.
 const ROLE_RANK = { present: 0, blurred: 0, body: 1, back: 1, face: 2, detail: 2 };
 const ROLE_NAME = ['present', 'body', 'detail'];
 // A crowd or an unnamed voice: never a named person with continuity of its own (same pattern as lint.mjs).
-export { NON_NAMED };
+export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
 // representation by the nature of the state (state model §5.1): these default to text, the rest to reference.
 const TEXT_BY_NATURE = /(^|_)(wet|soaked|damp|drenched|blood|bloody|bloodied|mud|muddy|dirt|dirty|dust|dusty|grime|soot|spit|tears|tearful|sweat|sweaty|flushed|pale)(_|$)/;
 const entityOf = (imageId) => String(imageId).split('@')[0];
@@ -163,9 +161,15 @@ function claimAt(c, st) {
   if (c.state) { if (st.state == null) return 'unknown'; if (st.state !== c.state) return 'contradict'; }
   return 'match';
 }
-const statesOf = (loc) => (Array.isArray(loc?.states) && loc.states.length ? loc.states : [{ key: 'base', depicts: {} }]);
-export function locationVerdict(st, props) {
+// The location's own image is its "base" state, also when the spec only lists the others (a night variant).
+const statesOf = (loc) => { const l = Array.isArray(loc?.states) ? loc.states : []; return l.some((s) => s.key === 'base') ? l : [{ key: 'base', depicts: {} }, ...l]; };
+// The times of day a board may be shown at (references.json locations[].time, or states[].time for a variant of it):
+// day | evening | night, a list of them, or "any" (no window, the same light at every hour).
+export const boardTimes = (loc, st) => [].concat(st?.time ?? loc?.time ?? []);
+export function locationVerdict(st, props, { loc = null, tod = null } = {}) {
   const rows = Object.entries(st.depicts || {}).map(([id, raw]) => { const c = claimOf(raw); return { id, claim: c, verdict: claimAt(c, props?.[id]) }; });
+  const times = boardTimes(loc, st);
+  if (tod && times.length && !times.includes('any')) rows.push({ id: 'time', claim: { present: false }, verdict: times.includes(tod) ? 'match' : 'contradict' });
   return { key: st.key, rows, contradict: rows.filter((r) => r.verdict === 'contradict'), unknown: rows.filter((r) => r.verdict === 'unknown').length,
     shows: rows.filter((r) => r.verdict === 'match' && r.claim.present).map((r) => r.id) };
 }
@@ -175,7 +179,6 @@ export function locationVerdict(st, props) {
 //  - a location with `topology` accepts only a file with a PASS record (BOARD-CHECK-NEEDED until it has one).
 // Never an older board or another state's board in its place. Returns null (accepted, no check asked),
 // {record} (PASS), or {rejected: {code, sha256, reason}}.
-export const BOARD_VERDICTS = ['PASS', 'FAIL'];
 export function boardGate(spec, imageId, shaOf) {
   const loc = (spec?.locations || []).find((l) => l.id === entityOf(imageId));
   if (!loc) return null;
@@ -189,35 +192,38 @@ export function boardGate(spec, imageId, shaOf) {
   return rec ? { record: rec } : null;
 }
 
-export function resolveLocation(spec, locId, props) {
+export function resolveLocation(spec, locId, props, tod = null) {
   const loc = (spec?.locations || []).find((l) => l.id === locId) || null;
   if (!loc) return { id: locId, key: 'base', image: locId, layout: null, no_spec: true, shows: [], considered: [] };
-  const evals = statesOf(loc).map((st, order) => ({ st, order, v: locationVerdict(st, props) }));
+  const evals = statesOf(loc).map((st, order) => ({ st, order, v: locationVerdict(st, props, { loc, tod }) }));
   const considered = evals.map((e) => ({ key: e.st.key, contradict: e.v.contradict.map((r) => r.id), unknown: e.v.unknown }));
   const fits = evals.filter((e) => !e.v.contradict.length).sort((a, b) => a.v.unknown - b.v.unknown || b.v.shows.length - a.v.shows.length || a.order - b.order);
   const layout = loc.board?.layout ?? null;
   if (fits.length) { const e = fits[0]; return { id: locId, key: e.st.key, image: lookImageId(locId, e.st.key), layout, phrase: e.st.phrase ?? null, shows: e.v.shows, rows: e.v.rows, considered }; }
   const closest = [...evals].sort((a, b) => a.v.contradict.length - b.v.contradict.length || a.order - b.order)[0];
-  const needed = Object.fromEntries(closest.v.contradict.map((r) => { const s = props?.[r.id]; return [r.id, s ? `${s.holder}${s.at ? ' at ' + s.at : ''}${s.state ? ' (' + s.state + ')' : ''}` : 'absent']; }));
+  const needed = Object.fromEntries(closest.v.contradict.map((r) => { if (r.id === 'time') return ['time', tod]; const s = props?.[r.id]; return [r.id, s ? `${s.holder}${s.at ? ' at ' + s.at : ''}${s.state ? ' (' + s.state + ')' : ''}` : 'absent']; }));
   return { id: locId, key: null, image: null, layout, needed, closest: closest.st.key, shows: [], considered };
 }
 
 // ---- One segment -----------------------------------------------------------------------------------------
 const needToken = (needed) => Object.entries(needed).map(([a, v]) => `${a}=${v}`).join(',');
 const nounOf = (pid) => pid.replace(/^PROP-/, '').toLowerCase().replace(/-/g, ' ');
-function textSentence(b, { contract, spec, slice, ownerOnce = false }) {
+function textSentence(b, { contract, spec, slice, ownerOnce = false, roleFallback = false }) {
   if (b.kind === 'character') {
     const name = contract?.characters?.find((c) => c.id === b.id)?.name || characterOf(spec, b.id)?.name || b.id;
-    const subject = characterOf(spec, b.id)?.subject;
+    const subject = characterOf(spec, b.id)?.subject || (roleFallback && !characterOf(spec, b.id) ? contract?.characters?.find((c) => c.id === b.id)?.role : null);
     return `${name} (no image): ${[subject, b.look?.phrase].filter(Boolean).join(', ').replace(/[.\s]+$/, '') || 'as described in the shots'}.`;
   }
   const holder = slice?.start?.props?.[b.id]?.holder;
   const holderName = holder?.startsWith?.('CHAR-') ? contract?.characters?.find((c) => c.id === holder)?.name || characterOf(spec, holder)?.name : null;
   const desc = contract?.props?.find((p) => p.id === b.id)?.desc || (spec?.props || []).find((p) => p.id === b.id)?.subject || nounOf(b.id);
-  // ownerOnce (textProps): the holder's name is not said twice when the id starts with it (PROP-NICOLE-BAGS held by Nicole).
+  // ownerOnce: the holder's name is not said twice when the id starts with it (PROP-NICOLE-BAGS held by Nicole).
   const ownerWords = ownerOnce && holderName ? [holderName, characterOf(spec, holder)?.name].filter(Boolean).join(' ').toLowerCase().split(/\s+/).filter((w) => /^[a-z]+$/.test(w)) : [];
   const noun = ownerWords.length ? nounOf(b.id).replace(new RegExp(`^((${ownerWords.join('|')})\\s+)+`), '') : nounOf(b.id);
-  const label = holderName ? `${holderName}'s ${noun}` : `The ${noun}`;
+  // The contract's own label is what every sentence of the prompt calls the thing (nounOf in compile.mjs): one name here
+  // too, when it names the owner ("Andre's phone" in Vanessa's hand, not "Vanessa's andre phone") or nobody holds it.
+  const own = contract?.props?.find((p) => p.id === b.id)?.label;
+  const label = own && (/^\S+['’]s /.test(own) || (!holderName && /^the /i.test(own))) ? own[0].toUpperCase() + own.slice(1) : holderName ? `${holderName}'s ${noun}` : `The ${noun}`;
   return `${label} (no image): ${String(desc).replace(/[.\s]+$/, '')}.`;
 }
 const lookNoteOf = (world, eventId) => {
@@ -228,12 +234,8 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-// leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
-// heroProps: props read in detail in two or more segments of the film (run-v11 heroPropsOnDisk): the props master's
-// hero props; an insert (a close shot reading a prop in detail) raises a prop here too. Both need their own image.
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set(), heroProps = new Set() }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null }) {
   const segId = slice?.segment ?? plan?.segment;
-  const animals = animalsOf(spec);
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
   const shots = plan?.shots || [];
@@ -258,40 +260,25 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
         const x = chars.get(who) || chars.set(who, { first: k + 1, role: 0, cast: false }).get(who);
         x.role = Math.max(x.role, ROLE_RANK.face); x.cast = true;
       }
-      // Prompt V1: a display drawn on a designed carrier binds the carrier's image.
-      const car = v1 ? (contract?.displays || []).find((x) => x.id === d.id)?.carrier : null;
-      if (car) (propReads.get(car) || propReads.set(car, { first: k + 1, reads: [] }).get(car)).reads.push('detail');
     }
     for (const p of s.props || []) {
       const x = propReads.get(p.id) || propReads.set(p.id, { first: k + 1, reads: [] }).get(p.id);
       x.reads.push(p.read || 'detail');
-      if (s.shot_type === 'close' && (p.read || 'detail') === 'detail' && !x.insert) x.insert = k + 1;
     }
   });
-  // Prompt V1: a person seen at the seam (cast in the last shot of the clip this one goes straight on from) who is
-  // still here is bound like cast, so the cut does not lose them.
-  if (v1?.seamCast) for (const who of v1.seamCast) if (start.people?.[who]?.presence === 'present') { const x = chars.get(who); if (x) { if (!x.cast) { x.cast = true; x.seam = true; } } else chars.set(who, { first: 1, role: ROLE_RANK.body ?? 2, cast: true, shots: 0, seam: true }); }
 
   const bindings = [];
   // 2. Characters: the board of the START state; the end state names the target board of the next segment.
   for (const [who, x] of chars) {
     let r = resolveCharacter(spec, who, start.people?.[who], start.props, ov);
-    // Prompt V1: the bound look is the one most of this person's shots show (ties: the later one); the other shots'
-    // look is said in words (compiler lookRuns). Without V1: the look of the segment's start, as before.
-    let byShot = null; let lookState = null;
-    if (v1?.expected && !NON_NAMED.test(who)) {
-      byShot = shots.map((sh, k) => { const seen = [...(sh.cast || []), ...(sh.visible_entities || [])].some((c) => c.who === who && c.read !== 'offscreen'); if (!seen) return null; const sx = v1.expected.shots?.[k]; const st = sx?.after?.people?.[who] ? sx.after : sx?.before; return st?.people?.[who] ? { ...resolveCharacter(spec, who, st.people[who], st.props, ov), state: st } : null; });
-      const count = new Map(); byShot.forEach((q) => { if (q?.key) count.set(q.key, (count.get(q.key) || 0) + 1); });
-      const best = [...count].sort((a, b) => b[1] - a[1] || byShot.map((q) => q?.key).lastIndexOf(b[0]) - byShot.map((q) => q?.key).lastIndexOf(a[0]))[0];
-      if (best && best[0] !== r.key) r = byShot.filter(Boolean).find((q) => q.key === best[0]);
-      if (best) lookState = byShot.filter(Boolean).find((q) => q.key === r.key)?.state || null;
-    }
     const rEnd = resolveCharacter(spec, who, end.people?.[who], end.props, ov);
-    const crowd = NON_NAMED.test(who);
+    // (P2 audit 2026-12-15) A person or group the contract names but references.json does not
+    // (no board: a guest who speaks, a crowd) is said in words like an unnamed crowd; it takes no slot and blocks nothing.
+    const crowd = NON_NAMED.test(who) || (!characterOf(spec, who));
     const cls = crowd ? (x.cast ? 'text_eligible' : 'optional') : x.cast ? 'reference_required' : 'text_eligible';
-    const why = crowd ? `unnamed crowd/voice (${x.cast ? 'readable in cast' : 'background only'}); no ledger of its own required` : x.cast ? 'named character read in cast (face/body/back)' : 'named character only "present" (visible_entities or blurred)';
+    const why = !characterOf(spec, who) && !NON_NAMED.test(who) ? `not in references.json (named by the contract only): no board, described in words` : crowd ? `unnamed crowd/voice (${x.cast ? 'readable in cast' : 'background only'}); no ledger of its own required` : x.cast ? 'named character read in cast (face/body/back)' : 'named character only "present" (visible_entities or blurred)';
     const look = { key: r.key, layout: r.layout, phrase: r.phrase ?? null, depicts: r.depicts ?? null, occluded: r.occluded, hybrid: r.hybrid, considered: r.considered, ...(r.no_spec ? { no_spec: true } : {}) };
-    bindings.push({ id: who, kind: 'character', image: r.image, class: cls, class_trace: x.seam ? 'seen at the seam with the previous clip (prompt V1)' : why, role: x.role, first_shot: x.first, shots: x.shots || 0, look, ...(byShot ? { look_by_shot: byShot.map((q) => q?.key ?? null) } : {}), ...(lookState ? { look_state: lookState } : {}), ...(r.needed ? { needed: r.needed, closest: r.closest } : {}) });
+    bindings.push({ id: who, kind: 'character', image: r.image, class: cls, class_trace: why, role: x.role, first_shot: x.first, shots: x.shots || 0, look, ...(r.needed ? { needed: r.needed, closest: r.closest } : {}) });
     const hiddenDiff = r.occluded.filter((a) => (start.people?.[who]?.appearance?.[a] ?? null) !== (r.depicts?.[a] ?? catalogInitial(characterOf(spec, who))[a] ?? null));
     if (hiddenDiff.length) info.push({ rule: 'I6', where: segId, msg: `${who}: ${hiddenDiff.join(', ')} covered by ${(characterOf(spec, who)?.looks || []).find((l) => l.key === r.key)?.occludes?.by} (look ${r.key}); not compared, not described; the ledger keeps ${hiddenDiff.map((a) => `${a}=${start.people?.[who]?.appearance?.[a]}`).join(', ')}` });
     if (r.key === null) looksNeeded.push({ entity: who, for: 'this segment', needed: r.needed, closest: r.closest, look_note: r.sources.map((id) => lookNoteOf(world, id)).find(Boolean) ?? null, from_events: r.sources });
@@ -304,22 +291,29 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   }
   // 3. The location: always in frame, one board.
   const locId = contract?.location?.id;
-  const loc = locId ? resolveLocation(spec, locId, start.props) : null;
+  const tod = world?.env?.get(slice?.scene)?.tod ?? null;
+  // A change of the place itself that the first shot completes (the emergency lights click on) is how the place looks for
+  // the rest of the segment: its image is the one after that change (2026-12-18). Not for a thing that goes or comes (a statue
+  // hauled off): the first shot still needs it there.
+  const opened = new Set((shots[0]?.state_event_refs || []).filter((r) => r?.phase === 'completes').map((r) => r.event_id));
+  const placeProps = { ...start.props };
+  for (const e of slice?.events || []) if (e.kind === 'prop' && e.attr === 'state' && opened.has(e.event_id) && (spec?.props || []).find((p) => p.id === e.who)?.persistence === 'fixture' && e.to?.state) placeProps[e.who] = { ...placeProps[e.who], ...e.to };
+  const loc = locId ? resolveLocation(spec, locId, placeProps, tod) : null;
   if (loc) {
-    const locEnd = resolveLocation(spec, locId, end.props);
+    const locEnd = resolveLocation(spec, locId, end.props, tod);
     bindings.push({ id: locId, kind: 'location', image: loc.image, class: 'reference_required', class_trace: 'location in frame', role: 2, first_shot: 1, state: { key: loc.key, layout: loc.layout, phrase: loc.phrase ?? null, shows: loc.shows, considered: loc.considered, ...(loc.no_spec ? { no_spec: true } : {}) }, ...(loc.needed ? { needed: loc.needed, closest: loc.closest } : {}) });
     if (loc.key === null) looksNeeded.push({ entity: locId, for: 'this segment', needed: loc.needed, closest: loc.closest });
     // G5 repair (Owner 2026-12-02): a montage (contract.places, object-state films) shows other locations too; each one
     // a shot of this segment uses gets its own location board, in the order the shots reach it.
     const placeLocs = [];
-    for (const [k, s] of (plan?.shots || []).entries()) { const pl = (contract.places || []).find((x) => x.id === s.place); if (pl && pl.location !== locId && !placeLocs.some((q) => q.id === pl.location)) placeLocs.push({ id: pl.location, first: k + 1 }); }
+    for (const [k, s] of (plan?.shots || []).entries()) { const pl = (contract.places || []).find((x) => x.id === s.place); if (pl && pl.location !== locId && !placeLocs.some((q) => q.id === pl.location)) placeLocs.push({ id: pl.location, first: k + 1, tod: timeFamily(pl.time_of_day) || (pl.when ? null : tod) }); }
     for (const q of placeLocs) {
       // A state of that place whose objects this segment tracks and none contradicts is its board (the-man-with-a-
       // thousand-stolen-talents EP15-S5: the shop's dust sheets still on when Isaiah lets Nicole in); when the
       // segment does not track that place's objects, no state is judged against them: its base board.
       const Ls = (spec?.locations || []).find((l) => l.id === q.id);
-      const Wq = Ls && (Ls.states || []).length ? resolveLocation(spec, q.id, start.props) : null;
-      const L = Ls ? (Wq?.key ? Wq : { key: 'base', image: lookImageId(q.id, 'base'), layout: Ls.board?.layout ?? null, phrase: null, shows: [], considered: [] }) : resolveLocation(spec, q.id, {});
+      const Wq = Ls ? resolveLocation(spec, q.id, start.props, q.tod) : null; const wrongTime = Wq && !Wq.key && Wq.needed?.time;
+      const L = Ls ? (Wq?.key || wrongTime ? Wq : { key: 'base', image: lookImageId(q.id, 'base'), layout: Ls.board?.layout ?? null, phrase: null, shows: [], considered: [] }) : resolveLocation(spec, q.id, {});
       bindings.push({ id: q.id, kind: 'location', image: L.image, class: 'reference_required', class_trace: 'montage place in frame', role: 2, first_shot: q.first, state: { key: L.key, layout: L.layout, phrase: L.phrase ?? null, shows: L.shows, considered: L.considered, ...(L.no_spec ? { no_spec: true } : {}) }, ...(L.needed ? { needed: L.needed, closest: L.closest } : {}) });
       if (L.key === null) looksNeeded.push({ entity: q.id, for: 'this segment', needed: L.needed, closest: L.closest });
     }
@@ -332,72 +326,38 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
       else if (!findImage(locEnd.image)) looksNeeded.push({ entity: locId, for: 'next segment', image: locEnd.image, state: locEnd.key, file_missing: true });
     }
   }
-  // 3b. Space first (space3d v1, 2026-12-18): the camera view image of each shot's setup (plateKey) is part of the
-  //     prompt's location references (Owner 2026-12-18: "prompt có chứa cả ảnh tham chiếu bối cảnh"). Bound whether
-  //     its file exists yet or not: the reference workbook has a row for every view, and a view not made yet holds the
-  //     clip as REFERENCE_MISSING like any other reference. Class optional: the first file given up over the limit.
-  // v2 (19/12/2026): the image is the WIDE view of the shot's camera spot and direction (camera.mjs shotView), shared by
-  // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
-  const L3 = (spec?.locations || []).find((x) => x.id === locId);
-  const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
-  // The views this segment binds (and the ones refused by the eye check, which still need a new image): the one list the
-  // reference workbook and the camera plans are made from (references.mjs cameraSetupsOf), so a bound view never lacks its row
-  // (PAM 2026-12-21: idea-19-12-01 bound 17 views with no plan and no row; cameraSetupsOf had placed people its own way).
-  const cameraViews = new Map();
-  if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
-    if (!s.cam || s.place) continue;
-    const st = v1?.expected?.shots?.[k];
-    const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
-    if (!view) continue;
-    // B3: a view with no direction holding two landmarks is never bound (a close shot keeps the board of the place; any
-    // other shot is refused in the lint, CAM7)
-    if (view.poor) { if (!info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: 'no camera view image: no direction from this spot holds two landmarks; the location board stays' }); continue; }
-    const key = view.key;
-    const cv = cameraViews.get(key); if (cv) cv.shots.push(k + 1); else cameraViews.set(key, { key, loc: locId, view, shots: [k + 1] });
-    if (view.turned && !info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: `camera view turned ${view.turned}° from the shot's direction so it holds two landmarks` });
-    // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
-    const bad = camRejected(key);
-    if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
-    const had = bindings.find((b) => b.id === key);
-    if (had) { had.cam_shots.push(k + 1); had.shots++; continue; }
-    bindings.push({ id: key, kind: 'camera', image: key, class: 'optional', class_trace: 'camera view of the measured space (space3d)', role: 0, first_shot: k + 1, shots: 1, cam_shots: [k + 1] });
-  }
-  // 3c. Space first: the 3D cut-away model of the place (board-work/<LOC>.space.png) rides with the camera views as the
-  //     map of the whole room (Owner 2026-12-18, FB reel 1097753559526226: "dùng ảnh sơ đồ cảnh thu nhỏ làm tham chiếu
-  //     không gian tổng thể" next to the camera still and the people). Bound only when its file exists (it is made in
-  //     the first image round), never held as REFERENCE_MISSING; optional, after every camera view, and the first
-  //     file given up over the route limit (first_shot 999: the drop order takes the latest first).
-  if (space3d && locId && bindings.some((b) => b.kind === 'camera') && findImage(`${locId}.space`)) {
-    bindings.push({ id: `${locId}.space`, kind: 'space', image: `${locId}.space`, class: 'optional', class_trace: 'the 3D cut-away model of the measured space (space3d)', role: 0, first_shot: 999, shots: 0 });
+  // 3b. A surface that shows another place, or this place in another state (2026-12-18): the picture has an image of its
+  //     own. With only the present place bound, the model filled every such picture with the present place.
+  for (const [k, s] of shots.entries()) for (const d of s.display || []) {
+    const disp = d.side === 'face' ? (contract?.displays || []).find((x) => x.id === d.id) : null;
+    const m = /^(LOC-[A-Z0-9-]+)(?:@([a-z0-9-]+))?$/.exec(disp?.place || ''); if (!m) continue;
+    const image = lookImageId(m[1], m[2] || 'base'); if (bindings.some((b) => b.image === image)) continue;
+    const L = (spec?.locations || []).find((l) => l.id === m[1]); const st = L ? statesOf(L).find((x) => x.key === (m[2] || 'base')) : null;
+    bindings.push({ id: `${disp.place} in a picture`, kind: 'picture', image, class: 'reference_required', class_trace: `what display ${disp.id} shows`, role: 2, first_shot: k + 1, display: disp.id, state: { key: st?.key ?? null, layout: L?.board?.layout ?? null, phrase: st?.phrase ?? null, shows: [], considered: [] } });
   }
   // 4. Objects the shots list. One the chosen location board (or a worn look) already shows, that does not
   //    change here and is only "present", is carried by that board: a binding to the board's file, no slot.
-  // Prompt V1: an object a bound person wears that their bound look does not show (and no shot lists) may take a free
-  // slot; it is the first thing given up when the slots run out.
-  if (v1) for (const [pid, st] of Object.entries(start.props || {})) {
-    const b = bindings.find((q) => q.kind === 'character' && q.id === st?.holder);
-    if (!b || propReads.has(pid) || !(st.carry === 'worn' || st.state === 'worn') || b.look?.depicts?.[pid] === 'worn') continue;
-    propReads.set(pid, { first: b.first_shot, reads: ['present'], worn_extra: true });
-  }
   const raised = new Map((contract?.reference_class_raise || []).map((r) => [r.id, r.quote]));
   const charBoards = bindings.filter((b) => b.kind === 'character' && b.image);
   for (const [pid, x] of propReads) {
     const sp = (spec?.props || []).find((p) => p.id === pid);
     let cls = sp?.reference_class ?? 'reference_required'; let why = sp?.reference_class ? `references.json reference_class ${cls}` : 'no reference_class in references.json: kept as reference_required';
-    // textProps: an object only a contract names (not in references.json) has no board to make: said in words.
-    if (textProps && !sp) { cls = 'text_eligible'; why = 'not in references.json (named by the contract only): no board, described in words'; }
-    if (x.worn_extra) { cls = 'text_eligible'; why = 'worn by a bound person whose image does not show it (prompt V1); first to go when slots run out'; }
+    // An object only a contract names (not in references.json) has no board to make: said in words.
+    if (!sp) { cls = 'text_eligible'; why = 'not in references.json (named by the contract only): no board, described in words'; }
     if (raised.has(pid)) { cls = 'reference_required'; why = `raised by the contract: "${raised.get(pid)}"`; }
-    // hero props (film-set rules, 2026-12-20): an insert or a prop read in detail across clips needs its own image
-    // (set dressing, persistence fixture, stays part of the set)
-    else if (sp && sp.persistence !== 'fixture' && cls !== 'reference_required' && (x.insert || heroProps.has(pid))) { cls = 'reference_required'; why = x.insert ? `hero prop: insert in shot ${x.insert} (close, read in detail)` : 'hero prop: read in detail in two or more clips'; }
     const onlyPresent = x.reads.every((r) => r === 'present');
     const role = Math.max(...x.reads.map((r) => ROLE_RANK[r] ?? 2));
     const wornBy = charBoards.find((b) => b.look?.depicts?.[pid] === 'worn' && wornState(start.props, pid, b.id) === 'worn');
     const onLoc = !!loc?.image && loc.shows.includes(pid);
     const coveredBy = !changing.has(pid) && onlyPresent ? (onLoc ? loc.image : wornBy ? wornBy.image : null) : null;
-    // RC5: a prop whose state at the start of this segment has its own board binds that board (never the base in its place).
-    const stBoard = (sp?.state_boards || []).find((b) => b.state === start.props?.[pid]?.state);
+    // RC5: a prop whose state has its own board binds that board (never the base in its place). The state is the one it has
+    // when the segment first shows it: at the start, after a change no shot has shown yet, or, when it is not there
+    // yet, the state it comes in with (r045: a restored door, seen when the truck is opened, was bound in its old state).
+    const evs = (slice?.events || []).filter((e) => e.kind === 'prop' && e.who === pid && e.to && typeof e.to === 'object');
+    const done = new Set(shots.slice(0, x.first - 1).flatMap((s) => (s.state_event_refs || []).filter((r) => r?.phase === 'completes').map((r) => r.event_id)));
+    const here = evs.filter((e) => done.has(e.event_id)).pop()?.to ?? start.props?.[pid];
+    const first = here && here.holder !== 'absent' ? here : evs.find((e) => !done.has(e.event_id))?.to;
+    const stBoard = (sp?.state_boards || []).find((b) => b.state === first?.state);
     bindings.push({ id: pid, kind: 'prop', image: coveredBy || (stBoard ? `${pid}@${stBoard.state}` : pid), class: cls, class_trace: why, role, first_shot: x.first, shots: x.reads.filter((r) => (ROLE_RANK[r] ?? 2) > 0).length,
       ...(coveredBy ? { covered_by: coveredBy } : {}), in_kept_board: onLoc || !!wornBy, changing: changing.has(pid) || undefined });
   }
@@ -414,9 +374,6 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     b.override = overrideTrace(o); b.forced_text = true;
   }
 
-  // Camera views (3b) and the space model (3c) take the last slots: the prompt declares them after every person, place and object, so the
-  // slots stay in order of appearance (L1).
-  if (bindings.some((b) => b.kind === 'camera' || b.kind === 'space')) { const rest = bindings.filter((b) => b.kind !== 'camera' && b.kind !== 'space'); const cams = bindings.filter((b) => b.kind === 'camera'); const sp = bindings.filter((b) => b.kind === 'space'); bindings.length = 0; bindings.push(...rest, ...cams, ...sp); }
   // 6. Files of the payload: bindings grouped by the file they would upload (a binding to a board shares
   //    its file). A board still to be made is a pending file: it holds its slot, so adding it later
   //    changes neither the count nor the prompt.
@@ -442,29 +399,27 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   const converted = []; const dropped = [];
   for (const b of bindings.filter((x) => x.forced_text)) converted.push({ id: b.id, image: b.image, sentence: textSentence(b, { contract, spec, slice }), reason: 'owner_override', override: b.override, trace: [b.class_trace, `override ${b.override.decision}: ${b.override.reason}`] });
   let kept = [...files];
-  // textProps (object_state films, Owner 2026-12-13): an object only its kind matters for (text_eligible / optional)
+  // (Owner 2026-12-13) An object only its kind matters for (text_eligible / optional)
   // gets no board, so one with no image file is said in words: it takes no slot and blocks nothing. An image the
   // Owner made for it anyway is still bound.
-  if (textProps) for (const f of files) {
+  for (const f of files) {
     if (!f.missing || f.rejected || CLASS_RANK[f.class] >= CLASS_RANK.reference_required) continue;
     const bs = f.bindings.map((id) => bindings.find((x) => x.id === id));
-    if (!bs.every((b) => b.kind === 'prop')) continue;
+    if (!bs.every((b) => (b.kind === 'prop') || (b.kind === 'character' && !characterOf(spec, b.id)))) continue;
     kept = kept.filter((x) => x !== f);
-    for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true }), reason: `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
+    for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true, roleFallback: true }), reason: b.kind === 'character' ? `${b.class}: no references.json entry, no image is made; described in words` : `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
   }
   if (Number.isInteger(max) && kept.length > max) {
-    // a camera view of a shot that reads a lead's face or body goes last (2026-12-20: the camera stays with the leads)
-    const leadView = (f) => Number(f.bindings.some((id) => (bindings.find((x) => x.id === id)?.cam_shots || []).some((k) => (shots[k - 1]?.cast || []).some((c) => leads.has(c.who) && ['face', 'body'].includes(c.read)))));
-    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => leadView(a) - leadView(b) || a.role - b.role || b.first_shot - a.first_shot);
+    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => a.role - b.role || b.first_shot - a.first_shot);
     for (const f of optional) { if (kept.length <= max) break; kept = kept.filter((x) => x !== f); for (const id of f.bindings) dropped.push({ id, image: f.image_id, reason: `optional, over the ${routeId} limit (${max})`, trace: [bindings.find((b) => b.id === id).class_trace] }); }
-    const eligible = kept.filter((f) => f.class === 'text_eligible').sort((a, b) => Number(b.in_kept_board) - Number(a.in_kept_board) || a.role - b.role || (weigh ? (a.shots || 0) - (b.shots || 0) : 0) || b.first_shot - a.first_shot);
+    const eligible = kept.filter((f) => f.class === 'text_eligible').sort((a, b) => Number(b.in_kept_board) - Number(a.in_kept_board) || a.role - b.role || ((a.shots || 0) - (b.shots || 0)) || b.first_shot - a.first_shot);
     for (const f of eligible) {
       if (kept.length <= max) break;
       kept = kept.filter((x) => x !== f);
       for (const id of f.bindings) {
         const b = bindings.find((x) => x.id === id);
         converted.push({ id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice }), reason: `capacity: ${routeId} takes ${max} images`,
-          trace: [b.class_trace, `order: ${f.in_kept_board ? '(a) already shown by a kept board, ' : ''}(b) role ${ROLE_NAME[f.role]}, ${weigh ? `read in ${f.shots || 0} shot(s), ` : ''}(c) first seen in shot ${f.first_shot}`] });
+          trace: [b.class_trace, `order: ${f.in_kept_board ? '(a) already shown by a kept board, ' : ''}(b) role ${ROLE_NAME[f.role]}, ${`read in ${f.shots || 0} shot(s), `}(c) first seen in shot ${f.first_shot}`] });
       }
     }
     if (kept.length > max) {
@@ -477,7 +432,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   for (const d of dropped) status.set(d.id, 'dropped');
   const images = kept.map((f, i) => ({ slot: i + 1, image_id: f.image_id, entity: f.entity, kind: bindings.find((b) => b.id === f.bindings[0]).kind, class: f.class, bindings: f.bindings,
     layout: bindings.find((b) => b.id === f.bindings[0])?.look?.layout ?? bindings.find((b) => b.id === f.bindings[0])?.state?.layout ?? null,
-    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animals.has(f.entity) ? { animal: animals.get(f.entity).species } : {}) }));
+    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}) }));
   for (const b of bindings) { const img = images.find((x) => x.bindings.includes(b.id)); b.status = status.get(b.id) || (img ? 'kept' : 'dropped'); if (img) b.slot = img.slot; }
 
   // 8. B6: a kept board that does not exist (no look/state matches, or its file is missing).
@@ -527,7 +482,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     }
   }
   // 9. B4: the bound boards against the ledger, independently of how they were chosen.
-  errors.push(...checkBoards({ spec, slice, bindings: bindings.filter((b) => b.status === 'kept'), overrides: ov }).map((e) => ({ ...e, where: `${segId} ${e.where}` })));
+  errors.push(...checkBoards({ spec, slice, bindings: bindings.filter((b) => b.status === 'kept'), overrides: ov, placeProps }).map((e) => ({ ...e, where: `${segId} ${e.where}` })));
   // 10. Information (reconciliation §3.3).
   for (const c of converted) info.push({ rule: 'I2', where: segId, msg: `${c.id} -> text (${c.reason}): ${c.sentence}` });
   if (Number.isInteger(max) && images.length === max) info.push({ rule: 'I3', where: segId, msg: `${images.length}/${max} images: at the ${routeId} limit` });
@@ -538,14 +493,13 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
     transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
-    camera_views: [...cameraViews.values()],
   };
 }
 
 // ---- B4 ----------------------------------------------------------------------------------------------------
 // The boards of a payload against the ledger at the segment start and against the spec. The Resolver runs it
 // on its own result; the compiler (P5) can run it on the bindings it prints.
-export function checkBoards({ spec, slice, bindings, overrides = [] }) {
+export function checkBoards({ spec, slice, bindings, overrides = [], placeProps = null }) {
   const E = [];
   const start = slice?.start || { people: {}, props: {} };
   // (a) a base look draws a later state than the film start (the old Samuel sheet: torn back in one view).
@@ -565,9 +519,7 @@ export function checkBoards({ spec, slice, bindings, overrides = [] }) {
       if (!ch) continue;
       const look = looksOf(ch).find((l) => l.key === keyOf(b.image));
       if (!look) { E.push(issue('B4', b.image, `${b.image} is not a look of ${ch.id} in references.json`)); continue; }
-      // Prompt V1: a look bound because most shots show it is checked against the state of those shots.
-      const st0 = b.look_state || start;
-      const v = lookVerdict(ch, look, st0.people?.[ch.id], st0.props, overrides);
+      const v = lookVerdict(ch, look, start.people?.[ch.id], start.props, overrides);
       if (v.contradict.length) E.push(issue('B4', b.image, `${b.image} shows ${v.contradict.map((r) => `${r.attr}=${r.board}`).join(', ')}; the ledger at the segment start has ${v.contradict.map((r) => `${r.attr}=${r.ledger}`).join(', ')}`));
     } else if (b.kind === 'location') {
       const loc = (spec?.locations || []).find((l) => l.id === entityOf(b.image));
@@ -575,7 +527,7 @@ export function checkBoards({ spec, slice, bindings, overrides = [] }) {
       const st = statesOf(loc).find((s) => s.key === keyOf(b.image));
       if (!st) { E.push(issue('B4', b.image, `${b.image} is not a state of ${loc.id} in references.json`)); continue; }
       if (b.class_trace === 'montage place in frame') continue; // its objects are not tracked in this segment (base board)
-      const v = locationVerdict(st, start.props);
+      const v = locationVerdict(st, placeProps || start.props);
       if (v.contradict.length) E.push(issue('B4', b.image, `${b.image} shows ${v.contradict.map((r) => `${r.id} ${r.claim.present ? 'present' : 'absent'}${r.claim.at ? ' at ' + r.claim.at : ''}${r.claim.state ? ' (' + r.claim.state + ')' : ''}`).join(', ')}, which the ledger at the segment start contradicts`));
     }
   }

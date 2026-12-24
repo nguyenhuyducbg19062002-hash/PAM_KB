@@ -140,4 +140,4 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `engines/omni-flash-b/CLAUDE.md` | Định nghĩa các STAGE của Omni |
 | `engines/writer-pipeline/` | Writer Pipeline v0.1 (không sửa) |
 | `engines/writer-pipeline/writer-pipeline-v0.1/RUN_PROMPT.md` | Phương pháp viết, đọc nguyên văn |
-| `engines/seedance25/` | Engine Seedance25 (không sửa) |
+| `engines/seedance25/` | Engine Seedance25 — gói v6 "director/1" của sếp (24/12/2026, `D:/TAI NGUYEN/MCP_2243`): routes.json của gói Happywan (888api-30img 30 s + happywan-45s 45 s); PAM chỉ vá `tools/production_preset.mjs` (`--max-s`). Bản trước (space3d, camcheck, con vật, phim trường): tag `truoc-seedance-v6` |

@@ -62,7 +62,11 @@ class SeedanceScriptTest {
     @Test
     void stageFromPending() {
         assertEquals("REFS", Seedance.stageOf("## LLM files owed\n- `references/references.json`", 10));
-        assertEquals("SHOTS", Seedance.stageOf("## LLM files owed\n- `segments/S1-1/shots.json`", 10));
+        assertEquals("DIRECT", Seedance.stageOf("## LLM files owed\n- `segments/S1-1/shots.json`", 10));
+        // v6: một lượt đạo diễn = rhythm.json + shots.json trong một cặp dấu `
+        String direct = "## LLM files owed (exit 10)\n- Direction of S1-1: `segments/S1-1/rhythm.json + segments/S1-1/shots.json` ← `briefs/direct-S1.md`";
+        assertEquals("DIRECT", Seedance.stageOf(direct, 10));
+        assertEquals(List.of("segments/S1-1/rhythm.json", "segments/S1-1/shots.json"), Seedance.owedFiles(direct));
         assertEquals("FIX", Seedance.stageOf("x", 11));
         assertEquals(List.of("contracts/S1.json", "segments/S1-1/rhythm.json"), Seedance.owedFiles("`contracts/S1.json` and `segments/S1-1/rhythm.json`"));
     }

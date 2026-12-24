@@ -116,8 +116,12 @@ export function premiseGaps(script, names) {
 
 // Gender from the spec's subject ("one adult woman, age 29"; required by RF4): only to read "she" / "he".
 const genderOf = (subject) => (/\b(woman|girl|lady)\b/i.test(subject || '') ? 'f' : /\b(man|boy)\b/i.test(subject || '') ? 'm' : null);
+// One person at another age or in another form is a second id whose name carries a qualifier in brackets
+// ("Brittany (younger)"): the bare first name in the script is the unqualified person's, never the variant's.
 export function namesFromSpec(spec) {
-  return (spec?.characters || []).map((c) => { const full = c.name || ''; const parts = full.replace(/^(Det\.|Dr\.|Mr\.|Mrs\.|Ms\.)\s+/, '').split(/\s+/); return { id: c.id, names: [full, parts[0]].filter((x, i, a) => x && a.indexOf(x) === i && x.length > 2), gender: genderOf(c.subject) }; });
+  const out = (spec?.characters || []).map((c) => { const full = c.name || ''; const parts = full.replace(/^(Det\.|Dr\.|Mr\.|Mrs\.|Ms\.)\s+/, '').split(/\s+/); return { id: c.id, names: [full, parts[0]].filter((x, i, a) => x && a.indexOf(x) === i && x.length > 2), gender: genderOf(c.subject), variant: /\(.+\)/.test(full) }; });
+  for (const n of out) if (n.variant) n.names = n.names.filter((x) => x.includes('(') || !out.some((m) => m !== n && !m.variant && m.names.includes(x)));
+  return out.map(({ variant, ...n }) => n);
 }
 
 export function validateErrata(doc) {
