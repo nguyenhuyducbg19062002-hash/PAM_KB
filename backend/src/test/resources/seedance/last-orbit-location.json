@@ -1,0 +1,180 @@
+{
+  "id": "LOC-OBSERVATION-DECK",
+  "layout": {
+    "size": {
+      "width": 10,
+      "depth": 9
+    },
+    "landmarks": [
+      {
+        "id": "window",
+        "what": "huge curved window with the night side of the Earth below it",
+        "where": "the whole north wall",
+        "at": [
+          5,
+          8.7
+        ],
+        "short": "the huge window",
+        "span": [
+          [
+            0.5,
+            8.8
+          ],
+          [
+            9.5,
+            8.8
+          ]
+        ]
+      },
+      {
+        "id": "bench",
+        "what": "low white bench along the wall",
+        "where": "against the west wall",
+        "at": [
+          0.8,
+          4.5
+        ],
+        "short": "the low white bench"
+      },
+      {
+        "id": "hatch",
+        "what": "round metal hatch",
+        "where": "in the east wall",
+        "at": [
+          9.2,
+          4.5
+        ],
+        "short": "the round hatch"
+      },
+      {
+        "id": "hatch-light",
+        "what": "small green light beside the hatch",
+        "where": "on the east wall just north of the hatch",
+        "at": [
+          9.2,
+          5.5
+        ],
+        "short": "the small green light"
+      }
+    ],
+    "cameras": {
+      "primary": {
+        "at": [
+          9,
+          0.6
+        ],
+        "look": [
+          7.5,
+          3.2
+        ],
+        "fov": 84
+      },
+      "secondary": {
+        "at": [
+          0.6,
+          6
+        ],
+        "look": [
+          3.6,
+          6.5
+        ],
+        "fov": 60
+      }
+    }
+  },
+  "anchors": [
+    {
+      "id": "window-west",
+      "zone": "window-left",
+      "at": [
+        3.2,
+        7.4
+      ],
+      "desc": "at the left half of the huge window"
+    },
+    {
+      "id": "window-east",
+      "zone": "window-right",
+      "at": [
+        6.8,
+        7.4
+      ],
+      "desc": "at the right half of the huge window"
+    },
+    {
+      "id": "bench",
+      "zone": "bench",
+      "at": [
+        1.4,
+        4.5
+      ],
+      "desc": "on the low white bench along the left wall"
+    },
+    {
+      "id": "hatch",
+      "zone": "hatch-side",
+      "at": [
+        8.4,
+        4.5
+      ],
+      "desc": "beside the round hatch on the right wall"
+    },
+    {
+      "id": "floor-mid",
+      "zone": "mid-floor",
+      "at": [
+        5,
+        4.5
+      ],
+      "desc": "in the middle of the deck floor"
+    }
+  ],
+  "ground": {
+    "rise": 0,
+    "cameras": {
+      "front": {
+        "at": [
+          5,
+          0.8
+        ],
+        "words": "from the hatch side of the deck, looking toward the huge window"
+      },
+      "window": {
+        "at": [
+          5,
+          8
+        ],
+        "words": "from in front of the window, looking back across the deck"
+      }
+    },
+    "fixtures": {
+      "PROP-HATCH": [
+        9.2,
+        4.5
+      ],
+      "PROP-HATCH-LIGHT": [
+        9.2,
+        5.5
+      ]
+    }
+  },
+  "views": {
+    "primary": {
+      "camera": "From the south-east corner of the deck, looking north-north-west across the deck to the huge window",
+      "label": "from inside the deck toward the window",
+      "visible_anchors": [
+        "window-west",
+        "window-east",
+        "floor-mid"
+      ]
+    },
+    "secondary": {
+      "camera": "From the west wall beside the bench, looking east across the deck toward the hatch",
+      "label": "from the window back across the deck",
+      "visible_anchors": [
+        "window-east",
+        "hatch"
+      ]
+    }
+  }
+}

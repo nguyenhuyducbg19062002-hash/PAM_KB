@@ -5,7 +5,8 @@ import { presentAt, propStateAt, worldStateAt, expectedShotStates, ledgerAt, han
 import { WIDE_TYPES } from './shots.mjs';
 import { cutOn } from './objstate.mjs';
 import { packingConfig } from './segment.mjs';
-import { checkCamera, camPeople, cameraView, axisNotes } from './camera.mjs';
+import { checkCamera, camPeople, cameraView, axisNotes, shotView, lockOf, inLock, animalFaceChecks } from './camera.mjs';
+import { animalsOf } from './references.mjs';
 
 const RANGES = { // DESIGN §6.3 reference ranges: warnings only
   'static-psychological': [5, 8], 'dialogue': [7, 10], 'emotional-confrontation': [9, 13],
@@ -378,6 +379,9 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         : `${p.event_id} begins in shot ${p.shots[0]}, after the shot that completes it (${p.shots[1]})`;
     E.push(issue('B9', atPlan, msg));
   }
+  // CAM9 / CAM10 (2026-12-20): animals at their eye level, at most 2 / 3 readable faces in a close / medium shot.
+  const af = animalFaceChecks({ plan, animals: animalsOf(spec), expected: x, where: (k) => sw(k) });
+  E.push(...af.errors); W.push(...af.warnings);
   const openHere = new Set(slice.open_motion || []);
   shots.forEach((s, k) => LIST(s.state_event_refs).forEach((r) => {
     if (byId.has(r?.event_id)) return;
@@ -557,7 +561,15 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     sideAndEyeline(s, k, st);
     // Camera as data (2026-11-27): a shot with `cam` is checked on the ground plan (CAM1-CAM3).
     E.push(...checkCamera({ loc, shot: s, people: camPeople(st, byId).people, props: st.before.props, nameOf: nm, where: sw(k, 'cam'), issue }));
-    if (space3d && s.cam) { const people = camPeople(st, byId).people; camViews.push({ k, shot: s, people, V: cameraView({ loc, cam: s.cam, people, props: st.before.props, shotType: s.shot_type }) }); }
+    if (space3d && s.cam) {
+      const people = camPeople(st, byId).people; const V = cameraView({ loc, cam: s.cam, people, props: st.before.props, shotType: s.shot_type });
+      camViews.push({ k, shot: s, people, V });
+      // B1 / B3 (PAM 2026-12-20): the script's camera direction, and a view image the model cannot flip (camera.mjs)
+      const lock = lockOf(loc);
+      if (V?.C && !inLock(lock, V.C.axis)) E.push(issue('CAM6', sw(k, 'cam'), `the camera looks ${Math.round(((V.C.axis % 360) + 360) % 360)}° (0 = north, 90 = east), against the script's camera direction (references.json layout.look_lock: toward ${lock.toward}, ${lock.within}° each side): place the camera so it looks that way (a face then reads in profile or three-quarter), or let the shot be heard off screen`));
+      const view = !s.place && shotView(loc, s, people);
+      if (view?.poor && !view.close) E.push(issue('CAM7', sw(k, 'cam'), `from this camera spot the wide view holds fewer than two fixed landmarks of ${loc.id} well inside the frame, and turning it up to 45° does not help: its camera view image would have nothing to fix left and right, and the image model flips it. Move the camera so two landmarks stand behind the people (a corner looking across the place often does), or, if that side of the place really has fixed things (a door, a panel, lockers), add them to layout.landmarks in references.json; never invent objects`));
+    }
   });
   // Space first (space3d v1): the line between two people and the 30-degree cut (warnings only; src/camera.mjs axisNotes).
   if (space3d) W.push(...axisNotes(camViews, { nameOf: nm, where: (k) => sw(k, 'cam') }).map((w) => issue(w.rule, w.where, w.msg)));

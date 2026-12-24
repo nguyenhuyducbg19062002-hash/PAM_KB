@@ -5,7 +5,7 @@
 // and renumbered, and each location is bound to its own scene. The join text is the one rendered and passed in
 // _experiments/joined-clips-test-2026-11-29 (REVIEW.md: 3/3 clips, 5/5 criteria).
 import { numberWord } from './util.mjs';
-import { layoutTail, SLOT } from './compile.mjs';
+import { layoutTail, boardRun, SLOT } from './compile.mjs';
 import { clipConfig } from './segment.mjs';
 
 const LOADS = ['speech_s', 'turns', 'action_beats', 'lines'];
@@ -78,7 +78,7 @@ export function joinClip({ film, parts }) {
   const out = [];
   const chars = merged.filter((i) => i.kind === 'character');
   const runs = [];
-  for (const img of chars) { const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy'; if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
+  for (const img of chars) { const lay = boardRun(img); if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
   for (const run of runs) {
     let t = '';
     run.imgs.forEach((img, j) => {

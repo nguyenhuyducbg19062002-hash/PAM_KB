@@ -7,6 +7,7 @@ import { placeName } from './chain.mjs';
 import { NON_NAMED, representationOf, catalogInitial, resolveCharacter, coveredAttrs } from './resolver.mjs';
 import { WIDE_TYPES } from './shots.mjs';
 import { cameraSentence, camPeople } from './camera.mjs';
+import { animalsOf } from './references.mjs';
 import { displaysIn } from './contract.mjs';
 import { actingSentence, voiceWords } from './performance.mjs';
 import { SEAT_ZONES, seatDefault } from './perfcheck.mjs';
@@ -267,6 +268,7 @@ const placeWords = (t) => noDot(t).replace(/^(A|An|The) /, (m) => m.toLowerCase(
 const verbOf = (posture) => POSTURE_VERB[posture] || 'is';
 export const LAYOUT_TAIL = {
   'char-board-5/v1': ['(character: one person in five views of one look; take face, hair, body and clothes from it; ignore the background).', '(characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds).'],
+  animal: ['(animal: one real animal in five views; take its coat, markings, size and build from it; show it once; ignore the background).', '(animals: each image is one real animal in five views; take its coat, markings, size and build from it; show each once; ignore the backgrounds).'],
   legacy: ['(character: take face, hair, body and outfit from it; ignore the image background).', '(characters: take face, hair, body and outfit from each; ignore the image backgrounds).'],
 };
 // Display as data (2026-11-30): when a shot shows people inside a photo or on a screen, "show each person once" kept
@@ -275,9 +277,11 @@ const IN_PICTURES = 'show each person once in the room, and also inside a photo 
 // RC2 (object_state films, 2026-12-03): the tail never places people; where each one is seen (in the room, through a
 // glass door, only in a picture) is said once, next to their own binding, by presenceClause.
 const IN_PICTURES_OS = 'show each person once, and also inside a photo or on a screen where a shot says so;';
+// The run of character images a tail sentence covers: people by board layout, animals apart (their own words).
+export const boardRun = (img) => (img.animal ? 'animal' : img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy');
 export const layoutTail = (lay, count, inPictures = false, os = false) => {
   const t = LAYOUT_TAIL[lay][count === 1 ? 0 : 1];
-  return inPictures ? t.replace('show each person once;', os ? IN_PICTURES_OS : IN_PICTURES) : t;
+  return inPictures && lay !== 'animal' ? t.replace('show each person once;', os ? IN_PICTURES_OS : IN_PICTURES) : t;
 };
 
 // A camera that does not move (the shot plan's word for almost every shot of a cut v1 film).
@@ -286,6 +290,7 @@ const wordIn = (w, text) => new RegExp(`\\b${String(w).replace(/[.*+?^${}()|[\]\
 
 export function compileV11({ film, contract, seg, plan, slice, expected, resolution, spec, rhythm = null, overrides = [], perf = null, seam = null }) {
   const shots = plan.shots || [];
+  const animals = animalsOf(spec);
   // Prompt V1 (Owner 2026-12-08, PROMPT_EXECUTION_PROPOSAL.md; opt-in film.json "prompt": "v1", object_state films):
   // the ledger stays inside the pipeline (no Now:/End: lines, no repeated audio tail, no closed-mouth lists); a clip
   // that continues the one before opens on that clip's last moment; the bound look is the one most shots show.
@@ -512,13 +517,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   const B = sec('bindings');
   const runs = [];
   for (const img of resolution.images.filter((i) => i.kind === 'character')) {
-    const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy';
+    const lay = boardRun(img);
     if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] });
   }
   for (const run of runs) {
     run.imgs.forEach((img, j) => {
       const b = binding(img.bindings[0]);
-      put(B, 'binding', `${SLOT(img.slot)} is ${nameOf(b.id)}`, [`binding:${img.image_id ?? `${b.id}@?`}`, `resolver:${b.class} (${b.class_trace})`, `spec:layout ${img.layout ?? 'none'}`], { join: j === 0 ? (B.sentences.length ? ' ' : '') : j === run.imgs.length - 1 ? ' and ' : ', ' });
+      put(B, 'binding', `${SLOT(img.slot)} is ${nameOf(b.id)}${img.animal ? `, a ${img.animal}` : ''}`, [`binding:${img.image_id ?? `${b.id}@?`}`, `resolver:${b.class} (${b.class_trace})`, `spec:layout ${img.layout ?? 'none'}`], { join: j === 0 ? (B.sentences.length ? ' ' : '') : j === run.imgs.length - 1 ? ' and ' : ', ' });
       const p = slice.start?.people?.[b.id];
       // G5 repair (Owner 2026-12-02): a person bound only because a photo or screen shows them, and never in the
       // room in this segment, is said to be only in that picture, so the model never draws them in the room.
@@ -808,8 +813,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     let camLine = null; let camParts = null;
     if (s.cam && x) {
       const { people, moving } = camPeople(x, byId);
-      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving });
-      if (cut && perf) camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, parts: true });
+      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, animals });
+      if (cut && perf) camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, parts: true, animals });
       if (camLine && !perf) put(S, 'action', camLine, [`shots[${i}].cam`, `spec:${loc.id} ground`]);
     }
     const names = visibleIn(s).filter((w) => !x || x.may_appear.includes(w));

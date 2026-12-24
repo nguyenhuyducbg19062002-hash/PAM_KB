@@ -297,7 +297,28 @@ public class RenderLedger {
         return out;
     }
 
-    public synchronized Map<String, Object> readiness(String projectId, Path deliverDir) throws Exception {
+    public Map<String, Object> readiness(String projectId, Path deliverDir) throws Exception {
+        return readiness(projectId, deliverDir, null);
+    }
+
+    /** Ảnh camcheck loại (Seedance.sendBack) nằm ở "Ảnh tham chiếu/_loi" kèm &lt;ID&gt;.ly-do.txt: không tính là có. */
+    static final String BAD_DIR = "_loi";
+    /** Ảnh camcheck soi (góc quay, góc chính / phụ của bảng bối cảnh — engine src/camcheck.mjs). */
+    private static final Pattern CHECKED_VIEW = Pattern.compile("(?i).+\\.((view|cam)-[0-9a-f]+|primary|secondary)$");
+
+    /** Mã ảnh từ tên file ("3. @CHAR-A.png" → CHAR-A), giữ chữ hoa / thường như tên file; null nếu không phải ảnh. */
+    private static String spelling(String fileName) {
+        if (!fileName.matches("(?i).+\\.(jpe?g|png|webp)$")) return null;
+        return fileName.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").replaceFirst("^@", "").strip();
+    }
+
+    private static String imageId(String fileName) {
+        String s = spelling(fileName);
+        return s == null ? null : s.toUpperCase(Locale.ROOT);
+    }
+
+    /** camChecks: work/camera-checks của phim Seedance (kết quả kiểm ảnh theo sha256), null với Omni. */
+    public synchronized Map<String, Object> readiness(String projectId, Path deliverDir, Path camChecks) throws Exception {
         Map<String, Object> m = new LinkedHashMap<>();
         Ledger l = get(projectId);
         if (l == null || deliverDir == null) { m.put("ready", false); return m; }
@@ -308,14 +329,13 @@ public class RenderLedger {
                 String id = line.replaceFirst("^\\s*\\d+\\.\\s*", "").strip();
                 if (!id.isEmpty()) declared.add(id);
             }
-        java.util.Set<String> have = new java.util.HashSet<>();
+        Map<String, Path> have = new java.util.HashMap<>();
         Path imgRoot = deliverDir.resolve("Ảnh tham chiếu");
         if (Files.isDirectory(imgRoot))
             try (var walk = Files.walk(imgRoot)) {
-                for (Path f : walk.filter(Files::isRegularFile).toList()) {
-                    String n = f.getFileName().toString();
-                    if (!n.matches("(?i).+\\.(jpe?g|png|webp)$")) continue;
-                    have.add(n.replaceFirst("(?i)\\.(jpe?g|png|webp)$", "").replaceFirst("^\\s*\\d+\\.\\s*", "").replaceFirst("^@", "").strip().toUpperCase(Locale.ROOT));
+                for (Path f : walk.filter(Files::isRegularFile).filter(f -> !imgRoot.relativize(f).startsWith(BAD_DIR)).toList()) {
+                    String id = imageId(f.getFileName().toString());
+                    if (id != null) have.put(id, f);
                 }
             }
         // bộ biên kịch: ảnh đặt tên theo mã của biên kịch (LOC-BENNETT-MASTER-1) được tính cho mã giao tương ứng (LOC-3) theo BANG-DOI-MA.csv
@@ -324,15 +344,17 @@ public class RenderLedger {
         if (Files.isRegularFile(map))
             for (String line : Files.readAllLines(map, StandardCharsets.UTF_8)) {
                 List<String> c = csvCells(line.replace("﻿", ""));
-                if (c.size() >= 4 && !c.get(3).isBlank() && have.contains(c.get(1).toUpperCase(Locale.ROOT))) have.add(c.get(3).strip().toUpperCase(Locale.ROOT));
+                if (c.size() >= 4 && !c.get(3).isBlank() && have.containsKey(c.get(1).toUpperCase(Locale.ROOT))) have.put(c.get(3).strip().toUpperCase(Locale.ROOT), have.get(c.get(1).toUpperCase(Locale.ROOT)));
             }
+        java.util.Set<String> unchecked = uncheckedViews(have, camChecks);
         Map<String, Integer> waiting = new TreeMap<>();
-        int ready = 0, readyTodo = 0;
+        int ready = 0, readyTodo = 0, readyUnchecked = 0;
         List<Map<String, Object>> blocked = new ArrayList<>();
         for (Segment s : l.segments) {
-            List<String> miss = s.refs.stream().filter(r -> !have.contains(r.toUpperCase(Locale.ROOT))).toList();
+            List<String> miss = s.refs.stream().filter(r -> !have.containsKey(r.toUpperCase(Locale.ROOT))).toList();
             if (miss.isEmpty()) {
                 ready++;
+                if (s.refs.stream().anyMatch(r -> unchecked.contains(r.toUpperCase(Locale.ROOT)))) readyUnchecked++;
                 if (!s.status.equals("ok")) readyTodo++;
             } else {
                 for (String r : miss) waiting.merge(r, 1, Integer::sum);
@@ -342,7 +364,7 @@ public class RenderLedger {
         List<Map<String, Object>> missing = new ArrayList<>();
         for (var e : waiting.entrySet()) missing.add(Map.of("ref", e.getKey(), "segments", e.getValue()));
         missing.sort((a, b) -> Integer.compare((int) b.get("segments"), (int) a.get("segments")));
-        long declaredHave = declared.stream().filter(d -> have.contains(d.toUpperCase(Locale.ROOT))).count();
+        long declaredHave = declared.stream().filter(d -> have.containsKey(d.toUpperCase(Locale.ROOT))).count();
         m.put("ready", true);
         m.put("imageDir", imgRoot.toString());
         m.put("declared", declared.size());
@@ -352,7 +374,73 @@ public class RenderLedger {
         m.put("segments", l.segments.size());
         m.put("missing", missing);
         m.put("blocked", blocked);
+        // mã viết như trong prompt video (ảnh nhận tên file viết hoa hay thường đều được)
+        Map<String, String> spelt = new java.util.HashMap<>();
+        for (Segment s : l.segments) for (String r : s.refs) spelt.putIfAbsent(r.toUpperCase(Locale.ROOT), r);
+        List<Map<String, Object>> bad = new ArrayList<>();
+        for (var r : rejected(imgRoot.resolve(BAD_DIR), have.keySet())) bad.add(Map.of("ref", spelt.getOrDefault((String) r.get("ref"), (String) r.get("ref")), "reason", r.get("reason")));
+        m.put("rejected", bad);
+        // một ảnh bị loại chỉ hiện ở nhóm "cần tạo lại", không đếm thêm lần nữa ở nhóm thiếu
+        missing.removeIf(x -> bad.stream().anyMatch(b -> b.get("ref").toString().equalsIgnoreCase(x.get("ref").toString())));
+        m.put("unchecked", unchecked.stream().map(u -> spelt.getOrDefault(u, spelling(have.get(u).getFileName().toString()))).sorted().toList());
+        m.put("readyUnchecked", readyUnchecked);
         return m;
+    }
+
+    /** Ảnh trong _loi chưa có ảnh mới thay: {ref, reason}. */
+    static List<Map<String, Object>> rejected(Path badDir, java.util.Set<String> have) throws Exception {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!Files.isDirectory(badDir)) return out;
+        try (var ls = Files.list(badDir)) {
+            for (Path f : ls.sorted().toList()) {
+                String id = imageId(f.getFileName().toString());
+                if (id == null || have.contains(id) || out.stream().anyMatch(x -> x.get("ref").equals(id))) continue;
+                // Seedance.sendBack ghi lý do theo mã ảnh (không có số thứ tự / @ của tên file)
+                Path why = badDir.resolve(spelling(f.getFileName().toString()) + ".ly-do.txt");
+                out.add(Map.of("ref", id, "reason", Files.isRegularFile(why) ? Files.readString(why, StandardCharsets.UTF_8).strip() : ""));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Ảnh góc quay / góc chính / phụ chưa có kết quả camcheck cho đúng file này (sha256). Camcheck băm bản .png trong phim
+     * (Seedance.syncImages đổi jpg/webp sang png), nên ảnh giao dạng jpg/webp chỉ so theo mã ảnh.
+     */
+    static java.util.Set<String> uncheckedViews(Map<String, Path> have, Path camChecks) throws Exception {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        if (camChecks == null) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>(), seenIds = new java.util.HashSet<>();
+        if (Files.isDirectory(camChecks))
+            try (var ls = Files.list(camChecks)) {
+                for (Path f : ls.filter(x -> x.toString().endsWith(".json")).toList())
+                    try {
+                        for (var r : M.readTree(f.toFile())) {
+                            String id = r.path("id").asText().toUpperCase(Locale.ROOT);
+                            seen.add(id + "|" + r.path("sha256").asText());
+                            seenIds.add(id);
+                        }
+                    } catch (Exception e) { /* tệp kết quả hỏng: coi như chưa kiểm */ }
+            }
+        for (var e : have.entrySet())
+            if (CHECKED_VIEW.matcher(e.getKey()).matches()) {
+                boolean png = e.getValue().getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png");
+                if (png ? !seen.contains(e.getKey() + "|" + sha256(e.getValue())) : !seenIds.contains(e.getKey())) out.add(e.getKey());
+            }
+        return out;
+    }
+
+    /** sha256 theo (đường dẫn, thời gian sửa, cỡ): bấm "Kiểm lại" không đọc lại cả thư mục ảnh. */
+    private static final Map<String, String> SHA_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String sha256(Path f) throws Exception {
+        String key = f.toAbsolutePath() + "|" + Files.getLastModifiedTime(f).toMillis() + "|" + Files.size(f);
+        String hit = SHA_CACHE.get(key);
+        if (hit != null) return hit;
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(f)));
+        if (SHA_CACHE.size() > 2000) SHA_CACHE.clear();
+        SHA_CACHE.put(key, sha);
+        return sha;
     }
 
     private Ledger require(String projectId) throws Exception {

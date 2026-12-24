@@ -1,0 +1,12 @@
+{
+  "name": "pam-verify",
+  "private": true,
+  "type": "module",
+  "description": "Verifier chạy app PAM thật bằng Edge có sẵn (Playwright), quay video làm bằng chứng. Không nằm trong bản build.",
+  "scripts": {
+    "readiness": "node verify-readiness.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

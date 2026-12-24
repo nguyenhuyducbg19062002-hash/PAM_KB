@@ -178,7 +178,8 @@ public class ApiController {
     private void afterOmni(String id, Job done) throws Exception {
         Project p = store.get(id);
         autoTries.keySet().removeIf(k -> k.startsWith(id + "|"));
-        if (p.flowAfterOmni && p.deliveredTo != null && !p.deliveredTo.isBlank() && Files.isDirectory(Path.of(p.deliveredTo))) {
+        // chỉ nhánh Omni: Seedance giao Excel clip 30s là xong, không tự cắt sang prompt Flow Omni ≤15s (tốn phí, Owner 2026-12-20)
+        if (p.flowAfterOmni && Seedance.OMNI.equals(p.videoEngine) && p.deliveredTo != null && !p.deliveredTo.isBlank() && Files.isDirectory(Path.of(p.deliveredTo))) {
             // khuôn prompt ngắn đã test (≤5 cú, FIXED STAGING, khóa trái/phải) — chạy lại thì clip đã chuyển được dùng lại
             Path src = Path.of(p.deliveredTo), out = flowOut(src);
             done.log("info", "⏭ Viết lại prompt theo khuôn ngắn (Flow Omni) → " + out);
@@ -955,7 +956,9 @@ public class ApiController {
         Map<String, Object> m = new HashMap<>();
         m.put("ledger", renders.get(id));
         m.put("stats", renders.stats(id, settings.get().renderCreditUsd));
-        m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo)));
+        Path camChecks = Seedance.is(p) && p.film != null && !p.film.isBlank() ? Seedance.filmDir(Engines.seedance(settings.get()), p.film).resolve("work").resolve("camera-checks") : null;
+        m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo), camChecks));
+        m.put("seedance", Seedance.is(p));
         return m;
     }
 

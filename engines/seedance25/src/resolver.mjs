@@ -15,15 +15,15 @@
 //  5. B4 (a bound board contradicts the ledger; two boards of one entity; a base look draws a later
 //     state), B6 (board needed or file missing), B7 (reference_required over the route limit).
 import { camPeople, shotView } from './camera.mjs';
-import { lookImageId } from './references.mjs';
-import { issue } from './util.mjs';
+import { lookImageId, animalsOf } from './references.mjs';
+import { issue, NON_NAMED } from './util.mjs';
 
 export const CLASS_RANK = { optional: 0, text_eligible: 1, reference_required: 2 };
 // Conversion order (b): present < body < detail. A face read is a detail read of a person.
 const ROLE_RANK = { present: 0, blurred: 0, body: 1, back: 1, face: 2, detail: 2 };
 const ROLE_NAME = ['present', 'body', 'detail'];
 // A crowd or an unnamed voice: never a named person with continuity of its own (same pattern as lint.mjs).
-export const NON_NAMED = /(^|-)(CROWD|EXTRAS?|BYSTANDERS?|VOICE)(-|$)/;
+export { NON_NAMED };
 // representation by the nature of the state (state model §5.1): these default to text, the rest to reference.
 const TEXT_BY_NATURE = /(^|_)(wet|soaked|damp|drenched|blood|bloody|bloodied|mud|muddy|dirt|dirty|dust|dusty|grime|soot|spit|tears|tearful|sweat|sweaty|flushed|pale)(_|$)/;
 const entityOf = (imageId) => String(imageId).split('@')[0];
@@ -228,8 +228,12 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null }) {
+// leads: the principal characters (Performance DNA tier), whose camera views are dropped last when a clip is over the route limit.
+// heroProps: props read in detail in two or more segments of the film (run-v11 heroPropsOnDisk): the props master's
+// hero props; an insert (a close shot reading a prop in detail) raises a prop here too. Both need their own image.
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, weigh = false, v1 = null, textProps = false, space3d = false, camRejected = () => null, leads = new Set(), heroProps = new Set() }) {
   const segId = slice?.segment ?? plan?.segment;
+  const animals = animalsOf(spec);
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
   const shots = plan?.shots || [];
@@ -261,6 +265,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     for (const p of s.props || []) {
       const x = propReads.get(p.id) || propReads.set(p.id, { first: k + 1, reads: [] }).get(p.id);
       x.reads.push(p.read || 'detail');
+      if (s.shot_type === 'close' && (p.read || 'detail') === 'detail' && !x.insert) x.insert = k + 1;
     }
   });
   // Prompt V1: a person seen at the seam (cast in the last shot of the clip this one goes straight on from) who is
@@ -335,16 +340,21 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   // every shot in that cell whatever its lens; a camera that does not resolve on the plan binds no view.
   const L3 = (spec?.locations || []).find((x) => x.id === locId);
   const evById = new Map((slice?.events || []).map((e) => [e.event_id, e]));
-  const cameraViews = [];
+  // The views this segment binds (and the ones refused by the eye check, which still need a new image): the one list the
+  // reference workbook and the camera plans are made from (references.mjs cameraSetupsOf), so a bound view never lacks its row
+  // (PAM 2026-12-21: idea-19-12-01 bound 17 views with no plan and no row; cameraSetupsOf had placed people its own way).
+  const cameraViews = new Map();
   if (space3d && locId && L3) for (const [k, s] of shots.entries()) {
     if (!s.cam || s.place) continue;
     const st = v1?.expected?.shots?.[k];
     const view = shotView(L3, s, st ? camPeople(st, evById).people : start.people);
     if (!view) continue;
+    // B3: a view with no direction holding two landmarks is never bound (a close shot keeps the board of the place; any
+    // other shot is refused in the lint, CAM7)
+    if (view.poor) { if (!info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: 'no camera view image: no direction from this spot holds two landmarks; the location board stays' }); continue; }
     const key = view.key;
-    // PAM 21/12/2026 (tEST2: view-f4c9b1, view-b2ac58 bound with no row to make them): the reference rows are made from
-    // exactly the views bound here (references.mjs cameraSetupsOf), never from a second computation of the cameras.
-    cameraViews.push({ key, loc: locId, view, use: `${segId} shot ${k + 1}` });
+    const cv = cameraViews.get(key); if (cv) cv.shots.push(k + 1); else cameraViews.set(key, { key, loc: locId, view, shots: [k + 1] });
+    if (view.turned && !info.some((x) => x.rule === 'CAM-VIEW' && x.where === `${segId} shot ${k + 1}`)) info.push({ rule: 'CAM-VIEW', where: `${segId} shot ${k + 1}`, msg: `camera view turned ${view.turned}° from the shot's direction so it holds two landmarks` });
     // A camera view whose file failed its eye check (src/camcheck.mjs) is not bound: the clip keeps the board and the model.
     const bad = camRejected(key);
     if (bad) { if (!info.some((x) => x.rule === 'CAM-CHECK' && x.where === `${segId} ${key}`)) info.push({ rule: 'CAM-CHECK', where: `${segId} ${key}`, msg: `camera view not bound: its image failed the eye check (${bad.reason || 'FAIL'})` }); continue; }
@@ -378,6 +388,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     if (textProps && !sp) { cls = 'text_eligible'; why = 'not in references.json (named by the contract only): no board, described in words'; }
     if (x.worn_extra) { cls = 'text_eligible'; why = 'worn by a bound person whose image does not show it (prompt V1); first to go when slots run out'; }
     if (raised.has(pid)) { cls = 'reference_required'; why = `raised by the contract: "${raised.get(pid)}"`; }
+    // hero props (film-set rules, 2026-12-20): an insert or a prop read in detail across clips needs its own image
+    // (set dressing, persistence fixture, stays part of the set)
+    else if (sp && sp.persistence !== 'fixture' && cls !== 'reference_required' && (x.insert || heroProps.has(pid))) { cls = 'reference_required'; why = x.insert ? `hero prop: insert in shot ${x.insert} (close, read in detail)` : 'hero prop: read in detail in two or more clips'; }
     const onlyPresent = x.reads.every((r) => r === 'present');
     const role = Math.max(...x.reads.map((r) => ROLE_RANK[r] ?? 2));
     const wornBy = charBoards.find((b) => b.look?.depicts?.[pid] === 'worn' && wornState(start.props, pid, b.id) === 'worn');
@@ -440,7 +453,9 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     for (const b of bs) converted.push({ id: b.id, image: f.image_id, sentence: textSentence(b, { contract, spec, slice, ownerOnce: true }), reason: `${b.class}: only its kind matters, no image is made; described in words`, trace: [b.class_trace] });
   }
   if (Number.isInteger(max) && kept.length > max) {
-    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => a.role - b.role || b.first_shot - a.first_shot);
+    // a camera view of a shot that reads a lead's face or body goes last (2026-12-20: the camera stays with the leads)
+    const leadView = (f) => Number(f.bindings.some((id) => (bindings.find((x) => x.id === id)?.cam_shots || []).some((k) => (shots[k - 1]?.cast || []).some((c) => leads.has(c.who) && ['face', 'body'].includes(c.read)))));
+    const optional = kept.filter((f) => f.class === 'optional').sort((a, b) => leadView(a) - leadView(b) || a.role - b.role || b.first_shot - a.first_shot);
     for (const f of optional) { if (kept.length <= max) break; kept = kept.filter((x) => x !== f); for (const id of f.bindings) dropped.push({ id, image: f.image_id, reason: `optional, over the ${routeId} limit (${max})`, trace: [bindings.find((b) => b.id === id).class_trace] }); }
     const eligible = kept.filter((f) => f.class === 'text_eligible').sort((a, b) => Number(b.in_kept_board) - Number(a.in_kept_board) || a.role - b.role || (weigh ? (a.shots || 0) - (b.shots || 0) : 0) || b.first_shot - a.first_shot);
     for (const f of eligible) {
@@ -462,7 +477,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
   for (const d of dropped) status.set(d.id, 'dropped');
   const images = kept.map((f, i) => ({ slot: i + 1, image_id: f.image_id, entity: f.entity, kind: bindings.find((b) => b.id === f.bindings[0]).kind, class: f.class, bindings: f.bindings,
     layout: bindings.find((b) => b.id === f.bindings[0])?.look?.layout ?? bindings.find((b) => b.id === f.bindings[0])?.state?.layout ?? null,
-    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}) }));
+    path: f.path, ext: f.ext, missing: f.missing || undefined, ...(f.rejected ? { rejected: f.rejected } : {}), ...(f.board_check ? { board_check: f.board_check } : {}), ...(f.character_style ? { character_style: f.character_style } : {}), ...(animals.has(f.entity) ? { animal: animals.get(f.entity).species } : {}) }));
   for (const b of bindings) { const img = images.find((x) => x.bindings.includes(b.id)); b.status = status.get(b.id) || (img ? 'kept' : 'dropped'); if (img) b.slot = img.slot; }
 
   // 8. B6: a kept board that does not exist (no look/state matches, or its file is missing).
@@ -523,7 +538,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
     transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
-    ...(cameraViews.length ? { camera_views: cameraViews } : {}),
+    camera_views: [...cameraViews.values()],
   };
 }
 

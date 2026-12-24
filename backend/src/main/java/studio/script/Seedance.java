@@ -275,7 +275,7 @@ public final class Seedance {
                 for (Path f : files) {
                     Matcher m = Pattern.compile("(?i)^(?:\\d+\\.\\s*)?@?(.+?)\\.(png|jpe?g|webp)$").matcher(f.getFileName().toString());
                     if (!m.matches() || !m.group(1).strip().equalsIgnoreCase(r[0])) continue;
-                    Path bad = deliverImages.resolve("_loi");
+                    Path bad = deliverImages.resolve(RenderLedger.BAD_DIR);
                     Files.createDirectories(bad);
                     Files.move(f, bad.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
                     Files.writeString(bad.resolve(r[0] + ".ly-do.txt"), r[1], StandardCharsets.UTF_8);

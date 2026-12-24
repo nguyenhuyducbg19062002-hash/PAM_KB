@@ -8,9 +8,9 @@
 import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
-import { groundShape, cameraView, camPeople, shotView, VIEW_LENS } from './camera.mjs';
-import { spaceSize, cellWords, space3dOn } from './space3d.mjs';
-import { join, exists, readText, writeText, listDir, sha256 } from './util.mjs';
+import { groundShape, cameraView, VIEW_LENS } from './camera.mjs';
+import { spaceSize, cellWords, space3dOn, fovMm, markView } from './space3d.mjs';
+import { join, exists, readText, writeText, listDir, sha256, issue, FILM_SET } from './util.mjs';
 import { cameraPlanPng } from './plan-image.mjs';
 import { promptV1On, objectStateOn } from './objstate.mjs';
 
@@ -141,7 +141,14 @@ ${rows.join('\n')}
 // source are quoted verbatim; everything else is a design decision and is listed for the Owner.
 
 const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', 'hair', 'wardrobe', 'silhouette'];
-const DESIGN_LABEL = { role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
+// Animals (species, 2026-12-20; same idea as Omni commit 78627bc): a real animal, no clothes; size sets its eye height for
+// the camera rules (camera.mjs animalEye). eye_h (metres) overrides the size.
+const ANIMAL_DESIGN = ['role', 'temperament', 'age', 'build', 'coat', 'markings'];
+export const ANIMAL_SIZES = { small: 0.3, medium: 0.5, large: 0.7, huge: 1.7 };
+export const animalOf = (spec, id) => { const c = (spec?.characters || []).find((x) => x.id === id); return c?.species ? { species: String(c.species), eye_h: typeof c.eye_h === 'number' ? c.eye_h : ANIMAL_SIZES[c.size] ?? 0.5 } : null; };
+export const animalsOf = (spec) => new Map((spec?.characters || []).filter((c) => c.species).map((c) => [c.id, animalOf(spec, c.id)]));
+const designKeys = (c) => (c?.species ? ANIMAL_DESIGN : CHAR_DESIGN);
+const DESIGN_LABEL = { coat: 'COAT AND COLOUR', markings: 'MARKINGS', role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
 const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const nrm = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -152,6 +159,18 @@ export function specIds(spec) {
   for (const l of spec.locations || []) ids.push(l.id);
   for (const p of spec.props || []) ids.push(p.id);
   return ids;
+}
+
+// A scene contract against the spec (PAM 2026-12-20): a person or place with no entry has no board at all, so the
+// run stops on it (RF-UNDECLARED); a prop with none is said in words (textProps), so it is only noted.
+export function contractGaps(contract, declared, key, specFile) {
+  const out = (ids) => ids.filter(Boolean).filter((id) => !declared.includes(id));
+  const missing = out([...(contract.characters || []).map((c) => c.id), contract.location?.id]);
+  const one = missing.length === 1;
+  return {
+    error: missing.length ? issue('RF-UNDECLARED', `contracts/${key}.json`, `${key}: ${missing.join(', ')} ${one ? 'is' : 'are'} in the scene contract but not in ${specFile}: no board and no reference prompt exist, so every clip of the scene would render without ${one ? 'it' : 'them'}. Add ${one ? 'it' : 'each'} to ${specFile} (briefs/references.md), or use the id already declared there for the same person or place.`) : null,
+    props: out((contract.props || []).map((x) => x.id)),
+  };
 }
 
 export function validateReferenceSpec(spec, ctx) { return checkReferenceSpec(spec, ctx, false); }
@@ -180,7 +199,16 @@ function checkReferenceSpec(spec, { sourceText, speakers = [] }, v2) {
   for (const [i, c] of (spec.characters || []).entries()) {
     if (c.colours !== undefined && !Array.isArray(c.colours)) E.push({ rule: 'RF3', where: at(`characters[${i}].colours`), msg: 'colours: a list of {part, hex, desc}' });
     if (!c.name || !c.subject) E.push({ rule: 'RF4', where: at(`characters[${i}]`), msg: 'name and subject ("one adult woman, age 30") are required' });
-    for (const k of CHAR_DESIGN) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
+    for (const k of designKeys(c)) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
+    if (c.species !== undefined) {
+      if (!v2) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'an animal needs references/2 (continuity v1.1): its own board and binding words' });
+      if (typeof c.species !== 'string' || !/^[a-z][a-z -]{1,30}$/.test(c.species)) E.push({ rule: 'RF4', where: at(`characters[${i}].species`), msg: 'species: the animal in plain lower-case words ("dog", "tabby cat", "horse")' });
+      if (!(c.size in ANIMAL_SIZES)) E.push({ rule: 'RF4', where: at(`characters[${i}].size`), msg: `size: ${Object.keys(ANIMAL_SIZES).join(' | ')} (eye height ${Object.values(ANIMAL_SIZES).join(' / ')} m)` });
+      if (c.eye_h !== undefined && !(typeof c.eye_h === 'number' && c.eye_h >= 0.1 && c.eye_h <= 2.5)) E.push({ rule: 'RF4', where: at(`characters[${i}].eye_h`), msg: 'eye_h: the eye height in metres, 0.1-2.5' });
+      if (c.gender !== undefined && !['male', 'female'].includes(c.gender)) E.push({ rule: 'RF4', where: at(`characters[${i}].gender`), msg: 'an animal\'s gender: male | female' });
+      if (c.design?.wardrobe) E.push({ rule: 'RF4', where: at(`characters[${i}].design.wardrobe`), msg: 'an animal wears no clothes: a collar or harness the script names goes in markings' });
+      if ((c.board?.layout || 'char-board-5/v1') !== 'char-board-5/v1') E.push({ rule: 'RF4', where: at(`characters[${i}].board.layout`), msg: 'an animal has a new char-board-5/v1 board' });
+    }
     for (const o of c.outfits || []) if (!/^[A-Z0-9]+$/.test(o.code || '') || !o.outfit) E.push({ rule: 'RF4', where: at(`characters[${i}].outfits`), msg: 'outfit: {code (A-Z0-9), outfit, colours}' });
   }
   for (const [i, l] of (spec.locations || []).entries()) {
@@ -369,26 +397,6 @@ function checkSpecV2(spec, at, propIds, E) {
 const DIFFERENTIATION = "DIFFERENTIATION RULES: this person is one member of an ensemble cast and must be told apart from every other character at a glance, even as a small thumbnail and even as a pure silhouette. Build the figure from the brief above, not from a generic template. Wardrobe follows who this person is — role, social position, habits, temperament, age and dramatic function — not a default office look: do not fall back to a dark suit, white shirt and tie unless the WARDROBE line says so, and even then give the garments this person's own cut, fit, fabric weight and wear. Do not idealize: this is not a fashion-catalog model, with no stock handsome or beautiful face, no uniformly symmetric features and no over-polished styling unless the brief calls for it; age, tiredness, severity or plain practicality must show wherever the brief lists them. Show personality through stance, gesture and expression. Add no scars, tattoos, glasses or makeup effects, and no jewelry or accessories beyond those named in the brief; nothing else is specified.";
 const colourList = (cs) => cs.map((c) => `${c.part.toUpperCase()} — ${c.hex.toUpperCase()} — ${c.desc}`).join(' ');
 const end = (s) => String(s).trim().replace(/[\s.]+$/, '') + '.';
-// PAM 23/12/2026 (IDEA_19_12_01 EP02-S1-C, Ryan's apartment): the location light "Warm table lamp and overhead light at
-// night; soft daylight through the north window in the daytime flashbacks" gave ONE location image with the lamps on and
-// sunlit greenery in the window. Every view image copied that window, and the video (a night scene) showed a daylit window
-// next to a door opening on the night. A location image shows one time: the clauses for other times (flashback, memory,
-// dream, "in the daytime scenes") are left out, and every window and glass door is told to show that same time outside.
-const OTHER_TIME = /\b(flash-?backs?|memor(?:y|ies)|dreams?|in the (?:daytime|day|night|evening|morning)(?:[- ]time)? (?:scenes?|flashbacks?)|in (?:the )?other scenes?)\b/i;
-const NIGHT_WORDS = /\b(night|nighttime|midnight|after dark|dark outside|late evening|dusk|twilight)\b/i;
-const DAY_WORDS = /\b(day|daylight|daytime|morning|noon|midday|afternoon|sunlight|sunlit|sunny|sunrise|overcast)\b/i;
-function lightForImage(light) {
-  const all = String(light || '').split(/\s*;\s*/).map((x) => x.trim()).filter(Boolean);
-  const keep = all.filter((x) => !OTHER_TIME.test(x));
-  const parts = keep.length ? keep : all.slice(0, 1);
-  const text = parts.join('; ');
-  if (!text) return '';
-  const night = NIGHT_WORDS.test(text) && !DAY_WORDS.test(text.replace(NIGHT_WORDS, ''));
-  const day = !night && DAY_WORDS.test(text) && !NIGHT_WORDS.test(text);
-  const outside = night ? ' It is night outside: every window and glass door shows the dark night outside (dark sky, street or garden lit only by lamps), never daylight or sunlit greenery.'
-    : day ? ' Every window and glass door shows the same daylight outside.' : ' Every window and glass door shows the outside at this same time of day.';
-  return end(text) + outside;
-}
 
 export function specCharacterPrompt(c, style = DEFAULT_CHARACTER_STYLE) {
   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
@@ -406,7 +414,7 @@ const LOC_HEAD = 'Photorealistic location reference sheet of a real place in use
 const LOC_AVOID = 'pencil sketch, graphite drawing, line art, monochrome, grayscale, black-and-white, hand-drawn or illustrated look, concept-sketch style, cartoon, anime, comic style, painterly or stylized rendering, desaturated or washed-out color, heavy cinematic color grade, camera noise, watermark, signature, extra text beyond the requested labels, people, human figures, silhouettes, faces, a showroom or catalogue look, real-estate or hotel advertising photography, HDR, over-saturated or glowing light with no source, plastic or CGI surfaces, perfectly clean untouched surfaces, a mechanically symmetric arrangement, a mirrored or flipped panel, panels that show different rooms or a different arrangement, objects that move between panels, warped perspective, a floor plan, callouts, color swatches, any footer or sidebar';
 export function specLocationPrompt(l) {
   const v = l.views;
-  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${lightForImage(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
+  return `${LOC_HEAD} THE PLACE: ${end(l.place)} No people. SPACE PLAN (one single fixed space; every panel shows this same space and nothing else): ${end(l.plan)} LIGHT: ${end(l.light)} Light has a visible source and direction: brighter near the source, falling off with distance, with real shadows, reflections on glossy surfaces and darker corners away from it. WHERE PEOPLE WILL BE (keep the floor of these zones free; the objects of their use stay on their surfaces): ${end(l.zones)} Lived-in and used, with the wear this place really takes; not a ruin. Absolutely no people anywhere. Nothing is invented that is not part of the described space. Do not depict temporary story events (fire, smoke, rain, damage, crowds). SHEET LAYOUT — ONE single image, landscape 16:9, a 2x2 grid of four equal panels separated by thin neutral light-grey divider lines, each with one small printed caption in clean small capitals, exactly: ESTABLISHING, REVERSE, SIDE 90, INTERACTION ZONE. The four panels are four photographs of the one space described above, taken from four camera positions. TOP-LEFT PANEL — ESTABLISHING: ${end(v.establishing)} TOP-RIGHT PANEL — REVERSE: ${end(v.reverse)} This is a real reverse shot from a new camera position, never a mirrored copy of the establishing panel. BOTTOM-LEFT PANEL — SIDE 90: ${end(v.side)} BOTTOM-RIGHT PANEL — INTERACTION ZONE: ${end(v.interaction)} ONE SPACE, FOUR CAMERAS: the architecture and every door, window and object keep one place in all four panels; only the camera position and direction change. Never mirror or flip a panel. No characters and no story action; not a storyboard frame. The four panels fill the entire canvas; no text other than the four captions. AVOID: ${LOC_AVOID}.`;
 }
 
 // A location state image is made by editing the base sheet, so the architecture cannot drift.
@@ -482,7 +490,10 @@ ${scenes.join('\n')}
 ## Speakers (label -> character id)
 ${speakers.join('\n') || '- none'}
 
+${FILM_SET}
+
 ## Characters
+- An animal the camera sees (a dog, a horse) is a character too, with \`species\` ("dog"), \`size\` (small | medium | large | huge: eye height 0.3 / 0.5 / 0.7 / 1.7 m; \`eye_h\` in metres when the script says more), \`gender\`? (male | female), \`subject\` ("one adult male border collie"), and \`design\` {role, temperament, age, build, coat, markings} (no wardrobe; a collar the script names goes in markings). Two animals of one species differ in coat colour or markings at a glance.
 - One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
 - \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`). A board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
 - \`traits\`? [{text, class: permanent_identity | stable_design | removable_attachment | held_prop}].
@@ -499,7 +510,7 @@ ${speakers.join('\n') || '- none'}
 
 ## Props
 - Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}.
-- \`reference_class\`: \`reference_required\` only for an object the audience must recognise as this very one in two or more scenes (or whose marking they read there); every other object, one seen in a single scene included, is \`text_eligible\` (only the kind of object matters: it gets no image and the video prompt says it in words) or \`optional\`. Each image is one the Owner makes by hand (Owner 2026-12-13).
+- \`reference_class\` (the props master's call, Owner 2026-12-20): \`reference_required\` for a hero prop: handled or read in two or more clips, lingered on by the script (a gift looked at, a letter read, an object handed over and kept), or carrying a mark the audience reads. Set dressing that only stands in the place is a fixture (\`persistence: fixture\`, its point in \`ground.fixtures\`), not an image of its own. Every other object is \`text_eligible\` (said in words). The pipeline also raises a prop shown in an insert (a close shot reading it in detail) or read in detail in two or more clips. The Owner makes each image by hand.
 - \`persistence\`? fixture | personal | loose; \`default_state\`? one lower-case word (e.g. standing).
 - \`state_boards\`? [{state (of \`states\`, not the default), why evidence|design|continuity, phrase}]: an image of the object in a later state, decided by need, not by how often it appears: \`evidence\` the audience must read the changed object (a torn or mended document), \`design\` the change is too large for words to keep the same object (burnt, rebuilt), \`continuity\` it must match across cuts and the model would redraw it differently. A small change words can carry (open, folded once, a cup now empty) gets none. One appearance can be enough.
 
@@ -568,7 +579,8 @@ const heldOf = (c) => (c.traits || []).filter((t) => t.class === 'held_prop').ma
 function detailOf(c) {
   if (c.board?.detail) return noDot(c.board.detail);
   const t = (c.traits || []).find((x) => x.class === 'permanent_identity') || (c.traits || []).find((x) => x.class === 'stable_design');
-  return t ? noDot(t.text) : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
+  if (t) return noDot(t.text);
+  return c.species && c.design?.markings ? `its markings: ${noDot(c.design.markings)}` : 'one distinctive identity detail of this person from the brief (never a held object, never small removable jewellery)';
 }
 // A board shows a neutral pose with empty hands (asset system §3.3, §3.4): posture and silhouette describe how
 // the person stands and moves (acting, for the video prompt), so they stay out; a held prop is cut from the
@@ -588,15 +600,38 @@ function withoutHeldMentions(s, nouns) {
 }
 function identityText(c) {
   const held = heldOf(c); const nouns = held.map(headNoun);
-  const brief = ['role', 'status', ...CHAR_DESIGN.slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
+  const brief = ['role', 'status', ...designKeys(c).slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
   const quotes = (c.source_quotes || []).length ? ` FROM THE CHARACTER SOURCE (identity facts to preserve; any action or walk in these lines is acted in the video, not posed on this board): ${end(c.source_quotes.map((q) => withoutHeldMentions(q, nouns)).join('; '))}` : '';
   const cols = (c.colours || []).filter((x) => !held.some((h) => new RegExp(`\\b${reEsc(x.part)}\\b`, 'i').test(h)));
   const colours = cols.length ? ` COLOUR FIDELITY (the photographs carry the colours, no swatch panel): ${colourList(cols)}.` : '';
   return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
 }
 
+// An animal's board (species): the same five-panel layout, so every board check and the video binding stay the same; a
+// real animal photographed like a casting sheet, true size against a person, no clothes, no human features.
+function animalBoardPrompt(c) {
+  const side = c.board?.profile_side || 'right'; const other = side === 'right' ? 'left' : 'right';
+  const sex = c.gender ? `${c.gender} ` : '';
+  const eye = animalOf({ characters: [c] }, c.id).eye_h;
+  // markings on one side only: the rear panel becomes the other side, so the model never invents that side
+  const oneSide = /\b(left|right)\b/i.test(c.design?.markings || '');
+  return [
+    `Photorealistic animal reference board: real photographs of one real ${sex}${c.species}, an original animal (not a famous animal or a breed-show champion). Natural fur or skin texture, true-to-life colours. ${identityText(c)}`,
+    `ONE ANIMAL, ONE MOMENT: all five views show the same single ${c.species} with the same coat, markings and size. TRUE SIZE: its eyes are about ${Math.round(eye * 100)} cm above the ground.`,
+    'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
+    `P1, left column, full height, about 34 % of the width: full-body side view, nose to tail, all legs and paws visible, the body about 85-90 % of the panel width, turned to the ${side}.`,
+    'P2, middle column top, about 58 % of the height: front face close-up at the animal\'s own eye level, both eyes open to the lens.',
+    `P3, right column top, about 42 % of the height: head in side profile, turned 90 degrees to the ${side}.`,
+    oneSide ? `P4, right column bottom, about 58 % of the height: full-body side view turned to the ${other}, showing the other side of the body and its markings.` : 'P4, right column bottom, about 58 % of the height: rear three-quarter view, full body from behind.',
+    `P5, middle column bottom, about 42 % of the height: a macro of ${detailOf(c)}, filling at least half the panel.`,
+    'Light: soft, even and neutral (about 5600 K), the same in every panel. The animal stands calm and natural, no action, no props, no costume.',
+    'No people, no human hands, no clothes, no human features or expression, no anthropomorphic pose, no text, labels or arrows. AVOID: cartoon, plush toy, 3D render, CGI fur, a different animal or coat in any panel.',
+  ].join(' ');
+}
+
 export function charBoardPrompt(c, spec, style = DEFAULT_CHARACTER_STYLE) {
   if (!MEDIUM[style]) throw new Error(`character style "${style}" has no prompt medium`);
+  if (c.species) return animalBoardPrompt(c);
   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
   const side = c.board?.profile_side || 'right';
   const held = heldOf(c);
@@ -624,7 +659,13 @@ export const IDENTITY = ['age', 'build', 'face', 'hair', 'facial_hair', 'skin'];
 const ID_WORDS = { face: 'the face, eyes, nose, mouth, jaw', hair: 'hair and hairline', age: 'apparent age', build: 'build', skin: 'skin' };
 const keepIdentity = (ch) => Object.entries(ID_WORDS).filter(([k]) => !ch.includes(k)).map(([, v]) => v);
 const changeWords = (ch) => ch.map((k) => (k === 'facial_hair' ? 'facial hair' : k === 'age' ? 'apparent age' : k)).join(', ');
+// An animal's later look (wet, hurt, a new collar): the same edit, said of an animal (species).
+const ANIMAL_WORDS = [[/\bthis person's\b/g, 'this animal\'s'], [/\bthe person's\b/g, 'the animal\'s'], [/\bsame person\b/g, 'same animal'], [/\ba different person\b/g, 'a different animal'], [/\bperson\b/g, 'animal'], [/; hands open and empty/g, ''], [/the face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin/g, 'the face, eyes, muzzle, coat, markings, apparent age, build and size'], [/Every garment, object and detail/g, 'Every marking, object and detail']];
 export function lookEditPrompt(c, look, spec, note = null) {
+  const t = personLookEdit(c, look, spec, note);
+  return c.species ? ANIMAL_WORDS.reduce((s, [a, b]) => s.replace(a, b), t) : t;
+}
+function personLookEdit(c, look, spec, note) {
   const ch = Array.isArray(look.changes) ? look.changes : [];
   if (ch.length) {
     const was = lookStateLines(c, lookOf(c, 'base') || { key: 'base', depicts: {} }, spec); const now = lookStateLines(c, look, spec);
@@ -809,13 +850,13 @@ export function envPrimaryPrompt(l, spec, imgs = numbered(stateImageProps(baseSt
   const v = l.views?.primary || {}; const base = baseState(l); const imgOf = finder(imgs);
   const st = stateLines(base, spec, imgOf);
   return [
-    `${LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}`,
+    `${space ? LOC_HEAD.replace('location reference sheet', 'location reference photograph').replace(' with a normal lens at eye level', ' at eye level') : LOC_HEAD.replace('location reference sheet', 'location reference photograph')} ONE photograph, landscape 16:9: the PRIMARY view of ${l.id}. Camera: ${end(v.camera || '')}${space && layoutView(l.layout, 'primary') ? ` Lens: a ${fovMm(layoutView(l.layout, 'primary').fov)} mm lens on full frame, about ${Math.round(layoutView(l.layout, 'primary').fov)} degrees across, level, 1.5 m above the floor.` : ''}`,
     space ? SPACE_SOURCE(space) : '',
     l.board?.source_sheet ? SHEET_SOURCE(sheetN, 'ESTABLISHING') : '',
     designOnly(imgs),
     space ? framed(l, 'primary') : '',
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (every later view and state keeps it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
-    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
+    `ANCHORS (fixed places; this view shows ${(v.visible_anchors || []).join(', ')}): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
     [frameGuide(l, 'primary'), orientation(l, base, spec, 'primary', imgOf)].filter(Boolean).join(' '),
     `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}Keep the floor of the zones where people will stand clear. No people anywhere. One photograph, not a sheet or a grid. ${textRule(l, base, spec, 'primary')} AVOID: ${ENV_AVOID}.`,
   ].filter(Boolean).join(' ');
@@ -839,14 +880,30 @@ export function envSpacePrompt(l, spec, imgs = []) {
     designOnly(imgs),
     `THE PLACE: ${end(l.place || '')} SIZE: about ${size.width} m from west to east and ${size.depth} m from south to north; keep these proportions. PLAN: ${end(l.plan || '')}`,
     `WHERE EVERYTHING STANDS (x from the west side, y from the south side; keep every one of these places, distances and sizes): ${marks.join('; ')}.${zones.length ? ` Open floor kept clear where people will stand: ${zones.join('; ')}.` : ''}`,
-    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${lightForImage(l.light)} Real materials with their wear, true colour, even exposure so every corner is readable.`,
+    `${st.length ? `Base state, scenery only: ${st.join('; ')}.${trueSize(imgs)} ` : ''}LIGHT: ${end(l.light || '')} Real materials with their wear, true colour, even exposure so every corner is readable.`,
     `Each landmark appears exactly once. No people, no figures; no text other than the four compass letters; no arrows, measurements, grid or floor-plan lines; not a flat drawing, a diagram or a sketch. AVOID: ${LOC_AVOID.replace('a floor plan, ', '').replace('plastic or CGI surfaces, ', 'plastic or toy-like surfaces, ').replace('extra text beyond the requested labels', 'any text beyond the four compass letters')}.`,
   ].filter(Boolean).join(' ');
 }
 // The second view is made FROM the approved primary view, never as a new place; image 1 carries every object.
-export function envSecondaryPrompt(l, spec, { space = null } = {}) {
+// Space first with a camera plan (PAM 2026-12-20, LAST ORBIT test): an image-to-image edit of the primary view kept
+// its composition and came back MIRRORED (the window still in front, hatch and bench swapped), and every camera view
+// that took its look from it came out flipped. Like the camera views (envCameraPrompt v2), the 3D model and the
+// camera plan now come first and decide the camera; the primary view comes last and decides only the look.
+export function envSecondaryPrompt(l, spec, { space = null, plan = null, primary = null } = {}) {
   const v = l.views?.secondary || {}; const base = baseState(l);
   const same = finder(stateImageProps(base, spec).map((id) => ({ n: 1, id, same: true })));
+  const lv = space && plan && primary ? layoutView(l.layout, 'secondary') : null; const size = spaceSize(l);
+  if (lv && size) {
+    const cam = l.layout.cameras.secondary; const letters = compassOf(lv.axis).split('-').map((x) => x[0].toUpperCase()).join('');
+    return [
+      `The SECONDARY view of ${l.id}: a new photograph of the place shown in image ${primary}, empty, from its second camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
+      `INPUTS: image ${space} is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image ${space}). Image ${plan} is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images ${space} and ${plan} decide the camera spot, its direction and what is on the left and on the right of the frame. Image ${primary} is the approved PRIMARY view of ${l.id}: it decides ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands at another place and looks another way, so never repeat or mirror its framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image ${plan} in the picture.`,
+      `CAMERA: standing in ${cellWords(size, cam.at)}, 1.5 m above the floor, looking ${compassOf(lv.axis)} (toward the ${letters} side of image ${space}), level, with a ${fovMm(lv.fov)} mm lens (full frame; about ${Math.round(lv.fov)} degrees across)${v.camera ? ` (${noDot(String(v.camera).split(/[:;]/)[0])})` : ''}. Put yourself inside the model of image ${space} at the red dot of image ${plan}, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
+      framed(l, 'secondary') || 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
+      `Keep the locked topology (its left and right are as seen from the primary camera, which looks north; this camera's left and right come only from images ${space} and ${plan} and the list above): ${end(l.plan || '')} The same position, size and design of every door, window, fixed object and landmark, the same distances between them, the same materials, time of day, light and weather as image ${primary}.`,
+      `Do not mirror or flip any input, do not add or move any landmark. No people. ${textRule(l, base, spec, 'secondary')} AVOID: ${ENV_AVOID}.`,
+    ].filter(Boolean).join(' ');
+  }
   return [
     `Image-to-image from the supplied approved PRIMARY view of ${l.id} (image 1). Make the SECONDARY view of the very same place at the same moment: camera ${noDot(v.camera)}; this view must show ${(v.visible_anchors || []).join(', ')}.`,
     l.board?.source_sheet ? `Image 2 is the existing location sheet of this place: its REVERSE panel shows what this side of the place looks like; take only that, never its camera, grid, captions or labels, and where it differs from image 1, image 1 wins.` : '',
@@ -897,7 +954,7 @@ export function envBoardPrompt(l, st, spec, imgs = numbered(stateImageProps(st, 
     `${LOC_HEAD.replace('location reference sheet', 'location reference board')} ${BOARD_ENV_LAYOUT(l)}`,
     designOnly(imgs),
     `THE PLACE: ${end(l.place || '')} LOCKED TOPOLOGY (both photographs keep it exactly${precedence(imgs)}): ${end(l.plan || '')}`,
-    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${lightForImage(l.light)}`,
+    `ANCHORS (fixed places): ${anchorList(l)}. LIGHT: ${end(l.light || '')}`,
     now.length ? `IN THIS STATE: ${now.join('; ')}.${placement}${trueSize(imgs)}` : placement.trim(),
     sc?.text,
     `TOP PHOTOGRAPH, PRIMARY VIEW: camera ${noDot(pv.camera)}; it shows ${(pv.visible_anchors || []).join(', ')}. ${[frameGuide(l, 'primary'), orientation(l, st, spec, 'primary', imgOf)].filter(Boolean).join(' ')}`,
@@ -989,16 +1046,17 @@ export function layoutView(layout, which, extra = []) {
   if (!cam || !isPt(cam.at) || !isPt(cam.look)) return null;
   const fov = cam.fov ?? LAYOUT_FOV; const axis = bearingOf(cam.at, cam.look);
   // `short` (optional) names the landmark in the panel lists; the ground plan gives its full words once.
-  const pts = [...(layout.landmarks || []), ...extra].map((m) => ({ id: m.id, what: noDot(m.short || m.what), rel: wrapDeg(bearingOf(cam.at, m.at) - axis), d: Math.hypot(m.at[0] - cam.at[0], m.at[1] - cam.at[1]) }));
+  // A long landmark (span) is in the panel when part of it is (space3d.mjs markView).
+  const pts = [...(layout.landmarks || []), ...extra].map((m) => ({ id: m.id, what: noDot(m.short || m.what), ...markView(cam.at, axis, fov, m) }));
   // A landmark within a metre of the camera is where the camera stands, not a thing in the picture.
-  const inFrame = pts.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 1).sort((a, b) => a.rel - b.rel);
+  const inFrame = pts.filter((q) => q.seen).sort((a, b) => a.rel - b.rel);
   const far = Math.max(...inFrame.map((q) => q.d), 1e-9);
   const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
   const depth = (d) => (d <= far / 3 ? 'foreground' : d >= (far * 2) / 3 ? 'background' : 'middle distance');
   return {
     fov, axis,
     in: inFrame.map((q) => ({ id: q.id, what: q.what, side: side(q.rel), depth: depth(q.d), rel: Math.round(q.rel) })),
-    out: pts.filter((q) => Math.abs(q.rel) > fov / 2 || q.d < 1).map((q) => ({ id: q.id, what: q.what, where: q.d < 1 ? 'at the camera position' : Math.abs(q.rel) > 100 ? 'behind the camera' : `just out of frame on the ${q.rel < 0 ? 'left' : 'right'}` })),
+    out: pts.filter((q) => !q.seen).map((q) => ({ id: q.id, what: q.what, where: q.d < 1 ? 'at the camera position' : Math.abs(q.rel) > 100 ? 'behind the camera' : `just out of frame on the ${q.rel < 0 ? 'left' : 'right'}` })),
   };
 }
 export function layoutShared(layout, extra = []) {
@@ -1075,7 +1133,7 @@ export function envBoardV2Prompt(l, st, spec, { imgs = [], sheet = false, from =
     rules.length ? v2Section('REFERENCE IMAGE AUTHORITY', ...rules, V2_REF) : '',
     // The light and time of day are kept even when an old sheet sets the look (a sheet image alone let a night place
     // come out in daylight); Case D keeps the light of its approved board.
-    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${lightForImage(l.light)}` : ''),
+    from ? '' : v2Section('LOCATION IDENTITY', !byImage && l.place ? end(l.place) : '', l.light ? `Light${byImage ? ' and time of day' : ''}: ${end(l.light)}` : ''),
     v2Section('PERMANENT SPATIAL LAYOUT',
       lock ? `${groundPlan(l, marks)}${imgs.length ? ' Where an object has a reference image, that image sets its look and this plan sets only its place, size and facing.' : ''}`
         : byImage ? 'The fixed layout is the one image 1 shows: every door, window and fixed object stays at its place there; never swap the positions of objects.'
@@ -1159,7 +1217,9 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
 // textProps (object_state films, Owner 2026-12-13): a prop whose reference_class is not reference_required (only its
 // kind matters) gets no board; the Resolver describes it in words.
-export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false, space = false, cameraSetups = [] } = {}) {
+// raisedProps: props the segments bind as reference_required though references.json says words (contract raise, hero
+// props): they get their image prompt too, or the clip waits for an image nobody can make.
+export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, textProps = false, space = false, cameraSetups = [], raisedProps = new Set() } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
@@ -1180,7 +1240,7 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
       out.push(job({ id, image: id, kind: 'look edit', output: `${saveDir}/${id}.png`, method: METHOD([b], true), inputs: [b], prompt: lookEditPrompt(c, lk, spec, need?.look_note || null) }));
     }
   }
-  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && (!textProps || propImageClass(spec, p.id) === 'reference_required')) {
+  for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && (!textProps || propImageClass(spec, p.id) === 'reference_required' || raisedProps.has(p.id))) {
     out.push(job({ id: p.id, image: p.id, kind: 'prop', output: `${saveDir}/${p.id}.png`, method: METHOD([]), inputs: [], prompt: propBoardPrompt(p) }));
     for (const b of p.state_boards || []) {
       const id = `${p.id}@${b.state}`;
@@ -1232,8 +1292,20 @@ export function boardPrompts(spec, { style = DEFAULT_CHARACTER_STYLE, looksNeede
     const pIn = { n: 1, id: `${l.id}.primary`, ...locate(ctx, `${l.id}.primary`, true), required: true, role: `the place: the approved base PRIMARY view of ${l.id}; it sets every landmark and object, their design, place and distances, the materials and the light`,
       keep: 'every landmark and object with its design, place and distance; materials, time of day, light and weather', notFrom: 'its camera position, framing and frame-left/right (this is a second camera at another place, never a mirror)' };
     const sIn = [pIn, ...(sheet ? [{ n: 2, ...sheet, role: `the far side of the place: the REVERSE panel of the existing location sheet of ${l.id}`, keep: 'what the far side of the place looks like', notFrom: 'its camera, grid, captions and labels; where it differs from image 1, image 1 wins' }] : [])];
+    // Space first with the board layout: the model and a PAM-drawn camera plan decide the secondary camera, the
+    // primary view only its look (envSecondaryPrompt). Without a layout camera the old image-to-image chain stays.
+    const secPlan = sp && !sheet && layoutView(l.layout, 'secondary') ? `${l.id}.secondary.plan` : null;
+    if (secPlan) {
+      const g = boardCamGeom(l, 'secondary');
+      out.push(job({ id: `${secPlan} (camera plan)`, image: null, kind: 'camera plan (drawn by PAM, no AI)', ...work(secPlan), method: 'Drawn by PAM from the measured plan (no AI): the file is in board-work/ and in the delivered Ảnh tham chiếu/', inputs: [], prompt: cameraPlanNote(l, { key: `${l.id}.secondary` }, g) }));
+      const sIn2 = [{ ...sp, n: 1, keep: 'where everything stands and how far apart: with image 2 it decides the camera', notFrom: 'its high camera, cut-away walls, white background and letters' },
+        { n: 2, id: secPlan, ...locate(ctx, secPlan, true), required: true, role: `the camera plan of the secondary view of ${l.id}: where this camera stands and what it sees, north at the top`, keep: 'only the camera position and direction', notFrom: 'everything else: it is a diagram, nothing of it appears in the photograph' },
+        { ...pIn, n: 3, keep: "only the look: architecture details, materials, colours, light, every object's design", notFrom: 'its framing: this camera stands elsewhere and looks another way (never a mirror)' }];
+      out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn2), inputs: sIn2, prompt: envSecondaryPrompt(l, spec, { space: 1, plan: 2, primary: 3 }) }));
+    } else {
     if (sp) sIn.push({ ...sp, n: sIn.length + 1, role: `the far side of the place: the 3D overview of ${l.id}`, keep: 'what the parts of the place that image 1 does not show look like and where they stand', notFrom: 'its high corner camera, cut-away walls and missing ceiling; where it differs from image 1, image 1 wins' });
     out.push(job({ id: `${l.id} (secondary view)`, image: null, kind: 'environment second view', ...work(`${l.id}.secondary`), method: METHOD(sIn, true), inputs: sIn, prompt: envSecondaryPrompt(l, spec, sp ? { space: sIn.length } : {}) }));
+    }
     for (const st of states.filter((s) => s.key !== 'base')) {
       const { added, design } = stateEditInputs(l, st, spec); const objs = added.length ? wordsOf(added) : 'the new objects';
       const view = (v, n) => ({ n, id: `${l.id}.${v}`, ...locate(ctx, `${l.id}.${v}`, true), required: true, role: `layout: the approved base ${v.toUpperCase()} view; the only image that sets the camera, framing, layout and every object's place`,
@@ -1298,11 +1370,11 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
 }
 
 const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
-function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [] }) {
+function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], cameraSetups = [], raisedProps = new Set() }) {
   const notes = []; const style = characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
   if (space3dOn(film)) notes.push(...writeCameraPlans(filmDir, spec, cameraSetups));
-  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film), space: space3dOn(film), cameraSetups });
+  const rows = boardPrompts(spec, { style, looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, textProps: objectStateOn(film), space: space3dOn(film), cameraSetups, raisedProps });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
@@ -1342,38 +1414,21 @@ ${table.join('\n')}
 }
 
 // ---- Space first (space3d v1, PAM Studio 2026-12-18): camera views ---------------------------------------------
-// Every distinct camera setup (location + cam) the shot plans use, with the shots that use it, in film order. People
-// stand where that shot's camera sees them (camPeople, as the compiler writes the camera sentence): a person who
-// enters during the segment is placed too. The first use whose camera resolves on the ground plan gives the view;
-// every bound view then has its row (2026-12-18: 16 views were bound in prompts with no row to make them).
+// Every distinct camera view the segments bind (resolver.mjs, resolution.camera_views), with the shots that use it, in
+// film order: every bound view has its plan and its row (2026-12-18: 16 views were bound in prompts with no row to make them).
 export function cameraSetupsOf(spec, sceneResults) {
   const out = new Map();
   for (const r of sceneResults || []) {
-    const l = (spec?.locations || []).find((x) => x.id === r.contract?.location?.id); if (!l) continue;
     for (const p of r.plans || []) {
-      // PAM 21/12/2026: the views the resolver bound (resolution.camera_views) are the rows; the cameras are not computed
-      // a second time here (tEST2: the second computation used other people positions and missed 2 bound views, so
-      // Studio Tool made those two images with no prompt: a mountain street in place of the stall).
-      if (Array.isArray(p.resolution?.camera_views)) {
-        for (const c of p.resolution.camera_views) {
-          const had = out.get(c.key);
-          if (had) { if (!had.uses.includes(c.use)) had.uses.push(c.use); continue; }
-          out.set(c.key, { key: c.key, loc: c.loc || l.id, view: c.view, uses: [c.use] });
-        }
-        continue;
+      // 2026-12-21: the views the resolver bound (resolution.camera_views), never worked out again here: placing the people
+      // another way gave other keys, and 17 views of idea-19-12-01 were in the prompts with no plan and no row to make them.
+      for (const c of p.resolution?.camera_views || []) {
+        if (!(spec?.locations || []).some((x) => x.id === c.loc)) continue;
+        const uses = c.shots.map((n) => `${p.seg.segment} shot ${n}`);
+        const had = out.get(c.key);
+        if (had) { had.uses.push(...uses); continue; }
+        out.set(c.key, { key: c.key, loc: c.loc, view: c.view, uses });
       }
-      const byId = new Map((p.slice?.events || []).map((e) => [e.event_id, e]));
-      (p.plan?.shots || []).forEach((s, k) => {
-        if (!s.cam || s.place) return;
-        const use = `${p.seg.segment} shot ${k + 1}`;
-        const st = p.expected?.shots?.[k];
-        const people = st ? camPeople(st, byId).people : p.slice?.start?.people || {};
-        // v2 (19/12/2026): one wide view per camera spot + direction (camera.mjs shotView), as the resolver binds it
-        const view = shotView(l, s, people); if (!view) return;
-        const had = out.get(view.key);
-        if (had) { had.uses.push(use); return; }
-        out.set(view.key, { key: view.key, loc: l.id, view, uses: [use] });
-      });
     }
   }
   return [...out.values()];
@@ -1387,11 +1442,8 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
   const C = setup.view ? { ...setup.view, look: null } : cameraView({ loc: l, cam: setup.cam, people: setup.people, props: {}, shotType: setup.shotType })?.C;
   if (!size || !C) return null;
   const fov = C.fov;
-  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => {
-    const rel = wrapDeg(bearingOf(C.at, m.at) - C.axis); const d = Math.hypot(m.at[0] - C.at[0], m.at[1] - C.at[1]);
-    return { what: noDot(m.short || m.what), rel, d };
-  });
-  const inFrame = marks.filter((q) => Math.abs(q.rel) <= fov / 2 && q.d >= 0.5).sort((a, b) => a.rel - b.rel);
+  const marks = [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at)).map((m) => ({ what: noDot(m.short || m.what), ...markView(C.at, C.axis, fov, m) }));
+  const inFrame = marks.filter((q) => q.seen).sort((a, b) => a.rel - b.rel);
   const side = (r) => (r < -fov / 6 ? 'left' : r > fov / 6 ? 'right' : 'centre');
   const dist = (d) => `${Math.round(d * 10) / 10} m away`;
   const height = Math.round(C.z * 10) / 10; const tilt = !C.look ? 'level' : C.look[2] - C.z > 0.4 ? 'tilted slightly up' : C.look[2] - C.z < -0.4 ? 'tilted slightly down' : 'level';
@@ -1400,14 +1452,14 @@ export function envCameraPrompt(l, setup, spec, { one = null, two = null, plan =
   // v2 (19/12/2026, step 4): the model and the plan come FIRST and decide the camera; the made views come after and decide only the look
   // (THE FLOWER SHOP test: with the nearest view as image 1 the picture kept that view's framing - cam-1852d8 came back as the primary view)
   if (setup.view && one && two && plan) return [
-    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the place shown in images 1, 3 and 4, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     `INPUTS: image 1 is the 3D cut-away model of ${l.id} (WHERE everything stands and how far apart), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 1). Image 2 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees. Images 1 and 2 decide the camera spot, its direction and what is on the left and on the right of the frame. Image 3 is the approved ${one} of ${l.id} and image 4 its approved ${two}: they decide ONLY the look (architecture details, materials, colours, light, every object's design), never the composition; this camera stands somewhere else and looks another way, so never repeat their framing. Take nothing of the model's cut-away walls, its white background or its letters, and nothing at all of image 2 in the picture.`,
     `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${letters(compassOf(C.axis))} side of image 1), ${tilt}, with ${lens}. Put yourself inside the model of image 1 at the red dot of image 2, face along the red wedge, and photograph what is in front of you. ONE photograph, landscape 16:9.`,
     inFrame.length ? `IN FRAME, from left to right: ${inFrame.map((q) => `${q.what} (${side(q.rel)}, ${dist(q.d)})`).join('; ')}. Everything else of the place is outside this frame.` : 'No landmark of the place is in this frame: only the wall or floor in front of the camera.',
     `The light, time of day and every object are exactly as in image 3. No people, no figures, no text. One photograph, not a sheet, a grid, a plan or a diagram. AVOID: ${LOC_AVOID}.`,
   ].join(' ');
   return [
-    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the same place as images 1-3, empty, seen from one more camera. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     one && two ? `INPUTS: image 1 is the approved ${one} of ${l.id}, the one closest to this camera's direction, and image 2 its approved ${two} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3).${plan ? ' Image 4 is the camera plan, a flat diagram of this place from straight above: north at the top (N), walls as dark lines, grey dots for the fixed objects, the red dot is this camera and the red wedge is what its lens sees; it only says where the camera stands and which way it looks.' : ''} Take nothing of their cameras, the model's cut-away walls, its white background or its letters${plan ? ', and nothing at all of image 4 in the picture' : ''}.`
       : `INPUTS: images 1 and 2 are the approved primary and secondary views of ${l.id} (its look: architecture, materials, colours, light, every object's design); image 3 is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of image 3). Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
     `CAMERA: standing in ${cellWords(size, C.at)}, ${height} m above the floor, looking ${compassOf(C.axis)} (toward the ${compassOf(C.axis).split('-').map((w) => w[0].toUpperCase()).join('')} side of image 3), ${tilt}, with ${lens}. Put yourself inside the model of image 3 at that spot and height, and photograph what is in front of you.${plan ? ' Image 4 shows the same spot (red dot) and direction (red wedge).' : ''} ONE photograph, landscape 16:9.`,
@@ -1444,7 +1496,7 @@ export function fillView(l, d) {
 export function envFillPrompt(l, spec, f, words = ['primary view', 'secondary view']) {
   const size = spaceSize(l); const dir = COMPASS[f.d / 45]; const letter = dir[0].toUpperCase();
   return [
-    `A new photograph of the same place as images 1-${words.length + 1}, empty: a wide view looking ${dir}, made to show a side of the place that the approved views barely show. ${LOC_HEAD.replace('location reference sheet', 'location photograph')}`,
+    `A new photograph of the same place as images 1-${words.length + 1}, empty: a wide view looking ${dir}, made to show a side of the place that the approved views barely show. ${LOC_HEAD.replace('location reference sheet', 'location photograph').replace(' with a normal lens at eye level', ' at eye level')}`,
     `INPUTS: image 1 is the approved ${words[0]} of ${l.id}${words[1] ? ` and image 2 its approved ${words[1]}` : ''} (its look: architecture, materials, colours, light, every object's design); image ${words.length + 1} is its 3D cut-away model (where everything stands), seen from above its south side with the compass letters N, S, W, E around it (north at the top of that image). Build the ${dir} side from the model, in the look of the approved views. Take nothing of their cameras, the model's cut-away walls, its white background or its letters.`,
     `CAMERA: standing in ${cellWords(size, f.at)}, 1.6 m above the floor, looking ${dir} (toward the ${letter} side of the model), level, with a ${FILL_LENS} mm lens (full-frame; about ${f.fov} degrees across). ONE photograph, landscape 16:9.`,
     f.v?.in.length ? `IN FRAME, from left to right: ${f.v.in.map((x) => `${x.what} (${x.side}, ${x.depth})`).join('; ')}. Everything else of the place is outside this frame.` : `The ${dir} wall of the place fills the back of the frame.`,
@@ -1456,8 +1508,24 @@ const cameraPlanNote = (l, c, g) => `CAMERA PLAN of ${c.key} (drawn by PAM from 
 const planMarks = (l) => [...(l.layout?.landmarks || []), ...fixtureMarks(l, baseState(l))].filter((m) => isPt(m.at));
 // Draws board-work/<setup>.plan.png for every camera setup of a space3d film, only when the bytes change (a sync by
 // date never sees a "newer" file that is the same plan). Returns notes for the reference report.
+// The two board cameras (layout.cameras) as a plan geometry: where the camera stands, its bearing, its lens.
+export function boardCamGeom(l, which) {
+  const lv = layoutView(l?.layout, which); return lv ? { at: l.layout.cameras[which].at, axis: ((lv.axis % 360) + 360) % 360, fov: lv.fov } : null;
+}
 export function writeCameraPlans(filmDir, spec, setups) {
   const dir = join(filmDir, 'board-work'); let made = 0;
+  // The board cameras too (PAM 2026-12-20): the secondary view is made from its plan, and the eye check of both board
+  // views (src/camcheck.mjs) compares each picture with its plan.
+  for (const l of spec?.locations || []) {
+    const size = spaceSize(l); if (!size) continue;
+    for (const which of ['primary', 'secondary']) {
+      const g = boardCamGeom(l, which); if (!g) continue;
+      const buf = cameraPlanPng(size, planMarks(l), g, { outdoor: !!l.layout?.outdoor });
+      const p = join(dir, `${l.id}.${which}.plan.png`);
+      if (exists(p) && Buffer.compare(readFileSync(p), buf) === 0) continue;
+      mkdirSync(dir, { recursive: true }); writeFileSync(p, buf); made++;
+    }
+  }
   for (const c of setups || []) {
     const l = (spec?.locations || []).find((x) => x.id === c.loc); const size = l && spaceSize(l); if (!size) continue;
     const g = cameraGeom(l, c); if (!g) continue;

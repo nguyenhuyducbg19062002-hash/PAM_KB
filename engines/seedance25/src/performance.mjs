@@ -92,7 +92,8 @@ export function validateDna(dna, { sourceText = '', charactersSha = null, spec =
       if (b.kind === 'NEEDS_USER_DECISION' && !String(b.question || '').trim()) E.push(issue('PD2', w(`basis.${f}`), 'a NEEDS_USER_DECISION field asks one question (question)'));
     }
     // Shapes.
-    if (v2 && c.tier === 'principal' && c.ladder && !NO_VALUE.includes(c.basis?.ladder?.kind) && !Object.keys(c.ladder).some((k) => /anger|rage|fear|panic/i.test(k))) E.push(issue('PD3', w('ladder'), 'a principal has an escalation ladder for anger or fear (a family named anger or fear)'));
+    const animal = !!(spec?.characters || []).find((x) => x.id === c.id)?.species; // an animal lead has no anger/fear ladder of words
+    if (v2 && c.tier === 'principal' && !animal && c.ladder && !NO_VALUE.includes(c.basis?.ladder?.kind) && !Object.keys(c.ladder).some((k) => /anger|rage|fear|panic/i.test(k))) E.push(issue('PD3', w('ladder'), 'a principal has an escalation ladder for anger or fear (a family named anger or fear)'));
     if (need.includes('status') && c.status && !POWER.every((k) => String(c.status[k] || '').trim())) E.push(issue('PD1', w('status'), `status: {${POWER.join(', ')}}: behaviour when above, level, below`));
     if (need.includes('voice') && c.voice && !VOICE_KEYS.every((k) => String(c.voice[k] || '').trim())) E.push(issue('PD1', w('voice'), `voice: {${VOICE_KEYS.join(', ')}}`));
     for (const [j, r] of (c.relationships || []).entries()) {

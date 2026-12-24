@@ -40,24 +40,32 @@ function fileOf(dir, id) {
   return f ? join(dir, f) : null;
 }
 // The facts a checker compares the picture with, taken from the camera view's own prompt (envCameraPrompt).
+// The two board views (PAM 2026-12-20, LAST ORBIT: the secondary came back as the primary mirrored and every camera
+// view took its look from it) use "Camera: …" / "In this panel, from left to right: …" words.
 function facts(prompt) {
-  const cam = (prompt.match(/CAMERA: (.*?)(?: Put yourself| ONE photograph)/) || [])[1] || '';
-  const inFrame = (prompt.match(/(IN FRAME, from left to right: .*?\.|No landmark of the place is in this frame[^.]*\.)/) || [])[1] || '';
-  return { camera: cam.trim(), inFrame: inFrame.trim() };
+  const cam = (prompt.match(/CAMERA: (.*?)(?: Put yourself| ONE photograph)/) || prompt.match(/Camera: (.*?)(?: SPACE SOURCE:| DESIGN SOURCE:| ONE photograph| In this panel| THE PLACE:)/) || [])[1] || '';
+  const inFrame = (prompt.match(/(IN FRAME, from left to right: .*?\.(?= Everything else| No | The light|$)|In this panel, from left to right: .*?\.(?= Not in this panel| THE PLACE| Keep| No |$)|No landmark of the place is in this frame[^.]*\.)/) || [])[1] || '';
+  const out = (prompt.match(/(Not in this panel: .*?\.)(?= THE PLACE| Keep| No |$)/) || [])[1] || '';
+  return { camera: cam.trim(), inFrame: [inFrame.trim(), out.trim()].filter(Boolean).join(' ') };
 }
+const BOARD_VIEW = /\.(primary|secondary)$/i;
+// The app syncs the board steps (.space, .primary, .secondary, .plan) to board-work/, every other image to references/.
+const imageOf = (filmDir, id) => fileOf(join(filmDir, BOARD_VIEW.test(id) ? 'board-work' : 'references'), id);
 
 /** The camera views that have a file and no record for that file, with what to compare them with. */
 export function cameraCheckTodo(filmDir) {
   const bp = join(filmDir, 'reference-prompts', 'BOARD-PROMPTS.json');
   if (!existsSync(bp)) return { items: [], checked: 0, missing: 0 };
-  const rows = (JSON.parse(readFileSync(bp, 'utf8')).rows || []).filter((r) => r.kind === 'camera view');
+  const rows = (JSON.parse(readFileSync(bp, 'utf8')).rows || []).filter((r) => r.kind === 'camera view'
+    || (BOARD_VIEW.test(r.reference_id || '') && ['environment master', 'environment second view'].includes(r.kind)));
   const checks = loadChecks(filmDir); const items = []; let checked = 0; let missing = 0;
   for (const r of rows) {
-    const img = fileOf(join(filmDir, 'references'), r.reference_id);
+    const img = imageOf(filmDir, r.reference_id);
     if (!img) { missing++; continue; }
     const sha = sha256(img);
     if (checkOf(checks, r.reference_id, sha)) { checked++; continue; }
-    const plan = (r.inputs || []).find((i) => /\.plan$/.test(i.id));
+    const plan = (r.inputs || []).find((i) => /\.plan$/.test(i.id))
+      || (existsSync(join(filmDir, 'board-work', `${r.reference_id}.plan.png`)) ? { id: `${r.reference_id}.plan` } : null);
     const space = (r.inputs || []).find((i) => /\.space$/.test(i.id));
     items.push({ id: r.reference_id, sha256: sha, image: img.slice(filmDir.length + 1).replace(/\\/g, '/'),
       plan: plan ? `board-work/${plan.id}.png` : null, space: space ? `board-work/${space.id}.png` : null,
@@ -70,14 +78,18 @@ export function cameraCheckBrief(items) {
   return `# Camera view check (space3d)
 
 For each item: open the IMAGE, the PLAN and the 3D MODEL with the Read tool (paths are relative to this film folder) and
-decide whether the image is that camera's view of that room. The plan is a top view: north at the top (N), grey dots
+decide whether the image is that camera's view of that room. Items named <LOC>.primary / <LOC>.secondary are the two
+board views every camera view takes its look from: check them as strictly (a mirrored board view flips every view made
+from it). The plan is a top view: north at the top (N), grey dots
 are the fixed objects, the red dot is the camera, the red wedge is what its lens sees. The 3D model shows the room
 from high above its south side with N, S, W, E printed around it.
 
 FAIL only for one of these (say which, in a few words, in "reason"):
 - WRONG DIRECTION: the picture looks along another wall than the wedge (e.g. it repeats the straight-on north view
   while the camera looks north-west).
-- MIRRORED: an object of the IN FRAME list is on the other side (left / right) of where the list puts it.
+- MIRRORED: an object of the IN FRAME / "In this panel" list is on the other side (left / right) of where the list puts
+  it, or an object the "Not in this panel" list keeps out of frame fills the picture (e.g. the window in front of a
+  camera that stands at that window and looks away from it).
 - WRONG ROOM: a door, window or large fixed object that the room does not have there, or the IN FRAME list's main
   objects are missing.
 - NOT A PHOTO: people, text, a grid or a diagram instead of a photograph of the empty room.
@@ -107,7 +119,7 @@ export function writeCameraCheck(filmDir) {
   const checks = loadChecks(filmDir); const redo = [];
   for (const r of checks.values()) {
     if (r.verdict !== 'FAIL') continue;
-    const img = fileOf(join(filmDir, 'references'), r.id);
+    const img = imageOf(filmDir, r.id);
     if (img && sha256(img) === r.sha256 && failCount(checks, r.id) < MAX_FAILS) redo.push({ id: r.id, reason: r.reason });
   }
   return { todo: t.items.length, checked: t.checked, missing: t.missing, redo, brief: 'work/CAMERA-CHECK.md' };
