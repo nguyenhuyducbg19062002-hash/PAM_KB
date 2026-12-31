@@ -1,0 +1,411 @@
+{
+  "id": "XUYEN_KHONG",
+  "name": "Xuyên không",
+  "dna_version": "1.2",
+  "approved": true,
+  "approved_note": "Bản đồng bộ do chủ dự án phê duyệt có điều kiện ngày 05/12/2026 làm bản nguồn tích hợp (incoming_dna/DONG_BO_20261205.md; mã băm: incoming_dna/SHA256SUMS_ban_nguon_20261205.txt). Pack tích hợp theo phê duyệt kiến trúc đa DNA 05/12/2026. Chưa có chuẩn QC lớp 2 riêng: lớp 2 = bảng DNA + Đối chiếu DNA (ADAPTER mục F). Chưa nghiệm thu sản xuất: chỉ nghiệm thu sau kiểm thử P4 (docs/KIEN_TRUC_DA_DNA_CO_CHE_20261205.md). Bản tích hợp 06/12/2026 (Owner duyệt triển khai A–F ngày 06/12/2026): nội dung chuẩn là bản mới của Owner (incoming_dna/DNA moi/), ghép ba chiều lên bản đồng bộ để giữ mã mục; mọi chỉnh sửa ngoài phép ghép ghi ở incoming_dna/chuan_hoa_20261206/BAO_CAO_CHUAN_HOA.md. Evidence Visual lưu riêng, không nạp.",
+  "files": {
+    "dna": {
+      "path": "XUYEN_KHONG_DNA_V1.2.md",
+      "sha256": "b78fe60b5bf36d84cd79fc63607bf18becf719920b9870ab935098dcc57ce7b4",
+      "role": "DNA thể loại đã duyệt, nguồn chuẩn duy nhất. Toàn văn ở thiết kế và hai bước kiểm khi là DNA chính hoặc đồng chi phối; các bước khác nhận trích NGUYÊN VĂN theo mã mục (tools/dna.py stage-files, bind)."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mã mục DNA. Không thay DNA; DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "adapter",
+      "@always",
+      "@use"
+    ],
+    "design_check": [
+      "dna",
+      "adapter"
+    ],
+    "write": [
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "adapter"
+    ],
+    "fix": [
+      "adapter"
+    ]
+  },
+  "load_note": "Chính: toàn văn ở thiết kế, sửa thiết kế (runner) và kiểm; chia tập nhận adapter + @always (bind_always.write) + @use (tier_summary + DNA-USE của phim + mục đặt trong bảng tập); viết/sửa kịch bản nhận adapter + bind (mục của từng tập + bind_always.write). Vai trò khác: DEFAULT_ROLE_LOAD của tools/dna.py.",
+  "identity": [
+    "I.1",
+    "I.3"
+  ],
+  "tier_summary": [
+    "0",
+    "II",
+    "I.4",
+    "VI"
+  ],
+  "mechanics_sections": [
+    "I.1",
+    "C1",
+    "C2",
+    "0",
+    "A11",
+    "V",
+    "II",
+    "I.2",
+    "R2",
+    "R3",
+    "A1",
+    "A2",
+    "A7",
+    "R5",
+    "A9",
+    "A5",
+    "I.4",
+    "VI",
+    "R1",
+    "R6",
+    "A6"
+  ],
+  "qc_layer2": {
+    "score_table": "không có (quyết định chủ dự án 05/12/2026)",
+    "blocking": "ADAPTER mục F.8"
+  },
+  "shared_lint_terms": [
+    "xuyên không",
+    "xuyên sách",
+    "nhập thân",
+    "thực tại đích",
+    "thực tại gốc",
+    "hệ quy chiếu",
+    "liên thế giới",
+    "người bản địa",
+    "transmigration",
+    "transmigrated",
+    "time travel",
+    "isekai"
+  ],
+  "sections": {
+    "_note": "Sinh bằng tools/dna.py index từ dòng tiêu đề '#' của DNA (không đặt tên lại). [mã, cấp, số dòng, dòng tiêu đề nguyên văn].",
+    "file": "dna",
+    "index": [
+      [
+        "TITLE",
+        0,
+        1,
+        "# XUYEN_KHONG_DNA_V1.2"
+      ],
+      [
+        "HEAD",
+        1,
+        2,
+        "## GEPA STUDIO — Bộ nguyên lý cảm xúc và cơ chế giữ chân dành cho AI biên kịch Micro Drama"
+      ],
+      [
+        "0",
+        1,
+        12,
+        "## 0. Phạm vi, độ tin cậy và thẩm quyền"
+      ],
+      [
+        "I",
+        1,
+        26,
+        "## I. Bản chất thể loại và lời hứa cảm xúc"
+      ],
+      [
+        "I.1",
+        2,
+        28,
+        "### 1. Một thực tại khác làm thay đổi những điều có thể xảy ra"
+      ],
+      [
+        "I.2",
+        2,
+        34,
+        "### 2. Những lời hứa cảm xúc có thể khai thác"
+      ],
+      [
+        "I.3",
+        2,
+        45,
+        "### 3. Phép thử giá trị không thể thay thế"
+      ],
+      [
+        "I.4",
+        2,
+        49,
+        "### 4. Ranh giới và giao thoa"
+      ],
+      [
+        "II",
+        1,
+        64,
+        "## II. Hệ thống ba tầng DNA"
+      ],
+      [
+        "III",
+        1,
+        88,
+        "## III. Cơ chế giữ chân xuyên suốt (Retention Engine)"
+      ],
+      [
+        "R1",
+        2,
+        92,
+        "### R1. Hook và lời hứa dài hạn"
+      ],
+      [
+        "R2",
+        2,
+        98,
+        "### R2. Tò mò về quy luật và thử nghiệm"
+      ],
+      [
+        "R3",
+        2,
+        104,
+        "### R3. Kỳ vọng vào lần khai thác khác biệt kế tiếp"
+      ],
+      [
+        "R4",
+        2,
+        112,
+        "### R4. Mong chờ phương thức thực hiện và phản ứng"
+      ],
+      [
+        "R5",
+        2,
+        116,
+        "### R5. Tiến triển tích lũy và kỳ vọng dài – ngắn hạn"
+      ],
+      [
+        "R6",
+        2,
+        122,
+        "### R6. Trì hoãn, bí mật, trở lực và sự hồi hộp"
+      ],
+      [
+        "R7",
+        2,
+        126,
+        "### R7. Phần thưởng hữu hình và giải tỏa từng phần"
+      ],
+      [
+        "R8",
+        2,
+        130,
+        "### R8. Chuyển tiếp kỳ vọng và cliffhanger"
+      ],
+      [
+        "R9",
+        2,
+        134,
+        "### R9. Duy trì sức hút khi sự mới lạ giảm hoặc nhân vật rất mạnh"
+      ],
+      [
+        "R10",
+        2,
+        138,
+        "### R10. Vi mô: hành động – lời thoại – phản ứng – hệ quả"
+      ],
+      [
+        "IV",
+        1,
+        156,
+        "## IV. Module DNA chuẩn hóa chi tiết"
+      ],
+      [
+        "TANG1",
+        2,
+        158,
+        "### TẦNG 1 — Cơ chế cốt lõi"
+      ],
+      [
+        "C1",
+        3,
+        160,
+        "#### C1. Dịch chuyển hệ quy chiếu"
+      ],
+      [
+        "C2",
+        3,
+        176,
+        "#### C2. Khác biệt có ý nghĩa giữa hai thực tại"
+      ],
+      [
+        "C3",
+        3,
+        192,
+        "#### C3. Hệ quả có ý nghĩa của sự dịch chuyển"
+      ],
+      [
+        "TANG2",
+        2,
+        210,
+        "### TẦNG 2 — Cơ chế tăng cường có điều kiện"
+      ],
+      [
+        "A1",
+        3,
+        212,
+        "#### A1. Khai thác chênh lệch giá trị, tài nguyên và năng lực"
+      ],
+      [
+        "A2",
+        3,
+        222,
+        "#### A2. Thử nghiệm và chu kỳ kỳ vọng liên thế giới"
+      ],
+      [
+        "A3",
+        3,
+        232,
+        "#### A3. Ma sát thế giới mới và thích nghi"
+      ],
+      [
+        "A4",
+        3,
+        242,
+        "#### A4. Phân kỳ nhận thức, phản ứng và đảo chiều công nhận"
+      ],
+      [
+        "A5",
+        3,
+        252,
+        "#### A5. Thân phận kế thừa và tái định hình quan hệ"
+      ],
+      [
+        "A6",
+        3,
+        262,
+        "#### A6. Bí mật thân phận và nguy cơ bị phát hiện"
+      ],
+      [
+        "A7",
+        3,
+        272,
+        "#### A7. Tích lũy đòn bẩy và phát triển thành quả"
+      ],
+      [
+        "A8",
+        3,
+        282,
+        "#### A8. Gắn kết, hợp tác và phụ thuộc liên thế giới"
+      ],
+      [
+        "A9",
+        3,
+        292,
+        "#### A9. Hệ quả can thiệp và biến số ngoài dự kiến"
+      ],
+      [
+        "A10",
+        3,
+        302,
+        "#### A10. Khám phá, thao diễn tay nghề và kiến thiết không phụ thuộc phản diện"
+      ],
+      [
+        "A11",
+        3,
+        312,
+        "#### A11. Khai thác quy luật, phạm vi và giới hạn của lợi thế"
+      ],
+      [
+        "V",
+        1,
+        324,
+        "## V. Tầng 3 — Mô típ và biến thể sáng tạo (danh mục mở)"
+      ],
+      [
+        "VI",
+        1,
+        341,
+        "## VI. Phối hợp cơ chế và bảo toàn cường độ cảm xúc"
+      ],
+      [
+        "VII",
+        1,
+        365,
+        "## VII. Định hướng bản địa hóa phương Tây"
+      ],
+      [
+        "VIII",
+        1,
+        380,
+        "## VIII. Bản đồ dẫn chứng và giới hạn xác minh"
+      ],
+      [
+        "IX",
+        1,
+        404,
+        "## IX. Nghiệm thu ở cấp tài liệu và điều kiện mở lại"
+      ],
+      [
+        "X",
+        1,
+        418,
+        "## X. Visual Storytelling — chức năng kể chuyện bằng hình ảnh (V1.2)"
+      ],
+      [
+        "V1",
+        2,
+        422,
+        "### V1. Hiện thực hóa sự dịch chuyển"
+      ],
+      [
+        "V2",
+        2,
+        426,
+        "### V2. Làm hữu hình sự chênh lệch"
+      ],
+      [
+        "V3",
+        2,
+        430,
+        "### V3. Khám phá, thử nghiệm và mở rộng kỳ vọng"
+      ],
+      [
+        "V4",
+        2,
+        434,
+        "### V4. Thích nghi và tái định nghĩa bản thân"
+      ],
+      [
+        "V5",
+        2,
+        438,
+        "### V5. Lan tỏa tác động và biến đổi quan hệ"
+      ],
+      [
+        "V6",
+        2,
+        442,
+        "### V6. Thành quả, hệ quả và sự thuộc về"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục pack chọn dán nguyên văn cho mọi tập ở bước viết/sửa khi DNA là chính hoặc đồng chi phối. Dán không có nghĩa mỗi tập hay mỗi cảnh phải thể hiện từng mục: mỗi mục giữ điều kiện của chính nó; C1–C3 bảo toàn ở cấp toàn phim (II; dòng Ranh giới của C1: không ép nhắc lại mỗi cảnh).",
+    "write": [
+      "0",
+      "C1",
+      "C2",
+      "C3",
+      "R8",
+      "R10",
+      "VI",
+      "VII"
+    ]
+  }
+}

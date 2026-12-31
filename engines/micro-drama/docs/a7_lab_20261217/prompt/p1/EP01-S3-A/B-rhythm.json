@@ -1,0 +1,12 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-A",
+  "duration_s": 24,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-MAGGIE"], "function": "Maggie, soaked, with the jar, knocks at a house after midnight; her pickup with the boxes stands behind her at the curb.", "source_beats": [1], "est_s": 4 },
+    { "id": "r2", "who": ["CHAR-ALMA", "CHAR-EARL"], "function": "Alma opens the door; behind her Earl sits in his armchair with the cane against it, and beside the door hang the work coat and truck keys.", "source_beats": [2], "est_s": 5 },
+    { "id": "r3", "who": ["CHAR-ALMA"], "function": "Alma greets her with a wall: formal name, the hour as a reproach.", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2, 3] }], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-MAGGIE"], "function": "Maggie gives it as a reading, flat and fast, and ends on the ask: you have to call it.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1, 2, 3] }], "est_s": 10 },
+    { "id": "r5", "who": ["CHAR-ALMA"], "function": "Alma looks at the jar and does not take it.", "source_beats": [5], "est_s": 3 }
+  ]
+}

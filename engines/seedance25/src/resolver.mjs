@@ -221,9 +221,9 @@ function textSentence(b, { contract, spec, slice, ownerOnce = false, roleFallbac
   const ownerWords = ownerOnce && holderName ? [holderName, characterOf(spec, holder)?.name].filter(Boolean).join(' ').toLowerCase().split(/\s+/).filter((w) => /^[a-z]+$/.test(w)) : [];
   const noun = ownerWords.length ? nounOf(b.id).replace(new RegExp(`^((${ownerWords.join('|')})\\s+)+`), '') : nounOf(b.id);
   // The contract's own label is what every sentence of the prompt calls the thing (nounOf in compile.mjs): one name here
-  // too, when it names the owner ("Andre's phone" in Vanessa's hand, not "Vanessa's andre phone") or nobody holds it.
-  const own = contract?.props?.find((p) => p.id === b.id)?.label;
-  const label = own && (/^\S+['’]s /.test(own) || (!holderName && /^the /i.test(own))) ? own[0].toUpperCase() + own.slice(1) : holderName ? `${holderName}'s ${noun}` : `The ${noun}`;
+  // too, whoever holds it ("Andre's phone" in Vanessa's hand; "the tarp-covered sign" on David's shoulder was a second sign, 2026-12-30).
+  const own = contract?.props?.find((p) => p.id === b.id)?.label || contract?.film_labels?.get(b.id);
+  const label = own && (/^\S+['’]s /.test(own) || /^the /i.test(own)) ? own[0].toUpperCase() + own.slice(1) : holderName ? `${holderName}'s ${noun}` : `The ${noun}`;
   return `${label} (no image): ${String(desc).replace(/[.\s]+$/, '')}.`;
 }
 const lookNoteOf = (world, eventId) => {
@@ -234,7 +234,7 @@ const lookNoteOf = (world, eventId) => {
 
 // resolveSegment({ spec, slice, plan, contract, route: {max_images, …}, routeId, findImage, overrides, world })
 //   findImage(imageId) -> { path, ext, character_style? } | null   (references.mjs findReference over the sources)
-export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null }) {
+export function resolveSegment({ spec, slice, plan, contract, route, routeId, findImage = () => null, overrides = [], world = null, sketch = null }) {
   const segId = slice?.segment ?? plan?.segment;
   const ov = overridesFor(overrides, segId);
   const start = slice?.start || { people: {}, props: {} }; const end = slice?.end || start;
@@ -394,6 +394,14 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     f.role = Math.max(f.role, b.role); f.first_shot = Math.min(f.first_shot, b.first_shot); f.shots = Math.max(f.shots || 0, b.shots || 0);
     if (b.in_kept_board) f.in_kept_board = true;
   }
+  // 6b. The scene's seating sketch (src/sketch.mjs), after every other image so that it renumbers none of them. It goes
+  //     with a segment whose shots bind everyone it draws: it may not put someone in the picture who has no image here.
+  //     `optional` with the lowest role: under a small route limit it gives way before any real reference.
+  if (sketch && sketch.who.every((w) => bindings.some((b) => b.id === w && b.kind === 'character' && b.image && !b.forced_text))) {
+    const found = findImage(sketch.id); const b = { id: sketch.id, kind: 'sketch', image: sketch.id, class: 'optional', class_trace: `segments/${sketch.segment}/shots.json sketch`, role: -1, first_shot: 1 };
+    bindings.push(b);
+    files.push({ key: `sketch:${sketch.id}`, image_id: sketch.id, entity: sketch.id, path: found?.path ?? null, ext: found?.ext ?? null, missing: !found, bindings: [b.id], class: 'optional', role: -1, first_shot: 1, in_kept_board: false });
+  }
   // 7. The route limit (asset system §6.2), counted in files.
   const max = route?.max_images;
   const converted = []; const dropped = [];
@@ -492,7 +500,7 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
     schema: 'resolution/1', segment: segId, route: { id: routeId ?? null, ...(route || {}) },
     bindings, images, kept: images.map((i) => i.image_id ?? `${i.entity}@?`),
     converted_to_text: converted, dropped, count: images.length, max_images: max ?? null,
-    transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards,
+    transitions, looks_needed: looksNeeded, blockers: [...new Set(blockers)], errors, warnings, info, boards, ...(sketch ? { sketch } : {}),
   };
 }
 

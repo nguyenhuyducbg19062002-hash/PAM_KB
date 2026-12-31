@@ -1,0 +1,42 @@
+## 1 main (BCQB) V1
+  intake        workflow  13047 card   4493 DNA  12830 retention     0 QC+danh mục      0 =  30370
+  design        workflow  13047 card  19346 DNA  80121 retention     0 QC+danh mục      0 = 112514
+  episode_plan  workflow  13047 card   5312 DNA  80121 retention     0 QC+danh mục      0 =  98480
+  design_check  workflow  13047 card  11057 DNA 105641 retention     0 QC+danh mục  49275 = 179020
+   cộng dồn 4 bước: DNA 278713; tất cả 420384
+## 1 main (BCQB) V2
+  intake        workflow  10681 card   4003 DNA   9676 retention     0 QC+danh mục      0 =  24360
+  design        workflow  10681 card  18940 DNA   4093 retention  1632 QC+danh mục      0 =  35346
+  episode_plan  workflow  10681 card   4472 DNA      0 retention  1632 QC+danh mục      0 =  16785
+  design_check  workflow  10681 card  12002 DNA   4113 retention  1632 QC+danh mục  58107 =  86535
+   cộng dồn 4 bước: DNA 17882; tất cả 163026
+## main + co-dominant V1
+  intake        workflow  13047 card   4493 DNA  16466 retention     0 QC+danh mục      0 =  34006
+  design        workflow  13047 card  19346 DNA 155306 retention     0 QC+danh mục      0 = 187699
+  episode_plan  workflow  13047 card   5312 DNA 106331 retention     0 QC+danh mục      0 = 124690
+  design_check  workflow  13047 card  11057 DNA 180826 retention     0 QC+danh mục  49275 = 254205
+   cộng dồn 4 bước: DNA 458929; tất cả 600600
+## main + co-dominant V2
+  intake        workflow  10681 card   4003 DNA   9676 retention     0 QC+danh mục      0 =  24360
+  design        workflow  10681 card  18940 DNA   4564 retention  1632 QC+danh mục      0 =  35817
+  episode_plan  workflow  10681 card   4472 DNA      0 retention  1632 QC+danh mục      0 =  16785
+  design_check  workflow  10681 card  12002 DNA   4584 retention  1632 QC+danh mục  58107 =  87006
+   cộng dồn 4 bước: DNA 18824; tất cả 163968
+## main + supporting V1
+  intake        workflow  13047 card   4493 DNA  16374 retention     0 QC+danh mục      0 =  33914
+  design        workflow  13047 card  19346 DNA  96683 retention     0 QC+danh mục      0 = 129076
+  episode_plan  workflow  13047 card   5312 DNA  57291 retention     0 QC+danh mục      0 =  75650
+  design_check  workflow  13047 card  11057 DNA  96689 retention     0 QC+danh mục  49275 = 170068
+   cộng dồn 4 bước: DNA 267037; tất cả 408708
+## main + supporting V2
+  intake        workflow  10681 card   4003 DNA   9676 retention     0 QC+danh mục      0 =  24360
+  design        workflow  10681 card  18940 DNA   4048 retention  1632 QC+danh mục      0 =  35301
+  episode_plan  workflow  10681 card   4472 DNA      0 retention  1632 QC+danh mục      0 =  16785
+  design_check  workflow  10681 card  12002 DNA   3675 retention  1632 QC+danh mục  58107 =  86097
+   cộng dồn 4 bước: DNA 17399; tất cả 162543
+## NO MAIN V2
+  intake        workflow  10681 card   4003 DNA   9676 retention     0 QC+danh mục      0 =  24360
+  design        workflow  10681 card  18940 DNA      0 retention  1632 QC+danh mục      0 =  31253
+  episode_plan  workflow  10681 card   4472 DNA      0 retention  1632 QC+danh mục      0 =  16785
+  design_check  workflow  10681 card  12002 DNA      0 retention  1632 QC+danh mục  58107 =  82422
+   cộng dồn 4 bước: DNA 9676; tất cả 154820

@@ -19,7 +19,7 @@
 - A false alarm is fixed in the code with a general test, never by bending a film's data.
 
 ## Images and rendered clips
-- Character images are photoreal. A missing image of a look, state or time of day stays missing (`LOOK-STATE-NEEDED`, `REFERENCE_MISSING`): never put another image in its place.
+- Images are photoreal, unless the script, the characters file or the Owner names another look for the film (`style` in `references.json`, with those words quoted; Owner 2026-12-26). A missing image of a look, state or time of day stays missing (`LOOK-STATE-NEEDED`, `REFERENCE_MISSING`): never put another image in its place.
 - Do not render from an export that has `NOT-CURRENT.md`. Look at a replaced image before `--accept-assets <SEG>`.
 - Rendered clips are immutable: never re-cut, re-join or rewrite them; only the Owner unlocks one, by name. Close a REVIEW item one at a time, with reason, verbatim evidence and scope.
 - Never delete or overwrite the Owner's `QC-REVIEW.md` or images in `export/`.

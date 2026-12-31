@@ -1,0 +1,2 @@
+target_minutes: 30-40
+accepted_minutes: 

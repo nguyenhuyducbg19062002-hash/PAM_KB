@@ -1,0 +1,15 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP11-S3-A",
+  "duration_s": 28,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-MAGGIE"], "function": "The caption gives the hour, 3:22, and Maggie is still cranking the wheel with both arms.", "source_beats": [1, 2], "est_s": 4 },
+    { "id": "r2", "who": ["CHAR-MAGGIE"], "function": "Her palms have opened: there is blood on the rim of the wheel.", "source_beats": [2], "est_s": 2, "may_share_shot_with": "r1" },
+    { "id": "r3", "who": ["CHAR-BEN"], "function": "Ben reports on the radio: the lake is down eight inches, and by the slump the crest should have gone twenty minutes ago.", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2] }], "est_s": 6 },
+    { "id": "r4", "who": ["CHAR-PIKE", "CHAR-BEN"], "function": "Ben's verdict, 'It's holding', lands as Pike plays his flashlight along the sagging crest.", "source_beats": [3, 4], "lines": [{ "beat": 3, "sentences": [3] }], "est_s": 3 },
+    { "id": "r5", "who": ["CHAR-PIKE"], "function": "Pike takes the one fact he can use: it held, as it held last year.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r6", "who": ["CHAR-MAGGIE"], "function": "Maggie, cranking, tells him the year he built on was luck.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r7", "who": ["CHAR-MAGGIE"], "function": "The wheel hits its stop: the gate is fully open.", "source_beats": [7], "est_s": 2 },
+    { "id": "r8", "who": ["CHAR-MAGGIE"], "function": "She lets go, and her hands will not close all the way.", "source_beats": [7], "est_s": 4 }
+  ]
+}

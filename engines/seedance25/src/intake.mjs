@@ -31,6 +31,9 @@ const DIRECTION_WORD = /\b(SCREEN|CAPTION|CAPTIONS|CUT|INSERT|TITLE|CARD|CHYRON|
 // screen the picture is on, like "ON SCREEN: …" (2026-12-22, r102 the-favorite-daughter-in-law).
 const BARE_DIRECTION = /^(?:(?:CUT )?BACK TO (?:THE )?(?:SCENE|PRESENT)(?: DAY)?|END (?:OF )?(?:THE )?(?:FLASH|FLASHBACK|MONTAGE|INTERCUT))\.?$/;
 const ON_DEVICE = /^ON (?:THE |HIS |HER )?(?:PHONE|TV|TELEVISION|LAPTOP|TABLET|COMPUTER|MONITOR)$/;
+// "LEONARD & SON." alone between blank lines is what a sign reads, an action beat: a classic cue has no full stop and its
+// words stand on the very next line (2026-12-24, r107 the-man-who-made-my-husband).
+const readWords = (line, next, speakers) => /^[A-Z][A-Z0-9 .'\-&]*[A-Z0-9]\.$/.test(line) && !(next || '').trim() && !speakers.has(line.replace(/\.$/, ''));
 function screenDirection(line, speakers) {
   if (BARE_DIRECTION.test(line)) return !speakers.has(line.replace(/\.$/, ''));
   const m = line.match(/^([A-Z][A-Z0-9 .'\-&]{1,40}?)\s*(?:\([^)]*\))?\s*:\s*\S/);
@@ -52,7 +55,7 @@ export function checkScript(md) {
     if (HEADING_LIKE.test(line) && !HEADING.test(line)) headings.push({ n, text: line });
     if (SUPER_LINE.test(line)) return;
     if (BOLD_NAME.test(line) && !HEADING.test(line) && !isCueLine(line)) { suspicious.push({ n, text: line, what: 'bold NAME cue the parser does not read as dialogue' }); return; }
-    if (screenDirection(line, speakers)) return;
+    if (screenDirection(line, speakers) || readWords(line, lines[i + 1], speakers)) return;
     for (const [re, what] of OTHER_CUES) if (re.test(line) && !/^\*\*[A-Z0-9 .'\-&]+\*\*/.test(line)) { suspicious.push({ n, text: line, what }); break; }
   });
   const fatal = [];
@@ -141,7 +144,10 @@ export function initFilm({ filmDir, script, characters, title, performanceMap = 
   const film = {
     schema: 'film/1', slug, title: title || slug,
     source: { script: `input/${scriptName}`, characters: `input/${charName}`, ...(mapName ? { performance_map: `input/${mapName}` } : {}), copied_from: { script: resolve(script), characters: resolve(characters), ...(mapName ? { performance_map: resolve(performanceMap) } : {}) }, sha256_at_copy: { script: sha256(readText(script)), characters: sha256(readText(characters)), ...(mapName ? { performance_map: sha256(readText(performanceMap)) } : {}) }, copied_at: new Date().toISOString().slice(0, 10), origin },
-    language: 'en', speech_wps: 2.6, segment: { max_s: 30, min_s: 8, fill: 0.75 },
+    // The pace of a cut film (Owner 2026-12-28): speech near the rate rendered voices have (3.4-3.6 words/s), and nothing
+    // added around a beat. A wait that carries feeling is given by the contract, on its beat (beat_timing[].reaction_s).
+    language: 'en', speech_wps: 3.0, segment: { max_s: 30, min_s: 8, fill: 0.75, packing: { segment_open_s: 0, speaker_change_s: 0,
+      turn_reaction_s: { information: 0, pressure: 0, state_change: 0, resistance: 0, power_reversal: 0, relationship: 0 } } },
     style_line: 'Grounded live-action drama', texture_line: 'Real skin texture, natural real-time movement.',
     audio: { music: 'none', subtitles: false },
     render: { model_tier: 'seedance-2.5', ratio: '16:9', resolution: '720p', generate_audio: true },

@@ -1,0 +1,61 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP01-S3-D",
+  "intent": "The boat goes out in bright light and only Nora knows that it is the last season; the scene closes on her alone with that.",
+  "performance": "The mood turns from comic to quiet. The sun is the same, the dock is the same, and Nora's face is the only place where the weight shows. Cal is easy and unknowing beside her, which is what makes it lonely.",
+  "shots": [
+    {
+      "t": [0, 6],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "The Lake Queen, wide, sliding out from the dock; Ed small and alone at the starboard rail; the booth at the near edge of the frame",
+      "camera": "still",
+      "action": "The boat slides away along the canal with Ed at the rail.",
+      "performance": "Ed holds the rail and looks at the shore going past, as he has every day. Nothing in the frame says anything is ending.",
+      "dialogue": [{ "beat": 27, "sentences": [1, 2], "delivery": "Inner voice, level and quiet; a slight stop after 'season', then the second sentence flat and plain, with no drama, the way you tell a fact you wish were not one." }],
+      "sfx": ["engine fading", "water slapping the pilings"],
+      "shot_type": "wide",
+      "cast": [{ "who": "CHAR-ED", "read": "body" }],
+      "visible_entities": [{ "who": "CHAR-NORA", "read": "present" }, { "who": "CHAR-CAL", "read": "present" }],
+      "props": [],
+      "cam": { "from": "primary", "toward": "starboard-rail", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [6, 9],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "Cal and Nora at the booth window, two-shot: Cal leaning on the sill, Nora behind the glass, both looking after the boat",
+      "camera": "still",
+      "action": "Cal and Nora watch the boat go.",
+      "performance": "Cal is relaxed, half a yawn, his chin on his hand; he sees a boat leaving like every afternoon. Nora is looking at the same thing and seeing something else; her smile stays on her mouth but not in her eyes.",
+      "dialogue": [{ "beat": 27, "sentences": [3], "delivery": "Inner voice, softer and slower, nearly to herself." }],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-CAL", "read": "face" }, { "who": "CHAR-NORA", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "cam": { "from": "primary", "toward": ["CHAR-CAL", "CHAR-NORA"], "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [9, 11],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Nora's face, close, behind the glass, the light bright on it and the boat soft behind her",
+      "camera": "still",
+      "action": "Nora keeps watching the boat.",
+      "performance": "She holds still. The pet-smile fades; her eyes stay on the boat as the thought lands: this is hers alone to keep. The scene ends without a movement.",
+      "dialogue": [{ "beat": 28, "sentences": [1], "delivery": "Inner voice, very quiet, almost without breath; the last word lets go and stays." }],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-NORA", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "cam": { "from": "booth-counter", "toward": "CHAR-NORA", "height": "eye" },
+      "cut_out": "end",
+      "end_note": "the bright afternoon light stays on her face"
+    }
+  ],
+  "audio": {
+    "ambience": ["lake water against the hull", "gulls", "the boat's engine fading"],
+    "music": "none",
+    "not_heard": []
+  }
+}

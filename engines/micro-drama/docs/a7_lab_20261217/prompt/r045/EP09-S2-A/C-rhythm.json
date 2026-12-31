@@ -1,0 +1,209 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-A",
+  "duration_s": 27,
+  "beats": [
+    {
+      "id": "r1",
+      "who": "CHAR-WALT",
+      "function": "The Lakeshore men have nothing to do and nowhere to go: a plant-closed notice over an empty job board, and a long table of idle men.",
+      "source_beats": [
+        1
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r2",
+      "who": "CHAR-ETHAN",
+      "function": "Ethan comes in the front door and Walt turns in his seat to see him.",
+      "source_beats": [
+        1
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r3",
+      "who": "CHAR-WALT",
+      "function": "Walt mocks Ethan for the whole table to hear.",
+      "source_beats": [
+        2
+      ],
+      "lines": [
+        {
+          "beat": 2,
+          "sentences": [
+            1,
+            2
+          ]
+        }
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r4",
+      "who": "CHAR-WALT",
+      "function": "The table laughs, face to face; Lou does not.",
+      "source_beats": [
+        3
+      ],
+      "est_s": 3
+    },
+    {
+      "id": "r5",
+      "who": "CHAR-ETHAN",
+      "function": "Ethan crosses to the counter and orders from Dot.",
+      "source_beats": [
+        4
+      ],
+      "lines": [
+        {
+          "beat": 4,
+          "sentences": [
+            1
+          ]
+        }
+      ],
+      "est_s": 3
+    },
+    {
+      "id": "r6",
+      "who": "CHAR-DOT",
+      "function": "Dot taps the card taped to her register: his tab is still open.",
+      "source_beats": [
+        5
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r7",
+      "who": "CHAR-DOT",
+      "function": "Dot says it as the house rule, not as a verdict on him.",
+      "source_beats": [
+        6
+      ],
+      "lines": [
+        {
+          "beat": 6,
+          "sentences": [
+            1
+          ]
+        }
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r8",
+      "who": "CHAR-ETHAN",
+      "function": "Ethan's hand goes to the fold of bills in his pocket and stays there.",
+      "source_beats": [
+        7
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r9",
+      "who": "CHAR-ETHAN",
+      "function": "He lets it go: the money is not his to spend on himself.",
+      "source_beats": [
+        8
+      ],
+      "lines": [
+        {
+          "beat": 8,
+          "sentences": [
+            1
+          ]
+        }
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r10",
+      "who": "CHAR-ETHAN",
+      "function": "Ethan crosses the diner to Lou's end of the table.",
+      "source_beats": [
+        9
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r11",
+      "who": "CHAR-ETHAN",
+      "function": "He counts the money onto the table in front of Lou, bill by bill, with a shaking hand.",
+      "source_beats": [
+        9
+      ],
+      "est_s": 3
+    },
+    {
+      "id": "r12",
+      "who": "CHAR-LOU",
+      "function": "The table goes quiet; Lou looks at the money.",
+      "source_beats": [
+        9
+      ],
+      "est_s": 2
+    }
+  ],
+  "clarity": [
+    {
+      "turn": 2,
+      "event": "Walt mocks Ethan and the table laughs",
+      "steps": [
+        {
+          "role": "prep",
+          "see": "idle men at the long table",
+          "beat": 1
+        },
+        {
+          "role": "action",
+          "see": "Walt calls it down the table",
+          "beat": 2
+        },
+        {
+          "role": "result",
+          "see": "The table laughs",
+          "beat": 3
+        },
+        {
+          "role": "reaction",
+          "see": "Lou does not laugh",
+          "beat": 3,
+          "who": "CHAR-LOU"
+        }
+      ]
+    },
+    {
+      "turn": 9,
+      "event": "Ethan counts the money onto Lou's table",
+      "steps": [
+        {
+          "role": "prep",
+          "see": "gives up the coffee",
+          "beat": 8
+        },
+        {
+          "role": "action",
+          "see": "counts the bills onto the table",
+          "beat": 9
+        },
+        {
+          "role": "result",
+          "see": "The table goes quiet",
+          "beat": 9
+        },
+        {
+          "role": "reaction",
+          "see": "Lou looks at the money",
+          "beat": 9,
+          "who": "CHAR-LOU"
+        }
+      ],
+      "evidence": {
+        "see": "bills on the table",
+        "size": "insert",
+        "ref": "PROP-CASH-BILLS"
+      }
+    }
+  ]
+}

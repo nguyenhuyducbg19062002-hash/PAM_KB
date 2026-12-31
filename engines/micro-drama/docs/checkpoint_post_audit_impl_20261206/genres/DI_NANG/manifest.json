@@ -1,0 +1,444 @@
+{
+  "id": "DI_NANG",
+  "name": "Dị năng – Siêu năng lực",
+  "dna_version": "1.2",
+  "approved": true,
+  "approved_note": "Bản đồng bộ do chủ dự án phê duyệt có điều kiện ngày 05/12/2026 làm bản nguồn tích hợp (incoming_dna/DONG_BO_20261205.md; mã băm: incoming_dna/SHA256SUMS_ban_nguon_20261205.txt). Pack tích hợp theo phê duyệt kiến trúc đa DNA 05/12/2026. Chưa có chuẩn QC lớp 2 riêng: lớp 2 = bảng DNA + Đối chiếu DNA (ADAPTER mục F). Chưa nghiệm thu sản xuất: chỉ nghiệm thu sau kiểm thử P4 (docs/KIEN_TRUC_DA_DNA_CO_CHE_20261205.md). Bản tích hợp 06/12/2026 (Owner duyệt triển khai A–F ngày 06/12/2026): nội dung chuẩn là bản mới của Owner (incoming_dna/DNA moi/), ghép ba chiều lên bản đồng bộ để giữ mã mục; mọi chỉnh sửa ngoài phép ghép ghi ở incoming_dna/chuan_hoa_20261206/BAO_CAO_CHUAN_HOA.md. Evidence Visual lưu riêng, không nạp.",
+  "files": {
+    "dna": {
+      "path": "DI_NANG_DNA_V1.2.md",
+      "sha256": "f2adbfe82ea4b3d83d7395089a1cb19044cab1f7178670b3820a83f298f7c542",
+      "role": "DNA thể loại đã duyệt, nguồn chuẩn duy nhất. Toàn văn ở thiết kế và hai bước kiểm khi là DNA chính hoặc đồng chi phối; các bước khác nhận trích NGUYÊN VĂN theo mã mục (tools/dna.py stage-files, bind)."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mã mục DNA. Không thay DNA; DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "adapter",
+      "@always",
+      "@use"
+    ],
+    "design_check": [
+      "dna",
+      "adapter"
+    ],
+    "write": [
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "adapter"
+    ],
+    "fix": [
+      "adapter"
+    ]
+  },
+  "load_note": "Chính: toàn văn ở thiết kế, sửa thiết kế (runner) và kiểm; chia tập nhận adapter + @always (bind_always.write) + @use (tier_summary + DNA-USE của phim + mục đặt trong bảng tập); viết/sửa kịch bản nhận adapter + bind (mục của từng tập + bind_always.write). Vai trò khác: DEFAULT_ROLE_LOAD của tools/dna.py.",
+  "identity": [
+    "I.3",
+    "I.1"
+  ],
+  "tier_summary": [
+    "0.3",
+    "II",
+    "V.3"
+  ],
+  "mechanics_sections": [
+    "0.3",
+    "I.1",
+    "C1",
+    "R2",
+    "R3",
+    "R4",
+    "R6",
+    "R7",
+    "R9",
+    "A1",
+    "A2",
+    "A3",
+    "A6",
+    "A10",
+    "TANG3",
+    "VI"
+  ],
+  "qc_layer2": {
+    "score_table": "không có (quyết định chủ dự án 05/12/2026)",
+    "blocking": "ADAPTER mục F.8"
+  },
+  "shared_lint_terms": [
+    "dị năng",
+    "siêu năng lực",
+    "superpower",
+    "thức tỉnh",
+    "triệu hồi",
+    "đọc suy nghĩ",
+    "mind reading",
+    "telepathy",
+    "hồi chiêu",
+    "cooldown",
+    "đảo công năng",
+    "ranh giới công dụng"
+  ],
+  "sections": {
+    "_note": "Sinh bằng tools/dna.py index từ dòng tiêu đề '#' của DNA (không đặt tên lại). [mã, cấp, số dòng, dòng tiêu đề nguyên văn].",
+    "file": "dna",
+    "index": [
+      [
+        "TITLE",
+        0,
+        1,
+        "# DI_NANG_DNA_V1.2"
+      ],
+      [
+        "HEAD",
+        1,
+        2,
+        "## GEPA STUDIO — Bộ nguyên lý cảm xúc và cơ chế giữ chân dành cho AI biên kịch Micro Drama Dị năng – Siêu năng lực"
+      ],
+      [
+        "0",
+        1,
+        16,
+        "## 0. Phạm vi, chứng cứ và thẩm quyền"
+      ],
+      [
+        "0.1",
+        2,
+        18,
+        "### 0.1. Phạm vi nghiên cứu"
+      ],
+      [
+        "0.2",
+        2,
+        28,
+        "### 0.2. Phân định trách nhiệm"
+      ],
+      [
+        "0.3",
+        2,
+        34,
+        "### 0.3. Nguyên tắc nền tảng về tính nhất quán"
+      ],
+      [
+        "I",
+        1,
+        42,
+        "## I. Bản chất thể loại và lời hứa cảm xúc"
+      ],
+      [
+        "I.1",
+        2,
+        44,
+        "### 1. Một năng lực khác thường mở ra những điều có thể xảy ra theo cách khác"
+      ],
+      [
+        "I.2",
+        2,
+        52,
+        "### 2. Những lời hứa cảm xúc có thể khai thác"
+      ],
+      [
+        "I.3",
+        2,
+        64,
+        "### 3. Phép thử bản sắc"
+      ],
+      [
+        "II",
+        1,
+        76,
+        "## II. Hệ thống ba tầng DNA"
+      ],
+      [
+        "TANG1",
+        2,
+        78,
+        "### Tầng 1 — Cốt lõi ở cấp toàn phim"
+      ],
+      [
+        "C1",
+        3,
+        80,
+        "#### C1. Khả năng vượt ngoài quy luật thông thường"
+      ],
+      [
+        "C2",
+        3,
+        84,
+        "#### C2. Khả năng khác thường tạo kỳ vọng có ý nghĩa"
+      ],
+      [
+        "C3",
+        3,
+        88,
+        "#### C3. Hệ quả có ý nghĩa và không thể thay thế"
+      ],
+      [
+        "TANG2",
+        2,
+        94,
+        "### Tầng 2 — Cơ chế tăng cường có điều kiện"
+      ],
+      [
+        "TANG3",
+        2,
+        100,
+        "### Tầng 3 — Mô típ và lựa chọn sáng tạo"
+      ],
+      [
+        "III",
+        1,
+        108,
+        "## III. Hệ thống giữ chân khán giả (Retention Engine)"
+      ],
+      [
+        "R1",
+        2,
+        112,
+        "### R1. Hook và lời hứa toàn phim"
+      ],
+      [
+        "R2",
+        2,
+        118,
+        "### R2. Tò mò về năng lực và quy luật"
+      ],
+      [
+        "R3",
+        2,
+        122,
+        "### R3. Kỳ vọng tự hình thành — gieo khả năng trước khi sử dụng"
+      ],
+      [
+        "R4",
+        2,
+        134,
+        "### R4. Mong chờ lần ứng dụng tiếp theo — năng lực không đổi"
+      ],
+      [
+        "R5",
+        2,
+        140,
+        "### R5. Mong chờ phương thức thực hiện và chất lượng thành quả"
+      ],
+      [
+        "R6",
+        2,
+        144,
+        "### R6. Phân bổ thông tin và phản ứng"
+      ],
+      [
+        "R7",
+        2,
+        159,
+        "### R7. Kỳ vọng đan xen, tiến triển và năm chiều tăng tiến"
+      ],
+      [
+        "R8",
+        2,
+        175,
+        "### R8. Trì hoãn, hồi hộp và các trở lực có ý nghĩa"
+      ],
+      [
+        "R9",
+        2,
+        181,
+        "### R9. Phần thưởng, khoảng nghỉ, chuyển tiếp và cliffhanger"
+      ],
+      [
+        "R10",
+        2,
+        187,
+        "### R10. Duy trì sức hút khi năng lực mạnh hoặc hết mới lạ"
+      ],
+      [
+        "R11",
+        2,
+        191,
+        "### R11. Cấp vi mô: từng hành động, lời thoại, phản ứng và hệ quả"
+      ],
+      [
+        "IV",
+        1,
+        241,
+        "## IV. Các module tăng cường có điều kiện"
+      ],
+      [
+        "A1",
+        2,
+        243,
+        "### A1. Khám phá, thử nghiệm và kiểm chứng"
+      ],
+      [
+        "A2",
+        2,
+        257,
+        "### A2. Đổi đối tượng, hoàn cảnh và mục tiêu"
+      ],
+      [
+        "A3",
+        2,
+        271,
+        "### A3. Ứng dụng sáng tạo, tái kết hợp và đảo công năng"
+      ],
+      [
+        "A4",
+        2,
+        285,
+        "### A4. Tiếp cận thông tin ẩn và chuyển thông tin thành hành động"
+      ],
+      [
+        "A5",
+        2,
+        299,
+        "### A5. Thao diễn, phản ứng và đảo chiều công nhận"
+      ],
+      [
+        "A6",
+        2,
+        318,
+        "### A6. Tích lũy, phát triển năng lực và thành quả"
+      ],
+      [
+        "A7",
+        2,
+        332,
+        "### A7. Mở rộng khả năng hành động qua thực thể, công cụ hoặc hợp tác"
+      ],
+      [
+        "A8",
+        2,
+        346,
+        "### A8. Kết nối, cứu giúp và thay đổi quan hệ"
+      ],
+      [
+        "A9",
+        2,
+        360,
+        "### A9. Bí mật, công khai và hệ quả xã hội"
+      ],
+      [
+        "A10",
+        2,
+        374,
+        "### A10. Khai thác quy luật, giới hạn và lựa chọn"
+      ],
+      [
+        "A11",
+        2,
+        388,
+        "### A11. Hệ quả ngoài dự kiến và biến đổi tình thế"
+      ],
+      [
+        "A12",
+        2,
+        402,
+        "### A12. Khám phá, tay nghề và kiến thiết tự thân"
+      ],
+      [
+        "V",
+        1,
+        418,
+        "## V. Biến thể, ranh giới chức năng và phối hợp DNA"
+      ],
+      [
+        "V.1",
+        2,
+        420,
+        "### 1. Ma trận phân định module dễ trùng"
+      ],
+      [
+        "V.2",
+        2,
+        439,
+        "### 2. Các hướng phối hợp theo tiền đề (không phải công thức)"
+      ],
+      [
+        "V.3",
+        2,
+        454,
+        "### 3. Ranh giới và giao thoa với các DNA khác"
+      ],
+      [
+        "VI",
+        1,
+        472,
+        "## VI. Chống làm mềm và chống rập khuôn"
+      ],
+      [
+        "VII",
+        1,
+        487,
+        "## VII. Bản địa hóa phương Tây và ứng dụng GEPA STUDIO"
+      ],
+      [
+        "VII.MINH-HOA",
+        2,
+        493,
+        "### Minh họa sáng tạo: các tiền đề giữ nguyên cơ chế, đổi chất liệu"
+      ],
+      [
+        "VIII",
+        1,
+        507,
+        "## VIII. Danh mục chứng cứ và giới hạn khái quát"
+      ],
+      [
+        "IX",
+        1,
+        530,
+        "## IX. Kết luận"
+      ],
+      [
+        "X",
+        1,
+        541,
+        "## X. Visual Storytelling — Dị năng – Siêu năng lực"
+      ],
+      [
+        "X.1",
+        2,
+        543,
+        "### 1. Vai trò và quyền sáng tạo"
+      ],
+      [
+        "X.2",
+        2,
+        549,
+        "### 2. Những chức năng hình ảnh mở"
+      ],
+      [
+        "X.3",
+        2,
+        561,
+        "### 3. Ranh giới và dấu hiệu mất chức năng"
+      ],
+      [
+        "X.4",
+        2,
+        567,
+        "### 4. Căn cứ và giới hạn"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục pack chọn dán cho mọi tập ở bước viết/sửa khi DNA là chính hoặc đồng chi phối; DNA không tự ghi mục nào áp mọi tập.",
+    "write": [
+      "0.3",
+      "II",
+      "R11",
+      "VI",
+      "VII"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "_note": "Danh mục thể loại. Chỉ thể loại có mục trong 'genres' mới có DNA để nạp. Thể loại trong 'known_without_dna' được nhận diện để báo rõ là CHƯA CÓ DNA; workflow dừng, không dùng DNA khác. Thêm DNA mới: xem docs/ADD_NEW_DNA.md.",
+  "genres": {
+    "BATCONG_QUABAO": {
+      "name": "Bất công – Quả báo",
+      "manifest": "BATCONG_QUABAO/manifest.json"
+    }
+  },
+  "known_without_dna": {
+    "TRUNG_SINH": "Trùng sinh / Trọng sinh",
+    "XUYEN_KHONG": "Xuyên không / Xuyên thư",
+    "SINH_TON": "Sinh tồn",
+    "TINH_CAM": "Tình cảm thuần (không có tuyến bất công – quả báo)",
+    "DOI_DOI": "Đổi đời / thăng cấp thuần",
+    "HAI": "Hài",
+    "TRINH_THAM": "Trinh thám / bí ẩn"
+  }
+}

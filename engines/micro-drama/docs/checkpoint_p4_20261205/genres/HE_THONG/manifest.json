@@ -1,0 +1,491 @@
+{
+  "id": "HE_THONG",
+  "name": "Hệ thống – Nâng cấp",
+  "dna_version": "1.2",
+  "approved": true,
+  "approved_note": "Bản đồng bộ do chủ dự án phê duyệt có điều kiện ngày 05/12/2026 làm bản nguồn tích hợp (incoming_dna/DONG_BO_20261205.md; mã băm: incoming_dna/SHA256SUMS_ban_nguon_20261205.txt). Pack tích hợp theo phê duyệt kiến trúc đa DNA 05/12/2026. Chưa có chuẩn QC lớp 2 riêng: lớp 2 = bảng DNA + Đối chiếu DNA (ADAPTER mục F). Chưa nghiệm thu sản xuất: chỉ nghiệm thu sau kiểm thử P4 (docs/KIEN_TRUC_DA_DNA_CO_CHE_20261205.md).",
+  "files": {
+    "dna": {
+      "path": "HE_THONG_DNA_V1.2.md",
+      "sha256": "45e8a06828e5783fe899fc2e1c87ea31da1e4660aff1746342268bc135078ab9",
+      "role": "DNA thể loại đã duyệt, nguồn chuẩn duy nhất. Toàn văn ở thiết kế và hai bước kiểm khi là DNA chính hoặc đồng chi phối; các bước khác nhận trích NGUYÊN VĂN theo mã mục (tools/dna.py stage-files, bind)."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mã mục DNA. Không thay DNA; DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "adapter",
+      "@always",
+      "@use"
+    ],
+    "design_check": [
+      "dna",
+      "adapter"
+    ],
+    "write": [
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "adapter"
+    ],
+    "fix": [
+      "adapter"
+    ]
+  },
+  "load_note": "Chính: toàn văn ở thiết kế, sửa thiết kế (runner) và kiểm; chia tập nhận adapter + @always (bind_always.write) + @use (tier_summary + DNA-USE của phim + mục đặt trong bảng tập); viết/sửa kịch bản nhận adapter + bind (mục của từng tập + bind_always.write). Vai trò khác: DEFAULT_ROLE_LOAD của tools/dna.py.",
+  "identity": [
+    "I.1",
+    "I.3",
+    "I.4"
+  ],
+  "tier_summary": [
+    "0.3",
+    "0.4",
+    "II",
+    "VI",
+    "VII.2"
+  ],
+  "mechanics_sections": [
+    "0.4",
+    "I.1",
+    "C1",
+    "TANG3",
+    "A1",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A11",
+    "R4",
+    "R5",
+    "R10",
+    "VI",
+    "VII.1",
+    "VIII"
+  ],
+  "qc_layer2": {
+    "score_table": "không có (quyết định chủ dự án 05/12/2026)",
+    "blocking": "ADAPTER mục F.8"
+  },
+  "shared_lint_terms": [
+    "ký chủ",
+    "cơ chế điều phối",
+    "hệ thống đối kháng",
+    "quay thưởng",
+    "thương thành",
+    "khí vận",
+    "điểm kinh nghiệm",
+    "system host",
+    "system shop",
+    "system notification",
+    "reward wheel",
+    "daily check-in"
+  ],
+  "sections": {
+    "_note": "Sinh bằng tools/dna.py index từ dòng tiêu đề '#' của DNA (không đặt tên lại). [mã, cấp, số dòng, dòng tiêu đề nguyên văn].",
+    "file": "dna",
+    "index": [
+      [
+        "TITLE",
+        0,
+        1,
+        "# HE_THONG_DNA_V1.2"
+      ],
+      [
+        "HEAD",
+        1,
+        2,
+        "## GEPA STUDIO — Bộ nguyên lý cảm xúc và cơ chế giữ chân dành cho AI biên kịch Micro Drama Hệ thống – Nâng cấp"
+      ],
+      [
+        "0",
+        1,
+        14,
+        "## 0. Phạm vi, chứng cứ và thẩm quyền"
+      ],
+      [
+        "0.1",
+        2,
+        16,
+        "### 0.1. Cơ sở nghiên cứu"
+      ],
+      [
+        "0.2",
+        2,
+        24,
+        "### 0.2. Phân định trách nhiệm"
+      ],
+      [
+        "0.3",
+        2,
+        30,
+        "### 0.3. Thẩm quyền ba tầng"
+      ],
+      [
+        "0.4",
+        2,
+        34,
+        "### 0.4. Nhất quán quy luật, không đồng nhất với tất định"
+      ],
+      [
+        "I",
+        1,
+        44,
+        "## I. Bản sắc và lời hứa cảm xúc"
+      ],
+      [
+        "I.1",
+        2,
+        46,
+        "### 1. Một cơ chế điều phối đặc biệt tạo ra những khả năng và hệ quả mới"
+      ],
+      [
+        "I.2",
+        2,
+        56,
+        "### 2. Lời hứa cảm xúc có thể khai thác"
+      ],
+      [
+        "I.3",
+        2,
+        69,
+        "### 3. Phép thử bản sắc và mức độ chi phối"
+      ],
+      [
+        "I.4",
+        2,
+        79,
+        "### 4. Ranh giới với DNA khác"
+      ],
+      [
+        "II",
+        1,
+        95,
+        "## II. Kiến trúc ba tầng DNA"
+      ],
+      [
+        "TANG1",
+        2,
+        97,
+        "### Tầng 1 — Ba cốt lõi ở cấp toàn phim"
+      ],
+      [
+        "C1",
+        3,
+        99,
+        "#### C1. Cơ chế điều phối đặc biệt có chức năng thực sự"
+      ],
+      [
+        "C2",
+        3,
+        103,
+        "#### C2. Kỳ vọng có ý nghĩa phát sinh từ hoạt động của hệ thống"
+      ],
+      [
+        "C3",
+        3,
+        107,
+        "#### C3. Hệ quả có ý nghĩa và không thể thay thế"
+      ],
+      [
+        "TANG2",
+        2,
+        113,
+        "### Tầng 2 — Cơ chế tăng cường có điều kiện"
+      ],
+      [
+        "TANG3",
+        2,
+        134,
+        "### Tầng 3 — Mô típ sáng tạo mở"
+      ],
+      [
+        "III",
+        1,
+        140,
+        "## III. Đặc tả các cơ chế tăng cường"
+      ],
+      [
+        "A1",
+        2,
+        142,
+        "### A1. Khám phá, thử nghiệm và xác lập quy luật"
+      ],
+      [
+        "A2",
+        2,
+        148,
+        "### A2. Kích hoạt, phản hồi và nhận kết quả"
+      ],
+      [
+        "A3",
+        2,
+        154,
+        "### A3. Chênh lệch giá trị, bất ngờ và quy đổi nghịch lý"
+      ],
+      [
+        "A4",
+        2,
+        160,
+        "### A4. Lựa chọn, phân bổ và đánh đổi"
+      ],
+      [
+        "A5",
+        2,
+        166,
+        "### A5. Khai thác, phối hợp và hiện thực hóa lợi ích"
+      ],
+      [
+        "A6",
+        2,
+        172,
+        "### A6. Tích lũy, phát triển và mở ra khả năng kế tiếp"
+      ],
+      [
+        "A7",
+        2,
+        178,
+        "### A7. Quyền hạn hoặc lợi thế chưa sử dụng"
+      ],
+      [
+        "A8",
+        2,
+        184,
+        "### A8. Ranh giới, điều kiện và ma sát trong khai thác"
+      ],
+      [
+        "A9",
+        2,
+        190,
+        "### A9. Phản ứng, công nhận và đảo chiều nhận thức"
+      ],
+      [
+        "A10",
+        2,
+        196,
+        "### A10. Đối đầu nhiều lượt có cơ chế hệ thống tham gia"
+      ],
+      [
+        "A11",
+        2,
+        202,
+        "### A11. Quan hệ với hệ thống, chống áp đặt và quyền tự quyết"
+      ],
+      [
+        "A12",
+        2,
+        208,
+        "### A12. Hệ quả phi vật chất, gắn kết và tận hưởng thành quả"
+      ],
+      [
+        "IV",
+        1,
+        216,
+        "## IV. Mạng lưới giữ chân (Retention Engine)"
+      ],
+      [
+        "R1",
+        2,
+        220,
+        "### R1. Hook và lời hứa xuyên suốt"
+      ],
+      [
+        "R2",
+        2,
+        224,
+        "### R2. Kỳ vọng nhận được gì và khi nào"
+      ],
+      [
+        "R3",
+        2,
+        232,
+        "### R3. Kỳ vọng vào công dụng và thời điểm ứng dụng cụ thể"
+      ],
+      [
+        "R4",
+        2,
+        236,
+        "### R4. Kỳ vọng thành quả mở ra khả năng mới"
+      ],
+      [
+        "R5",
+        2,
+        240,
+        "### R5. Khán giả tự hình thành kỳ vọng từ quy luật"
+      ],
+      [
+        "R6",
+        2,
+        244,
+        "### R6. Kỳ vọng vào quyết định, điều kiện, bí ẩn và quyền tự quyết"
+      ],
+      [
+        "R7",
+        2,
+        248,
+        "### R7. Kỳ vọng về phương thức, phản ứng và đối đầu"
+      ],
+      [
+        "R8",
+        2,
+        252,
+        "### R8. Kỳ vọng ngắn, trung và dài hạn đan xen"
+      ],
+      [
+        "R9",
+        2,
+        256,
+        "### R9. Trì hoãn, giải tỏa, chuyển tiếp và điểm ngắt"
+      ],
+      [
+        "R10",
+        2,
+        260,
+        "### R10. Duy trì sức hút khi nhân vật đã giàu, mạnh hoặc hệ thống tự động"
+      ],
+      [
+        "R11",
+        2,
+        264,
+        "### R11. Giữ chân cấp vi mô"
+      ],
+      [
+        "V",
+        1,
+        272,
+        "## V. Giải phẫu tình huống nguồn và minh họa sáng tạo"
+      ],
+      [
+        "V.1",
+        2,
+        276,
+        "### 1. S02 — Đối đầu và quy đổi nhận thức (A1, A2, A9, A10; R5, R7)"
+      ],
+      [
+        "V.2",
+        2,
+        285,
+        "### 2. S09 — Điều kiện hoài nghi và nghịch lý lòng tin (A1, A2, A8, A10; R5, R6)"
+      ],
+      [
+        "V.3",
+        2,
+        294,
+        "### 3. S06 — Khám phá, nhận thưởng và phát triển lợi ích (A1–A3, A5–A8; R2–R5)"
+      ],
+      [
+        "V.4",
+        2,
+        303,
+        "### 4. S04 — Niềm vui học tập và chiều sâu năng lực (A5, A6, A9; R3, R4, R7, R10)"
+      ],
+      [
+        "V.5",
+        2,
+        311,
+        "### 5. S11 — Phân bổ nguồn lực và chăm sóc (A2, A4–A6, A12; R2–R4, R6)"
+      ],
+      [
+        "V.6",
+        2,
+        319,
+        "### 6. S10 — Hệ thống đối kháng (A1, A8, A10, A11; R5–R7)"
+      ],
+      [
+        "V.7",
+        2,
+        328,
+        "### 7. S07 — Nguồn đối chiếu Bảo vật: kiến thiết và tận hưởng"
+      ],
+      [
+        "V.8",
+        2,
+        332,
+        "### 8. Minh họa sáng tạo ngoài tập mẫu (không phải dẫn chứng)"
+      ],
+      [
+        "VI",
+        1,
+        344,
+        "## VI. Bảo toàn cường độ cảm xúc và nhân quả khi sáng tạo"
+      ],
+      [
+        "VII",
+        1,
+        356,
+        "## VII. Bản địa hóa phương Tây và phối hợp DNA"
+      ],
+      [
+        "VII.1",
+        2,
+        358,
+        "### 1. Bảo toàn chức năng, tự do về hình thức"
+      ],
+      [
+        "VII.2",
+        2,
+        364,
+        "### 2. Phối hợp theo chức năng, không cộng dồn luật"
+      ],
+      [
+        "VIII",
+        1,
+        378,
+        "## VIII. Các lỗi làm mất sức hấp dẫn và hướng phân định"
+      ],
+      [
+        "IX",
+        1,
+        401,
+        "## IX. Bản đồ nguồn, độ tin cậy và điểm cần kiểm nghiệm"
+      ],
+      [
+        "IX.1",
+        2,
+        403,
+        "### 1. Danh mục theo báo cáo, phân loại tạm"
+      ],
+      [
+        "IX.2",
+        2,
+        421,
+        "### 2. Phân tầng độ tin cậy"
+      ],
+      [
+        "IX.3",
+        2,
+        427,
+        "### 3. Điều kiện tiếp tục sử dụng"
+      ],
+      [
+        "END",
+        0,
+        433,
+        "# KẾT THÚC HE_THONG_DNA_V1.2"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục áp cho mọi tập ở bước viết/sửa (DNA chính và đồng chi phối). Khi bổ trợ không dán; cột DNA (mục) của tập mang các mục bảo toàn cần cho chức năng đã chọn (ADAPTER mục D).",
+    "write": [
+      "0.3",
+      "0.4",
+      "I.2",
+      "TANG1",
+      "R11",
+      "VI",
+      "VII.1"
+    ]
+  }
+}

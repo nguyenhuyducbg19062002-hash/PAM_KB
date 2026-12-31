@@ -1,0 +1,48 @@
+{{slot:1}} is Cal Halvorsen, {{slot:2}} is Nora Lindgren and {{slot:3}} is Captain Arne Halvorsen (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:4}} is the Lake Queen's dock at night, with the ticket booth, the dock rail and the boat, one place in two views (upper: from the street end along the dock to the gangway; lower: from the boat deck back to the booth) (location only; take no people from it). Cal's dock line (no image): a mooring line. The cash box (no image): the gray cash box.
+
+Audio: spoken dialogue and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.
+
+Nora says the one thing nobody should know, and Arne goes looking for the man who told her. Grounded live-action drama, ten shots joined by hard cuts. The camera is still unless a shot says it moves.
+
+Performance: Nora stops being polite: she speaks plainly and tenderly about the boat, not as a threat. Arne goes from stone to shaken in two lines and turns his fear into an accusation of the nearest person. Cal, far off, is caught in it with nothing to say.
+
+This clip goes straight on from the previous clip, which ends on: Arne delivers the warning. Opening state: Cal stands at the bow of the Lake Queen, with the line in hand; Nora stands at the counter's right end, an arm's length from Arne, facing his side, facing Arne; Arne stands at the counter's left end, bent over the cash box, shoulder half-turned from Nora; the gray cash box is at the booth counter outside the sales window, closed. No one changes place in this clip.
+
+[0-2s] Shot 1: Cal at the bow, medium, the line slack in his hands, the white hull behind him. Cal stops coiling the line. His hands freeze mid-loop. He does not turn his head; he has been listening the whole time. <the line stops dragging on the deck>
+Camera: at eye level on the boat's deck near the bow,, looking up.
+
+[2-5s] Shot 2: Nora at the counter, medium close, her face turned past Arne's shoulder toward the boat. Nora is standing. Nora looks past Arne at the boat. Her eyes leave his face and go to the Lake Queen, white and lit; something in them softens and fills. She is looking at someone she loves. <water lapping the hull>
+Camera: behind Arne.
+
+[5-7s] Shot 3: Nora at the counter, close, her face. Nora speaks to Arne. She turns her eyes back to him and says it gently, with no accusation: the first time she has let her own sadness into her voice.
+Nora's line (Soft and plain; 'Arne' by his first name, as a friend would say it): {It's her last run, Arne.}
+Camera: at eye level at the booth counter outside the sales window.
+
+[7-9s] Shot 4: The shut gray cash box on the counter, close, Arne's hand lying flat on its lid. Arne's hand stays flat on the cash box. The hand does not move and does not tighten. It is the only part of him that answers, as if holding the lid down on something.
+Camera: high at the booth counter outside the sales window, looking down.
+
+[9-12s] Shot 5: Nora at the counter, close, her face. Nora speaks again. She holds his silence and says the rest quietly, eyes wet, steady; she means it as a kindness to the boat, not a blow to him.
+Nora's line (Low and tender, 'one good one' almost to herself): {You owe her one good one.}
+Camera: same spot as shot 3.
+
+[12-14s] Shot 6: Arne at the counter, close, his face. Arne looks up at Nora and speaks. The color goes out of his face. He stares at her as at a stranger, a man who has just heard his own secret in another mouth.
+Arne's line (Very quiet and very slow, nearly a whisper, a warning with fear under it): {What did you say?}
+Camera: behind Nora.
+
+[14-17s] Shot 7: Arne and Nora at the booth counter, two-shot from the side, the cash box between them. Arne is standing. Nora says nothing. Arne turns toward the bow. Nora holds his eyes and gives him nothing, neither a denial nor an answer. He studies her face, finds no explanation there, and swings his whole body away from her toward the boat. Arne ends the shot body turned toward the bow of the Lake Queen. <his boots scraping the planks>
+Camera: at eye level on the dock between the booth and the gangway, looking down at the booth counter outside the sales window.
+
+[17-20s] Shot 8: Arne at the counter, medium close, seen from behind-left of Nora, his face turned toward the bow. Arne calls down the dock to Cal. He barks the name and then the question, sharp and loud now, hunting for someone to blame. His eyes do not go back to Nora.
+Arne's line (Loud and hard across the dock; 'Cal.' a bark, the question clipped and angry): {Cal. You been in my desk?}
+Camera: at Nora's eye line.
+
+[20-21s] Shot 9: Cal at the bow, close, his face. Cal looks up from the line. He looks up, blank, then alarmed; he has no idea what he is being accused of.
+Cal's line (Called back, startled and bewildered): {What?}
+Camera: same spot as shot 1, looking up.
+
+[21-24s] Shot 10: Nora and Arne at the booth counter, two-shot over the cash box, Nora on one side, Arne on the other half turned from her toward the bow. Nora answers Arne, and Arne answers her. Nora steps in to take the blame off Cal, quick and plain, her eyes on Arne. Arne's reply comes without turning his head, his eyes still on the bow, flat and disbelieving.
+Nora's line (Quick, level, no heat: the plain truth): {Nobody told me.}
+Arne's line (Cold and certain, not a question): {Somebody told you.}
+Camera: same spot as shot 7, looking down at the booth counter outside the sales window.
+
+Throughout: Night, the dock lit by its dock lights and the boat white under them; The Lake Queen lies white under the dock lights; The sunset run's passengers are gone up the dock; the dock is empty of them; In the dock rail, the empty lantern hooks Nora screwed in last month; screens, pages and photos show only what a shot says they show; only Nora, Arne and Cal speak. Ambience: <night on a harbor dock, water lapping the hull, the hum of dock lights>. Real skin texture, natural real-time movement.

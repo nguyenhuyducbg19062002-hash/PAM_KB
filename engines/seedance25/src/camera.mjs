@@ -57,7 +57,7 @@ export function cameraShape(cam, where, E, issue) {
 // The location's ground data, or null when it has none (then cam is not used for that location).
 export function groundOf(loc) {
   const g = loc?.ground; if (!g || typeof g.rise !== 'number') return null;
-  const anchors = new Map((loc.anchors || []).filter((a) => isPt(a?.at)).map((a) => [a.id, { at: a.at, level: typeof a.level === 'number' ? a.level : 0, desc: a.desc }]));
+  const anchors = new Map((loc.anchors || []).filter((a) => isPt(a?.at)).map((a) => [a.id, { at: a.at, level: typeof a.level === 'number' ? a.level : 0, desc: a.desc, room: a.room ?? null }]));
   const cameras = new Map(Object.entries(g.cameras || {}).filter(([, c]) => isPt(c?.at)).map(([id, c]) => [id, { at: c.at, level: typeof c.level === 'number' ? c.level : 0, words: c.words }]));
   const fixtures = new Map(Object.entries(g.fixtures || {}).filter(([, p]) => isPt(p)));
   return { rise: g.rise, anchors, cameras, fixtures, loc };
@@ -106,7 +106,10 @@ function resolve(G, cam, people, shotType) {
     const q = placeOf(G, people[cam.from]); eye = true;
     if (!q) errs.push(`from ${cam.from}: not present here or not on an anchor with a ground point`); else { at = [q.x, q.y]; floor = q.z; }
   } else if (G.cameras.has(cam.from)) { const c = G.cameras.get(cam.from); at = c.at; floor = c.level * G.rise; words = noDot(c.words); }
-  else if (G.anchors.has(cam.from)) { const a = G.anchors.get(cam.from); at = a.at; floor = a.level * G.rise; words = noDot(a.desc || `at the ${cam.from.replace(/-/g, ' ')}`); }
+  else if (G.anchors.has(cam.from)) { const a = G.anchors.get(cam.from); at = a.at; floor = a.level * G.rise; 
+    // Not what a person there has at their back ("facing down the table, the tall windows behind"): said of a camera, it
+    // put the windows behind the people the camera looks at (a-chair-for-grandpa clip 024).
+    words = noDot(a.desc || `at the ${cam.from.replace(/-/g, ' ')}`).replace(/,[^,]*\bbehind$/, ''); }
   else errs.push(`from "${cam.from}": not a camera place, an anchor or a person of the location`);
   if (typeof cam.level === 'number') floor = cam.level * G.rise;
   if (!at || !look) return { errs };
@@ -169,14 +172,16 @@ export function checkCamera({ loc, shot, people, props, nameOf, where, issue, wa
 // different places in frame, their frame sides (left to right) and who is in the foreground. People who move in
 // this shot are not given a side (the Now sentence says where they end).
 // parts: the pieces instead of the sentence, so the compiler can say a spot once per clip.
-export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, parts: asParts = false }) {
+export function cameraSentence({ loc, shot, people, props, nameOf, moving = () => false, spread = () => false, parts: asParts = false }) {
   if (isInsertCam(shot.cam)) return null;
   const V = cameraView({ loc, cam: shot.cam, people, props, shotType: shot.shot_type });
   if (!V?.C) return null;
   const { C, G } = V; const cam = shot.cam;
   const placeWords = (id) => { const a = G.anchors.get(id); return a?.desc ? noDot(a.desc) : `the ${String(id).replace(/-/g, ' ')}`; };
   const levelWords = (n) => { const a = [...G.anchors.values()].find((x) => x.level === n && x.desc); return a ? `level with ${noDot(a.desc).replace(LOCATIVE, '').trim()}` : null; };
-  const name = (t) => (Array.isArray(t) ? t.map(name).join(' and ') : String(t).startsWith('CHAR-') ? nameOf(t) : G.cameras.has(t) ? noDot(G.cameras.get(t).words).replace(LOCATIVE, '').trim() : placeWords(t).replace(LOCATIVE, '').trim());
+  // "in front of the wall" without its "in" is "the front of the wall" (the-bus-that-never-stopped EP14-S1-B, 2026-12-25).
+  const name = (t) => bareName(t).replace(/^front of /, 'the front of ');
+  const bareName = (t) => (Array.isArray(t) ? t.map((y) => name(y)).join(' and ') : String(t).startsWith('CHAR-') ? nameOf(t) : G.cameras.has(t) ? noDot(G.cameras.get(t).words).replace(LOCATIVE, '').trim() : placeWords(t).replace(LOCATIVE, '').trim());
   // At eye height on one floor the plan knows no more than the place looked at: how high a windshield or a grate is it does
   // not say, so no tilt is claimed. A tilt is said for a low or high camera, and between floors.
   const level = (cam.height || 'eye') === 'eye' && Math.abs(C.look[2] - C.floor) <= EYE + 0.1;
@@ -193,14 +198,20 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
   const parts = [];
   // Over a shoulder (someone in the foreground) the subject is the frame: no sides are said.
   if (!fg.length && cast.length >= 2 && placesInFrame.size >= 2) {
-    const sorted = [...cast].sort((a, b) => a.o.rel - b.o.rel);
+    // A group sits on more than its one anchor (men along both sides of a table): it has no side of the picture.
+    const sorted = cast.filter((x) => !spread(x.c.who)).sort((a, b) => a.o.rel - b.o.rel);
     const byPlace = new Map(); for (const x of sorted) if (!byPlace.has(x.o.pos.anchor)) byPlace.set(x.o.pos.anchor, x);
     const ends = [...byPlace.values()];
     const left = ends[0]; const right = ends[ends.length - 1];
     // Only an unshared place gets a side: two people on one anchor have no side between them in the data.
     const solo = (x) => cast.filter((y) => y.o.pos.anchor === x.o.pos.anchor).length === 1;
     // Both ends on their own place and clearly apart (5° or more); one person in line behind another has no side.
-    if (solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) parts.push(`${nameOf(left.c.who)} at frame left`, `${nameOf(right.c.who)} at frame right`);
+    if (left && solo(left) && solo(right) && right.o.rel - left.o.rel >= 5) {
+      // In a group the one on the camera's own axis (the head of a table seen from its foot) is in the middle.
+      const mid = (x) => cast.length > 2 && Math.abs(x.o.rel) < 3;
+      if (!mid(left)) parts.push(`${nameOf(left.c.who)} at frame left`);
+      if (!mid(right)) parts.push(`${nameOf(right.c.who)} at frame right`);
+    }
   }
   for (const w of fg) parts.push(`${nameOf(w)} in the foreground`);
   // What stands behind the people looked at: the place of the plan nearest the camera's axis beyond them. A spot alone
@@ -209,9 +220,11 @@ export function cameraSentence({ loc, shot, people, props, nameOf, moving = () =
   const subj = [].concat(cam.toward).map((t) => V.seen.find((o) => o.who === t)).filter(Boolean);
   if (C.axis !== undefined && subj.length && subj.length === [].concat(cam.toward).length) {
     const far = Math.max(...subj.map((o) => o.d)); const here = new Set(subj.map((o) => o.pos.anchor));
-    const b = [...G.anchors].filter(([id, a]) => !here.has(id) && a.level * G.rise === C.floor).map(([id, a]) => ({ id, d: Math.hypot(a.at[0] - C.at[0], a.at[1] - C.at[1]), off: Math.abs(wrap(bearing(C.at, a.at) - C.axis)) }))
+    const rooms = new Set([...here].map((id) => G.anchors.get(id)?.room ?? null)); // a wall stands between two rooms
+    const b = [...G.anchors].filter(([id, a]) => !here.has(id) && rooms.has(a.room) && a.level * G.rise === C.floor).map(([id, a]) => ({ id, d: Math.hypot(a.at[0] - C.at[0], a.at[1] - C.at[1]), off: Math.abs(wrap(bearing(C.at, a.at) - C.axis)) }))
       .filter((a) => a.d > far + 1 && a.off <= 15).sort((p, q) => p.off - q.off)[0];
-    if (b) behind = placeWords(b.id).replace(LOCATIVE, '').replace(/,.*$|\s+(?:facing|looking)\b.*$/, '').trim();
+    // "beside the head chair on the window side": the side is of the spot, not of the chair.
+    if (b) behind = placeWords(b.id).replace(/^(beside\b.*?)\s+on the [^,]*\bside\b/, '$1').replace(LOCATIVE, '').replace(/,.*$|\s+(?:facing|looking)\b.*$/, '').trim();
   }
   if (asParts) return { where, behind, dir, target: name(cam.toward), toward: [].concat(cam.toward), sides: parts };
   if (parts.length) s += `; ${parts.join(', ')}`;

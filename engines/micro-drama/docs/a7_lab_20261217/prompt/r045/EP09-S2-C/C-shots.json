@@ -1,0 +1,490 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-C",
+  "intent": "Ethan says the work is for Sarah, Frank vouches for her and not for him, and the Lakeshore men stand one after another.",
+  "performance": "Nothing is won by Ethan's pitch; it turns on Frank's two sentences. Frank speaks to the room and never to Ethan, and the judgment in each sentence is for Ethan to hear: he is not forgiven, but she is believed. Lou is the first to move because he is the one who was owed, and he says plainly who he is moving for. The men rise by their own reasons: Pete quietly, the others after, Walt last and sourly, with the terms.",
+  "genre_dna": [
+    {
+      "id": "TRUNG_SINH",
+      "ends": "về triển khai – Tự do về sáng tạo."
+    }
+  ],
+  "shots": [
+    {
+      "t": [
+        0,
+        3
+      ],
+      "beats": [
+        {
+          "id": "r1",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan, close-up standing beside the long table, looking at Walt",
+      "camera": "still",
+      "action": "Ethan answers Walt",
+      "performance": "He agrees with the refusal, then turns it: the second sentence is the point, and he lets it land without pushing.",
+      "dialogue": [
+        {
+          "beat": 17,
+          "sentences": [
+            1,
+            2
+          ],
+          "delivery": "quiet and certain, the first sentence given away flat, a half beat before \"her\""
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        3,
+        6
+      ],
+      "beats": [
+        {
+          "id": "r2",
+          "how": "main"
+        }
+      ],
+      "framing": "Frank in the open front door, medium shot from the long table back to the door, the heads of the men at the end of the table in the foreground",
+      "camera": "still",
+      "action": "The door opens on its bell and Frank walks in and stops; the men at the table turn their heads toward him one after another",
+      "performance": "He takes in the room from the doorway with the slow look of a man who has seen it fill and empty for thirty years; the men turn to him as to a judge.",
+      "dialogue": [],
+      "sfx": [
+        "a small door bell rings once"
+      ],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-FRANK",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "back"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B18-FRANK-ENTER",
+          "phase": "completes"
+        }
+      ],
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        6,
+        10
+      ],
+      "beats": [
+        {
+          "id": "r3",
+          "how": "main"
+        },
+        {
+          "id": "r4",
+          "how": "continued"
+        }
+      ],
+      "framing": "Frank, close-up in the front doorway, looking across the room at the table",
+      "camera": "still",
+      "action": "Frank looks from the money to Ethan, then speaks",
+      "performance": "His eyes go to the bills on the table, then rise to Ethan and stay on him. He speaks to the room, not to Ethan, with no bitterness left, only the old record.",
+      "dialogue": [
+        {
+          "beat": 19,
+          "sentences": [
+            1
+          ],
+          "delivery": "dry verdict, level, no raising of the voice"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-FRANK",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        10,
+        12
+      ],
+      "beats": [
+        {
+          "id": "r5",
+          "how": "main"
+        }
+      ],
+      "framing": "Frank crossing the diner floor toward the counter, medium shot following him from the table side",
+      "camera": "follows Frank across the floor and settles as he reaches the stools by Dot's register",
+      "action": "Frank walks to the counter and stops at his stool",
+      "performance": "He does not look at Ethan again.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-FRANK",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B20-1-FRANK-ANCHOR",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        12,
+        14
+      ],
+      "beats": [
+        {
+          "id": "r6",
+          "how": "main"
+        }
+      ],
+      "framing": "Frank at the counter, medium shot from behind the register, Dot at the edge of frame",
+      "camera": "still",
+      "action": "Frank lowers himself onto his stool",
+      "performance": "The stool is his and he takes it without hurry.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-FRANK",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "body"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B20-2-FRANK-POSTURE",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        14,
+        17
+      ],
+      "beats": [
+        {
+          "id": "r7",
+          "how": "main"
+        }
+      ],
+      "framing": "Frank seated at the counter, close-up in profile, looking straight ahead",
+      "camera": "still",
+      "action": "Frank says the second half",
+      "performance": "He says it to the counter, to no one, and it carries to every man in the room.",
+      "dialogue": [
+        {
+          "beat": 21,
+          "sentences": [
+            1
+          ],
+          "delivery": "plain and heavy, said to the counter; a measurement, not a speech"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-FRANK",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        17,
+        19
+      ],
+      "beats": [
+        {
+          "id": "r8",
+          "how": "main"
+        }
+      ],
+      "framing": "Lou's hand on the table, tight insert, the bills in front of him",
+      "camera": "still",
+      "action": "Lou's hand picks up the bills",
+      "performance": "The hand closes on the money and does not pause.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "ground",
+          "to": "CHAR-LOU",
+          "read": "detail"
+        }
+      ],
+      "handling": [
+        "b22-1"
+      ],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B22-1-CASH-BILLS-AT",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        19,
+        23
+      ],
+      "beats": [
+        {
+          "id": "r10",
+          "how": "main"
+        },
+        {
+          "id": "r9",
+          "how": "background"
+        }
+      ],
+      "framing": "Lou rising from the end of the table with the money in his hand, medium shot from the side",
+      "camera": "still",
+      "action": "Lou stands and speaks to Ethan",
+      "performance": "He gets to his feet in the first second and then speaks flatly across the table, to Ethan and to the room; his eyes do not leave Ethan.",
+      "dialogue": [
+        {
+          "beat": 23,
+          "sentences": [
+            1,
+            2
+          ],
+          "delivery": "plain and hard, \"Sarah\" with weight and \"Not you.\" dropped like a stone"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "CHAR-LOU",
+          "carry": "hand",
+          "read": "detail"
+        }
+      ],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B22-2-LOU-POSTURE",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        23,
+        25
+      ],
+      "beats": [
+        {
+          "id": "r11",
+          "how": "main"
+        }
+      ],
+      "framing": "Pete, medium shot seated at the long table, the men and Lou's standing figure behind him",
+      "camera": "still",
+      "action": "Pete Dombrowski stands",
+      "performance": "Quietly and without looking at anyone, he pushes his chair back and gets to his feet.",
+      "dialogue": [],
+      "sfx": [
+        "a chair scrapes back"
+      ],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-PETE",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B24-1-PETE-POSTURE",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        25,
+        27
+      ],
+      "beats": [
+        {
+          "id": "r12",
+          "how": "main"
+        }
+      ],
+      "framing": "The long table of men, group shot from the front door end, Lou and Pete standing, the rest rising behind them",
+      "camera": "still",
+      "action": "The other men rise one after another, and Walt stands last",
+      "performance": "The rest follow in ones and twos, scraping chairs; Walt stays in his seat longest, then pushes up with a bad grace.",
+      "dialogue": [],
+      "sfx": [
+        "chairs scraping back along the floor, one after another"
+      ],
+      "shot_type": "group",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        }
+      ],
+      "visible_entities": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen",
+          "why": "behind_camera"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B24-2-WALT-POSTURE",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        27,
+        29
+      ],
+      "beats": [
+        {
+          "id": "r13",
+          "how": "main"
+        }
+      ],
+      "framing": "Walt, close-up now on his feet",
+      "camera": "still",
+      "action": "Walt gives in",
+      "performance": "He says it to Ethan, grudging and exact, naming the terms like a man reading back an order.",
+      "dialogue": [
+        {
+          "beat": 25,
+          "sentences": [
+            1,
+            2,
+            3
+          ],
+          "delivery": "clipped and sour, three terms said as three separate words"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    }
+  ],
+  "audio": {
+    "ambience": [
+      "fluorescent tubes humming",
+      "a coffee machine",
+      "a diner gone quiet"
+    ],
+    "music": "none"
+  }
+}

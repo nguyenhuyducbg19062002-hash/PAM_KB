@@ -1,0 +1,30 @@
+{
+ "schema": "rhythm-map/1",
+ "segment": "EP01-S2-A",
+ "duration_s": 29,
+ "beats": [
+  {"id": "r1", "who": "CHAR-VIVIAN", "function": "the call is over and Vivian is steady: for one breath the night seems done with her", "source_beats": [1], "est_s": 2},
+  {"id": "r2", "who": "CHAR-LORETTA", "function": "Loretta is back, above her in the lit doorway, with papers covered in yellow flags", "source_beats": [1], "est_s": 2},
+  {"id": "r3", "who": "CHAR-LORETTA", "function": "the flags say SIGN HERE, and they are Vivian's own notes", "source_beats": [1, 2], "lines": [{"beat": 2, "sentences": [1]}], "est_s": 2},
+  {"id": "r4", "who": "CHAR-LORETTA", "function": "Loretta enjoys how neat it is to use Vivian's own help against her", "source_beats": [2], "lines": [{"beat": 2, "sentences": [2]}], "est_s": 3},
+  {"id": "r5", "who": "CHAR-VIVIAN", "function": "it lands: years of small kindnesses to Damon are being mocked", "source_beats": [2], "lines": [{"beat": 2, "sentences": [3]}], "est_s": 3},
+  {"id": "r6", "who": "CHAR-LORETTA", "function": "what the paper is: a waiver of everything she could claim", "source_beats": [3], "est_s": 2},
+  {"id": "r7", "who": "CHAR-LORETTA", "function": "Vivian's married life has been cleared out into a box on the porch", "source_beats": [4], "lines": [{"beat": 4, "sentences": [1]}], "est_s": 3},
+  {"id": "r8", "who": "CHAR-LORETTA", "function": "the replacement is already inside, and Loretta expects thanks for her generosity", "source_beats": [4], "lines": [{"beat": 4, "sentences": [2, 3]}], "est_s": 6},
+  {"id": "r9", "who": "CHAR-LORETTA", "function": "no thanks came, so the pen comes out", "source_beats": [5], "est_s": 2},
+  {"id": "r10", "who": "CHAR-LORETTA", "function": "the demand itself: sign tonight, and Damon keeps it all", "source_beats": [6], "lines": [{"beat": 6, "sentences": [1]}], "est_s": 4}
+ ],
+ "clarity": [
+  {"turn": 1, "event": "Vivian's own notes turned into SIGN HERE flags", "steps": [
+    {"role": "action", "see": "Loretta in doorway with flagged papers", "beat": 1},
+    {"role": "result", "see": "yellow flags inked SIGN HERE", "beat": 1},
+    {"role": "reaction", "see": "Vivian recognizes her own notes", "beat": 2, "who": "CHAR-VIVIAN"}],
+   "evidence": {"see": "SIGN HERE on the yellow flags", "size": "insert", "ref": "waiver-flags"}},
+  {"turn": 6, "event": "sign tonight and Damon keeps everything", "steps": [
+    {"role": "prep", "see": "Loretta uncaps the pen", "beat": 5},
+    {"role": "action", "see": "Loretta holds the pen ready", "beat": 6},
+    {"role": "result", "see": "Loretta waits, eyes on Vivian", "beat": 6}],
+   "no_reaction": "Vivian's answer is the next beat of the script and opens the next segment: she looks at the flags, at Loretta, and does not take the pen",
+   "evidence": {"see": "the demand is said aloud", "size": "medium", "ref": null}}
+ ]
+}

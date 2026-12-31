@@ -21,6 +21,9 @@ export const placeName = (spec, locId) => {
   const n = String(l?.name || locId || '').split(',')[0].trim();
   return n.replace(/^The\b/, 'the');
 };
+// Said of a person who comes here from another place in the same moment. Two rooms of one place share its name:
+// "come here from the restaurant", said inside the restaurant, tells nothing, so nothing is said (2026-12-29).
+export const cameWords = (spec, from, here) => (!from || placeName(spec, from) === placeName(spec, here) ? '' : `, just come here from ${placeName(spec, from)},`);
 
 // ---- S8: render ledger ---------------------------------------------------------------------------------------
 // films/<slug>/render-ledger.json (written by tools/render_ledger.py from the Owner's render list):
@@ -55,9 +58,12 @@ export function lockedPlan(ledger) {
 }
 
 // ---- S2: arrivals across the same moment ---------------------------------------------------------------------
+// One spot two places share (locations[].links, written on either side): a door, or a floor seen through a window.
+export const sameSpot = (spec, a, b) => (spec?.locations || []).some((l) => (l.links || []).some((k) => [[a, b], [b, a]].some(([x, y]) => l.id === x.loc && k.anchor === x.at && k.to_location === y.loc && k.to_anchor === y.at)));
+
 // For a continuous_move scene: everyone present at its start who was last seen, in the same unbroken moment, in
 // another place. lastSeen walks back over time-continuous boundaries only (a time gap ends the chain).
-export function chainArrivals(world, key) {
+export function chainArrivals(world, key, spec) {
   const order = world.order; const k = order.indexOf(key);
   const b = world.boundaries?.get(key);
   if (!b || b.kind !== 'continuous_move' || k < 1) return {};
@@ -70,7 +76,8 @@ export function chainArrivals(world, key) {
       const exit = (rj.events || []).filter((e) => e.who === who && e.attr === 'scene_presence' && e.to === 'absent').pop();
       const q = rj.end?.people?.[who];
       if (q?.presence === 'present' || exit) {
-        if (rj.location !== rec.location) out[who] = { scene: order[j], location: rj.location, anchor: q?.anchor ?? null, exited: exit ? exit.event_id : null };
+        if (!exit && q.side === 'beyond') break; // only seen through a window from there: never at that place, so not come from it (2026-12-30)
+        if (rj.location !== rec.location && !(q?.presence === 'present' && sameSpot(spec, { loc: rj.location, at: q.anchor }, { loc: rec.location, at: p.anchor }))) out[who] = { scene: order[j], location: rj.location, anchor: q?.anchor ?? null, exited: exit ? exit.event_id : null };
         break;
       }
       if (!timeCont(world.boundaries.get(order[j])?.kind)) break; // the moment started at scene j: not seen before it
@@ -101,7 +108,7 @@ export function chainItems({ world, key, contract, spec, script, prev, first }) 
     return items; // the chain checks below need a decided moment
   }
   if (b.kind !== 'continuous_move') return items;
-  const arrivals = chainArrivals(world, key);
+  const arrivals = chainArrivals(world, key, spec);
   const lastPlan = prev?.plans?.length ? prev.plans[prev.plans.length - 1] : null;
   const shownLast = new Set((lastPlan?.plan?.shots || []).flatMap((s) => [...(s.cast || []).filter((c) => c.read !== 'offscreen').map((c) => c.who), ...(s.visible_entities || []).filter((v) => v.read === 'present').map((v) => v.who)]));
   const initials = new Map((contract?.initial || []).map((x) => [x.who, x]));
@@ -181,7 +188,7 @@ export function chainContext({ world, key, script, spec, prevLast, prevPending =
   const psc = script.scenes.find((s) => s.key === prevKey);
   const tail = (psc?.beats || []).slice(-3).map((x) => `- ${prevKey} beat ${x.n}${x.speakerLabel ? ` ${x.speakerLabel}` : ''}: ${x.text}`);
   const last = prevLast?.plan?.shots?.length ? prevLast.plan.shots[prevLast.plan.shots.length - 1] : null;
-  const arrivals = chainArrivals(world, key);
+  const arrivals = chainArrivals(world, key, spec);
   const lines = [
     `## Immediately before this scene (code; ${b.kind}${b.undecided ? ', UNDECIDED' : ''}: ${b.reason})`,
     `The audience has just seen the end of ${prevKey} (${placeName(spec, world.scenes.get(prevKey)?.location)}):`,

@@ -1,0 +1,543 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-A",
+  "intent": "The Lakeshore men laugh the town drunk out of Dot's diner, and he answers by counting two weeks' wages onto Lou's table.",
+  "performance": "Walt plays to the room and the room gives him what he wants; Pete laughs small and late; Lou, who is owed the money and holds Ethan in contempt, does not laugh at all. Dot only enforces the house rule. Ethan takes every hit without a flicker and without a reply: the shaking of his hand is all he cannot control, and the refusal to spend a cent on himself is what he does instead of defending himself.",
+  "genre_dna": [
+    {
+      "id": "TRUNG_SINH",
+      "ends": "về triển khai – Tự do về sáng tạo."
+    }
+  ],
+  "shots": [
+    {
+      "t": [
+        0,
+        2
+      ],
+      "beats": [
+        {
+          "id": "r1",
+          "how": "main"
+        }
+      ],
+      "framing": "The yellowed notice and the empty job board by the front door, close, the long table of men soft behind them",
+      "camera": "still",
+      "action": "The notice hangs over the empty job board, and the idle men sit behind it",
+      "performance": "",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "blurred"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "blurred"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "blurred"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "display": [
+        {
+          "id": "lakeshore-notice",
+          "side": "face",
+          "focus": "sharp"
+        }
+      ],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        2,
+        4
+      ],
+      "beats": [
+        {
+          "id": "r2",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan in the open front door, medium shot from the long table back to the door, Walt's shoulder and turning head in the foreground",
+      "camera": "still",
+      "action": "Ethan steps in through the door and stops; Walt turns in his seat to look at him",
+      "performance": "Ethan comes in with his eyes on the counter, not on the men, hands low; Walt turns slowly, already enjoying himself.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "back"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B01-1-ETHAN-ENTER",
+          "phase": "completes"
+        },
+        {
+          "event_id": "EVT-EP09-S2-B01-2-WALT-FACING",
+          "phase": "completes"
+        }
+      ],
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        4,
+        6
+      ],
+      "beats": [
+        {
+          "id": "r3",
+          "how": "main"
+        }
+      ],
+      "framing": "Walt, close-up from the side of the long table, turned toward the door",
+      "camera": "still",
+      "action": "Walt calls it down the table",
+      "performance": "He leans back with his arm along the chair back and speaks to the room, grinning, his eyes on Ethan.",
+      "dialogue": [
+        {
+          "beat": 2,
+          "sentences": [
+            1,
+            2
+          ],
+          "delivery": "loud and easy, thrown to the whole table; a half beat of pause before \"Nobody.\""
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        6,
+        9
+      ],
+      "beats": [
+        {
+          "id": "r4",
+          "how": "main"
+        }
+      ],
+      "framing": "The long table of men in work jackets, group shot from the front door end, Lou at the far end",
+      "camera": "still",
+      "action": "The table laughs",
+      "performance": "The laugh starts at Walt and runs down the table from face to face; Pete laughs short and looks away; Lou at the far end does not laugh and keeps his eyes on the door.",
+      "dialogue": [],
+      "sfx": [
+        "the men at the long table laugh together"
+      ],
+      "shot_type": "group",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        }
+      ],
+      "visible_entities": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen",
+          "why": "behind_camera"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "present"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        9,
+        12
+      ],
+      "beats": [
+        {
+          "id": "r5",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan crossing the diner floor to the counter, medium shot tracking from the door side, Dot behind her register at the end of the counter",
+      "camera": "follows Ethan across the floor and settles when he stops at the counter at the last second",
+      "action": "Ethan walks to the counter and stops in front of Dot, and orders",
+      "performance": "He does not look back at the table; the laughter behind him thins out as he goes. He speaks plainly, as to anyone at a counter.",
+      "dialogue": [
+        {
+          "beat": 4,
+          "sentences": [
+            1
+          ],
+          "delivery": "plain and quiet, an ordinary order given with the whole room listening"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B04-ETHAN-ANCHOR",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        12,
+        14
+      ],
+      "beats": [
+        {
+          "id": "r6",
+          "how": "main"
+        }
+      ],
+      "framing": "The card taped to Dot's register, tight insert, Dot's fingertip over it",
+      "camera": "still",
+      "action": "Dot taps the card taped to her register",
+      "performance": "Her fingertip taps twice, unhurried.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-DOT",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-DOT-CARD",
+          "holder": "ground",
+          "read": "detail"
+        }
+      ],
+      "handling": [
+        "b5-1"
+      ],
+      "display": [
+        {
+          "id": "dot-card",
+          "side": "face",
+          "focus": "sharp"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        14,
+        16
+      ],
+      "beats": [
+        {
+          "id": "r7",
+          "how": "main"
+        }
+      ],
+      "framing": "Dot, close-up behind her register, looking across the counter at Ethan",
+      "camera": "still",
+      "action": "Dot gives him the rule",
+      "performance": "She is tired, not unkind; she says it the way she has said it to others, and holds his eye.",
+      "dialogue": [
+        {
+          "beat": 6,
+          "sentences": [
+            1
+          ],
+          "delivery": "flat and tired, the house rule and not a verdict on him"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-DOT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        16,
+        18
+      ],
+      "beats": [
+        {
+          "id": "r8",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan's hand sinking into his jacket pocket, close insert at the counter",
+      "camera": "still",
+      "action": "Ethan's hand goes into his pocket and closes on the fold of bills, and stays there",
+      "performance": "His knuckles whiten on the money inside the cloth and the hand trembles; it does not come out.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "CHAR-ETHAN",
+          "carry": "pocket",
+          "read": "detail"
+        }
+      ],
+      "handling": [
+        "b7-1"
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        18,
+        20
+      ],
+      "beats": [
+        {
+          "id": "r9",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan, close-up at the counter, Dot's shoulder soft in the foreground",
+      "camera": "still",
+      "action": "Ethan takes his eyes from the card and gives up the coffee",
+      "performance": "He looks at the card, then at the men behind her, and swallows; he is not pleading, he has decided.",
+      "dialogue": [
+        {
+          "beat": 8,
+          "sentences": [
+            1
+          ],
+          "delivery": "quiet and even, letting it go without asking for anything"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        20,
+        22
+      ],
+      "beats": [
+        {
+          "id": "r10",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan crossing from the counter to the end of the long table, medium shot following him, the men's eyes following too",
+      "camera": "follows Ethan and settles beside Lou as he stops",
+      "action": "Ethan walks to Lou's end of the table and stops beside him",
+      "performance": "The men watch him come; Lou looks up at him from his seat, hard-faced.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B09-1-ETHAN-ANCHOR",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        22,
+        25
+      ],
+      "beats": [
+        {
+          "id": "r11",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan's shaking hand and the table in front of Lou, tight insert, Lou's folded hands at the edge",
+      "camera": "still",
+      "action": "Ethan counts the bills out onto the table one at a time",
+      "performance": "Each bill lands with a small tremor; he does not hurry and does not drop one.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "CHAR-ETHAN",
+          "carry": "pocket",
+          "to": "ground",
+          "read": "detail"
+        }
+      ],
+      "handling": [
+        "b9-1"
+      ],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B09-2-CASH-BILLS-AT",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        25,
+        27
+      ],
+      "beats": [
+        {
+          "id": "r12",
+          "how": "main"
+        }
+      ],
+      "framing": "Lou and the men around him, group shot across the table from the counter side, the pile of bills in the foreground",
+      "camera": "still",
+      "action": "The table goes quiet",
+      "performance": "The grins go out one by one; Walt stops smiling; Lou looks at the money and then at Ethan, and says nothing.",
+      "dialogue": [],
+      "sfx": [
+        "the laughter cuts out; only the fluorescent hum and the coffee machine remain"
+      ],
+      "shot_type": "group",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        }
+      ],
+      "visible_entities": [],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "ground",
+          "read": "detail"
+        }
+      ],
+      "handling": [],
+      "cut_out": "hard"
+    }
+  ],
+  "audio": {
+    "ambience": [
+      "fluorescent tubes humming",
+      "low talk of idle men",
+      "a coffee machine and cups on the counter"
+    ],
+    "music": "none",
+    "source": [
+      {
+        "sound": "the men at the long table laugh together",
+        "who": "CHAR-WALT"
+      }
+    ]
+  }
+}

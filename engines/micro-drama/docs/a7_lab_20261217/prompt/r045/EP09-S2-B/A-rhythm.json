@@ -1,0 +1,14 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-B",
+  "duration_s": 28,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ETHAN", "function": "Ethan names what the money is: twenty-one hundred, the wages owed since April.", "source_beats": [10], "lines": [{ "beat": 10, "sentences": [1, 2] }], "est_s": 5 },
+    { "id": "r2", "who": "CHAR-LOU", "function": "Lou does not take it as an apology; he takes it as a theft.", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 2 },
+    { "id": "r3", "who": "CHAR-ETHAN", "function": "Ethan answers with the truth and does not defend himself.", "source_beats": [12], "lines": [{ "beat": 12, "sentences": [1] }], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-LOU", "function": "Lou does not touch the money.", "source_beats": [13], "may_share_shot_with": "r3", "est_s": 1 },
+    { "id": "r5", "who": "CHAR-WALT", "function": "Walt lists what has shut every door: Ray Cole, Brandt, Gus. What is Ethan building on?", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [1, 2, 3] }], "est_s": 5 },
+    { "id": "r6", "who": "CHAR-ETHAN", "function": "Ethan answers to all of them: garages, tools, the planer, eighteen an hour, cash every Friday, twelve tables by November, then a lot more.", "source_beats": [15], "lines": [{ "beat": 15, "sentences": [1, 2, 3, 4] }], "est_s": 9 },
+    { "id": "r7", "who": "CHAR-WALT", "function": "Walt refuses: they will not work for Ethan.", "source_beats": [16], "lines": [{ "beat": 16, "sentences": [1] }], "est_s": 3 }
+  ]
+}

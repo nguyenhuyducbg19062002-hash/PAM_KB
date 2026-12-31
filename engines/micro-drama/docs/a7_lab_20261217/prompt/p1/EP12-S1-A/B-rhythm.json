@@ -1,0 +1,15 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-A",
+  "duration_s": 24,
+  "beats": [
+    { "id": "r1", "who": [], "function": "The caption gives the hour, 6:50, over the ridge turnout in the first grey light, the rain stopped, the valley below brown to the rooftops.", "source_beats": [1, 2], "est_s": 3 },
+    { "id": "r2", "who": [], "function": "Upstream, where the lake was, a bowl of gray mud with the dock hanging over it in the air.", "source_beats": [2], "est_s": 3 },
+    { "id": "r3", "who": ["CHAR-ALMA", "CHAR-EARL"], "function": "Alma at her tailgate with a radio and a clipboard of names; Earl beside her in a folding chair.", "source_beats": [3], "est_s": 3 },
+    { "id": "r4", "who": ["CHAR-DISPATCHER"], "function": "The dispatcher on the radio: the state wants the count.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1] }], "est_s": 3 },
+    { "id": "r5", "who": ["CHAR-ALMA"], "function": "Alma gives the count: everyone in the lower town is accounted for.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r6", "who": ["CHAR-MAGGIE"], "function": "Maggie's pickup comes up the ridge road with the moving boxes still in the bed.", "source_beats": [6], "est_s": 3 },
+    { "id": "r7", "who": ["CHAR-MAGGIE", "CHAR-BEN"], "function": "Maggie at the wheel, Ben beside her; the people on the turnout turn and look, and nobody says anything.", "source_beats": [6], "est_s": 3 },
+    { "id": "r8", "who": ["CHAR-PIKE"], "function": "Pike, mud to the knees, is already at Alma's tailgate.", "source_beats": [7], "est_s": 3 }
+  ]
+}

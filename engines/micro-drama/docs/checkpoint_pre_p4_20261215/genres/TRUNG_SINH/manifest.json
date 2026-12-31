@@ -1,0 +1,428 @@
+{
+  "id": "TRUNG_SINH",
+  "name": "Trùng sinh",
+  "dna_version": "1.4",
+  "approved": true,
+  "approved_note": "Bản đồng bộ do chủ dự án phê duyệt có điều kiện ngày 05/12/2026 làm bản nguồn tích hợp (incoming_dna/DONG_BO_20261205.md; mã băm: incoming_dna/SHA256SUMS_ban_nguon_20261205.txt). Pack tích hợp theo phê duyệt kiến trúc đa DNA 05/12/2026. Chưa có chuẩn QC lớp 2 riêng: lớp 2 = bảng DNA + Đối chiếu DNA (ADAPTER mục F). Chưa nghiệm thu sản xuất: chỉ nghiệm thu sau kiểm thử P4 (docs/KIEN_TRUC_DA_DNA_CO_CHE_20261205.md). Bản tích hợp 06/12/2026 (Owner duyệt triển khai A–F ngày 06/12/2026): nội dung chuẩn là bản mới của Owner (incoming_dna/DNA moi/), ghép ba chiều lên bản đồng bộ để giữ mã mục; mọi chỉnh sửa ngoài phép ghép ghi ở incoming_dna/chuan_hoa_20261206/BAO_CAO_CHUAN_HOA.md. Evidence Visual lưu riêng, không nạp.",
+  "files": {
+    "dna": {
+      "path": "TRUNG_SINH_DNA_V1.4.md",
+      "sha256": "e9ca25019814b6dcdbbd6ab4a7b1a097463752cc589bdc45dabcca273c6cb9b5",
+      "role": "DNA thể loại đã duyệt, nguồn chuẩn duy nhất. Toàn văn ở thiết kế và hai bước kiểm khi là DNA chính hoặc đồng chi phối; các bước khác nhận trích NGUYÊN VĂN theo mã mục (tools/dna.py stage-files, bind)."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mã mục DNA. Không thay DNA; DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "adapter",
+      "@always",
+      "@use"
+    ],
+    "design_check": [
+      "dna",
+      "adapter"
+    ],
+    "write": [
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "adapter"
+    ],
+    "fix": [
+      "adapter"
+    ]
+  },
+  "load_note": "Chính: toàn văn ở thiết kế, sửa thiết kế (runner) và kiểm; chia tập nhận adapter + @always (bind_always.write) + @use (tier_summary + DNA-USE của phim + mục đặt trong bảng tập); viết/sửa kịch bản nhận adapter + bind (mục của từng tập + bind_always.write). Vai trò khác: DEFAULT_ROLE_LOAD của tools/dna.py.",
+  "identity": [
+    "I.3",
+    "I.1"
+  ],
+  "tier_summary": [
+    "II",
+    "I.4",
+    "V"
+  ],
+  "mechanics_sections": [
+    "C2",
+    "C1",
+    "I.1",
+    "R4",
+    "R7",
+    "A9",
+    "TANG3",
+    "I.4"
+  ],
+  "mechanics_note": "Trường tham khảo cho thiết kế mechanics.md, không phải danh sách nạp; đồng bộ với ADAPTER mục C dòng 9 'Cơ chế đặc biệt'. A9 chỉ khi thiết kế chọn (R7 câu cuối; A9 mục 7: 'Chỉ dùng khi phù hợp luật thế giới truyện và lời hứa cảm xúc.'); TANG3 chỉ khi dùng mô típ (II: 'Danh sách mở, không phải danh mục bắt buộc.').",
+  "qc_layer2": {
+    "score_table": "không có (quyết định chủ dự án 05/12/2026)",
+    "blocking": "ADAPTER mục F.8"
+  },
+  "shared_lint_terms": [
+    "trùng sinh",
+    "trọng sinh",
+    "kiếp trước",
+    "hai kiếp",
+    "ký ức kiếp trước",
+    "cánh bướm",
+    "hối hận muộn màng",
+    "rebirth",
+    "reborn",
+    "past life",
+    "previous life",
+    "butterfly effect"
+  ],
+  "sections": {
+    "_note": "Sinh bằng tools/dna.py index từ dòng tiêu đề '#' của DNA (không đặt tên lại). [mã, cấp, số dòng, dòng tiêu đề nguyên văn].",
+    "file": "dna",
+    "index": [
+      [
+        "TITLE",
+        0,
+        1,
+        "# TRUNG_SINH_DNA_V1.4"
+      ],
+      [
+        "HEAD",
+        1,
+        2,
+        "## BỘ NGUYÊN LÝ CẢM XÚC VÀ CƠ CHẾ GIỮ CHÂN KHÁN GIẢ DÀNH CHO HỆ THỐNG AI BIÊN KỊCH MICRO DRAMA"
+      ],
+      [
+        "LOI-NOI",
+        1,
+        10,
+        "## LỜI NÓI ĐẦU & PHẠM VI NGHIÊN CỨU"
+      ],
+      [
+        "I",
+        1,
+        25,
+        "## PHẦN I: BẢN CHẤT THỂ LOẠI & ĐỘNG CƠ CẢM XÚC ĐẶC TRƯNG"
+      ],
+      [
+        "I.1",
+        2,
+        27,
+        "### 1. Cơ hội viết lại vận mệnh"
+      ],
+      [
+        "I.2",
+        2,
+        32,
+        "### 2. Đối chiếu hai kiếp – thước đo cảm xúc xuyên suốt"
+      ],
+      [
+        "I.3",
+        2,
+        40,
+        "### 3. Giá trị không thể thay thế của yếu tố Trùng sinh"
+      ],
+      [
+        "I.4",
+        2,
+        45,
+        "### 4. Ranh giới và giao thoa"
+      ],
+      [
+        "II",
+        1,
+        59,
+        "## PHẦN II: HỆ THỐNG BA TẦNG DNA (THREE-TIER FUNCTIONAL ARCHITECTURE)"
+      ],
+      [
+        "III",
+        1,
+        73,
+        "## PHẦN III: CƠ CHẾ GIỮ CHÂN KHÁN GIẢ TOÀN DIỆN (THE RETENTION ENGINE)"
+      ],
+      [
+        "R1",
+        2,
+        77,
+        "### R1. Cấp toàn phim: lời hứa cảm xúc và câu hỏi dài hạn"
+      ],
+      [
+        "R2",
+        2,
+        82,
+        "### R2. Tò mò về kết quả và phương thức thực thi"
+      ],
+      [
+        "R3",
+        2,
+        87,
+        "### R3. Mong chờ phản ứng của nhân vật"
+      ],
+      [
+        "R4",
+        2,
+        90,
+        "### R4. Kỳ vọng ngắn và dài hạn"
+      ],
+      [
+        "R5",
+        2,
+        97,
+        "### R5. Trì hoãn giải tỏa có chủ đích"
+      ],
+      [
+        "R6",
+        2,
+        100,
+        "### R6. Giải tỏa từng phần và chuyển tiếp kỳ vọng"
+      ],
+      [
+        "R7",
+        2,
+        105,
+        "### R7. Duy trì sức hút khi nhân vật rất mạnh"
+      ],
+      [
+        "R8",
+        2,
+        108,
+        "### R8. Cấp cụm tình huống và từng lượt hành động, lời thoại"
+      ],
+      [
+        "IV",
+        1,
+        122,
+        "## PHẦN IV: HỆ THỐNG MODULE DNA CHUẨN HÓA CHI TIẾT"
+      ],
+      [
+        "TANG1",
+        2,
+        126,
+        "### TẦNG 1: CƠ CHẾ CỐT LÕI (CORE PILLARS)"
+      ],
+      [
+        "C1",
+        3,
+        128,
+        "#### Module C1: Cơ Hội Thay Đổi Vận Mệnh (Crucible Reset)"
+      ],
+      [
+        "C2",
+        3,
+        147,
+        "#### Module C2: Bất Đối Xứng Nhận Thức & Trải Nghiệm (Cognitive Asymmetry)"
+      ],
+      [
+        "C3",
+        3,
+        167,
+        "#### Module C3: Lựa Chọn Mới & Hệ Quả Mới (Inertia Shattering)"
+      ],
+      [
+        "TANG2",
+        2,
+        187,
+        "### TẦNG 2: CƠ CHẾ TĂNG CƯỜNG (AMPLIFIERS)"
+      ],
+      [
+        "A1",
+        3,
+        189,
+        "#### Module A1: Cắt Đứt Nguồn Cung Ký Sinh (Parasite Severance)"
+      ],
+      [
+        "A2",
+        3,
+        209,
+        "#### Module A2: Đòn Bẩy Ngược Dòng & Khai Thác Điểm Nghẽn (Contrarian Leverage)"
+      ],
+      [
+        "A3",
+        3,
+        230,
+        "#### Module A3: Bồi Hoàn Bằng Hành Động Trước Lời Nói (Action-First Restitution)"
+      ],
+      [
+        "A4",
+        3,
+        251,
+        "#### Module A4: Đòn Trừng Phạt Bằng Lãnh Đạm (The Punishment of Indifference)"
+      ],
+      [
+        "A5",
+        3,
+        271,
+        "#### Module A5: Cơn Lốc Hối Hận Muộn Màng (Belated Guilt Spiral)"
+      ],
+      [
+        "A6",
+        3,
+        291,
+        "#### Module A6: Vòng Lặp Leo Thang Nguy Cơ Đa Chiều (Multi-dimensional Escalation)"
+      ],
+      [
+        "TANG2-2",
+        2,
+        312,
+        "### TẦNG 2 (tiếp): CƠ CHẾ ĐẢO CHIỀU VÀ BẤT ĐỊNH"
+      ],
+      [
+        "A7",
+        3,
+        314,
+        "#### Module A7: Thu Hồi Danh Dự & Công Lao (Credit Reclamation)"
+      ],
+      [
+        "A8",
+        3,
+        323,
+        "#### Module A8: Hoán Đổi Địa Vị Trước Người Chứng Kiến (Public Status Inversion)"
+      ],
+      [
+        "A9",
+        3,
+        332,
+        "#### Module A9: Biến Số Cánh Bướm & Nguy Cơ Ngoài Dự Đoán (Butterfly Anomaly)"
+      ],
+      [
+        "TANG3",
+        2,
+        343,
+        "### TẦNG 3: MÔ TÍP SÁNG TẠO (danh sách mở)"
+      ],
+      [
+        "T1",
+        3,
+        345,
+        "#### T1: Nhận ra và nâng đỡ người từng bị bỏ qua"
+      ],
+      [
+        "V",
+        1,
+        352,
+        "## PHẦN V: MA TRẬN TỔ HỢP CƠ CHẾ THEO MỤC TIÊU CẢM XÚC"
+      ],
+      [
+        "VI",
+        1,
+        368,
+        "## PHẦN VI: NGUYÊN TẮC CHỐNG VIẾT AN TOÀN VÀ ĐA DẠNG HÓA NHÂN VẬT"
+      ],
+      [
+        "VI.1",
+        2,
+        372,
+        "### 1. Đa dạng hóa nhân vật, bảo toàn quyền chủ động"
+      ],
+      [
+        "VI.2",
+        2,
+        375,
+        "### 2. Không làm mềm lời hứa cảm xúc"
+      ],
+      [
+        "VI.3",
+        2,
+        378,
+        "### 3. Lời thoại tạo lực đẩy"
+      ],
+      [
+        "VI.4",
+        2,
+        383,
+        "### 4. Không làm nhẹ cái giá và hậu quả"
+      ],
+      [
+        "VI.5",
+        2,
+        386,
+        "### 5. Giải tỏa xứng đáng"
+      ],
+      [
+        "VII",
+        1,
+        391,
+        "## PHẦN VII: BẢN ĐỊA HÓA CHO THỊ TRƯỜNG PHƯƠNG TÂY (WESTERN ADAPTATION)"
+      ],
+      [
+        "VIII",
+        1,
+        406,
+        "## PHẦN VIII: DẪN CHỨNG VÀ GIỚI HẠN KIỂM CHỨNG"
+      ],
+      [
+        "IX",
+        1,
+        426,
+        "## PHẦN IX: VISUAL STORYTELLING — BIẾN TRẢI NGHIỆM HAI KIẾP THÀNH THAY ĐỔI NHÌN THẤY ĐƯỢC"
+      ],
+      [
+        "IX.1",
+        2,
+        430,
+        "### 1. Neo ý nghĩa giữa kết quả cũ và cơ hội hiện tại"
+      ],
+      [
+        "IX.2",
+        2,
+        434,
+        "### 2. Chuyển ký ức thành hành động trong thế giới hiện tại"
+      ],
+      [
+        "IX.3",
+        2,
+        438,
+        "### 3. Để quá trình chuẩn bị tạo ra dấu vết nhìn thấy được"
+      ],
+      [
+        "IX.4",
+        2,
+        442,
+        "### 4. Làm vận mệnh mới hiện hình qua các mốc trạng thái"
+      ],
+      [
+        "IX.5",
+        2,
+        446,
+        "### 5. Cho hiện tại phản hồi lại sự can thiệp"
+      ],
+      [
+        "IX.6",
+        2,
+        450,
+        "### 6. Phân biệt chuẩn bị, kết quả trung gian và payoff cuối"
+      ],
+      [
+        "IX.7",
+        2,
+        454,
+        "### 7. Cho thấy thành quả có ý nghĩa với con người và thế giới"
+      ],
+      [
+        "TUYEN-NGON",
+        1,
+        462,
+        "## TUYÊN NGÔN VẬN HÀNH DÀNH CHO HỆ THỐNG AI:"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục áp cho mọi tập ở bước viết/sửa (DNA chính và đồng chi phối).",
+    "write": [
+      "II",
+      "C1",
+      "C2",
+      "C3",
+      "I.2",
+      "R8",
+      "VI",
+      "VII"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-C",
+  "duration_s": 28,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ED"], "function": "Ed, not knowing why a ticket girl is watching him this way, asks if they have met.", "source_beats": [18], "lines": [{ "beat": 18, "sentences": [1] }], "est_s": 2 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora answers truthfully and asks the one thing she never did: his name.", "source_beats": [19], "lines": [{ "beat": 19, "sentences": [1, 2] }], "est_s": 2 },
+    { "id": "r3", "who": ["CHAR-ED"], "function": "Ed turns suspicious: nobody asks him anything without wanting something.", "source_beats": [20], "lines": [{ "beat": 20, "sentences": [1] }], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-NORA"], "function": "Nora answers plainly: she wants nothing but his name.", "source_beats": [21], "lines": [{ "beat": 21, "sentences": [1] }], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-ED"], "function": "Ed gives his name, the first time anyone on this dock has asked for it in years.", "source_beats": [22], "lines": [{ "beat": 22, "sentences": [1, 2] }], "est_s": 1 },
+    { "id": "r6", "who": ["CHAR-ED"], "function": "Ed crosses the dock to the gangway and jerks his chin at Arne.", "source_beats": [23], "est_s": 4 },
+    { "id": "r7", "who": ["CHAR-ED"], "function": "Ed mutters his old complaint about the Captain's 'under a minute', once the talk has loosened him.", "source_beats": [24], "lines": [{ "beat": 24, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r8", "who": ["CHAR-NORA"], "function": "Nora's inner voice owns what she never did in the first summer.", "source_beats": [25], "lines": [{ "beat": 25, "sentences": [1, 2] }], "est_s": 6 },
+    { "id": "r9", "who": ["CHAR-ED", "CHAR-ARNE"], "function": "At three the horn sounds and Ed goes aboard to his place at the starboard rail.", "source_beats": [26], "est_s": 3 },
+    { "id": "r10", "who": ["CHAR-ED"], "function": "The Lake Queen pulls away from the dock with Ed alone at the starboard rail.", "source_beats": [26], "est_s": 3 }
+  ]
+}

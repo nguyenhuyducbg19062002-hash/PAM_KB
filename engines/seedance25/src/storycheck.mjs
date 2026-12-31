@@ -144,6 +144,12 @@ function handActs(text) {
   return out;
 }
 
+// A long way over open ground (a field, a street) that sets off in one shot and arrives in a later one: the cut leaves
+// out the middle, as every film does, and nobody measures it. A way across a room, or a run played in one shot, is
+// seen whole and keeps its real time (a son across a ball field, 43 m, 2026-12-30).
+export const LONG_WAY_M = 15;
+export const cutShortens = (metres, begins, completes) => metres >= LONG_WAY_M && begins >= 0 && begins < completes;
+
 // ---- per segment ------------------------------------------------------------------------------------------------
 // p = {seg, rhythm, plan, ir, text, slice, expected}; ctx = {contract, scene, spec, film, dna, world, prev (previous
 // segment's p and its contract/scene, or null), first (first segment of its scene)}.
@@ -393,7 +399,7 @@ export function checkSegment(p, ctx) {
       const from = xs[j0 >= 0 ? j0 : k]?.before?.people?.[e.who]?.anchor; const to = e.to;
       if (!from || !to || from === to || !at.has(from) || !at.has(to)) continue;
       const [a, b] = [at.get(from), at.get(to)]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (d < FEAS.min_move_m) continue;
+      if (d < FEAS.min_move_m || (e.beat >= seg.beats[0] && cutShortens(d, j0, k))) continue; // a walk begun in the clip before is timed below
       const first = (callName(P.name(e.who), e.who) || '').toLowerCase();
       const own = T.split(/[.;]/).filter((c) => c.toLowerCase().includes(first)).join(' ') || T;
       const pace = FAST.test(own) ? 'fast' : SLOW.test(own) ? 'slow' : 'walk';
@@ -402,7 +408,10 @@ export function checkSegment(p, ctx) {
       const beatStart = shots.findIndex((_, q) => shotBeats[q].has(e.beat));
       // seen before the move: a shot that already plays the move (begins it) is part of the walk, not a wait before it
       let lastSeen = -1; for (let q = (j0 >= 0 && j0 < k ? j0 : k) - 1; q >= 0; q--) if (shown(q, e.who)) { lastSeen = q; break; }
-      const start = Math.max(beatStart >= 0 ? shots[beatStart].t[0] : s.t[0], lastSeen >= 0 ? shots[lastSeen].t[1] : 0);
+      // A walk that began in the clip before goes on under this one from its first second (the-bus-that-never-stopped EP09-S2-C, 2026-12-25).
+      const pp = e.beat < seg.beats[0] && prev?.p?.seg?.scene === seg.scene ? prev.p.plan?.shots || [] : [];
+      const began = pp.find((y) => (y.state_event_refs || []).some((r) => r?.event_id === id && r.phase === 'begins'));
+      const start = began && lastSeen < 0 ? began.t[0] - pp[pp.length - 1].t[1] : Math.max(beatStart >= 0 ? shots[beatStart].t[0] : s.t[0], lastSeen >= 0 ? shots[lastSeen].t[1] : 0);
       const avail = s.t[1] - start;
       if (need > avail) add('SHOT_OVERLOAD', `S${k + 1}-${e.who.replace(/^CHAR-/, '')}-move`, `${P.name(e.who)} must go ${from} -> ${to} (${d.toFixed(1)} m on the ground plan) at a ${pace} pace: about ${need.toFixed(1)} s, and ${avail.toFixed(1)} s are left by the end of shot ${k + 1}.`, [`shot ${k + 1} [${s.t[0]}-${s.t[1]}s]: ${norm(s.action)}`, `event ${id} (beat ${e.beat}) ${from} -> ${to}`], { from, to, d: +d.toFixed(2), pace, need: +need.toFixed(2), avail });
     }

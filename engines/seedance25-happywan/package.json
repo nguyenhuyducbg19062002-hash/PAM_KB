@@ -1,0 +1,11 @@
+{
+  "name": "seedance25-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Seedance 2.5 clips up to 30 s: screenplay -> contract -> segment -> direction -> prompt -> checks -> export. No network.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node tests/run-tests.mjs"
+  }
+}

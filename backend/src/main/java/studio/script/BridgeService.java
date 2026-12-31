@@ -87,6 +87,12 @@ public class BridgeService {
         String script = WriterPipelineService.read(draft.resolve("final script.md"));
         String chars = WriterPipelineService.read(draft.resolve("characters.md"));
         String idea = WriterPipelineService.read(writer.dir(p.id).resolve("input.md"));
+        if (!st.dnaSlug.isBlank()) {
+            // MICRO_DRAMA: Scene Intent / HIDDEN FROM VIEWER là ghi chú cho Seedance (nhánh Seedance đọc thẳng bản gốc runs/<slug>/), không đưa vào Omni
+            String clean = MicroDramaWriter.withoutSceneNotes(script);
+            if (!clean.equals(script)) job.log("info", "Bỏ các dòng > SCENE INTENT / > HIDDEN FROM VIEWER của MICRO_DRAMA khỏi bản đưa sang Omni.");
+            script = clean;
+        }
         bridge(job, p, idea, script, chars, "Bản đã duyệt: `" + st.approvedDraft + "` (" + st.approvedAt + ")", "bản " + st.approvedDraft);
     }
 

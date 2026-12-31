@@ -5,7 +5,7 @@
 // and renumbered, and each location is bound to its own scene. The join text is the one rendered and passed in
 // _experiments/joined-clips-test-2026-11-29 (REVIEW.md: 3/3 clips, 5/5 criteria).
 import { numberWord } from './util.mjs';
-import { audioHeadText, layoutTail, SLOT } from './compile.mjs';
+import { audioHeadText, layoutOf, layoutTail, SLOT } from './compile.mjs';
 import { clipConfig } from './segment.mjs';
 
 const LOADS = ['speech_s', 'turns', 'action_beats', 'lines'];
@@ -78,14 +78,18 @@ export function joinClip({ film, parts }) {
   const out = [];
   const chars = merged.filter((i) => i.kind === 'character');
   const runs = [];
-  for (const img of chars) { const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy'; if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
+  for (const img of chars) { const lay = layoutOf(img); if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] }); }
   for (const run of runs) {
     let t = '';
     run.imgs.forEach((img, j) => {
       const { k, u } = unitOf(img);
       let head = remap(u.parts[0], k);
       if (entityImages.get(img.entity) > 1) head += ` in ${label(scenesOf(img))}`; // one person, another look in another scene
-      t += (j === 0 ? '' : j === run.imgs.length - 1 ? ' and ' : ', ') + head + u.parts.slice(1).join('');
+      // "seen through the window" is said for the scenes it holds in: in the next scene the same person is in the room.
+      const ks = scenesOf(img);
+      const said = ks.map((s) => { const old = parts[s].resolution.images.find((i) => imageKey(i) === imageKey(img))?.slot; return units[s].units.find((y) => y.slot === old)?.parts.slice(1) || []; });
+      const tail = [...new Set(said.flat())].map((x) => { const on = ks.filter((_, n) => said[n].includes(x)); return on.length === ks.length ? x : x.replace(/^(\W*)/, `$1in ${label(on)} `); }).join('');
+      t += (j === 0 ? '' : j === run.imgs.length - 1 ? ' and ' : ', ') + head + tail;
     });
     out.push(`${t} ${layoutTail(run.lay, run.imgs.length, parts.some((p) => p.ir.in_pictures))}`);
   }
@@ -93,6 +97,7 @@ export function joinClip({ film, parts }) {
   for (const img of merged.filter((i) => i.kind !== 'character')) {
     const { k, u } = unitOf(img);
     const body = remap(u.parts[0], k) + u.parts.slice(1).join('');
+    if (img.kind === 'sketch') { out.push(body.replace('of this scene', `of ${label(scenesOf(img))} only`)); continue; }
     if (img.kind !== 'location') { out.push(body); continue; }
     const ks = scenesOf(img); const shared = ks.length === parts.length;
     const board = img.layout === 'env-board-2/v1';
@@ -151,7 +156,7 @@ export function joinClip({ film, parts }) {
   const perfHead = (() => { const ps = parts.map((p) => sec(p, 'performance')).find(Boolean); if (!ps) return ''; const t = ps.sentences.filter((x) => x.kind === 'performance').map((x) => x.text).join(' '); return /^Performance:/.test(t) ? t : t ? `Performance: ${t}` : ''; })();
   // The audio policy covers every scene of the clip, not only the first.
   const audio = parts.map((p) => p.ir.audio || {}); const any = (f) => audio.some((a) => a[f]);
-  const audioHead = sec(parts[0], 'audio_head') ? audioHeadText({ music: any('music'), vo: any('vo'), phone: any('phone'), video: any('video'), heard: [...new Set(audio.flatMap((a) => a.heard || []))], captions: any('captions') }) : '';
+  const audioHead = sec(parts[0], 'audio_head') ? audioHeadText({ music: any('music'), vo: any('vo'), phone: any('phone'), video: any('video'), tape: any('tape'), over: [...new Set(audio.flatMap((a) => a.over || []))], heard: [...new Set(audio.flatMap((a) => a.heard || []))], captions: any('captions') }) : '';
   const text = [bindings, audioHead, head, perfHead, ...blocks, ...tail].filter(Boolean).join('\n\n') + '\n';
   return { text, images: merged.map(({ part, ...i }) => i), cuts: starts.slice(1), duration_s: total, shots: nShots };
 }

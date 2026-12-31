@@ -1,0 +1,14 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-B",
+  "duration_s": 26,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-PIKE"], "function": "Pike opens by name and by formality: Ms. Rhodes, put this in your report.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1, 2, 3] }], "est_s": 3 },
+    { "id": "r2", "who": ["CHAR-PIKE"], "function": "Pike tells his version: the gate sent the wall down Creek Street before the dam let go.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [4] }], "est_s": 7 },
+    { "id": "r3", "who": ["CHAR-PIKE"], "function": "Pike lays it on someone: somebody opened it.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [5] }], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-ALMA"], "function": "Alma, writing a name and not looking up, puts the authorization on the record: on duty, two twenty-eight.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [1] }], "est_s": 4 },
+    { "id": "r5", "who": ["CHAR-ALMA"], "function": "Alma: you fired him at two twenty-nine; I called the bridge clear at three-twelve.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [2, 3] }], "est_s": 6 },
+    { "id": "r6", "who": ["CHAR-PIKE"], "function": "Pike's face takes the times: his own firing of Ben is on the same tape.", "source_beats": [], "kind": "reaction", "est_s": 6, "may_share_shot_with": "r5" },
+    { "id": "r7", "who": ["CHAR-ALMA"], "function": "Alma finishes on the tape and his name, and looks up at him.", "source_beats": [9, 10], "lines": [{ "beat": 9, "sentences": [4, 5] }], "est_s": 4 }
+  ]
+}

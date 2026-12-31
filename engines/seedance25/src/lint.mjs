@@ -1,6 +1,6 @@
 // The contradiction linter (code). It compares data and compiled text; it never rewrites, never judges style and never
 // counts shots.
-import { issue, words, norm, sentences } from './util.mjs';
+import { issue, words, norm, sentences, isPlural } from './util.mjs';
 import { expectedShotStates, handoffCheck, STRUCTURAL_ATTRS } from './contract.mjs';
 import { WIDE_TYPES } from './shots.mjs';
 import { packingConfig } from './segment.mjs';
@@ -135,10 +135,10 @@ export function lintContinuityContract({ world, key, contract }) {
 }
 
 // ---- Segment boundary: B8 when start(N+1) does not take over end(N) ------------------------------------------
-export function lintHandoff(prevSlice, slice) {
+export function lintHandoff(prevSlice, slice, opts = {}) {
   const E = [];
   if (!prevSlice || !slice || prevSlice.incomplete || slice.incomplete) return { errors: E, warnings: [], info: [] };
-  const h = handoffCheck(prevSlice, slice);
+  const h = handoffCheck(prevSlice, slice, opts);
   for (const d of h.diffs) if (!d.explained) E.push(issue('B8', `segments/${slice.segment}`, `${d.entity} ${d.attr}: ${prevSlice.segment} ends with ${JSON.stringify(d.end)}, ${slice.segment} starts with ${JSON.stringify(d.start)}; nothing explains the difference (${h.boundary})`));
   return { errors: E, warnings: [], info: [] };
 }
@@ -182,6 +182,49 @@ const attrWords = (a) => ATTR_SYNONYMS[a] || [a.split('_')[0]];
 const clausesOf = (text) => String(text || '').split(/[.;:!?\n]+|\s[—–]\s/).map((c) => c.trim()).filter(Boolean);
 const PRONOUN = /\b(him|her|them|his|their)\b/i;
 const PROSE_FIELDS = ['framing', 'action'];
+
+// L4 (second half): an act of the ledger (a handling op, a change of place, posture or object) takes 2 s in
+// whatever shot plays it. The timeline check in lint() reads "main" beats only, so an act in a "continued" shot of 1 s
+// passed it (a-chair-for-grandpa, 2026-12-29). An event that began in an earlier shot has had that shot's time too. A
+// turn of the body, and a cut to someone who is there now, are looks and not acts; the last moment of someone leaving
+// plays well in 1 s (clip 017 of the same film, seen by the Owner).
+export function shortActs({ shots, rhythm, seg, events }) {
+  const rb = new Map(LIST(rhythm?.beats).map((b) => [b.id, b]));
+  const lineBeats = new Set(LIST(seg?.lines).map((l) => l.beat));
+  const byId = new Map(LIST(events).map((e) => [e.event_id, e]));
+  const isLook = (e) => e.attr === 'facing' || e.attr === 'scene_presence';
+  const out = [];
+  LIST(shots).forEach((s, k) => {
+    const len = s.t?.[1] - s.t?.[0];
+    if (!(len < 2)) return;
+    if (LIST(s.beats).some((b) => b.how === 'main' && LIST(rb.get(b.id)?.source_beats).some((n) => !lineBeats.has(n)))) return; // lint() says it
+    const start = (id) => { const j = shots.findIndex((q) => LIST(q.state_event_refs).some((r) => r?.event_id === id && r.phase === 'begins')); return shots[j < 0 ? k : Math.min(j, k)].t[0]; };
+    const done = LIST(s.state_event_refs).filter((r) => r?.phase === 'completes' && byId.has(r.event_id) && !isLook(byId.get(r.event_id)) && s.t[1] - start(r.event_id) < 2).map((r) => r.event_id);
+    const acts = [...LIST(s.handling), ...done];
+    if (acts.length) out.push({ k, len, acts });
+  });
+  return out;
+}
+
+// GROUP-NAMED: a group the frame holds (a contract character that is several people, with no image or one group board) can hide the named
+// people among them ("two captains"): only a listed person is named in the prompt and brings their image. A signal, not
+// a certainty: the ledger knows the part of the place, not who belongs to the group.
+export function namedInGroups({ shots, states, characters, specIds }) {
+  const several = (n) => isPlural(n) || /\b(people|children|men|women|group|crew|team|gang|herd|crowd)$/i.test(n);
+  const groups = LIST(characters).filter((c) => c?.name && !c.seen && !specIds.has(c.id) && several(c.name));
+  const out = [];
+  LIST(shots).forEach((s, k) => {
+    const { before, after } = states[k]; const listed = listedIn(s);
+    for (const g of groups) {
+      const at = before.people[g.id]; if (at?.presence !== 'present' || !at.zone) continue;
+      const word = g.name.trim().split(/\s+/).pop().replace(/[^A-Za-z]/g, '');
+      if (!LIST(s.cast).some((c) => c?.who === g.id && c.read !== 'offscreen') && !(word && new RegExp(`\\b${word}\\b`, 'i').test(s.framing || ''))) continue;
+      const among = Object.entries(before.people).filter(([w, p]) => specIds.has(w) && p.presence === 'present' && after.people[w]?.presence === 'present' && p.zone === at.zone && p.posture === at.posture && !listed.has(w)).map(([w]) => w);
+      if (among.length) out.push({ k, group: g.name, among });
+    }
+  });
+  return out;
+}
 
 // ---- Shot Plan level: B1, B5, B8 (shots), B9, B11 (omission), W1, W2, W3, W5, W7, I5 ---------------------
 // world / key / contract / seg / slice: the fold of this scene and the slice of this segment.
@@ -270,6 +313,12 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
     }
   });
 
+  for (const x4 of shortActs({ shots, rhythm, seg, events: slice.events })) E.push(issue('L4', sw(x4.k, 't'), `shot ${x4.k + 1} lasts ${x4.len} s and plays ${x4.acts.join(', ')}: an act needs at least 2 s, in a continued shot too. Give it the second from a neighbouring shot, or play the act inside the shot before or after`));
+  if (spec) for (const g of namedInGroups({ shots, states: x.shots, characters: contract?.characters, specIds: new Set(LIST(spec.characters).filter((c) => c.board?.layout !== 'group-board/v1').map((c) => c.id)) })) {
+    const names = g.among.map(nm);
+    W.push(issue('GROUP-NAMED', sw(g.k), `${g.group} are in the frame, and ${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} in the same part of the place in the same posture but not listed: whoever of them the frame shows goes in cast or visible_entities by name (without it their image is not used); nothing to do when the frame does not show them`));
+  }
+
   // B11 (second half) / W5 / I5: a wide shot lists everyone present in the zones it shows (state model §6.2).
   // Close and medium shots never have to list anyone.
   const loc = (spec?.locations || []).find((l) => l.id === rec.location);
@@ -343,6 +392,7 @@ export function lintContinuityShots({ world, key, contract, seg, slice, plan, rh
         .sort((p, q) => q.len - p.len).filter((h, j, all) => !all.slice(0, j).some((o) => h.i < o.i + o.len && o.i < h.i + h.len));
       for (const h of hits) {
         if (GAZE.test(clause.slice(Math.max(0, h.i - 30), h.i))) continue;
+        if (/^(?:\s+wall)?\s+side\b/i.test(clause.slice(h.i + h.len))) continue; // "on the sideboard side" of the table names a side, not the spot
         const n = nearestBefore(clause, h.i); if (!n || OBJECT_VERB.test(clause.slice(n.end, h.i))) continue;
         const w = n.w;
         const allowed = new Set([...pv(w, 'anchor'), ...playing.filter((e) => e.who === w && e.attr === 'anchor').map((e) => e.to), ...playing.filter((e) => e.who === w && e.attr === 'scene_presence').map((e) => e.initial_state?.anchor)].filter(Boolean));

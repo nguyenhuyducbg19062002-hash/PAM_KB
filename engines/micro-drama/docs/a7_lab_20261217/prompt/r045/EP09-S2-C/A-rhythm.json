@@ -1,0 +1,32 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-C",
+  "duration_s": 29,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ETHAN", "function": "Ethan answers Walt: they are not working for him, they are working for her.", "source_beats": [17], "lines": [{ "beat": 17, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r2", "who": "CHAR-FRANK", "function": "The bell rings and Frank comes in for breakfast.", "source_beats": [18], "est_s": 2 },
+    { "id": "r3", "who": "CHAR-WALT", "function": "Every man in the diner looks at Frank.", "source_beats": [18], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-FRANK", "function": "Frank looks from the money to Ethan and says he would not lend him a dollar.", "source_beats": [18, 19], "lines": [{ "beat": 19, "sentences": [1] }], "est_s": 3 },
+    { "id": "r5", "who": "CHAR-FRANK", "function": "Frank goes to his stool at the counter.", "source_beats": [20], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-FRANK", "function": "Frank sits on the stool.", "source_beats": [20], "est_s": 2 },
+    { "id": "r7", "who": "CHAR-FRANK", "function": "Frank says he would put his last dollar on her: he vouches for Sarah, not for Ethan.", "source_beats": [21], "lines": [{ "beat": 21, "sentences": [1] }], "est_s": 3 },
+    { "id": "r8", "who": "CHAR-LOU", "function": "Lou picks up the money.", "source_beats": [22], "est_s": 2 },
+    { "id": "r9", "who": "CHAR-LOU", "function": "Lou stands with the money in his hand.", "source_beats": [22], "est_s": 2 },
+    { "id": "r10", "who": "CHAR-LOU", "function": "Lou says he is coming back for Sarah, not Ethan.", "source_beats": [23], "lines": [{ "beat": 23, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r11", "who": "CHAR-PETE", "function": "Pete stands, and the others follow one by one.", "source_beats": [24], "est_s": 2 },
+    { "id": "r12", "who": "CHAR-WALT", "function": "Walt stands last and gives in: eighteen, cash, Friday.", "source_beats": [24, 25], "lines": [{ "beat": 25, "sentences": [1, 2, 3] }], "est_s": 3 }
+  ],
+  "clarity": [
+    {
+      "turn": 22,
+      "event": "Lou takes the money and stands",
+      "steps": [
+        { "role": "prep", "see": "Frank: last dollar on her", "beat": 21 },
+        { "role": "action", "see": "Lou picks up the money", "beat": 22 },
+        { "role": "result", "see": "Lou standing, bills in hand", "beat": 22 },
+        { "role": "reaction", "see": "Pete rises after him", "beat": 24, "who": "CHAR-PETE" }
+      ],
+      "evidence": { "see": "bills in Lou's hand", "size": "close", "ref": "PROP-CASH-BILLS" }
+    }
+  ]
+}

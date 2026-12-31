@@ -1,0 +1,47 @@
+# Bước 5 — Viết tập (theo lô ≤ 5 tập)
+
+**Chỉ chạy khi cổng thiết kế mở** (`python -B -I tools/gate.py check <run> --gate design`).
+
+**Đọc cho mỗi lô:** `input.md`, `00-intake.md`, `01-story-design.md`, `characters.md`, `02-episode-plan.md`; **toàn bộ các tập đã viết** (từ file, không từ trí nhớ); các mục `kiểm ở bước sau` trong báo cáo kiểm thiết kế (danh sách: `python -B -I tools/gate.py carry <run>`; thực hiện đúng phép kiểm đó khi viết, QC kịch bản sẽ chấm từng mục theo mã); `runtime.md` nếu đã có (số đo các lô trước); DNA + `ADAPTER.md` (`tools/dna.py files <MÃ> write`); **nguyên văn các mục DNA gắn với từng tập của lô** (`python -B -I tools/dna.py bind <run> <tập đầu> <tập cuối>`; chế độ tự động: runner dán sẵn vào lời giao việc). Không đọc chuẩn QC.
+
+Trước khi viết một tập, đọc lại đoạn DNA của chính tập đó. Đoạn đó là chỉ dẫn của thể loại cho cảnh này; luật chung dưới đây là mặc định khi đoạn DNA không nói gì về cùng một việc.
+
+## Viết
+
+- Thiết kế cho biết **chức năng** (ai ép, ai chống, thế đổi ra sao, ai mất gì trước ai). Cách nói, hành động cụ thể, đạo cụ, nhịp, sự hài hước, cách đối thủ phản ứng tại chỗ là việc của bạn. Có thể thay một hành động trong thiết kế bằng một hành động cùng chức năng mạnh hơn; ghi vào dòng `Deviations` của tập và sửa dòng tương ứng trong `02-episode-plan.md`. Nếu thay đổi chạm vào ai nắm quyền, ai mất gì, kết cục của ai hoặc một cam kết IDEA: dừng, đối chiếu bảng cam kết; không tự đổi kết cục.
+- Ở các cụm quyết định, **viết hết các lượt** của chuỗi: sức ép phải chạm tới nhân vật trước khi họ đáp; lực cản phản ứng lại khi bị chống (không im lặng chịu thua sau một câu, trừ khi im lặng làm họ mất một thứ nhìn thấy được; đoạn DNA của tập quy định cách bên mất thế phản ứng thì làm theo đoạn đó); thế đổi bằng một hành động nhìn thấy; hậu quả đọc được trên màn hình (có người chứng kiến khi DNA hoặc lời hứa cần).
+- Mỗi câu thoại làm ít nhất một việc (đặt/nâng cái giá, đổi thế, phán, lộ nhân vật). Câu chỉ giải thích: đổi thành hành động hoặc bỏ. Không viết thoại nhãn đọc lại hồ sơ nhân vật.
+- Hành động mô tả được thành hình ảnh: người xem tắt tiếng vẫn đoán được ai đang thắng, ai đang mất. Nội tâm có thể ghi cho diễn viên nhưng không được là kênh duy nhất mang nguyên nhân thắng–thua hay cảm xúc quyết định.
+- Giọng các nhân vật chính phân biệt được khi che tên. Tiếng Anh Mỹ tự nhiên, câu ngắn, có rút gọn.
+- Giữ đúng `Facts to preserve`. Cần đổi một dữ kiện: đổi ở đó trước rồi sửa mọi tập đã viết.
+- Không thêm tình tiết lấp chỗ. Không rút ngắn cụm quyết định để đạt số tập.
+
+## Định dạng tập (để `tools/estimate_runtime.py` đọc đúng)
+
+```
+# EPISODE N — "TITLE"
+Est. Runtime: ~X.X min
+Characters: A, B, C
+Deviations: none | <khác thiết kế ở đâu → đã sửa dòng nào của 02-episode-plan.md>
+
+---
+
+## Scene 1
+**INT. PLACE — TIME**
+
+Action lines in present tense, concrete, filmable.
+
+**NAME** (parenthetical) "Dialogue."
+
+> 🎣 End Hook: <một dòng tóm điều người xem chờ; chính điều đó phải xảy ra trong cảnh cuối>
+```
+
+Dòng thoại luôn có dạng `**NAME** (ghi chú) "lời"`. Tập cuối thay dòng End Hook bằng `> END`. Không bắt buộc ghi góc máy; dùng khi nó mang thông tin cảm xúc.
+
+## Thời lượng sau mỗi lô
+
+Chạy `python -B -I tools/estimate_runtime.py <các tập của lô>` rồi `python -B -I tools/gate.py runtime <run>` (ghi `runtime.md` và ghi đè dòng `Est. Runtime` bằng số đo). Thước đo là số lớn hơn của **lời nói ÷ 90** và **chữ biểu diễn (thoại + hành động + ghi chú) ÷ 200**: mô tả hành động dài cũng tốn thời lượng. Nếu tổng dự phóng (đã viết + phần còn lại theo kế hoạch) vượt đích quá 10%: lô sau phải viết gọn hơn; nếu vẫn không vừa mà không bỏ cụm IDEA bắt buộc, dừng và báo. Không sửa dòng `Est. Runtime` bằng tay.
+
+## Phần thể loại
+
+Đọc mục "Bước 5" trong `ADAPTER.md`. Chỉ dẫn thể loại theo từng tập là các đoạn DNA nguyên văn do `tools/dna.py bind` in ra (xem phần "Đọc cho mỗi lô").

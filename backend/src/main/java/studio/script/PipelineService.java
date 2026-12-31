@@ -1026,8 +1026,16 @@ public class PipelineService {
                 "Bash(node -p:*)", "Bash(node --print:*)", editRule(root, "input-" + film + "/original"),
                 editRule(root, "production"), editRule(root, "production-template"), editRule(root, "examples"),
                 editRule(root, "output"), editRule(root, "inbox")));
-        if (Seedance.engineOk(root) && film != null && !film.isBlank()) // Seedance: không sửa bản sao kịch bản, mã nguồn, cấu hình của engine
+        if (Seedance.engineOk(root) && film != null && !film.isBlank()) { // Seedance: không sửa bản sao kịch bản, mã nguồn, cấu hình của engine
             sp.disallowed.addAll(List.of(editRule(root, "films/" + film + "/input"), editRule(root, "src"), editRule(root, "tools"), editRule(root, "config")));
+            if (SeedanceRun.READ_STEP.equals(stageKey)) {
+                // SKILL 4b (30/12/2026): người đọc là subagent khác người viết; so bản đã đọc bằng git diff --no-index; lưu bản đã đọc bằng đúng hai lệnh cp
+                sp.tools += ",Agent";
+                sp.allowed.add("Agent");
+                sp.allowed.add("Bash(git diff --no-index:*)");
+                sp.allowed.addAll(SeedanceRun.readSnapshotCommands("films/" + film).stream().map(c -> "Bash(" + c + ")").toList());
+            }
+        }
         sp.prompt = task;
         for (int asked = 0; asked <= 5; asked++) {
             checkCancel(job);
@@ -1346,7 +1354,7 @@ public class PipelineService {
     /** Thư mục production-<phim> của dự án trong engine (null nếu chưa chạy). */
     public Path workspace(Project p) {
         if (p.film == null || p.film.isBlank()) return null;
-        if (Seedance.is(p)) return Seedance.filmDir(Engines.seedance(settings.get()), p.film);
+        if (Seedance.is(p)) return Seedance.filmDir(Engines.seedance(p), p.film);
         return Engines.omni(settings.get()).resolve("production-" + p.film);
     }
 

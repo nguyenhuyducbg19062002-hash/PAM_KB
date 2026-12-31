@@ -1,0 +1,131 @@
+{
+  "id": "TRUNG_SINH",
+  "name": "Trùng sinh",
+  "dna_version": "2.0",
+  "status": "APPROVED",
+  "approved": true,
+  "approved_note": "Owner duyệt bật trên nhánh phát triển refactor/story-dna-v2 ngày 18/12/2026 (A9). Nội dung DNA giữ nguyên byte của bản khóa A4 (36d93ed). Chưa push, chưa thay bản production V1 (tag checkpoint-post-p4-20261215).",
+  "derived_from": {
+    "dna_version": "1.4",
+    "path": "genres/TRUNG_SINH/TRUNG_SINH_DNA_V1.4.md",
+    "sha256": "e9ca25019814b6dcdbbd6ab4a7b1a097463752cc589bdc45dabcca273c6cb9b5"
+  },
+  "files": {
+    "dna": {
+      "path": "DNA_V2.0.md",
+      "sha256": "5bb048bb64b3dba01e5b78d994bf005a8249c779900f0ab3d4be4db66e84429b"
+    },
+    "optional": {
+      "path": "OPTIONAL_EXPRESSIONS.md",
+      "sha256": "d5e6d2ab91ee8fb1b05d136e71bb1a19b1f5ad47669d6e525eb7c583fdf30529",
+      "load_by_default": false,
+      "may_open": "Chỉ STORY_DESIGN, chỉ khi DNA này là chính, sau khi đã có bản nháp."
+    }
+  },
+  "shared_lint_terms": ["trùng sinh", "trọng sinh", "kiếp trước", "hai kiếp", "ký ức kiếp trước", "cánh bướm", "hối hận muộn màng", "rebirth", "reborn", "past life", "previous life", "butterfly effect"],
+  "sections": {
+    "file": "dna",
+    "_note": "[mã, dòng đầu, dòng cuối, dòng tiêu đề nguyên văn]",
+    "index": [
+      ["1", 3, 5, "## 1. AUTHORITY"],
+      ["2", 7, 27, "## 2. IDENTITY TEST"],
+      ["3", 29, 59, "## 3. CORE"],
+      ["3.1", 31, 33, "### 3.1 Lời hứa cảm xúc"],
+      ["3.2", 35, 41, "### 3.2 Quy luật nhân quả"],
+      ["3.3", 43, 45, "### 3.3 Biến đổi của nhân vật"],
+      ["3.4", 47, 52, "### 3.4 Ý nghĩa của khoản trả"],
+      ["3.5", 54, 59, "### 3.5 Ranh giới tone"],
+      ["4", 61, 70, "## 4. ANTI-DEFAULTS"],
+      ["5", 72, 91, "## 5. STAGE VIEW CONTENT"],
+      ["5.1", 85, 87, "### 5.1 Khi là đồng chi phối: một áp lực phụ"],
+      ["5.2", 89, 91, "### 5.2 Khi là bổ trợ: tone và góc nhìn"]
+    ]
+  },
+  "stage_views": {
+    "INTAKE": {
+      "sections": [
+        "2"
+      ],
+      "pipeline_stages": [
+        "intake"
+      ],
+      "use": "Nhận diện thể loại và chọn vai trò."
+    },
+    "STORY_DESIGN": {
+      "sections": [
+        "1",
+        "3",
+        "4"
+      ],
+      "pipeline_stages": [
+        "design"
+      ],
+      "use": "CORE bắt buộc về chức năng. Mục 4 đọc sau khi đã nháp."
+    },
+    "DESIGN_QC": {
+      "sections": [
+        "1",
+        "3",
+        "4"
+      ],
+      "pipeline_stages": [
+        "design_check"
+      ],
+      "use": "Chỉ mục 3 làm căn cứ ghi lỗi. Mục 4 chỉ để đặt câu hỏi."
+    },
+    "WRITER": {
+      "sections": [
+        "3.4",
+        "3.5"
+      ],
+      "pipeline_stages": [
+        "write"
+      ],
+      "use": "Ý nghĩa khoản trả và ranh giới tone."
+    },
+    "SCRIPT_QC": {
+      "sections": [
+        "1",
+        "3"
+      ],
+      "pipeline_stages": [
+        "script_qc"
+      ],
+      "use": "Chấm tác dụng, không chấm hình thức."
+    },
+    "DIRECTOR": {
+      "sections": [
+        "3.1",
+        "3.3",
+        "3.5"
+      ],
+      "pipeline_stages": [],
+      "use": "Lời hứa cảm xúc, biến đổi nhân vật, ranh giới tone. Nối phía Seedance thuộc bước sau."
+    },
+    "COMPILER": {
+      "sections": [],
+      "pipeline_stages": [],
+      "use": "Không đọc DNA."
+    }
+  },
+  "role_views": {
+    "main": {
+      "use": "stage_views"
+    },
+    "co-dominant": {
+      "sections": [
+        "5.1"
+      ],
+      "stage": "STORY_DESIGN",
+      "use": "Đúng một áp lực phụ. Không mang cao trào hay khoản trả riêng."
+    },
+    "supporting": {
+      "sections": [
+        "5.2"
+      ],
+      "stage": "STORY_DESIGN",
+      "max_chars": 600,
+      "use": "Tone hoặc góc nhìn."
+    }
+  }
+}

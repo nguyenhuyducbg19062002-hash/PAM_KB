@@ -17,9 +17,24 @@ import { norm, sha256 } from './util.mjs';
 // "stands" is a rise only when it ends the clause or takes "up"/"and": "Josef stands alone in the rain" is a place.
 const RISE = String.raw`(?:stands(?: up\b|(?=\s*[.,;!]|\s+and\b))|rises|gets up|gets to (?:his|her|their) feet|pulls (?:himself|herself|themselves) up|climbs to (?:his|her|their) feet)`;
 const SEATED_ONLY = String.raw`(?:sits forward|sits back|leans back in (?:the|his|her|their) (?:chair|seat))`;
-// What puts a person down (or shows them down). Same sentence as the name.
-export const DOWN = /\b(sits|sit|sat|seated|sitting|sinks?|kneels?|kneeling|knelt|on (?:his|her|their) knees|lies|lying|lay|asleep|sleeps|crouch(?:es|ing)?|squats?|slides? in|collapses?|drops? (?:onto|into|to)|perched|in (?:a|the|his|her) (?:chair|seat|booth)|on (?:the|a) (?:bed|sofa|couch|floor|bench|stool|steps)|in (?:the|a) (?:back seat|front row))\b/i;
+// What puts a person down (or shows them down). Same sentence as the name. Someone who slides out from under a car is
+// lying; "X is at the table" and then gets up is seated (the-man-at-my-fathers-funeral EP05-S1, EP10-S1, 2026-12-24).
+export const DOWN = /\b(sits|sit|sat|seated|sitting|sinks?|kneels?|kneeling|knelt|on (?:his|her|their) knees|lies|lying|lay|asleep|sleeps|slides? down [^.;]{0,30}?to the (?:floor|ground)|gets? down (?:beside|on|onto|to|next to)|crouch(?:es|ing)?|squats?|slides? in|collapses?|drops? (?:onto|into|to)|lowers? (?:himself|herself|themselves) (?:onto|into|to)|perched|in (?:a|the|his|her) (?:chair|seat|booth)|on (?:the|a) (?:bed|sofa|couch|floor|bench|stool|steps)|in (?:the|a) (?:back seat|front row)|(?:slides?|rolls?|crawls?|wriggles?|scoots?) (?:out |back )*from (?:under|beneath)|is (?:already |still )?at (?:the|a|his|her|their) (?:\w+ )?(?:table|desk))\b/i;
+// A meal shared at a table seats the people of the scene without naming them ("Supper, five women at one table.",
+// 2026-12-24, the-millionaire-next-door EP04-S1): `women` / `men` seats only them.
+const MEAL_AT_TABLE = /\b(?:supper|dinner|breakfast|lunch|brunch|a meal)\b[^.!?]*?\b(women|men|people|family|friends|guests|sisters|brothers|everyone|all)\b[^.!?]*?\b(?:at|around)\s+(?:the|a|an|one|her|his|their)\s+(?:[\w-]+\s+){0,3}table\b/i;
+// "Victoria gets up. ... Victoria stands and looks." (the-daughter-on-the-payroll EP09-S3, 2026-12-24): of a person the
+// script has already put on their feet, "stands and looks" says how they stay, not a second rise.
+const STAYS_UP = /\bstands\s+and\s+(?:looks?|watch(?:es)?|stares?|gazes?|waits?|listens?)\b/i;
+const alreadyUp = (posture, s) => posture === 'up' && STAYS_UP.test(s);
+// A whole company told to be seated ("The captains are already seated", "Everyone sits", "The board is in session") seats
+// whoever the scene has not placed yet: the script wrote it, without a name.
+const ALL_DOWN = /^(?:the (?:\w+ ){0,2}?\w+|everyone|everybody|all of them|they all)\s+(?:(?:is|are)\s+(?:already\s+|all\s+|still\s+)?(?:seated|sitting|in session)|(?:all\s+)?sits?(?: down)?)\b/i;
 const UP = new RegExp(String.raw`\b${RISE}\b`, 'i');
+const chainedDown = (s, subj, others) => {
+  const m = new RegExp(String.raw`\b${subj}\b(?!['’]s)([^.;]*?)(?:,|\band)\s+(?:then\s+)?(?:sits|kneels|lies|crouches|squats|sinks|collapses)\b`, 'i').exec(s);
+  return !!m && !others.some((o) => new RegExp(String.raw`\b${o}\b`).test(m[1]));
+};
 const sentences = (t) => String(t || '').split(/(?<=[.!?])\s+/);
 
 // Stable id of a premise gap: the Owner's decision list, contract open decisions (`premise`) and render
@@ -63,6 +78,15 @@ export function premiseGaps(script, names) {
             if (new RegExp(`^${DOWN.source}`, 'i').test(t)) { set(beatSubj, 'down', b.n); continue; }
           }
         }
+        const meal = b.kind !== 'line' ? MEAL_AT_TABLE.exec(s) : null;
+        if (meal) {
+          const g = { women: 'f', sisters: 'f', men: 'm', brothers: 'm' }[meal[1].toLowerCase()];
+          for (const n of names) if (posture[n.id] === undefined && (!g || gender.get(n.id) === g)) set(n.id, 'down', b.n);
+        }
+        // "they follow her, and they sit down in front": a company sits; nobody in it is named, so everyone whose posture the
+        // scene has not said yet may be one of them (the-dinner-they-never-ate EP12-S1, 2026-12-25).
+        if (b.kind !== 'line' && /\bthey(?:['’]ve| have)?(?:\s+(?:all|both))?\s+(?:sit|sat)\b/i.test(s)) for (const n of names) if (posture[n.id] === undefined) set(n.id, 'down', b.n);
+        if (b.kind !== 'line' && ALL_DOWN.test(s.trim()) && !names.some((n) => n.names.filter(Boolean).some((x) => new RegExp(String.raw`^(?:the\s+)?${esc(x)}\b`, 'i').test(s.trim())))) for (const n of names) if (posture[n.id] === undefined) set(n.id, 'down', b.n);
         const namedHere = [];
         for (const n of names) {
           const alts = n.names.filter(Boolean).map(esc);
@@ -75,10 +99,13 @@ export function premiseGaps(script, names) {
           const subj = isSpeaker ? String.raw`(?:she|he|they)` : `(?:${alts.join('|')})`;
           const rise = new RegExp(String.raw`\b${subj}\s+(?:slowly\s+|finally\s+)?${RISE}\b`, 'i').test(s);
           const seatedOnly = new RegExp(String.raw`\b${subj}\s+${SEATED_ONLY}\b`, 'i').test(s);
-          if ((rise || seatedOnly) && posture[n.id] !== 'down') gaps.push(gapOf(sc, b, n.id, s, rise, since[n.id] ?? first));
+          if ((rise || seatedOnly) && posture[n.id] !== 'down' && !alreadyUp(posture[n.id], s)) gaps.push(gapOf(sc, b, n.id, s, rise, since[n.id] ?? first));
           if (rise) set(n.id, 'up', b.n);
           // The person must be the subject: "Celeste sits in Adrian's chair" does not seat Adrian.
           else if (new RegExp(`${subj}(?!['’]s)[^.;]{0,60}?${DOWN.source}`, 'i').test(s)) set(n.id, 'down', b.n);
+          // A later verb of the same subject, however long the sentence ("Maya comes in, crosses the hall and sits down"):
+          // it follows "and" or a comma, and no other person is named in between.
+          else if (chainedDown(s, subj, names.filter((o) => o.id !== n.id).flatMap((o) => o.names.filter(Boolean).map(esc)))) set(n.id, 'down', b.n);
           else if (new RegExp(`${subj}(?!['’]s)[^.;]{0,60}?${UP.source}`, 'i').test(s)) set(n.id, 'up', b.n);
         }
         // A sentence-initial pronoun in an action beat ("She stands.", "Then he sits back.").
@@ -92,7 +119,7 @@ export function premiseGaps(script, names) {
           const seatedOnly = new RegExp(String.raw`^\s+${SEATED_ONLY}\b`, 'i').test(rest);
           if (cands.length === 1) {
             const id = cands[0];
-            if ((rise || seatedOnly) && posture[id] !== 'down') gaps.push(gapOf(sc, b, id, s, rise, since[id] ?? first, { via: `pronoun "${pm[1]}" = ${id}, the only ${g === 'f' ? 'woman' : 'man'} named just before` }));
+            if ((rise || seatedOnly) && posture[id] !== 'down' && !alreadyUp(posture[id], s)) gaps.push(gapOf(sc, b, id, s, rise, since[id] ?? first, { via: `pronoun "${pm[1]}" = ${id}, the only ${g === 'f' ? 'woman' : 'man'} named just before` }));
             if (rise) set(id, 'up', b.n);
             else if (new RegExp(`^[^.;]{0,60}?${DOWN.source}`, 'i').test(rest)) set(id, 'down', b.n);
             else if (new RegExp(`^[^.;]{0,60}?${UP.source}`, 'i').test(rest)) set(id, 'up', b.n);
@@ -119,7 +146,7 @@ const genderOf = (subject) => (/\b(woman|girl|lady)\b/i.test(subject || '') ? 'f
 // One person at another age or in another form is a second id whose name carries a qualifier in brackets
 // ("Brittany (younger)"): the bare first name in the script is the unqualified person's, never the variant's.
 export function namesFromSpec(spec) {
-  const out = (spec?.characters || []).map((c) => { const full = c.name || ''; const parts = full.replace(/^(Det\.|Dr\.|Mr\.|Mrs\.|Ms\.)\s+/, '').split(/\s+/); return { id: c.id, names: [full, parts[0]].filter((x, i, a) => x && a.indexOf(x) === i && x.length > 2), gender: genderOf(c.subject), variant: /\(.+\)/.test(full) }; });
+  const out = (spec?.characters || []).map((c) => { const full = c.name || ''; const parts = full.replace(/^(Det\.|Dr\.|Mr\.|Mrs\.|Ms\.|[Tt]he|[Aa]n?)\s+/, '').split(/\s+/); return { id: c.id, names: [full, parts[0]].filter((x, i, a) => x && a.indexOf(x) === i && x.length > 2), gender: genderOf(c.subject), variant: /\(.+\)/.test(full) }; });
   for (const n of out) if (n.variant) n.names = n.names.filter((x) => x.includes('(') || !out.some((m) => m !== n && !m.variant && m.names.includes(x)));
   return out.map(({ variant, ...n }) => n);
 }

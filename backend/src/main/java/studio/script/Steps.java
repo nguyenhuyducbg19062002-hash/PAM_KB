@@ -12,7 +12,6 @@ public final class Steps {
     private Steps() {}
 
     public static final String WRITER = "writer";
-    public static final String READER = "reader";
     public static final String BRIDGE = "bridge";
     public static final String IDEA = "idea";
     public static final String META = "meta";
@@ -22,14 +21,14 @@ public final class Steps {
     public static final String FLOW = "flow";
 
     /** Bước của app (chữ thường). */
-    public static final List<String> APP = List.of(WRITER, READER, BRIDGE, IDEA, META, FIDELITY, FLOW);
+    public static final List<String> APP = List.of(WRITER, BRIDGE, IDEA, META, FIDELITY, FLOW);
 
     /** STAGE của Omni (chữ hoa, theo CLAUDE.md của engine) mà Cài đặt cho chọn model riêng. */
     public static final List<String> OMNI = List.of("SPEAKERS", "SPECS", "BRIEF", "STAGING", "PLANS", "FIX",
             "CONFLICTS", "VOICETAGS", "SUMMARIES", "TRANSLATE", "INPUT");
 
     /** Bước Claude của nhánh Seedance (theo PENDING.md của engine). */
-    public static final List<String> SEEDANCE = List.of("REFS", "CONTRACTS", "DIRECT");
+    public static final List<String> SEEDANCE = List.of("REFS", "CONTRACTS", "DIRECT", "READ");
 
     /** Khóa hợp lệ: bước của app, hoặc một STAGE của Omni (engine có thể thêm STAGE mới — chấp nhận mọi tên chữ hoa). */
     public static boolean valid(String step) {

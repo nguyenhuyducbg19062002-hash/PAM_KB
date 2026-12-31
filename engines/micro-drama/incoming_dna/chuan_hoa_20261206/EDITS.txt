@@ -1,0 +1,10 @@
+HE_THONG: xung đột 1 — giữ dòng Đồng bộ V1.2 của bản nền, thay đoạn 'Phạm vi hiệu chỉnh' bằng hai đoạn của bản mới; xung đột 2 — lấy Phần X của bản mới
+TRUNG_SINH: xung đột 1 — giữ tiêu đề cấp ## và dòng Trạng thái/Đồng bộ của bản nền; xung đột 2 — lấy câu của bản mới
+SINH_TON_TAN_THE: xung đột 1 — lấy tiêu đề phụ của bản mới
+SINH_TON_TAN_THE: Phần Visual (bản mới đặt ở V) chuyển xuống cuối thành Phần XI; các phần VI–XI của bản mới trở lại số V–X của bản nền (mã V, VI, VII.x… giữ nghĩa cũ)
+SINH_TON_TAN_THE: dẫn chiếu 'Phần X' → 'Phần IX' (Bản đồ nguồn) ở 0.1
+SINH_TON_TAN_THE: dẫn chiếu 'Phần X' → 'Phần IX' ở 0.1 (đoạn V1.2)
+SINH_TON_TAN_THE: dẫn chiếu 'Phần VII' → 'Phần VI' (Ranh giới) ở Tầng 3
+SINH_TON_TAN_THE: dẫn chiếu 'Phần VI' → 'Phần V' (Giải phẫu) ở R11
+SINH_TON_TAN_THE: trong Phần IX, '### 2. Mức độ hỗ trợ…' giữ số 2 (mã IX.2); bảng nguồn hình ảnh mới thành '### 3.' đặt sau
+BATCONG_QUABAO: Tầng 1 dòng 37 — phạm vi 'mọi kịch bản' thành 'mọi kịch bản thuộc thể loại Bất công – Quả báo… tương ứng vai trò' (Owner duyệt 06/12/2026)

@@ -22,8 +22,6 @@ public class Settings {
     public Map<String, String> stageEffort = new LinkedHashMap<>();
     /** Omni-Flash-Pipeline Nhánh B 15s; trống hoặc không hợp lệ = bản gốc tích hợp sẵn engines/omni-flash-b */
     public String pipelineDir = "";
-    /** Writer Pipeline v0.1; trống hoặc không hợp lệ = bản gốc tích hợp sẵn engines/writer-pipeline */
-    public String writerDir = "";
     /** Thư mục mặc định để giao 6 file (mỗi dự án một thư mục con "PAM <tên>") */
     public String deliverRoot = System.getProperty("user.home") + "/Desktop";
     /** Giới hạn chi phí (USD quy đổi) cho MỘT lần chạy; 0 = không giới hạn */

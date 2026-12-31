@@ -265,6 +265,46 @@ public class AgentTools {
 
     public record ProcResult(int code, String out) {}
 
+    /**
+     * Tiến trình chạy lâu (runner MICRO_DRAMA: hàng giờ, tự chờ hạn mức): mỗi dòng in ra được đưa ngay cho onLine (log của job),
+     * không đợi tới khi xong. extraEnv thêm biến môi trường; extraPath đặt trước PATH. Dừng job thì Job.cancel diệt cả cây tiến trình.
+     * Trả mã thoát và tối đa 20 000 ký tự cuối.
+     */
+    public static ProcResult execLines(List<String> cmd, Path cwd, Job job, Map<String, String> extraEnv, Path extraPath,
+                                       int timeoutMinutes, java.util.function.Consumer<String> onLine) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(cwd.toFile()).redirectErrorStream(true);
+        Env.apply(pb.environment());
+        if (extraPath != null) pb.environment().put("Path", extraPath + java.io.File.pathSeparator + pb.environment().get("Path"));
+        pb.environment().put("PYTHONIOENCODING", "utf-8");
+        pb.environment().put("PYTHONUTF8", "1");
+        if (extraEnv != null) pb.environment().putAll(extraEnv);
+        Process proc = pb.start();
+        if (job != null) job.processes.add(proc);
+        StringBuilder tail = new StringBuilder();
+        Thread reader = new Thread(() -> {
+            try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String l; (l = br.readLine()) != null; ) {
+                    synchronized (tail) {
+                        tail.append(l).append('\n');
+                        if (tail.length() > 40_000) tail.delete(0, tail.length() - 20_000);
+                    }
+                    if (onLine != null && !l.isBlank()) onLine.accept(l);
+                }
+            } catch (Exception ignored) {}
+        });
+        reader.start();
+        boolean done = proc.waitFor(timeoutMinutes, TimeUnit.MINUTES);
+        if (!done) {
+            proc.descendants().forEach(ProcessHandle::destroy);
+            proc.destroyForcibly();
+        }
+        reader.join(5000);
+        if (job != null) job.processes.remove(proc);
+        String out;
+        synchronized (tail) { out = tail.toString(); }
+        return new ProcResult(done ? proc.exitValue() : 124, tail(done ? out : out + "\n[timeout after " + timeoutMinutes + " min]", 20_000));
+    }
+
     public static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(cwd.toFile()).redirectErrorStream(true);
         Env.apply(pb.environment());

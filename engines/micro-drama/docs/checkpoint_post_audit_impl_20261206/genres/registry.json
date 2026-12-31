@@ -1,0 +1,38 @@
+{
+  "_note": "Danh mục thể loại. Chỉ thể loại có mục trong 'genres' mới có DNA để nạp. 'aliases' là mã cũ/ngắn trỏ tới đúng một pack (bảng tường minh, không đoán). Thể loại trong 'known_without_dna' được nhận diện để báo rõ là CHƯA CÓ DNA; workflow dừng, không dùng DNA khác. Thêm DNA mới: xem docs/ADD_NEW_DNA.md.",
+  "genres": {
+    "BATCONG_QUABAO": {
+      "name": "Bất công – Quả báo",
+      "manifest": "BATCONG_QUABAO/manifest.json"
+    },
+    "HE_THONG": {
+      "name": "Hệ thống – Nâng cấp",
+      "manifest": "HE_THONG/manifest.json"
+    },
+    "DI_NANG": {
+      "name": "Dị năng – Siêu năng lực",
+      "manifest": "DI_NANG/manifest.json"
+    },
+    "SINH_TON_TAN_THE": {
+      "name": "Sinh tồn – Tận thế",
+      "manifest": "SINH_TON_TAN_THE/manifest.json"
+    },
+    "XUYEN_KHONG": {
+      "name": "Xuyên không",
+      "manifest": "XUYEN_KHONG/manifest.json"
+    },
+    "TRUNG_SINH": {
+      "name": "Trùng sinh",
+      "manifest": "TRUNG_SINH/manifest.json"
+    }
+  },
+  "known_without_dna": {
+    "TINH_CAM": "Tình cảm thuần (không có tuyến bất công – quả báo)",
+    "DOI_DOI": "Đổi đời / thăng cấp thuần",
+    "HAI": "Hài",
+    "TRINH_THAM": "Trinh thám / bí ẩn"
+  },
+  "aliases": {
+    "SINH_TON": "SINH_TON_TAN_THE"
+  }
+}

@@ -19,7 +19,7 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
     const from = beats[0]; const to = beats[beats.length - 1];
     const sum = (bs) => Math.round(bs.reduce((a, n) => a + secs[n - 1], 0) * 10) / 10;
     const lines = scene.beats.filter((b) => b.n >= from && b.n <= to && b.kind === 'line').map((b) => ({
-      beat: b.n, speaker: b.speaker, channel: b.channel || null,
+      beat: b.n, speaker: b.speaker, channel: b.channel || null, ...(b.over ? { over: b.over } : {}),
       sentences: sentences(b.text), words: words(b.text), est_s: secs[b.n - 1],
     }));
     const speech = Math.round(lines.reduce((a, l) => a + l.est_s, 0) * 10) / 10;
@@ -59,8 +59,10 @@ function describe(scene, contract, secs, id, beats, duration, extra) {
 // 3. Dynamic programming picks, in this order: the fewest segments; the fewest avoidable short segments
 //    (< short_s); the fewest cuts inside one speaker's run of lines (or between a line and the action beat right after it); the most cuts right after a turn;
 //    the most even lengths. Duration = ceil(need), clamped to [min_s, max_s]: no fixed padding.
-// 4. resegment.json "extend" entries (RM5 feedback: the Rhythm Map needs more than the duration but still
-//    fits max_s) raise that segment's duration instead of cutting it.
+// 4. resegment.json "extend" entries raise a segment's duration; they are only in films made before 2026-12-28,
+//    when a longer rhythm lengthened its segment. "fit" entries hold the length the director gave
+//    a segment (rhythm.json duration_s). They never move a cut: the cuts are planned with the estimate, or with the
+//    director's length when that is longer, so a shorter segment leaves every other segment as it is.
 export const PACKING_DEFAULTS = {
   speaker_change_s: 0.4,
   scripted_pause_s: 1.0,
@@ -117,7 +119,7 @@ function sceneModel(scene, contract, film, resegment = {}) {
   const n = scene.beats.length;
   const turnBeats = new Set((contract.emotional_turns || []).map((t) => t.beat));
   const forced = new Set(Object.values(resegment).filter((r) => r.scene === scene.key && r.split_after_beat).map((r) => r.split_after_beat));
-  const extend = Object.values(resegment).filter((r) => r.scene === scene.key && r.kind === 'extend');
+  const extend = Object.values(resegment).filter((r) => r.scene === scene.key && ['extend', 'fit'].includes(r.kind));
   const propRanges = (contract.prop_states || []).map((p) => ({ id: p.prop, a: p.beats[0], b: p.beats[1] }));
   const pm = cfg.prompt_model;
   const sceneNeed = needs.reduce((a, x) => a + x.need_s, 0) + cfg.segment_open_s;
@@ -154,7 +156,7 @@ function sceneModel(scene, contract, film, resegment = {}) {
     if (x.kind === 'line' && y.kind === 'line' && x.speaker === y.speaker) return 'mid_cue';
     return 'beat';
   };
-  // Duration of beats a..b as a segment: the measured one, raised by an RM5 "extend" entry for exactly that range.
+  // Duration of beats a..b as a segment: the measured one, raised by an RM5 entry for exactly that range.
   const durationOf = (a, b, m = measure(a, b)) => {
     const ext = extend.find((e) => e.beats?.[0] === a && e.beats?.[1] === b);
     return ext ? Math.min(cfg.max_s, Math.max(m.duration, ext.duration_s)) : m.duration;
@@ -201,13 +203,14 @@ function packScene(scene, contract, film, resegment = {}, given = null) {
   return ranges.map(([a, b], idx) => {
     const m = measure(a, b);
     const ext = extend.find((e) => e.beats?.[0] === a && e.beats?.[1] === b);
-    const duration = ext ? Math.min(cfg.max_s, Math.max(m.duration, ext.duration_s)) : m.duration;
+    const planned = ext ? Math.min(cfg.max_s, Math.max(m.duration, ext.duration_s)) : m.duration;
+    const fit = ext?.kind === 'fit'; const duration = fit ? Math.min(cfg.max_s, Math.max(cfg.min_s, ext.duration_s)) : planned;
     const id = `${scene.key}-${String.fromCharCode(65 + idx)}`;
     const beatsList = []; for (let x = a; x <= b; x++) beatsList.push(x);
     const notes = [];
     if (m.over.length) notes.push(`single beat over a limit: ${m.over.join('; ')}`);
-    if (duration < cfg.short_s && given && !isOwn(a, b) && sceneNeed >= cfg.short_s) notes.push('short: cut so that the scene shares a clip with the scene before or after it (episode-packing)');
-    else if (duration < cfg.short_s) {
+    if (planned < cfg.short_s && given && !isOwn(a, b) && sceneNeed >= cfg.short_s) notes.push('short: cut so that the scene shares a clip with the scene before or after it (episode-packing)');
+    else if (planned < cfg.short_s) {
       if (sceneNeed < cfg.short_s) notes.push(`short: the whole scene needs ${r1(sceneNeed)} s`);
       else if (sceneNeed > cfg.max_s) notes.push(`short: the scene needs ${r1(sceneNeed)} s > ${cfg.max_s} s, so it is split, and no split with this many segments keeps every part at ${cfg.short_s} s or more`);
       else {
@@ -215,8 +218,10 @@ function packScene(scene, contract, film, resegment = {}, given = null) {
         notes.push(`short: the whole scene in one segment would break ${whole.over.join('; ') || 'a forced cut'}`);
       }
     }
-    if (ext) notes.push(`extended to ${ext.duration_s} s by RM5 feedback`);
+    if (fit) notes.push(`${duration} s given by the director (estimate ${m.duration} s)`);
+    else if (ext) notes.push(`extended to ${ext.duration_s} s by RM5 feedback`);
     return describe(scene, contract, secs, id, beatsList, duration, {
+      ...(fit ? { limit_s: planned } : {}), // what the director may still take back
       packing: { algorithm: 'need-packing', need_s: m.need, opening_s: cfg.segment_open_s, cut_after: cutKind(b), load: m.load, notes,
         beat_needs: needs.slice(a - 1, b).filter((x) => x.why.length).map((x) => ({ beat: x.beat, need_s: x.need_s, why: x.why.join('; ') })) },
     });

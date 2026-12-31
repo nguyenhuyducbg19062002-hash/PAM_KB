@@ -1,0 +1,36 @@
+{
+ "schema": "rhythm-map/1",
+ "segment": "EP01-S2-B",
+ "duration_s": 29,
+ "beats": [
+  {"id": "r1", "who": "CHAR-VIVIAN", "function": "Vivian weighs it: the flags, then the woman holding them", "source_beats": [7], "est_s": 3},
+  {"id": "r2", "who": "CHAR-LORETTA", "function": "the pen stays where it is; Loretta understands that this is a no", "source_beats": [7], "est_s": 3},
+  {"id": "r3", "who": "CHAR-GUEST", "function": "they are no longer alone: the party has come to watch", "source_beats": [8], "est_s": 2},
+  {"id": "r4", "who": "CHAR-BREE", "function": "Bree turns the livestream on Vivian", "source_beats": [8], "est_s": 2},
+  {"id": "r5", "who": "CHAR-BREE", "function": "strangers are already telling her to sign", "source_beats": [9], "est_s": 3},
+  {"id": "r6", "who": "CHAR-LORETTA", "function": "Loretta sees what an audience is worth and turns to it, sweetly", "source_beats": [10], "est_s": 2},
+  {"id": "r7", "who": "CHAR-LORETTA", "function": "the guests are made the judges: refuse, and you are the woman who ruined my son's happiness", "source_beats": [11], "lines": [{"beat": 11, "sentences": [1, 2]}], "est_s": 7},
+  {"id": "r8", "who": "CHAR-GUEST", "function": "the room takes Loretta's side", "source_beats": [12], "est_s": 2},
+  {"id": "r9", "who": "CHAR-VIVIAN", "function": "a kind voice from the back hurts more than the others", "source_beats": [13], "lines": [{"beat": 13, "sentences": [1]}], "est_s": 2},
+  {"id": "r10", "who": "CHAR-LORETTA", "function": "waiver and pen are held out in front of everyone: what will she do?", "source_beats": [14], "est_s": 3}
+ ],
+ "clarity": [
+  {"turn": 7, "event": "Vivian does not take the pen", "steps": [
+    {"role": "prep", "see": "Vivian looks at flags, then Loretta", "beat": 7},
+    {"role": "action", "see": "Vivian's hand stays closed and low", "beat": 7},
+    {"role": "result", "see": "the pen stays in Loretta's hand", "beat": 7},
+    {"role": "reaction", "see": "Loretta's smile waits too long", "beat": 7, "who": "CHAR-LORETTA"}],
+   "evidence": {"see": "the pen still in Loretta's hand", "size": "medium", "ref": "PROP-PEN"}},
+  {"turn": 11, "event": "Loretta hands the pressing to the guests", "steps": [
+    {"role": "prep", "see": "Loretta turns to the guests, smiling", "beat": 10},
+    {"role": "action", "see": "Loretta accuses Vivian before them", "beat": 11},
+    {"role": "result", "see": "nearest guests look down at Vivian", "beat": 11},
+    {"role": "reaction", "see": "guests nod and murmur", "beat": 12, "who": "CHAR-GUEST"}],
+   "evidence": {"see": "the threat is said aloud", "size": "medium", "ref": null}},
+  {"turn": 14, "event": "waiver and pen held out before everyone", "steps": [
+    {"role": "action", "see": "Loretta extends waiver and pen", "beat": 14},
+    {"role": "result", "see": "everyone watches Vivian", "beat": 14}],
+   "no_reaction": "the episode ends on the offer; what Vivian does with it is the next episode",
+   "evidence": {"see": "flagged waiver and pen held out", "size": "medium", "ref": "PROP-WAIVER"}}
+ ]
+}

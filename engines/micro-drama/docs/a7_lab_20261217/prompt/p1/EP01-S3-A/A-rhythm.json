@@ -1,0 +1,12 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-A",
+  "duration_s": 24,
+  "beats": [
+    { "id": "r1", "who": "CHAR-MAGGIE", "function": "Maggie knocks at the Rhodes door in the rain, the jar of brown water in her hand.", "source_beats": [1], "est_s": 4 },
+    { "id": "r2", "who": "CHAR-ALMA", "function": "Alma opens the door; behind her Earl sits in an armchair with his cane against it, and beside the door hang a work coat and truck keys.", "source_beats": [2], "est_s": 5 },
+    { "id": "r3", "who": "CHAR-ALMA", "function": "Alma meets the late visit with a wall: it is after midnight.", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2, 3] }], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-MAGGIE", "function": "Maggie states the fact flat and fast and asks Alma to call it.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1, 2, 3] }], "est_s": 8.5 },
+    { "id": "r5", "who": "CHAR-ALMA", "function": "Alma looks at the jar and does not take it.", "source_beats": [5], "est_s": 3 }
+  ]
+}

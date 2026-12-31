@@ -1,0 +1,16 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-C",
+  "duration_s": 17,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ALMA"], "function": "Alma tells her father, hand on his chest, that the visitor is leaving.", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 2 },
+    { "id": "r2", "who": ["CHAR-EARL"], "function": "Earl's eyes go to the jar.", "source_beats": [12], "est_s": 1, "may_share_shot_with": "r3" },
+    { "id": "r3", "who": ["CHAR-ALMA", "CHAR-EARL"], "function": "Alma shuts the door on Maggie, with Earl behind it.", "source_beats": [12], "est_s": 3 },
+    { "id": "r4", "who": ["CHAR-MAGGIE"], "function": "Maggie turns for the steps; the lock turns behind her.", "source_beats": [13], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-ALMA"], "function": "The door opens again and Alma comes out with her phone in hand.", "source_beats": [13], "est_s": 2 },
+    { "id": "r6", "who": ["CHAR-ALMA"], "function": "Alma puts the phone on speaker.", "source_beats": [13], "est_s": 2 },
+    { "id": "r7", "who": ["CHAR-ALMA"], "function": "Alma says why she came out: Maggie brought it to her door, so it is checked.", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [1] }], "est_s": 3 },
+    { "id": "r8", "who": ["CHAR-ALMA"], "function": "Alma closes the matter by procedure: we check it, the right way.", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [2, 3] }], "est_s": 3 },
+    { "id": "r9", "who": ["CHAR-MAGGIE"], "function": "Maggie takes it standing at the top of the steps, with her back to the door and the jar in her hand.", "source_beats": [], "kind": "reaction", "est_s": 3, "may_share_shot_with": "r8" }
+  ]
+}

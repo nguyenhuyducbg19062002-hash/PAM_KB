@@ -1,0 +1,28 @@
+diff --git a/c/workflow/stages/03-design-check.md b/n/workflow/stages/03-design-check.md
+index 7568422..4e291e6 100644
+--- a/c/workflow/stages/03-design-check.md
++++ b/n/workflow/stages/03-design-check.md
+@@ -7,7 +7,7 @@ Câu hỏi của bước này: thiết kế có tạo được tác dụng nó h
+ ## Đọc, theo đúng thứ tự
+ 
+ 1. `input.md`, rồi `00-intake.md`.
+-2. `01-story-design.md` **trừ bảy dòng Story Fingerprint** (tìm số dòng bằng Grep `Story Fingerprint`; runner ghi sẵn; đọc phần trước và phần sau bằng offset/limit), rồi `02-episode-plan.md`, `characters.md`, và `mechanics.md` nếu có. Không mở `candidates.md`.
++2. `01-story-design.md` **trừ bảy dòng Story Fingerprint** (tìm số dòng bằng Grep `Story Fingerprint`; runner ghi sẵn; đọc phần trước và phần sau bằng offset/limit), rồi `02-episode-plan.md`, `characters.md`, và `mechanics.md` nếu có. Chưa mở `candidates.md`: chỉ mở ở bước đối chiếu cuối Cổng 1.
+ 3. `workflow/RETENTION.md`, `workflow/qc/GENERAL_QC.md`, `workflow/qc/STATUS_AND_GATES.md`, và các file DNA của bước này (`tools/dna.py stage-files <run> design_check`): CORE là căn cứ ghi lỗi; ANTI-DEFAULTS chỉ để đặt câu hỏi.
+ 4. **Tự viết dấu vân tay bảy chiều** của phim này từ thiết kế, theo cách viết của thẻ 01, và lưu ngay vào báo cáo (`## Dấu vân tay do người kiểm viết`).
+ 5. Chỉ sau đó: chạy `python -B -I tools/portfolio.py recent <run>` để đọc khoảng mười phim gần nhất, và đọc bảy dòng của người thiết kế.
+@@ -34,7 +34,13 @@ Mỗi cổng PASS hoặc FAIL riêng. Không có điểm tổng; cổng này t
+ 
+ Mâu thuẫn dữ kiện, hoặc chỗ trống về cái mất nếu hỏng hay về tác dụng của hành động quyết định, mà mục tiêu, một bước ngoặt hay cao trào dựa vào, là FAIL. Ít Major Turns không phải lỗi; mô típ quen không phải lỗi; nhân vật không có nhu cầu nội tâm, không chữa lành hay không đổi quan niệm sống không phải lỗi. Phim có DNA khác ngoài DNA chính: điều chúng hứa hay góp (`Added promise` / `Contribution` ở `Payoff Promise`) phải làm chuyện khác đi trong các cụm; không cụm nào mang nó là lời hứa bị bỏ quên, FAIL câu 9. Không đòi nó có tuyến, cao trào, khoản trả riêng hay khép cùng lúc với lời hứa chính.
+ 
+-**FAIL hay NOTE.** Cột `FAIL khi` và đoạn này quyết định; một dòng `một phần` / `hụt` / `partial` trong các bảng chỉ là dấu hiệu để hỏi lại câu 1–9. Phép thử: bỏ qua chỗ đó, người xem vẫn hiểu, vẫn tin, vẫn bị cuốn theo và vẫn nhận trọn khoản trả chính, hoặc người viết tập giải được bằng một câu hay một cử chỉ trong cảnh đã có mà không đổi cụm, nhân quả hay kết quả nào → `NOTE`. Chỗ phải đổi sự kiện, dữ kiện hoặc lựa chọn mới đứng được thì là FAIL, dù cách sửa ngắn. Đủ cả chín câu vẫn FAIL khi chính thiết kế cho thấy phim hụt đáng kể sức hút, giá trị tiền đề, cảm xúc hay khoản trả đã hứa: nêu cụm nào và người xem không nhận được gì. Nhẹ, êm, thuận lợi hay không ai chống đối tự nó không phải là hụt.
++**FAIL hay NOTE.** Cột `FAIL khi` và đoạn này quyết định; một dòng `một phần` / `hụt` / `partial` trong các bảng chỉ là dấu hiệu để hỏi lại câu 1–9. Phép thử: bỏ qua chỗ đó, người xem vẫn hiểu, vẫn tin, vẫn bị cuốn theo và vẫn nhận trọn khoản trả chính, hoặc người viết tập giải được bằng một câu hay một cử chỉ trong cảnh đã có mà không đổi cụm, nhân quả hay kết quả nào → `NOTE`. Chỗ phải đổi sự kiện, dữ kiện hoặc lựa chọn mới đứng được thì là FAIL, dù cách sửa ngắn. Nhẹ, êm, thuận lợi hay không ai chống đối tự nó không phải là hụt.
++
++**Đúng mà chưa đủ hấp dẫn cũng là FAIL.** Đủ cả chín câu vẫn FAIL (`Hụt: G1`) khi ở một bước ngoặt, cao trào, khoản trả lớn hay một quãng dài, người xem chỉ nhận lại điều họ đã có hoặc đã biết trước mà không vì thế hồi hộp hơn, **và** trong phạm vi IDEA cho phép có một diễn biến rõ ràng đáng xem hơn. Nêu diễn biến đó trong một câu làm bằng chứng; người thiết kế được giải bằng cách khác. Không nêu được thì là `NOTE`. Đáng xem hơn không có nghĩa là thêm cú lật, đối đầu hay kịch tính: có khi là bớt đi, gần hơn, buồn cười hơn, hay cho người xem thấy điều đang bị bỏ qua.
++
++**Nguồn của giới hạn.** Chỗ kém hấp dẫn do chính điều IDEA khóa: ghi `NOTE` với `SOURCE=IDEA (giới hạn sức hút)` và câu trích của `input.md`; không giao Story Design, không đóng cổng. Chỉ khi nó làm hỏng lời hứa của chính IDEA mới theo dòng `SOURCE=IDEA` ở bảng dưới.
++
++**Đối chiếu phương án (sau cùng của Cổng 1).** Chấm thiết kế đã chọn và ghi kết luận chín câu cùng các phát hiện vào báo cáo trước. Xong mới mở `candidates.md` và viết `## Đối chiếu phương án`, ngắn: ba phương án có khác nhau thật về diễn biến, thứ hút người xem, cách tình thế xoay và khoản trả không; phương án hay sự kiện bị loại nào rõ ràng đáng xem hơn chỗ tương ứng của thiết kế, trong phạm vi IDEA. Có thì đó là bằng chứng cho một phát hiện theo đúng ngưỡng ở trên. Ba phương án giống nhau hay phương án bị loại chỉ khác khẩu vị thì không tự là lỗi của thiết kế. Không hạ phát hiện đã ghi vì lý do người thiết kế nêu khi chọn.
+ 
+ **Không biện hộ cho chỗ yếu.** Hợp lý về thiết kế, có chức năng, đúng Blueprint hay được DNA cho phép không làm một chỗ yếu hết yếu. Yếu tới mức ở trên thì là FAIL; chưa tới thì `NOTE` vẫn nói thẳng nó yếu ở đâu.
+ 

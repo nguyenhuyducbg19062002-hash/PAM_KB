@@ -1,0 +1,203 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-C",
+  "duration_s": 29,
+  "beats": [
+    {
+      "id": "r1",
+      "who": "CHAR-ETHAN",
+      "function": "Ethan gives Walt his own answer back: it was never for him.",
+      "source_beats": [
+        17
+      ],
+      "lines": [
+        {
+          "beat": 17,
+          "sentences": [
+            1,
+            2
+          ]
+        }
+      ],
+      "est_s": 2.4
+    },
+    {
+      "id": "r2",
+      "who": "CHAR-FRANK",
+      "function": "The bell rings and Frank walks in; every man looks at him.",
+      "source_beats": [
+        18
+      ],
+      "est_s": 3
+    },
+    {
+      "id": "r3",
+      "who": "CHAR-FRANK",
+      "function": "Frank looks from the money on the table to Ethan.",
+      "source_beats": [
+        18
+      ],
+      "est_s": 1.6
+    },
+    {
+      "id": "r4",
+      "who": "CHAR-FRANK",
+      "function": "Frank refuses Ethan his own money, in front of everyone.",
+      "source_beats": [
+        19
+      ],
+      "lines": [
+        {
+          "beat": 19,
+          "sentences": [
+            1
+          ]
+        }
+      ],
+      "est_s": 2.4
+    },
+    {
+      "id": "r5",
+      "who": "CHAR-FRANK",
+      "function": "Frank crosses to the counter.",
+      "source_beats": [
+        20
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r6",
+      "who": "CHAR-FRANK",
+      "function": "Frank takes his stool.",
+      "source_beats": [
+        20
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r7",
+      "who": "CHAR-FRANK",
+      "function": "Frank puts his last dollar on Sarah.",
+      "source_beats": [
+        21
+      ],
+      "lines": [
+        {
+          "beat": 21,
+          "sentences": [
+            1
+          ]
+        }
+      ],
+      "est_s": 2.8
+    },
+    {
+      "id": "r8",
+      "who": "CHAR-LOU",
+      "function": "Lou takes the money off the table.",
+      "source_beats": [
+        22
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r9",
+      "who": "CHAR-LOU",
+      "function": "Lou gets to his feet.",
+      "source_beats": [
+        22
+      ],
+      "est_s": 1,
+      "may_share_shot_with": "r10"
+    },
+    {
+      "id": "r10",
+      "who": "CHAR-LOU",
+      "function": "Lou says who he is coming back for.",
+      "source_beats": [
+        23
+      ],
+      "lines": [
+        {
+          "beat": 23,
+          "sentences": [
+            1,
+            2
+          ]
+        }
+      ],
+      "est_s": 2.8
+    },
+    {
+      "id": "r11",
+      "who": "CHAR-PETE",
+      "function": "Pete stands first.",
+      "source_beats": [
+        24
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r12",
+      "who": "CHAR-WALT",
+      "function": "The others rise one by one, and Walt is last.",
+      "source_beats": [
+        24
+      ],
+      "est_s": 2
+    },
+    {
+      "id": "r13",
+      "who": "CHAR-WALT",
+      "function": "Walt gives in, with the terms.",
+      "source_beats": [
+        25
+      ],
+      "lines": [
+        {
+          "beat": 25,
+          "sentences": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "est_s": 1.2
+    }
+  ],
+  "clarity": [
+    {
+      "turn": 22,
+      "event": "Lou takes the money and stands",
+      "steps": [
+        {
+          "role": "prep",
+          "see": "last dollar on her",
+          "beat": 21
+        },
+        {
+          "role": "action",
+          "see": "hand picks up the bills",
+          "beat": 22
+        },
+        {
+          "role": "result",
+          "see": "Lou stands with the money",
+          "beat": 22
+        },
+        {
+          "role": "reaction",
+          "see": "Pete stands",
+          "beat": 24,
+          "who": "CHAR-PETE"
+        }
+      ],
+      "evidence": {
+        "see": "Lou holds the bills",
+        "size": "insert",
+        "ref": "PROP-CASH-BILLS"
+      }
+    }
+  ]
+}

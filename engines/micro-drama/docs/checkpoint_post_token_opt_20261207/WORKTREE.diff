@@ -1,0 +1,1160 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index dc9fd52..d98a5f3 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -13,7 +13,7 @@ Thư mục này là **bản phát triển**, tách khỏi pipeline đang dùng (
+ | Dán một IDEA (có hoặc không có `GENRE:`), hoặc "chạy workflow" kèm IDEA | Tạo `runs/<slug>/`, làm bước 0–4 (nạp → thiết kế → chia tập → kiểm thiết kế độc lập → một vòng sửa + kiểm lại), dừng ở cổng thiết kế và tóm tắt |
+ | "tiếp", "viết các tập" | Bước 5–9 cho lượt chạy hiện tại |
+ | "viết lại tập N" | Chỉ viết lại tập đó và `performance/epNN.md` của nó (sau đó `tools/perfmap.py lint`, QC lại đúng các tập chịu ảnh hưởng) |
+-| "chạy tự động" kèm IDEA | `python -B -I tools/run.py <slug> --idea <file>` chạy nền |
++| "chạy tự động" kèm IDEA | Cửa sổ PowerShell riêng: `python -B -I tools/run.py <slug> --idea <file>`. Runner tự báo: `D:\MICRO_DRAMA_DNA_TEST_LOGS\<slug>\status.json` (`running` / `waiting` khi chờ hạn mức 5 giờ / `stopped` / `complete`) và dòng `RUN COMPLETE`, `STOP:`, `QUOTA WAIT:` trong `runner.log`. Không cho phiên AI đọc log định kỳ, không dùng Monitor (tự hết hạn sau 30 phút và đánh thức phiên). Nếu phiên này phải đợi: chạy nền một lệnh `python -B -I tools/run.py <slug> --wait` (im lặng khi `running` / `waiting`; in một dòng và thoát khi `stopped`, `complete` hoặc tiến trình runner mất), rồi mới đọc để báo cáo |
+ 
+ Luôn đọc `workflow/WORKFLOW.md` trước, rồi thẻ bước trong `workflow/stages/`. Lượt chạy mới có Performance Map (`workflow/PERFORMANCE_MAP.md`): ở bước 0 ghi `"performance_map": 1` và `"started"` vào `run.json`; ở bước 5 viết `performance/epNN.md` sau mỗi tập và chạy `python -B -I tools/perfmap.py lint <run>`. Thể loại và DNA nạp qua `tools/dna.py` (danh mục: `genres/registry.json`). Thể loại chưa có DNA: dừng và báo nguyên văn thông báo của `tools/dna.py`; không dùng DNA khác.
+ 
+diff --git a/CLAUDE.md b/CLAUDE.md
+index b3a4003..dd74841 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -13,7 +13,7 @@ Thư mục này là **bản phát triển**, tách khỏi pipeline đang dùng (
+ | Dán một IDEA (có hoặc không có `GENRE:`), hoặc "chạy workflow" kèm IDEA | Tạo `runs/<slug>/`, làm bước 0–4 (nạp → thiết kế → chia tập → kiểm thiết kế độc lập → một vòng sửa + kiểm lại), dừng ở cổng thiết kế và tóm tắt |
+ | "tiếp", "viết các tập" | Bước 5–9 cho lượt chạy hiện tại |
+ | "viết lại tập N" | Chỉ viết lại tập đó và `performance/epNN.md` của nó (sau đó `tools/perfmap.py lint`, QC lại đúng các tập chịu ảnh hưởng) |
+-| "chạy tự động" kèm IDEA | `python -B -I tools/run.py <slug> --idea <file>` chạy nền |
++| "chạy tự động" kèm IDEA | Cửa sổ PowerShell riêng: `python -B -I tools/run.py <slug> --idea <file>`. Runner tự báo: `D:\MICRO_DRAMA_DNA_TEST_LOGS\<slug>\status.json` (`running` / `waiting` khi chờ hạn mức 5 giờ / `stopped` / `complete`) và dòng `RUN COMPLETE`, `STOP:`, `QUOTA WAIT:` trong `runner.log`. Không cho phiên AI đọc log định kỳ, không dùng Monitor (tự hết hạn sau 30 phút và đánh thức phiên). Nếu phiên này phải đợi: chạy nền một lệnh `python -B -I tools/run.py <slug> --wait` (im lặng khi `running` / `waiting`; in một dòng và thoát khi `stopped`, `complete` hoặc tiến trình runner mất), rồi mới đọc để báo cáo |
+ 
+ Luôn đọc `workflow/WORKFLOW.md` trước, rồi thẻ bước trong `workflow/stages/`. Lượt chạy mới có Performance Map (`workflow/PERFORMANCE_MAP.md`): ở bước 0 ghi `"performance_map": 1` và `"started"` vào `run.json`; ở bước 5 viết `performance/epNN.md` sau mỗi tập và chạy `python -B -I tools/perfmap.py lint <run>`. Thể loại và DNA nạp qua `tools/dna.py` (danh mục: `genres/registry.json`). Một phim có thể dùng nhiều DNA theo vai trò (`WORKFLOW.md` §1b): bước 0 xếp vai trò bằng `dna.py catalog` và `dna.py identity`; file mỗi bước phải đọc là `python -B -I tools/dna.py stage-files <run> <bước>`. Bước 0 ghi thêm `"mechanics": 1` vào `run.json`; thiết kế có cơ chế đặc biệt thì có `mechanics.md`, kiểm bằng `python -B -I tools/mechanics.py lint <run>` sau bước 2. Thể loại chưa có DNA (là động cơ chính hoặc đồng chi phối): dừng và báo nguyên văn thông báo của `tools/dna.py`; không dùng DNA khác.
+ 
+diff --git a/README.md b/README.md
+index eac2bff..f31eb5e 100644
+--- a/README.md
++++ b/README.md
+@@ -17,7 +17,7 @@ Tự động:
+ python -B -I tools/run.py <slug> --idea <file IDEA> --minutes 30-40
+ python -B -I tools/run.py <slug> --idea <file IDEA> --until design     # chỉ tới cổng thiết kế
+ ```
+-Kết quả ở `runs/<slug>/`; log ở `D:\MICRO_DRAMA_DNA_TEST_LOGS\<slug>\`.
++Kết quả ở `runs/<slug>/`; log ở `D:\MICRO_DRAMA_DNA_TEST_LOGS\<slug>\` (`status.json`: trạng thái hiện tại; `runner.log`; chi phí, request và hạn mức từng lượt, tách lượt hoàn tất / gián đoạn / phiên điều phối: `python -B -I tools/cost_report.py <slug> [--outer <bản ghi phiên>]`). Hết hạn mức 5 giờ: runner tự chờ tới lúc đặt lại rồi chạy tiếp; hạn mức 7 ngày: dừng, chạy lại đúng lệnh khi có hạn mức. Khi chạy tiếp, các lượt gọi đã xong của bước đang dở không bị gọi lại. Chờ runner mà không tốn token: `python -B -I tools/run.py <slug> --wait` (im lặng tới khi dừng hoặc xong).
+ 
+ Kiểm công cụ: `python -B -I -X utf8 -m unittest discover -s tests -v` (đặt `PYTHONUTF8=1`; console cp1252 làm 7 test runner lỗi mã hóa) và `python -B -I tools/dna.py lint-shared`.
+ 
+diff --git a/docs/HANDOFF_SUMMARY.md b/docs/HANDOFF_SUMMARY.md
+index 04ca256..efb1eb9 100644
+--- a/docs/HANDOFF_SUMMARY.md
++++ b/docs/HANDOFF_SUMMARY.md
+@@ -2,6 +2,8 @@
+ 
+ Tài liệu này để một phiên Claude Code mới tiếp quản mà không phải audit lại. Đọc hết trang này trước khi làm gì khác.
+ 
++**Trạng thái mới nhất (07/12/2026):** tối ưu hiệu suất P1–P10 đã triển khai và commit trên nhánh `dev/pipeline-v2` (P4 bỏ, P6 thay bằng fork phiên nền), Owner nghiệm thu sơ bộ; 230 test OK; checkpoint `docs/checkpoint_post_token_opt_20261207/`; báo cáo `docs/BAO_CAO_TRIEN_KHAI_TOI_UU_TOKEN_20261207.md`. Chưa merge main. Sẵn sàng chạy phim mới khi Owner gửi IDEA (đo theo O12 trong `docs/OPEN_ISSUES.md`). Ghi chú: thư mục này nay là repo Git (nhánh `dev/pipeline-v2`); bảng 1.1 dưới đây là ảnh chụp 06/12.
++
+ **Trạng thái một dòng (cập nhật 06/12/2026, cuối ngày):** Owner đã duyệt kết thúc giai đoạn 3. **Hoàn thành triển khai kỹ thuật, chưa nghiệm thu chất lượng kịch bản thực tế.** A–F và giai đoạn 3 đã làm; 198 test OK; checkpoint `docs/checkpoint_post_audit_impl_20261206/`. Báo cáo: `docs/BAO_CAO_TRIEN_KHAI_A_F_20261206.md`, `docs/BAO_CAO_GIAI_DOAN_3_TOI_UU_20261206.md`. O1–O11 giữ mở (`docs/OPEN_ISSUES.md`), kiểm nghiệm ở giai đoạn 6; O11 là lỗi thật chưa giải quyết hoàn toàn. Chưa merge main, chưa production. Việc kế tiếp do Owner mở: giai đoạn 4 (GEPA IDEA LAB — DNA). Phần dưới đây là ảnh chụp lúc chuyển phiên trước khi triển khai, giữ làm lịch sử.
+ 
+ Trạng thái cũ: audit xong (2 tài liệu); kế hoạch triển khai thống nhất đã viết; Owner chưa duyệt triển khai.
+diff --git a/docs/OPEN_ISSUES.md b/docs/OPEN_ISSUES.md
+index dcd5512..e8a3034 100644
+--- a/docs/OPEN_ISSUES.md
++++ b/docs/OPEN_ISSUES.md
+@@ -30,6 +30,7 @@ Owner duyệt kết thúc giai đoạn 3 (06/12/2026): giữ nguyên O1–O11, k
+ | O9 | Giới hạn chấp nhận được | `lint-shared` chỉ bắt thuật ngữ có trong danh sách (B.4 cũ) | Người kiểm độc lập khi đổi file dùng chung |
+ | O10 | Giới hạn chấp nhận được | n nhỏ, người đọc cùng model, chưa có người xem thật (C.5 cũ) | Dữ liệu người xem chỉ có sau khi phát hành |
+ | O11 | Còn lỗi thực sự (khâu phát hiện) | Tuổi suy ra từ mốc quá khứ (tuổi Zoe) lọt 3/3 lần kiểm thiết kế; Preston ngoài trời lọt trong khi Rosa cùng loại bị bắt | Luật đã viết đúng lớp (§2 "điều suy ra", thẻ 01 Facts). Không thêm luật riêng cho từng ca; đo lại ở phim kế tiếp, nơi thẻ 01 bắt người thiết kế tự ghi tuổi suy ra |
++| O12 | Đã triển khai, chưa kiểm chứng | Tối ưu hiệu suất P1–P10 (07/12/2026, Owner nghiệm thu sơ bộ; P4 bỏ, P6 thay bằng fork phiên nền): mức tiết kiệm token, quota, thời gian thật; ảnh hưởng của ngân sách thời lượng (sàn–trần) lên cảm xúc, diễn xuất, Visual Storytelling và payoff | Đo trên phim kế tiếp từ IDEA của Owner: `tools/cost_report.py <slug> --outer <bản ghi phiên>` (so dòng lượt hoàn tất với r038 $75,71), `runtime.md`, báo cáo QC bước 7. `docs/BAO_CAO_TRIEN_KHAI_TOI_UU_TOKEN_20261207.md` |
+ 
+ ## 2. Quyết định của Owner, 06/12/2026 (đã ghi, không còn mở)
+ 
+diff --git a/tests/test_multidna.py b/tests/test_multidna.py
+index 789c004..b0b6d0e 100644
+--- a/tests/test_multidna.py
++++ b/tests/test_multidna.py
+@@ -498,30 +498,42 @@ class CostReport(unittest.TestCase):
+             r = json.loads(out)
+             self.assertEqual(r["totals"]["max_peak_context"], 401)
+             self.assertEqual(r["totals"]["tokens_all"], 586)
+-            self.assertEqual(r["totals"]["cost_usd"], 1.5)
++            # P10: priced from the call's own requests (6×4 + 500×0.2 + 50×8 + 30×20 per million), not total_cost_usd
++            self.assertEqual(r["calls"][0]["cost_usd"], 0.001124)
+             self.assertEqual(r["dna_files"], {"genres/HE_THONG/ADAPTER.md": {"calls": 1, "bytes": 40},
+                                               ".runner/dna/TRUNG_SINH.design.md": {"calls": 1, "bytes": 7}})
+             self.assertEqual(r["totals"]["bound_dna_bytes"], len("## Đoạn DNA gắn với các tập này\nabc".encode("utf-8")))
+         finally:
+             shutil.rmtree(d, ignore_errors=True)
+ 
+-    def test_resume_cost_is_the_rise_in_the_session_total(self):
+-        # total_cost_usd is cumulative over a session; a --resume call must not count the earlier calls again
++    def test_resume_fork_and_cut_calls_cost_their_own_requests(self):
++        # total_cost_usd is cumulative over a session (and a fork starts with its parent's total): each call is priced
++        # from its own requests; a call cut by a limit (aborted_*/, no result) is priced from the streamed requests
+         import os
+         import tempfile
+         d = Path(tempfile.mkdtemp(prefix="wfcost-"))
+         try:
+-            for i, (name, sid, total) in enumerate((("s3-check", "A", 2.0), ("s4b-recheck", "A", 5.0),
+-                                                    ("write-ep01", "B", 1.25), ("s4c-scoped", "A", 5.5))):
+-                ev = {"type": "result", "session_id": sid, "total_cost_usd": total, "duration_ms": 60000, "usage": {}}
++            for i, (name, sid, total, cw) in enumerate((("s3-check", "A", 2.0, 250_000), ("s4b-recheck", "A", 5.0, 375_000),
++                                                        ("write-ep01", "B", 1.25, 156_250), ("s4c-scoped", "A", 5.5, 62_500))):
++                ev = {"type": "result", "session_id": sid, "total_cost_usd": total, "duration_ms": 60000,
++                      "usage": {"cache_creation_input_tokens": cw}}
+                 f = d / f"{name}.jsonl"
+                 f.write_text(json.dumps(ev), encoding="utf-8")
+                 os.utime(f, (1_000_000 + i, 1_000_000 + i))
++            (d / "aborted_1").mkdir()
++            cut = [{"type": "assistant", "message": {"id": "m1", "usage": {"cache_read_input_tokens": 1_000_000}, "content": []}},
++                   {"type": "assistant", "message": {"id": "m1", "usage": {"cache_read_input_tokens": 1_000_000}, "content": []}},
++                   {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected",
++                    "unifiedWindows": {"five_hour": {"utilization": 1, "resetsAt": 9}}}}]
++            f = d / "aborted_1" / "write-ep06.jsonl"
++            f.write_text(chr(10).join(json.dumps(e) for e in cut), encoding="utf-8")
++            os.utime(f, (1_000_010, 1_000_010))
+             rc, out = run(REAL_ROOT, "cost_report.py", str(d), "--json")
+             self.assertEqual(rc, 0, out)
+             r = json.loads(out)
+-            self.assertEqual([c["cost_usd"] for c in r["calls"]], [2.0, 3.0, 1.25, 0.5])
+-            self.assertEqual(r["totals"]["cost_usd"], 6.75)
++            self.assertEqual([c["cost_usd"] for c in r["calls"]], [2.0, 3.0, 1.25, 0.5, 0.2])
++            self.assertEqual(r["totals"]["cost_usd"], 6.95)
++            self.assertEqual((r["totals"]["aborted_calls"], r["totals"]["aborted_cost_usd"]), (1, 0.2))
+         finally:
+             shutil.rmtree(d, ignore_errors=True)
+ 
+diff --git a/tests/test_tools.py b/tests/test_tools.py
+index 5007c4c..0201bee 100644
+--- a/tests/test_tools.py
++++ b/tests/test_tools.py
+@@ -1570,6 +1570,7 @@ class R023RunnerFlow(unittest.TestCase):
+             self.r.finish(n)
+         self.calls, self.handlers = [], {}
+         self.r.call = self.fake_call
++        self.r.run_call = lambda name, role, prompt, resume=None, fork=False: self.calls.append(name) or resume  # P3 lint turn
+         self.r.bound_dna = lambda *a, **k: ""
+ 
+     def tearDown(self):
+@@ -1579,7 +1580,7 @@ class R023RunnerFlow(unittest.TestCase):
+     w, seal, gate, ids, edit, design_ok = R023Base.w, R023Base.seal, R023Base.gate, R023Base.ids, R023Base.edit, R023Base.design_ok
+     script_fixed_with_design_sync = R023Base.script_fixed_with_design_sync
+ 
+-    def fake_call(self, name, role, prompt, resume=None, need=None, chain=None):
++    def fake_call(self, name, role, prompt, resume=None, need=None, chain=None, story=None, base=None):
+         self.calls.append(name)
+         self.r.state.setdefault("chains", {})[name] = list(chain or []) + [name]
+         key = next(k for k in self.handlers if name.startswith(k))
+@@ -1636,7 +1637,8 @@ class R023RunnerFlow(unittest.TestCase):
+         with self.assertRaises(self.m.Stop) as cm:
+             self.reconcile()
+         self.assertIn("không tiến triển", str(cm.exception))
+-        self.assertEqual(self.calls, ["s8c-script-scoped-2"])
++        # P3 (07/12/2026): the unreviewed change is shown to the same checker once, in its own turn, before the stop
++        self.assertEqual(self.calls, ["s8c-script-scoped-2", "s8c-script-scoped-2-lint"])
+ 
+     def test_new_error_gets_one_fix_round_then_opens(self):
+         self.script_fixed_with_design_sync()
+@@ -1658,7 +1660,8 @@ class R023RunnerFlow(unittest.TestCase):
+         with self.assertRaises(self.m.Stop) as cm:
+             self.reconcile()
+         self.assertIn("sau vòng sửa", str(cm.exception))
+-        self.assertEqual(self.calls, ["s8c-script-scoped-2", "script-fix-scoped-3", "s8c-script-scoped-3"])
++        self.assertEqual(self.calls, ["s8c-script-scoped-2", "script-fix-scoped-3", "s8c-script-scoped-3",
++                                      "s8c-script-scoped-3-lint"])   # P3: its malformed change row, shown once in-turn
+ 
+     def test_writing_batch_does_not_run_past_a_closed_design_gate(self):
+         self.seal("design-check", "design-check.md", [("O1", "phải sửa")], "Sửa cục bộ", 1)
+diff --git a/tools/cost_report.py b/tools/cost_report.py
+index 083b11a..7a4f44b 100644
+--- a/tools/cost_report.py
++++ b/tools/cost_report.py
+@@ -1,14 +1,24 @@
+ """Token, context and cost report of one runner film, from the call logs tools/run.py writes (LOG_ROOT/<slug>/*.jsonl).
+ 
+-  python -B -I tools/cost_report.py <slug | log folder> [--json]
++  python -B -I tools/cost_report.py <slug | log folder> [--outer <session .jsonl | folder>]... [--json]
+ 
+-Per call: cost (API-equivalent USD at list price, NOT money paid — the runner uses a claude.ai subscription; a
+---resume call's cost is its rise over the session's running total, see session_deltas), input / cache-read / cache-write / output tokens, the largest context
++Per call: cost (API-equivalent USD at list price, NOT money paid — the runner uses a claude.ai subscription), input /
++cache-read / cache-write / output tokens of the call's own API requests (each request counted once by message id; the
++stream repeats its usage for every content block), the share of the Max quota windows it took (rate_limit_event), the largest context
+ of any single model turn (input + cache read + cache write: what one turn had to hold), duration, and the genre
+ material the call put in its context: bytes the model Read from genres/ (DNA, adapter, QC standard) and from
+ <run>/.runner/dna/ (verbatim excerpts), plus the DNA bound into the prompt by the runner (tools/dna.py bind block).
+ Totals: tokens and cost per film, max context per call, and repeated DNA loading (each genre file: how many calls
+ read it, how many bytes in all). Measurement only; it judges nothing. Interactive films have no call logs.
++
++Audit 07/12/2026 (P10): the cost of a call is priced from its own requests (PRICE), not from total_cost_usd, which is
++cumulative over a resumed session and, for a forked session, includes the parent's total (r037 '$104' was $66). Calls
++cut by a limit (aborted_*/ subfolders) are counted: they were spent. Their output tokens are partial in the stream.
++
++Owner 07/12/2026: three separate figures so films compare fairly: finished calls (the film's own work), interrupted calls
++(cut by a limit, failed, or no result: they depend on the quota, not on the film) and the orchestration session (the
++interactive Claude session that launched or watched the run: its transcript, ~/.claude/projects/<project>/<id>.jsonl,
++given with --outer; priced at the same list prices). The runner itself (Python) uses no model.
+ """
+ import json
+ import re
+@@ -19,6 +29,9 @@ ROOT = Path(__file__).resolve().parent.parent
+ LOG_ROOT = Path(r"D:\MICRO_DRAMA_DNA_TEST_LOGS")      # same folder as tools/run.py LOG_ROOT
+ BIND_HEAD = "## Đoạn DNA gắn với các tập này"
+ TOK = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
++# $ per million tokens, fitted to claude-opus-5-5 runner logs (r037/r038 and the 07/12/2026 probes: error $0.00 per call;
++# cache writes are 1-hour TTL).
++PRICE = {"input_tokens": 4.0, "cache_read_input_tokens": 0.2, "cache_creation_input_tokens": 8.0, "output_tokens": 20.0}
+ 
+ 
+ def genre_file(path: str):
+@@ -60,11 +73,11 @@ def text_of(content):
+     return ""
+ 
+ 
+-def call_stats(jsonl: Path):
++def call_stats(jsonl: Path, slug: str):
+     st = {"name": jsonl.stem, "cost_usd": 0.0, "duration_min": 0.0, "peak_context": 0, "turns": 0,
+-          **{k: 0 for k in TOK}, "dna_read": {}, "read_groups": {}, "prompt_bytes": 0, "bound_dna_bytes": 0}
+-    pending, reads = {}, {}
+-    slug = jsonl.parent.name
++          **{k: 0 for k in TOK}, "dna_read": {}, "read_groups": {}, "prompt_bytes": 0, "bound_dna_bytes": 0,
++          "aborted": jsonl.parent.name != slug, "quota": {}, "result": False, "is_error": False}
++    pending, reads, reqs, final = {}, {}, {}, {}
+     for line in jsonl.read_text(encoding="utf-8", errors="replace").splitlines():
+         try:
+             ev = json.loads(line)
+@@ -75,7 +88,11 @@ def call_stats(jsonl: Path):
+             msg = ev.get("message") or {}
+             u = msg.get("usage") or {}
+             st["peak_context"] = max(st["peak_context"], sum(int(u.get(k) or 0) for k in TOK[:3]))
+-            st["turns"] += 1
++            mid = msg.get("id") or ev.get("uuid")
++            if u and mid not in reqs:
++                reqs[mid] = {k: int(u.get(k) or 0) for k in TOK}
++            elif u:     # the same request streamed again: keep the largest output count seen
++                reqs[mid]["output_tokens"] = max(reqs[mid]["output_tokens"], int(u.get("output_tokens") or 0))
+             for c in msg.get("content") or []:
+                 if c.get("type") == "tool_use" and c.get("name") == "Read":
+                     fp = str((c.get("input") or {}).get("file_path", ""))
+@@ -91,13 +108,21 @@ def call_stats(jsonl: Path):
+                 if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("tool_use_id") in pending:
+                     g = pending.pop(c["tool_use_id"])
+                     st["dna_read"][g] = st["dna_read"].get(g, 0) + len(text_of(c.get("content")).encode("utf-8"))
++        elif t == "rate_limit_event":
++            info = ev.get("rate_limit_info") or {}
++            st["quota"] = {w: [v.get("utilization"), v.get("resetsAt")] for w, v in (info.get("unifiedWindows") or {}).items()
++                           if v.get("utilization") is not None} or st["quota"]
+         elif t == "result":
+             st["session_id"] = ev.get("session_id")
+-            st["cost_usd"] = float(ev.get("total_cost_usd") or 0)
++            st["result"] = True
++            st["is_error"] = bool(ev.get("is_error"))
+             st["duration_min"] = round((ev.get("duration_ms") or 0) / 60000, 1)
+-            u = ev.get("usage") or {}
+-            for k in TOK:
+-                st[k] = int(u.get(k) or 0)
++            final = {k: int((ev.get("usage") or {}).get(k) or 0) for k in TOK}     # this call's own requests
++    st["turns"] = len(reqs)
++    for k in TOK:       # no result (cut by a limit): the streamed requests; their output counts are partial
++        st[k] = final[k] if st["result"] else sum(r[k] for r in reqs.values())
++    st["cost_usd"] = round(sum(st[k] * PRICE[k] for k in TOK) / 1e6, 6)
++    st["interrupted"] = st["aborted"] or not st["result"] or st["is_error"]
+     pf = jsonl.with_suffix(".prompt.txt")
+     if pf.exists():
+         prompt = pf.read_text(encoding="utf-8", errors="replace")
+@@ -108,22 +133,48 @@ def call_stats(jsonl: Path):
+     return st
+ 
+ 
+-def session_deltas(calls):
+-    """total_cost_usd in a result event is cumulative over its session, and a --resume call continues the session:
+-    each call's own cost is the rise since the previous call of the same session (calls are in time order)."""
++def outer_stats(paths):
++    """The orchestration session(s): Claude Code transcripts (one line per streamed content block; a request's usage is
++    repeated on each, so requests are counted once by message id, keeping the largest output count)."""
++    reqs, files = {}, []
++    for p in paths:
++        files += sorted(p.rglob("*.jsonl")) if p.is_dir() else [p]
++    for f in files:
++        for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
++            try:
++                ev = json.loads(line)
++            except json.JSONDecodeError:
++                continue
++            msg = ev.get("message") if isinstance(ev, dict) else None
++            if ev.get("type") != "assistant" or not isinstance(msg, dict) or not msg.get("usage"):
++                continue
++            u, mid = msg["usage"], msg.get("id") or ev.get("uuid")
++            r = {k: int(u.get(k) or 0) for k in TOK}
++            if mid in reqs:
++                r["output_tokens"] = max(r["output_tokens"], reqs[mid]["output_tokens"])
++            reqs[mid] = r
++    tot = {k: sum(r[k] for r in reqs.values()) for k in TOK}
++    return {"files": [str(f) for f in files], "requests": len(reqs), **tot,
++            "cost_usd": round(sum(tot[k] * PRICE[k] for k in TOK) / 1e6, 2)}
++
++
++def quota_deltas(calls):
++    """Share of each quota window taken since the previous call in the same window (same reset time). It includes any
++    other Claude session of the account in between; a reset or a first call gives no figure."""
+     last = {}
+     for c in calls:
+-        sid, total = c.get("session_id"), c["cost_usd"]
+-        c["cost_session_usd"] = total
+-        if sid:
+-            prev = last.get(sid, 0.0)
+-            c["cost_usd"] = round(total - prev, 6) if total >= prev else total
+-            last[sid] = max(prev, total)
++        c["quota_delta"] = {}
++        for w, (u, reset) in c["quota"].items():
++            p = last.get(w)
++            if p and p[1] == reset and u >= p[0]:
++                c["quota_delta"][w] = round(u - p[0], 4)
++            last[w] = (u, reset)
+     return calls
+ 
+ 
+-def report(folder: Path):
+-    calls = session_deltas([call_stats(f) for f in sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)])
++def report(folder: Path, outer=()):
++    files = [f for f in folder.rglob("*.jsonl") if "stops" not in f.relative_to(folder).parts]
++    calls = quota_deltas([call_stats(f, folder.name) for f in sorted(files, key=lambda p: p.stat().st_mtime)])
+     tot = {k: sum(c[k] for c in calls) for k in TOK}
+     groups = {}
+     for c in calls:
+@@ -139,6 +190,16 @@ def report(folder: Path):
+         **tot, "tokens_all": sum(tot.values()), "cost_usd": round(sum(c["cost_usd"] for c in calls), 2),
+         "duration_min": round(sum(c["duration_min"] for c in calls), 1), "n_calls": len(calls),
+         "max_peak_context": max((c["peak_context"] for c in calls), default=0),
++        "aborted_calls": sum(c["aborted"] for c in calls),
++        "aborted_cost_usd": round(sum(c["cost_usd"] for c in calls if c["aborted"]), 2),
++        "finished_calls": sum(not c["interrupted"] for c in calls),
++        "finished_cost_usd": round(sum(c["cost_usd"] for c in calls if not c["interrupted"]), 2),
++        "interrupted_calls": sum(c["interrupted"] for c in calls),
++        "interrupted_cost_usd": round(sum(c["cost_usd"] for c in calls if c["interrupted"]), 2),
++        "outer": outer_stats([Path(p) for p in outer]) if outer else None,
++        "api_requests": sum(c["turns"] for c in calls),
++        "quota_taken": {w: round(sum(c["quota_delta"].get(w, 0) for c in calls), 3)
++                        for w in sorted({w for c in calls for w in c["quota"]})},
+         "dna_read_bytes": sum(f["bytes"] for f in files.values()),
+         "bound_dna_bytes": sum(c["bound_dna_bytes"] for c in calls),
+         "read_groups": groups}, "dna_files": files}
+@@ -150,15 +211,25 @@ def markdown(r):
+            f"- Lượt gọi: {t['n_calls']} · chi phí API quy đổi ${t['cost_usd']} (giá niêm yết, không phải tiền thực trả) · thời gian mô hình {t['duration_min']} phút",
+            f"- Token: input {t['input_tokens']:,} · cache đọc {t['cache_read_input_tokens']:,} · cache ghi "
+            f"{t['cache_creation_input_tokens']:,} · output {t['output_tokens']:,} · tổng {t['tokens_all']:,}",
+-           f"- Context lớn nhất của một lượt mô hình: {t['max_peak_context']:,} token",
++           f"- Context lớn nhất của một lượt mô hình: {t['max_peak_context']:,} token · request API: {t['api_requests']}",
++           f"- Lượt bị hạn mức cắt (aborted_*/): {t['aborted_calls']} · ${t['aborted_cost_usd']} (đã tiêu, tính vào tổng)",
++           f"- **Tách để so sánh giữa các phim:** lượt hoàn tất {t['finished_calls']} · ${t['finished_cost_usd']} · lượt gián đoạn "
++           f"(bị cắt, lỗi, không có kết quả) {t['interrupted_calls']} · ${t['interrupted_cost_usd']} · phiên điều phối "
++           + (f"${t['outer']['cost_usd']} ({t['outer']['requests']} request, {len(t['outer']['files'])} bản ghi)" if t["outer"]
++              else "không đo (thêm --outer <bản ghi phiên>)")
++           + f" · tổng ${round(t['cost_usd'] + (t['outer']['cost_usd'] if t['outer'] else 0), 2)}. So sánh phim với phim bằng "
++           "lượt hoàn tất; gián đoạn phụ thuộc hạn mức, điều phối phụ thuộc cách theo dõi.",
++           "- Hạn mức đã dùng (cộng phần tăng giữa các lượt cùng cửa sổ; gồm cả phiên Claude khác cùng tài khoản): "
++           + (" · ".join(f"{w} {v:.0%}" for w, v in t["quota_taken"].items()) or "không có dữ liệu"),
+            f"- DNA đưa vào context: đọc từ file {t['dna_read_bytes']:,} byte; runner dán (bind) {t['bound_dna_bytes']:,} byte",
+            "- Byte đọc theo nhóm: " + " · ".join(f"{g} {b:,}" for g, b in sorted(t["read_groups"].items(), key=lambda kv: -kv[1])), "",
+-           "| Lượt gọi | $ | Context đỉnh | Cache đọc | Cache ghi | Output | DNA đọc (byte) | DNA dán (byte) | Phút |",
+-           "|---|---|---|---|---|---|---|---|---|"]
++           "| Lượt gọi | $ | Request | Context đỉnh | Cache đọc | Cache ghi | Output | Hạn mức +% | DNA đọc (byte) | DNA dán (byte) | Phút |",
++           "|---|---|---|---|---|---|---|---|---|---|---|"]
+     for c in r["calls"]:
+-        out.append(f"| {c['name']} | {c['cost_usd']:.2f} | {c['peak_context']:,} | {c['cache_read_input_tokens']:,} | "
+-                   f"{c['cache_creation_input_tokens']:,} | {c['output_tokens']:,} | {sum(c['dna_read'].values()):,} | "
+-                   f"{c['bound_dna_bytes']:,} | {c['duration_min']} |")
++        q = " ".join(f"{w[:2]}{v * 100:+.0f}" for w, v in sorted(c["quota_delta"].items()))
++        out.append(f"| {c['name']}{' (bị cắt)' if c['aborted'] else ' (gián đoạn)' if c['interrupted'] else ''} | {c['cost_usd']:.2f} | {c['turns']} | {c['peak_context']:,} | "
++                   f"{c['cache_read_input_tokens']:,} | {c['cache_creation_input_tokens']:,} | {c['output_tokens']:,} | {q} | "
++                   f"{sum(c['dna_read'].values()):,} | {c['bound_dna_bytes']:,} | {c['duration_min']} |")
+     out += ["", "## Nạp lặp file thể loại", "", "| File | Số lượt gọi đọc | Tổng byte |", "|---|---|---|"]
+     for g, f in sorted(r["dna_files"].items(), key=lambda kv: -kv[1]["bytes"]):
+         out.append(f"| {g} | {f['calls']} | {f['bytes']:,} |")
+@@ -166,17 +237,23 @@ def markdown(r):
+ 
+ 
+ def main(argv):
+-    args = [a for a in argv[1:] if a != "--json"]
++    args, outer, rest = [], [], [a for a in argv[1:] if a != "--json"]
++    while rest:
++        a = rest.pop(0)
++        if a == "--outer" and rest:
++            outer.append(rest.pop(0))
++        else:
++            args.append(a)
+     if len(args) != 1:
+         print(__doc__)
+         sys.exit(2)
+     folder = Path(args[0])
+     if not folder.is_absolute() or not folder.exists():
+         folder = LOG_ROOT / args[0]
+-    if not folder.is_dir() or not any(folder.glob("*.jsonl")):
++    if not folder.is_dir() or not any(folder.rglob("*.jsonl")):
+         print(f"không có log lượt gọi trong {folder} (lượt chạy tương tác không có log runner)")
+         sys.exit(1)
+-    r = report(folder)
++    r = report(folder, outer)
+     print(json.dumps(r, ensure_ascii=False, indent=1) if "--json" in argv else markdown(r))
+ 
+ 
+diff --git a/tools/gate.py b/tools/gate.py
+index be845f6..d7e7b47 100644
+--- a/tools/gate.py
++++ b/tools/gate.py
+@@ -1290,19 +1290,41 @@ def cmd_runtime(run: Path):
+     # r037 (E1): the plain projection crossed the line only after the last batch. The written episodes' own ratio to
+     # plan, applied to the episodes still to write, shows the drift one or more batches earlier.
+     trend = ceil + remaining * float(ratio) if ratio and remaining else proj
+-    if proj > top * 1.10:
+-        flag = (f"VƯỢT: dự phóng {proj:.1f} > {top * 1.10:.1f} (đích +10%). "
+-                + ("Lô sau phải viết gọn hơn; nếu không thể mà không bỏ cụm IDEA bắt buộc, dừng và báo." if remaining else
+-                   "Không còn lô viết: vòng sửa kịch bản cắt theo thứ tự của thẻ 08."))
+-    elif trend > top * 1.10:
+-        flag = (f"XU HƯỚNG VƯỢT: các tập đã viết dài gấp {ratio} kế hoạch; giữ tỉ lệ đó thì phim tới {trend:.1f} > "
+-                f"{top * 1.10:.1f} (đích +10%). Lô sau viết gọn hơn theo thứ tự cắt của thẻ 08 mục 4.")
+-    elif rows and proj < lo * 0.9:
+-        flag = f"HỤT: dự phóng {proj:.1f} < {lo * 0.9:.1f}. Kiểm xem cụm quyết định có bị nén không."
++    # Audit 07/12/2026 (P1): the write-time line is the same ceiling step-7 QC judges (r038: no flag at 41.8/43.4 because
++    # this line was ceiling +10%, then QC opened R1 at 43.9 and the fix round cut 26 episodes). No fixed headroom: after
++    # every batch the minutes still free under the ceiling are shared over the remaining episodes in proportion to their
++    # plan, from the measured numbers, so an overshoot in one batch is absorbed by the next.
++    avail = top - ceil
++    floor = lo * 0.9                  # the HỤT line (estimate error ±15%)
++    need = max(0.0, floor - ceil)     # minutes the remaining episodes must still carry to stay above it
++    budget = [(e, plan[e], plan[e] * need / remaining, plan[e] * avail / remaining) for e in sorted(plan) if e not in written]         if remaining > 0 else []
++    if remaining and trend > top:
++        flag = ((f"VƯỢT: dự phóng {proj:.1f} > trần {top:g}. " if proj > top else
++                 f"XU HƯỚNG VƯỢT: các tập đã viết dài gấp {ratio} kế hoạch; giữ tỉ lệ đó thì phim tới {trend:.1f} > trần {top:g}. ")
++                + (f"Các tập còn lại có {avail:.1f} phút (kế hoạch {remaining:.1f}): viết theo bảng ngân sách bên dưới, cắt theo "
++                   "thứ tự của thẻ 08 mục 4 (giải thích, cầu nối, mô tả không mang khoản trả, kể cả mô tả lại điều đã thấy); "
++                   "không bỏ lượt đối đầu hay khoản trả. Không vừa mà không bỏ cụm IDEA bắt buộc: dừng và báo."
++                   if avail > 0 else "Không còn phút nào dưới trần cho các tập còn lại: dừng và báo (thẻ 05)."))
++    elif proj > top:
++        flag = f"VƯỢT: {proj:.1f} > trần {top:g}. Không còn lô viết: vòng sửa kịch bản cắt theo thứ tự của thẻ 08."
++    elif rows and min(proj, trend) < floor:
++        # Owner 07/12/2026: the floor is watched like the ceiling, from the same trend, one or more batches early.
++        flag = ((f"HỤT: dự phóng {proj:.1f} < sàn {floor:.1f}. " if proj < floor else
++                 f"XU HƯỚNG HỤT: các tập đã viết bằng {ratio} kế hoạch; giữ tỉ lệ đó thì phim chỉ {trend:.1f} < sàn {floor:.1f}. ")
++                + "Kiểm xem cụm quyết định có bị nén không (đủ lượt đối đầu, phản ứng, khoản trả); không thêm tình tiết lấp chỗ.")
+     if flag:
+         lines.append(f"- **{flag}**")
++    if budget and rows and avail > 0:
++        lines += ["", f"## Ngân sách các tập còn lại (trần {top:g} − đã viết {ceil:.1f} = {avail:.1f} phút; "
++                  f"sàn {floor:.1f} − đã viết = {need:.1f} phút; chia theo kế hoạch)", "",
++                  "Số đo theo đúng công thức ở trên: est = max(lời nói ÷ 90, chữ biểu diễn ÷ 200). Chữ biểu diễn = mọi chữ của "
++                  "thoại, hành động và ghi chú (trừ tiêu đề cảnh, dòng `Characters:`, End Hook). Có thể chuyển phút giữa các tập "
++                  "nếu tổng không ra ngoài khoảng sàn–trần.", "",
++                  "| Tập | Kế hoạch | Tối thiểu (phút) | Ngân sách (phút) | Chữ biểu diễn ≤ | Lời nói ≤ |", "|---|---|---|---|---|---|"]
++        lines += [f"| ep{e:02d} | {p:g} | {m:.1f} | {b:.1f} | {int(b * er.TOTAL_WPM)} | {int(b * er.SPOKEN_WPM)} |"
++                  for e, p, m, b in budget]
+     (run / "runtime.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+-    print("\n".join(lines[-4:]))
++    print("\n".join(l for l in lines if l.startswith("- ")))
+ 
+ 
+ def cmd_freeze(run: Path):
+@@ -1354,15 +1376,78 @@ def cmd_assemble(run: Path):
+         print(f"performance map · export/{pm[0].name}" + (f" · {len(pm[1])} structural error(s)" if pm[1] else ""))
+ 
+ 
++CLOSES = {"phải sửa": ("đã sửa", OWNER_DECIDED), "cần xác minh": ("đã sửa", "đã kiểm", OWNER_DECIDED)}
++
++
++def closing_problems(run: Path, fam: str, report: Path, table):
++    """Audit 07/12/2026 (P3): what `check` would say about this report's closing rows once it is sealed — the same
++    close_problem() evidence rules, run before the seal so the checker fixes its quotes in its own turn (r038: s8c-3, a
++    whole scoped recheck, only because R17 'đã sửa' lacked a verbatim 'Trước:'). A report already sealed is judged
++    against the seals before it and the files as they were at its seal."""
++    seals = [s for s in load_seals(run) if s["family"] == fam]
++    rel = str(report.relative_to(run)).replace("\\", "/") if report.is_relative_to(run) else str(report)
++    idx = next((i for i, s in enumerate(seals) if s["report"] == rel), None)
++    prior, s_close = (seals[:idx], seals[idx]) if idx is not None else \
++        (seals, {"tracked": tracked(run, fam), "report": rel, "rules": RULES})
++    decs = {d["id"]: d for d in load_decisions(run)}
++    draft = {r["code"]: r for r in table}
++    out = []
++    for code in sorted({r["code"] for s in prior for r in s["rows"] if r["status"] in CLOSES}, key=lambda c: (c[0], int(c[1:] or 0))):
++        i, r_open = next((i, r) for i in range(len(prior) - 1, -1, -1) for r in prior[i]["rows"]
++                         if r["code"] == code and r["status"] in CLOSES)
++        later = [rr for s in prior[i + 1:] for rr in s["rows"] if rr["code"] == code]
++        lr = draft.get(code)
++        if lr is None:
++            if not later or later[-1]["status"] in OPEN:
++                out.append(f"{code} ({r_open['status']} ở {prior[i]['report']}) không có trong bảng phát hiện của báo cáo này")
++            continue
++        if lr["status"] in OPEN:
++            continue
++        if lr["status"] not in CLOSES[r_open["status"]]:
++            out.append(f"{code} bị hạ từ '{r_open['status']}' thành '{lr['status']}' mà không sửa / không xác minh")
++            continue
++        why = close_problem(run, prior[i], r_open, s_close, lr, fam, decs)
++        if why:
++            out.append(f"{code}: '{lr['status']}' chưa đủ căn cứ: {why}")
++    return out
++
++
++def review_problems(run: Path, fam: str, stage: str, report: Path, table):
++    """P3: what `seal` would leave unapproved in a draft's `## Thay đổi sau niêm phong` (same review_rows() rules and the
++    same approval rule as cmd_seal). An already sealed report: nothing (its changes were judged at its seal)."""
++    seals = load_seals(run)
++    rel = str(report.relative_to(run)).replace("\\", "/") if report.is_relative_to(run) else str(report)
++    if any(s["report"] == rel for s in seals):
++        return []
++    hs, _ = pending(run, fam, seals)
++    if not hs:
++        return []
++    covered, rp = review_rows(report.read_text(encoding="utf-8"), table, hs)
++    first_recheck = stage.endswith("recheck") and not any(s["family"] == fam and s["stage"].endswith("recheck") for s in seals)
++    own_full = stage in FIRST_STAGES or first_recheck
++    left = [h["id"] for h in hs if not (owner(h["key"]) == fam and own_full) and h["id"] not in covered]
++    if not left:            # check_state shows review problems only while a change is still pending
++        return []
++    out = [f"thay đổi chưa duyệt: {p}" for p in rp]
++    if left:
++        out.append(f"{len(left)} đoạn đổi chưa có dòng đánh giá hợp lệ ở `## Thay đổi sau niêm phong` (cổng sẽ còn chờ): "
++                   + ", ".join(left[:12]) + ("…" if len(left) > 12 else ""))
++    return out
++
++
+ def cmd_lint_report(run: Path, stage: str, report: Path):
+-    """Read-only: the checks 'seal' applies to the report itself, so the checker can fix its draft before sealing."""
++    """Read-only: the checks 'seal' applies to the report itself, plus the closing-evidence checks 'check' applies after
++    the seal (P3), so the checker can fix its draft before sealing."""
+     fam = "design" if stage.startswith("design") else "script"
+     if stage not in FAMILY[fam]:
+         die(f"unknown stage {stage}")
+     report = report if report.is_absolute() else run / report
+     if not report.exists():
+         die(f"LINT: {report} missing")
+-    problems, _, _ = validate(run, stage, report)
++    problems, _, table = validate(run, stage, report)
++    if table is not None:
++        problems += closing_problems(run, fam, report.resolve(), table)
++        problems += review_problems(run, fam, stage, report.resolve(), table)
+     for p in problems:
+         print("  problem:", p)
+     print(f"lint-report {stage}: {len(problems)} problem(s)")
+diff --git a/tools/run.py b/tools/run.py
+index 53bdcbe..ad2a65f 100644
+--- a/tools/run.py
++++ b/tools/run.py
+@@ -9,11 +9,14 @@ measures runtime after each batch, freezes draft-1 and assembles. Logs go to LOG
+ folder so checkers cannot read writer transcripts).
+ """
+ import argparse
++import hashlib
+ import json
++import os
+ import re
+ import shutil
+ import subprocess
+ import sys
++import time
+ from datetime import datetime
+ from pathlib import Path
+ 
+@@ -55,10 +58,60 @@ def protected():
+             "Edit(runs/*/backup-pre-design-fix/**)", "Edit(~/.claude/**)", f"Edit({posix_rule(LOG_ROOT)}/**)"]
+ 
+ 
++def out_of_scope():
++    """Audit 07/12/2026 (P9): what no stage of a film needs to read. r038: the step-1 writer read another film's design in
++    tests/fixtures/ and writers read tools/*.py to guess the runtime and Map rules (now in runtime.md and the spec).
++    Read rules also cover Grep/Glob; the tools stay runnable where a role may run them (Bash(python -B -I tools/…))."""
++    return ["Read(tools/**)", "Read(tests/**)", "Read(docs/**)", "Read(incoming_dna/**)", "Read(_run/**)"]
++
++
++# Audit 07/12/2026 (P7): a child session loads only what a stage uses. r038 children carried 50 tools (MCP connectors of
++# the desktop account), 45 skills and the owner's auto-memory index in every request (~36–43k tokens before the task).
++SLIM = ["--strict-mcp-config", "--disable-slash-commands"]
++
++
++def child_env():
++    """The owner's auto-memory is about the owner's sessions, not the film; a checker must not see it (independence)."""
++    return {**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
++
++
+ class Stop(Exception):
+     pass
+ 
+ 
++class QuotaStop(Stop):
++    """Stopped by the seven-day window: the rerun of the same command replays the calls of the unfinished stage that had
++    already finished (Runner.run_call), like a five-hour wait does."""
++
++
++class QuotaWait(Exception):
++    """The next call does not fit in the five-hour window (or a call was refused by it): wait until it resets, then run
++    on from the stage markers, exactly as a manual rerun would."""
++    def __init__(self, until, msg):
++        super().__init__(msg)
++        self.until = until
++
++
++# Audit 07/12/2026 (P2). Max quota follows API-equivalent $ (rate_limit_event.unifiedWindows, logged with every call).
++# Utilization per $ until this run has measured its own: r038, five-hour window ~1.4 points per $ (s7 and script-fix:
++# ~10 points at ~$7.8); seven-day window ~0.13 points per $ (the higher of the two accounts seen).
++QUOTA_RATE_PRIOR = {"five_hour": 0.014, "seven_day": 0.0013}
++QUOTA_RATE_MIN_COST = 3.0   # $ of this run's own calls inside one window before its measured rate replaces the prior
++                            # (utilization comes in steps of 0.01: ~$3 at 1.4 points/$ resolves the rate to ~25%)
++FIVE_HOURS = 5 * 3600
++SLEEP = time.sleep          # tests replace it
++# Largest cost of one call of each kind in r037/r038 (state.json); used until this run has made a call of that kind.
++COST_PRIOR = [(r"\.load\d*$", 2.0), (r"-(map|mech)fix$", 1.0), (r"-lint$|-maps$", 1.0), (r"^s0", 1.8), (r"^s1", 6.5),
++              (r"^s2", 3.7), (r"^s3|^s7", 8.5), (r"recheck", 10.2), (r"scoped", 8.0), (r"fix", 9.0), (r"^write", 4.7),
++              (r"^s9", 1.2)]
++LIMIT_TEXT = re.compile(r"hit your [\w -]*limit|usage limit", re.I)
++
++
++def call_kind(name):
++    """Calls of the same kind cost alike: write-ep06-10 ~ write-ep11-15, s8c-script-scoped-2 ~ -3."""
++    return re.sub(r"\d+", "#", name)
++
++
+ def fixlog_part(run: Path, fam: str):
+     """The FIX-LOG.md sections of this fix family ('## Thiết kế…' / '## Kịch bản…', cards 04 and 08) for the recheck prompt.
+     The other family's sections were judged by another checker; sending them only grew the checker's context (P4 T3).
+@@ -120,6 +173,11 @@ def preload_prompt(name, plan, repair=False):
+ PRELOADED_NOTE = ("[RUNNER] Các file bắt buộc của bước này (thể loại/DNA, chuẩn kiểm, thẻ bước được chỉ định) đã được runner nạp TOÀN VĂN "
+                   "vào phiên này và xác minh bằng bản ghi công cụ Read trước khi bạn nhận nhiệm vụ. Đọc chúng từ ngữ cảnh; chỉ Read lại "
+                   "một đoạn khi cần tra đúng chữ. Các câu 'đọc toàn văn' bên dưới đã được thực hiện; phần còn lại của lời giao việc giữ nguyên.\n\n")
++PRELOADED_STORY = ("[RUNNER] workflow/WORKFLOW.md, hồ sơ truyện mà thẻ bước bắt đọc (input.md, 00-intake.md, 01-story-design.md, "
++                   "characters.md, mechanics.md nếu có, 02-episode-plan.md, runtime.md nếu có; ở bước sửa: cả báo cáo kiểm) và TOÀN BỘ "
++                   "các tập đã viết cũng đã được nạp toàn văn, bản hiện hành, và xác minh như trên. Đọc từ ngữ cảnh; Read lại một file "
++                   "chỉ khi cần Edit nó (công cụ Edit đòi đã đọc) hoặc tra đúng chữ. Có thể ghi một tập và Performance Map của nó trong "
++                   "cùng một lượt công cụ.\n\n")
+ 
+ 
+ class Runner:
+@@ -151,6 +209,8 @@ class Runner:
+ 
+     def finish(self, name):
+         (self.mark / f"{name}.done").write_text(datetime.now().isoformat(), encoding="utf-8")
++        self.state["since_mark"], self.state["replay"] = {}, False   # a finished stage is never replayed
++        self.save()
+ 
+     def stage_files(self, files_stage):
+         """Genre files of a stage for every DNA role of the run (tools/dna.py stage-files: full texts by role, verbatim
+@@ -279,13 +339,24 @@ class Runner:
+         if not ok:
+             raise Stop(f"{name}: file bắt buộc chưa được nạp trọn vào ngữ cảnh — " + "; ".join(l for l in lines if l.startswith("NOT")))
+ 
+-    def preload(self, name, role, need, resume, chain):
++    def preload(self, name, role, need, resume, chain, base=None):
+         """Load the required files into the session and prove it from the Read transcript BEFORE the task is given.
+         Fresh session: one preload call that Reads every file in `PRELOAD_CHUNK`-line pieces. Then, while readcheck still finds
+         missing or stale lines, resume the same session and ask for exactly those ranges (at most PRELOAD_REPAIRS rounds).
+-        Still short: Stop here, before any file of the story is written. Returns (session id, chain incl. the preload logs)."""
++        Still short: Stop here, before any file of the story is written. Returns (session id, chain incl. the preload logs).
++        `base` = (session id, chain) of a session that already holds part of `need`: the call forks it (P6, audit
++        07/12/2026: the forked history is read from the prompt cache instead of being written again) and reads only what
++        the base lacks or holds in another version."""
+         chain, sid, k = list(chain), resume, 0
+-        if not sid:
++        if not sid and base:
++            k = 1
++            chain = list(base[1])
++            g = readcheck.gaps([self.logs / f"{c}.jsonl" for c in chain], need)
++            sid = self.run_call(f"{name}.load", role, preload_prompt(name, gap_plan(g)) if g else
++                                f"[RUNNER PRELOAD {name}] Các file cần cho bước này đã ở trong ngữ cảnh. Trả lời đúng một dòng: LOADED.",
++                                resume=base[0], fork=True)
++            chain.append(f"{name}.load")
++        elif not sid:
+             k = 1
+             sid = self.run_call(f"{name}.load", role, preload_prompt(name, read_plan(need)))
+             chain.append(f"{name}.load")
+@@ -304,34 +375,94 @@ class Runner:
+         raise Stop(f"{name}: tiền nạp không đủ sau {PRELOAD_REPAIRS} lần yêu cầu đọc đúng đoạn thiếu — chưa giao nhiệm vụ, chưa ghi file nào: "
+                    + fmt_gaps(g))
+ 
+-    def call(self, name, role, prompt, resume=None, need=None, chain=None):
++    def call(self, name, role, prompt, resume=None, need=None, chain=None, story=None, base=None):
+         """One task call. When files are required they are preloaded and verified first (see preload); the task is then given
+         to that same session, so the model starts with them in context. After the task, verify_reads still re-checks the whole
+-        chain (it catches a context compaction in the task call that would drop what was loaded)."""
++        chain (it catches a context compaction in the task call that would drop what was loaded).
++        `story` (P5, audit 07/12/2026): the story files the writer's card makes it read every batch, preloaded and verified
++        with `need` before the task; after the task they are not re-checked, since the writer itself edits them (Deviations,
++        a fact fixed in an earlier episode)."""
+         chain = list(chain or [])
+-        if need:
+-            resume, chain = self.preload(name, role, need, resume, chain)
+-            prompt = PRELOADED_NOTE + prompt
++        if need or story:
++            resume, chain = self.preload(name, role, list(need or []) + list(story or []), resume, chain, base)
++            prompt = (PRELOADED_NOTE + (PRELOADED_STORY if story else "")) + prompt
+         sid = self.run_call(name, role, prompt, resume=resume)
+         self.state.setdefault("chains", {})[name] = chain + [name]   # a later --resume of this session counts these logs too
+         self.save()
+         self.verify_reads(name, need or [], chain + [name])
+         return sid
+ 
+-    def run_call(self, name, role, prompt, resume=None):
++    # ---------- quota (audit 07/12/2026, P2) ----------
++    def quota_rate(self, window):
++        """Utilization per $ of `window`, measured on this run's own consecutive calls inside one window (the rise also
++        counts other Claude sessions on the same account in between, which is what the next call will meet too).
++        The prior of QUOTA_RATE_PRIOR until QUOTA_RATE_MIN_COST $ have been measured."""
++        du = dc = 0.0
++        prev = None
++        for c in self.state["calls"]:
++            q = (c.get("quota") or {}).get(window)
++            if q and prev and q[1] == prev[1] and q[0] >= prev[0] and (c.get("cost_usd") or 0) > 0:
++                du, dc = du + q[0] - prev[0], dc + c["cost_usd"]
++            prev = q or prev
++        return du / dc if dc >= QUOTA_RATE_MIN_COST else QUOTA_RATE_PRIOR.get(window, 0.014)
++
++    def est_cost(self, name):
++        """The largest cost of a call of the same kind in this run, else the r037/r038 maximum for that kind."""
++        seen = [c.get("cost_usd") or 0 for c in self.state["calls"] if call_kind(c["name"]) == call_kind(name)]
++        if seen:
++            return max(seen)
++        return next((v for pat, v in COST_PRIOR if re.search(pat, name)), 5.0)
++
++    def quota_check(self, name):
++        """Before a call: does it fit in what is left of each window, at this run's own rate? The five-hour window waits
++        for its reset (≤ 5 h) and the run goes on by itself; the seven-day window stops for the owner (its reset can be days
++        away, and the owner may switch accounts). No data yet (first call, or a window that has reset): go."""
++        wins = (self.state.get("quota") or {}).get("windows") or {}
++        now = time.time()
++        for w, (u, reset) in sorted(wins.items()):
++            if reset and reset <= now:
++                continue
++            need = self.est_cost(name) * self.quota_rate(w)
++            if u + need < 1.0:
++                continue
++            msg = (f"{name}: hạn mức {w} đang {u:.0%}; lượt này ước ${self.est_cost(name):.1f} ≈ {need:.0%} → không đủ chỗ"
++                   + (f" (đặt lại lúc {datetime.fromtimestamp(reset):%d/%m %H:%M})" if reset else ""))
++            if reset and reset - now <= FIVE_HOURS + 600:
++                raise QuotaWait(reset, msg)
++            raise QuotaStop(msg + " — chờ hạn mức hoặc đổi tài khoản CLI, rồi chạy lại đúng lệnh này")
++
++    def abort_logs(self, name):
++        """A call cut by a limit did no usable work: its logs go to aborted_<time>/ (cost kept in state.json)."""
++        d = self.logs / f"aborted_{datetime.now():%Y%m%d_%H%M%S}"
++        d.mkdir(exist_ok=True)
++        for ext in (".jsonl", ".err", ".prompt.txt"):
++            if (self.logs / f"{name}{ext}").exists():
++                shutil.move(str(self.logs / f"{name}{ext}"), str(d / f"{name}{ext}"))
++        return d
++
++    def run_call(self, name, role, prompt, resume=None, fork=False):
++        # Owner 07/12/2026 (P2): after a quota wait or stop the unfinished stage runs again from its start; the calls of it
++        # that had already finished are not sent again (no repeated work, their logs are not overwritten): the same name
++        # gets the same session back, so the stage's code walks the same path to the call that was cut.
++        done = self.state.get("since_mark", {}).get(name)
++        if self.state.get("replay") and done:
++            self.log(f"call {name}: đã xong trước lần chờ/dừng hạn mức — dùng lại phiên {done}, không gọi lại")
++            return done
++        self.quota_check(name)
+         allow, deny = TOOLS[role]
+         pf = self.logs / f"{name}.prompt.txt"
+         pf.write_text(prompt, encoding="utf-8")
+         cmd = [*CLAUDE_CMD, "-p", "--model", self.a.model, "--effort", self.a.effort, "--permission-mode", "acceptEdits",
+-               "--allowedTools", *allow, "--disallowedTools", *deny, *protected(), *self.other_runs(),
++               *SLIM, "--tools", ",".join(t for t in allow if "(" not in t) + (",Bash" if any(t.startswith("Bash(") for t in allow) else ""),
++               "--allowedTools", *allow, "--disallowedTools", *deny, *protected(), *self.other_runs(), *out_of_scope(),
+                "--output-format", "stream-json", "--verbose"]
+         if resume:
+-            cmd += ["--resume", resume]
+-        self.log(f"call {name} ({role}{' resume' if resume else ''})")
++            cmd += ["--resume", resume] + (["--fork-session"] if fork else [])
++        self.log(f"call {name} ({role}{' fork' if fork else ' resume' if resume else ''})")
+         with open(pf, encoding="utf-8") as fin, open(self.logs / f"{name}.jsonl", "w", encoding="utf-8") as fout, \
+                 open(self.logs / f"{name}.err", "w", encoding="utf-8") as ferr:
+-            rc = subprocess.run(cmd, stdin=fin, stdout=fout, stderr=ferr, cwd=ROOT).returncode
+-        sid, cost, dur, result, is_err, usage, peak = None, None, None, "", False, {}, 0
++            rc = subprocess.run(cmd, stdin=fin, stdout=fout, stderr=ferr, cwd=ROOT, env=child_env()).returncode
++        sid, cost, dur, result, is_err, usage, peak, rl = None, None, None, "", False, {}, 0, None
+         for line in (self.logs / f"{name}.jsonl").read_text(encoding="utf-8", errors="replace").splitlines():
+             try:
+                 ev = json.loads(line)
+@@ -342,22 +473,44 @@ class Runner:
+                 u = (ev.get("message") or {}).get("usage") or {}
+                 peak = max(peak, sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
+                                                                   "cache_creation_input_tokens")))
++            if ev.get("type") == "rate_limit_event":
++                rl = ev.get("rate_limit_info") or rl
+             if ev.get("type") == "result":
+                 cost, dur, result, is_err = ev.get("total_cost_usd"), ev.get("duration_ms"), ev.get("result", ""), ev.get("is_error", False)
+                 usage = {k: v for k, v in (ev.get("usage") or {}).items() if isinstance(v, (int, float))}
+-        # total_cost_usd is cumulative over a --resume'd session: this call's cost is the rise since its last call
++        # total_cost_usd is cumulative over a --resume'd session: this call's cost is the rise since its last call.
++        # A forked session starts with its parent's total (probe 07/12/2026: fork of a $0.27 session reported $0.28).
+         session_total = cost
+         prev = max((c.get("cost_session_usd", c.get("cost_usd")) or 0 for c in self.state["calls"]
+-                    if sid and c.get("session_id") == sid), default=0)
++                    if c.get("session_id") in ({sid} | ({resume} if fork else set())) and c.get("session_id")), default=0)
+         if cost is not None and cost >= prev:
+             cost = round(cost - prev, 6)
++        quota = {}
++        if rl:
++            quota = {w: [v.get("utilization"), v.get("resetsAt")] for w, v in (rl.get("unifiedWindows") or {}).items()
++                     if v.get("utilization") is not None}
++            if not quota and rl.get("rateLimitType") and rl.get("utilization") is not None:
++                quota = {rl["rateLimitType"]: [rl["utilization"], rl.get("resetsAt")]}
++            if quota:
++                self.state["quota"] = {"windows": quota, "at": time.time()}
+         self.state["calls"].append({"name": name, "role": role, "rc": rc, "session_id": sid, "cost_usd": cost,
+                                     "cost_session_usd": session_total, "duration_ms": dur, "is_error": is_err, "at": datetime.now().isoformat(timespec="seconds"),
+-                                    "usage": usage, "peak_context": peak})
++                                    "usage": usage, "peak_context": peak, "quota": quota, **({"fork_of": resume} if fork else {})})
+         self.save()
+-        self.log(f"  rc={rc} cost=${cost} dur={round((dur or 0) / 60000, 1)}min peak_context={peak}")
++        self.log(f"  rc={rc} cost=${cost} dur={round((dur or 0) / 60000, 1)}min peak_context={peak}"
++                 + "".join(f" {w}={u:.0%}" for w, (u, _) in sorted(quota.items())))
++        refused = (rl or {}).get("status") == "rejected" or LIMIT_TEXT.search(result or "")
++        if (rc != 0 or is_err) and refused:
++            d = self.abort_logs(name)
++            w, reset = (rl or {}).get("rateLimitType"), (rl or {}).get("resetsAt")
++            msg = f"call {name} bị hạn mức {w or '?'} cắt: {(result or '')[:200]} (log → {d.name}/)"
++            if reset and reset - time.time() <= FIVE_HOURS + 600:
++                raise QuotaWait(reset, msg)
++            raise QuotaStop(msg)
+         if rc != 0 or is_err:
+             raise Stop(f"call {name} failed rc={rc}: {result[:300]}")
++        self.state.setdefault("since_mark", {})[name] = sid
++        self.save()
+         if (self.run / "STOP-REQUEST.md").exists():
+             raise Stop(f"{name}: model wrote STOP-REQUEST.md")
+         return sid
+@@ -548,6 +701,7 @@ class Runner:
+             sid = self.call(first_name, "checker", p, need=self.required_reads("checker", first_stage))
+             if fam == "script" and self.perf():
+                 sid = self.map_reads(first_name, sid, report)
++            sid = self.lint_fix(first_name, sid, "design-check" if fam == "design" else "script-qc", report)
+             self.state[f"{fam}_checker_sid"] = sid
+             self.state[f"{fam}_checker_chain"] = self.state["chains"][first_name]
+             self.save()
+@@ -577,7 +731,7 @@ class Runner:
+                 eps = self.must_fix_eps(report)
+                 if eps:
+                     p += self.bound_dna(["--eps", ",".join(map(str, eps))], f"{fam}-fix", fix_files_stage)
+-            self.call(f"{fam}-fix", "writer", p, need=self.required_reads("writer", fix_files_stage))
++            self.call(f"{fam}-fix", "writer", p, need=self.required_reads("writer", fix_files_stage), story=self.fix_story(fam, report))
+             if fam == "script":
+                 self.log(tool("gate.py", "runtime", str(self.run))[1])
+                 self.perfmap_repair(f"{fam}-fix")
+@@ -594,9 +748,10 @@ class Runner:
+                  "khối Gate mới (STANDARD-FILES chép lại dòng đầu các file chuẩn như báo cáo đầu).")
+             p += self.changes_note(fam, "phần thuộc bước khác mà người viết đã đổi trong vòng sửa này, ví dụ thiết kế cập nhật cho khớp",
+                                    foreign=True)
+-            self.call(recheck_name, "checker", p, resume=self.state.get(f"{fam}_checker_sid"),
+-                      need=self.required_reads("checker", first_stage),
+-                      chain=self.checker_chain(fam, first_name))
++            sid = self.call(recheck_name, "checker", p, resume=self.state.get(f"{fam}_checker_sid"),
++                            need=self.required_reads("checker", first_stage),
++                            chain=self.checker_chain(fam, first_name))
++            self.lint_fix(recheck_name, sid, f"{fam}-recheck", rc_report)
+             self.state[f"{fam}_checker_chain"] = self.state["chains"][recheck_name]
+             self.save()
+             code, out = tool("gate.py", "seal", str(self.run), "design-recheck" if fam == "design" else "script-recheck", str(self.run / rc_report))
+@@ -667,8 +822,9 @@ class Runner:
+              "gồm mọi mã mà lý do cổng nêu, mọi mã mà thay đổi hay quyết định chạm tới, và mọi mã còn mở (giữ mã; mục mới tiếp số); "
+              "`đã sửa` ghi `Trước:` / `Sau:` trích nguyên văn và `Tác dụng phụ:`; `đã kiểm` cho mục `cần xác minh` trích bằng chứng; "
+              "nếu có dòng `đã sửa` thì có `## Kiểm làm mềm`; khối Gate mới. Không sửa file truyện, không sửa báo cáo cũ.")
+-        self.call(name, "checker", p, resume=self.state.get(f"{fam}_checker_sid"), need=self.required_reads("checker", first_stage),
+-                  chain=self.checker_chain(fam, first_name))
++        sid = self.call(name, "checker", p, resume=self.state.get(f"{fam}_checker_sid"), need=self.required_reads("checker", first_stage),
++                        chain=self.checker_chain(fam, first_name))
++        self.lint_fix(name, sid, f"{fam}-recheck", rep)
+         self.state[f"{fam}_checker_chain"] = self.state["chains"][name]
+         self.save()
+         code, out = tool("gate.py", "seal", str(self.run), f"{fam}-recheck", str(self.run / rep))
+@@ -686,7 +842,7 @@ class Runner:
+             eps = self.must_fix_eps(rep)
+             if eps:
+                 p += self.bound_dna(["--eps", ",".join(map(str, eps))], name, fs)
+-        self.call(name, "writer", p, need=self.required_reads("writer", fs))
++        self.call(name, "writer", p, need=self.required_reads("writer", fs), story=self.fix_story(fam, rep))
+         if fam == "script":
+             self.log(tool("gate.py", "runtime", str(self.run))[1])
+             self.perfmap_repair(name)
+@@ -764,6 +920,75 @@ class Runner:
+             raise Stop("cannot read episode count from 02-episode-plan.md")
+         return max(eps)
+ 
++    STORY = ("input.md", "00-intake.md", "01-story-design.md", "characters.md", "mechanics.md", "02-episode-plan.md", "runtime.md")
++    BASE_STORY = ("input.md", "00-intake.md", "01-story-design.md", "characters.md", "mechanics.md")   # stay put while writing
++
++    def story_files(self, first):
++        """P5: what card 05 makes the writer read for every batch: the shared rules (the header's first read), the story
++        profile and every episode already written (r038: 10–17 of a batch's 15–29 requests only read these)."""
++        return ["workflow/WORKFLOW.md"] + [f"{self.rel}/{n}" for n in self.STORY if (self.run / n).exists()] + \
++            [f"{self.rel}/episodes/ep{n:02d}.md" for n in range(1, first) if (self.run / "episodes" / f"ep{n:02d}.md").exists()]
++
++    def fix_story(self, fam, report):
++        """P5 for the fix steps (cards 04/08 'Đọc'): the checker's report, the design and, for the script, runtime.md and
++        every episode (r038 script-fix: 28 of 58 requests only read, each re-sending ~300k tokens of context)."""
++        files = ["workflow/WORKFLOW.md", f"{self.rel}/{report}"] + \
++            [f"{self.rel}/{n}" for n in self.STORY[:6] if (self.run / n).exists()]
++        if fam == "script":
++            files += ([f"{self.rel}/runtime.md"] if (self.run / "runtime.md").exists() else []) + \
++                [f"{self.rel}/episodes/{p.name}" for p in sorted((self.run / "episodes").glob("ep*.md"))]
++        return files
++
++    def write_base(self):
++        """P6 (audit 07/12/2026; fork probe: a fork read 37.7k tokens from the cache and wrote 0.7k): one preload session
++        with what every batch reads and what stays put while writing (genre files and spec of step 5, the story profile).
++        Each batch forks it, so that part is a cache read, not a fresh cache write per batch. A base whose files changed is
++        rebuilt; lines the base lacks are read by the batch's own preload (readcheck)."""
++        files = self.required_reads("writer", "write") + ["workflow/WORKFLOW.md"] + \
++            [f"{self.rel}/{n}" for n in self.BASE_STORY if (self.run / n).exists()]
++        digest = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files}
++        b = self.state.get("write_base")
++        if b and b.get("files") == digest:
++            return b["sid"], b["chain"]
++        name = f"write-base-{sum(1 for c in self.state['calls'] if c['name'].startswith('write-base')) + 1}.load"
++        sid = self.run_call(name, "writer", preload_prompt(name[:-5], read_plan(files)))
++        self.state["write_base"] = {"sid": sid, "chain": [name[:-5] + ".load"], "files": digest}
++        self.save()
++        return sid, self.state["write_base"]["chain"]
++
++    def runtime_budget(self):
++        """P1: the ceiling, the trend and the per-episode budget of runtime.md, put in the batch prompt."""
++        p = self.run / "runtime.md"
++        if not p.exists():
++            return ""
++        t = p.read_text(encoding="utf-8")
++        flag = [l for l in t.splitlines() if l.startswith("- **")]
++        i = t.find("## Ngân sách các tập còn lại")
++        if not flag and i < 0:
++            return ""
++        return ("\n\nThời lượng sau lô trước (tools/gate.py runtime; trần là đúng con số QC bước 7 chấm):\n"
++                + "\n".join(flag) + ("\n\n" + t[i:].strip() if i >= 0 else "") + "\n\n")
++
++    def lint_fix(self, name, sid, stage, report):
++        """P3 (audit 07/12/2026): before the seal, the checker's report goes through gate.py lint-report, which now also runs
++        the closing-evidence rules of `check`. Problems left: one resumed turn of the same checker fixes exactly those in its
++        report (r038 s8c-3 and r037 s4c: a whole scoped recheck only for a missing verbatim 'Trước:' / 'Sau:')."""
++        code, out = tool("gate.py", "lint-report", str(self.run), stage, str(self.run / report))
++        if code == 0:
++            return sid
++        self.log(f"  {name}: lint-report: {out.splitlines()[-1] if out else ''}")
++        p = (f"[RUNNER] tools/gate.py lint-report báo các lỗi dưới đây trong {self.rel}/{report} (chép nguyên):\n```\n{out}\n```\n"
++             "Sửa đúng các lỗi đó trong file báo cáo: trích dẫn nguyên văn từ file truyện (đọc lại TỪ FILE đúng chỗ cần trích; "
++             "`Trước:` lấy ở bản trước sửa, `Sau:` ở bản hiện hành), thêm mục hay dòng còn thiếu. Không đổi kết luận, mức hay "
++             "trạng thái chỉ để qua lint; nếu một lỗi cho thấy kết luận chưa có căn cứ thì sửa kết luận và ghi lý do. Không sửa "
++             "file truyện, không sửa báo cáo cũ.")
++        sid = self.run_call(f"{name}-lint", "checker", p, resume=sid)
++        self.state["chains"][name] = self.state["chains"][name] + [f"{name}-lint"]
++        self.save()
++        code, out = tool("gate.py", "lint-report", str(self.run), stage, str(self.run / report))
++        self.log(f"  {name}: lint-report sau lượt sửa: {out.splitlines()[-1] if out else ''}")
++        return sid
++
+     def s5_write(self):
+         total = self.total_eps()
+         self.state["total_eps"] = total
+@@ -780,8 +1005,9 @@ class Runner:
+                      "danh sách nhân vật chính một dòng mỗi người).") if last == total else ""
+             p = self.header(f"5 — Viết tập {first}–{last}/{total}", "writer", "write") + self.card("05-write.md") + (
+                 f"\n\nNhiệm vụ: viết {self.rel}/episodes/ep{first:02d}.md … ep{last:02d}.md (tổng {total} tập). "
+-                f"Đọc từ file mọi tập đã có trong {self.rel}/episodes/ và {self.rel}/runtime.md (nếu có). "
++                f"Mọi tập đã có trong {self.rel}/episodes/ và {self.rel}/runtime.md (nếu có) đã được runner nạp (xem trên). "
+                 "Runner sẽ chạy công cụ đo thời lượng sau lô này; bạn không chạy được Bash, hãy tự giữ ngân sách theo 02-episode-plan.md và runtime.md. "
++                + self.runtime_budget() +
+                 "Mục `kiểm ở bước sau` của kiểm thiết kế (QC kịch bản sẽ chấm từng mã):\n"
+                 + tool("gate.py", "carry", str(self.run))[1] + extra)
+             if self.perf():
+@@ -794,7 +1020,8 @@ class Runner:
+                 p += (f"\n\nHồ sơ cơ chế đặc biệt: {self.rel}/mechanics.md (đọc trọn mỗi lô; thẻ 05 mục 'Cơ chế đặc biệt'): quy luật, "
+                       "hình dạng và biểu hiện, trạng thái sau từng tập, mục khai thác của các tập trong lô (cột `Cơ chế` của bảng tập).")
+             p += self.bound_dna([str(first), str(last)], name, "write")
+-            self.call(name, "writer", p, need=self.required_reads("writer", "write"))
++            self.call(name, "writer", p, need=self.required_reads("writer", "write"), story=self.story_files(first),
++                      base=self.write_base())
+             missing = [n for n in range(first, last + 1) if not (self.run / "episodes" / f"ep{n:02d}.md").exists()]
+             if missing:
+                 raise Stop(f"{name}: missing episodes {missing}")
+@@ -818,50 +1045,150 @@ class Runner:
+         self.call("s9-report", "writer", p)
+         self.finish("s9")
+ 
++    def status(self, state, msg=""):
++        """Audit 07/12/2026 (P8): the runner reports itself; nobody needs to watch runner.log with an AI session.
++        LOG_ROOT/<slug>/status.json: running / waiting / stopped / complete, last call, cost and quota so far."""
++        calls = self.state.get("calls", [])
++        st = {"state": state, "message": msg, "at": datetime.now().isoformat(timespec="seconds"), "pid": os.getpid(),
++              "last_call": calls[-1]["name"] if calls else None, "calls": len(calls),
++              "cost_usd": round(sum(c.get("cost_usd") or 0 for c in calls), 2),
++              "quota": (self.state.get("quota") or {}).get("windows")}
++        (self.logs / "status.json").write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
++
+     def go(self):
+-        try:
+-            self.clear_old_stops()
+-            self.s0_intake()
+-            self.s1_design()
+-            self.s2_plan()
+-            ok = self.checker_round("design", "design_check", "03-design-check.md", "s3-design-check", "s4b-design-recheck",
+-                                    "04-design-fix.md", "fix",
+-                                    "Đọc input.md, 00-intake.md, 01-story-design.md, 02-episode-plan.md, characters.md theo đúng thứ tự trong thẻ.")
+-            if not ok:
+-                st = self.gate_state("design")
+-                if not (st["exit"] == EXIT_PENDING and self.writing_started()):
+-                    # before writing: the design checker reviews; after: step-5 changes go to the script checker (step 7/8c)
+-                    self.reconcile("design", "design_check", "s3-design-check", "04-design-fix.md")
+-            if self.a.until == "design":
+-                self.log("stopped after design gate (--until design)")
++        """Run the stages; a QuotaWait sleeps until the five-hour window resets and runs on from the stage markers.
++        Two waits in a row with no call finished in between stop the run (the window did not free what it should)."""
++        waits, done_at_wait = 0, -1
++        while True:
++            try:
++                self.status("running")
++                self.stages()
+                 return
+-            self.s5_write()
+-            ok = self.checker_round("script", "script_qc", "07-script-qc.md", "s7-script-qc", "s8b-script-recheck",
+-                                    "08-script-fix.md", "fix",
+-                                    f"Kịch bản chấm: {self.rel}/draft-1/episodes/ (từng file). Đọc theo đúng thứ tự trong thẻ.")
+-            if not ok:
+-                self.reconcile("script", "script_qc", "s7-script-qc", "08-script-fix.md")
+-            for fam in ("design", "script"):           # r023 S3/S7: nothing is exported past a closed gate
+-                st = self.gate_state(fam)
+-                if st["exit"] != 0:
+-                    raise Stop(f"cổng {fam} chưa mở — không xuất bản: " + "; ".join(st["blocking"] + st["pending"]))
+-            self.s9_report()
+-            self.log("RUN COMPLETE")
+-        except Stop as e:
+-            self.log(f"STOP: {e}")
+-            (self.run / "RUNNER-STOP.md").write_text(f"# Runner dừng\n\n{e}\n\n{datetime.now().isoformat()}\n", encoding="utf-8")
+-            sys.exit(3)
++            except Stop as e:
++                self.fail(str(e), quota=isinstance(e, QuotaStop))
++            except QuotaWait as w:
++                self.state["replay"] = True
++                ok = sum(1 for c in self.state["calls"] if c.get("rc") == 0 and not c.get("is_error"))
++                waits, done_at_wait = (waits + 1 if ok == done_at_wait else 1), ok
++                if waits > 2:
++                    self.fail(f"{w} — vẫn không đủ hạn mức sau hai lần chờ", quota=True)
++                until = w.until + 120
++                self.log(f"QUOTA WAIT: {w}; chờ tới {datetime.fromtimestamp(until):%d/%m %H:%M} rồi chạy tiếp từ bước đang dở")
++                self.status("waiting", f"{w}; tới {datetime.fromtimestamp(until):%d/%m %H:%M}")
++                self.state["quota"] = {}           # stale once the window has reset; the next call reports it again
++                self.save()
++                SLEEP(max(60, until - time.time()))
++
++    def fail(self, msg, quota=False):
++        if not quota:      # any other stop: the owner's rerun redoes the stage from scratch, as before
++            self.state["since_mark"], self.state["replay"] = {}, False
++        else:
++            self.state["replay"] = True
++        self.save()
++        self.log(f"STOP: {msg}")
++        (self.run / "RUNNER-STOP.md").write_text(f"# Runner dừng\n\n{msg}\n\n{datetime.now().isoformat()}\n", encoding="utf-8")
++        self.status("stopped", msg)
++        sys.exit(3)
++
++    def stages(self):
++        self.clear_old_stops()
++        self.s0_intake()
++        self.s1_design()
++        self.s2_plan()
++        ok = self.checker_round("design", "design_check", "03-design-check.md", "s3-design-check", "s4b-design-recheck",
++                                "04-design-fix.md", "fix",
++                                "Đọc input.md, 00-intake.md, 01-story-design.md, 02-episode-plan.md, characters.md theo đúng thứ tự trong thẻ.")
++        if not ok:
++            st = self.gate_state("design")
++            if not (st["exit"] == EXIT_PENDING and self.writing_started()):
++                # before writing: the design checker reviews; after: step-5 changes go to the script checker (step 7/8c)
++                self.reconcile("design", "design_check", "s3-design-check", "04-design-fix.md")
++        if self.a.until == "design":
++            self.log("stopped after design gate (--until design)")
++            self.status("complete", "--until design")
++            return
++        self.s5_write()
++        ok = self.checker_round("script", "script_qc", "07-script-qc.md", "s7-script-qc", "s8b-script-recheck",
++                                "08-script-fix.md", "fix",
++                                f"Kịch bản chấm: {self.rel}/draft-1/episodes/ (từng file). Đọc theo đúng thứ tự trong thẻ.")
++        if not ok:
++            self.reconcile("script", "script_qc", "s7-script-qc", "08-script-fix.md")
++        for fam in ("design", "script"):           # r023 S3/S7: nothing is exported past a closed gate
++            st = self.gate_state(fam)
++            if st["exit"] != 0:
++                raise Stop(f"cổng {fam} chưa mở — không xuất bản: " + "; ".join(st["blocking"] + st["pending"]))
++        self.s9_report()
++        self.log("RUN COMPLETE")
++        self.status("complete")
+ 
+ 
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("slug")
+-    ap.add_argument("--idea", required=True)
++    ap.add_argument("--idea")
+     ap.add_argument("--minutes", default="")
+     ap.add_argument("--until", default="all", choices=["design", "all"])
+     ap.add_argument("--model", default="claude-opus-5-5")
+     ap.add_argument("--effort", default="high")
+-    Runner(ap.parse_args()).go()
++    ap.add_argument("--wait", action="store_true", help="wait silently; exit once when the run is stopped or complete")
++    a = ap.parse_args()
++    if a.wait:
++        sys.exit(wait_status(a.slug))
++    if not a.idea:
++        ap.error("--idea is required")
++    r = Runner(a)
++    try:
++        r.go()
++    except (Exception, KeyboardInterrupt) as e:     # SystemExit (fail) passes; anything else must not leave 'running'
++        r.state["since_mark"], r.state["replay"] = {}, False
++        r.save()
++        r.log(f"STOP: runner lỗi {type(e).__name__}: {e}")
++        r.status("stopped", f"runner lỗi {type(e).__name__}: {e}")
++        raise
++
++
++def alive(pid):
++    """Is the runner process still there? (Windows: OpenProcess + GetExitCodeProcess; os.kill would terminate it.)"""
++    if not pid:
++        return True
++    if os.name == "nt":
++        import ctypes
++        k = ctypes.windll.kernel32
++        h = k.OpenProcess(0x1000, False, int(pid))
++        if not h:
++            return False
++        code = ctypes.c_ulong()
++        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
++        k.CloseHandle(h)
++        return bool(ok) and code.value == 259
++    try:
++        os.kill(int(pid), 0)
++        return True
++    except OSError:
++        return False
++
++
++def wait_status(slug, every=60):
++    """Owner 07/12/2026 (P8): what an AI session runs in the background instead of watching the log. Prints nothing while
++    the run is running or waiting for the quota; one line and exit when status.json says stopped or complete, or the
++    runner process is gone without saying so (window closed). A session that waits on it is woken once."""
++    p = LOG_ROOT / slug / "status.json"
++    missing = 0
++    while True:
++        try:
++            st = json.loads(p.read_text(encoding="utf-8"))
++        except (OSError, json.JSONDecodeError):
++            st, missing = None, missing + 1
++            if missing * every >= 600:
++                print(f"{slug}: không có status.json sau 10 phút ({p})", flush=True)
++                return 1
++        if st and st.get("state") in ("stopped", "complete"):
++            print(f"{slug}: {st['state']} — {st.get('message') or ''} (lượt gọi {st.get('calls')}, ${st.get('cost_usd')})", flush=True)
++            return 0 if st["state"] == "complete" else 3
++        if st and not alive(st.get("pid")):
++            print(f"{slug}: tiến trình runner (pid {st.get('pid')}) không còn chạy; status.json vẫn ghi {st.get('state')} — xem runner.log", flush=True)
++            return 4
++        SLEEP(every)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/workflow/stages/05-write.md b/workflow/stages/05-write.md
+index a3557bf..b6f3a80 100644
+--- a/workflow/stages/05-write.md
++++ b/workflow/stages/05-write.md
+@@ -53,7 +53,7 @@ Sau lô: `python -B -I tools/perfmap.py lint <run> --eps <đầu>-<cuối>` ph
+ 
+ ## Thời lượng sau mỗi lô
+ 
+-Chạy `python -B -I tools/estimate_runtime.py <các tập của lô>` rồi `python -B -I tools/gate.py runtime <run>` (ghi `runtime.md` và ghi đè dòng `Est. Runtime` bằng số đo). Thước đo là số lớn hơn của **lời nói ÷ 90** và **chữ biểu diễn (thoại + hành động + ghi chú) ÷ 200**: mô tả hành động dài cũng tốn thời lượng. Nếu tổng dự phóng (đã viết + phần còn lại theo kế hoạch) vượt đích quá 10%: lô sau phải viết gọn hơn (theo thứ tự cắt của thẻ 08 mục 4: giải thích, cầu nối, mô tả không mang khoản trả); nếu vẫn không vừa mà không bỏ cụm IDEA bắt buộc, dừng và báo. Không sửa dòng `Est. Runtime` bằng tay.
++Chạy `python -B -I tools/estimate_runtime.py <các tập của lô>` rồi `python -B -I tools/gate.py runtime <run>` (ghi `runtime.md` và ghi đè dòng `Est. Runtime` bằng số đo). Thước đo là số lớn hơn của **lời nói ÷ 90** và **chữ biểu diễn (thoại + hành động + ghi chú) ÷ 200**: mô tả hành động dài cũng tốn thời lượng. Trần là mức trên của đích (hoặc mức chủ dự án đã chấp nhận), đúng con số QC bước 7 chấm. `runtime.md` có bảng **Ngân sách các tập còn lại** (tối thiểu và tối đa theo phút, chữ biểu diễn, lời nói cho từng tập; tính lại sau mỗi lô từ số đo thật): viết lô sau trong khoảng đó, có thể chuyển phút giữa các tập. Báo hụt hay xu hướng hụt: kiểm cụm quyết định có bị nén không (đủ lượt đối đầu, phản ứng, khoản trả); không thêm tình tiết lấp chỗ. Khi `runtime.md` báo vượt hay xu hướng vượt, viết gọn theo thứ tự cắt của thẻ 08 mục 4 (giải thích, cầu nối, mô tả không mang khoản trả — kể cả mô tả lại điều người xem đã thấy); không bỏ lượt đối đầu, phản ứng hay khoản trả. Nếu vẫn không vừa mà không bỏ cụm IDEA bắt buộc, dừng và báo. Không sửa dòng `Est. Runtime` bằng tay.
+ 
+ ## Phần thể loại
+ 

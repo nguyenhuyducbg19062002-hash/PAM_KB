@@ -1,0 +1,23 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-D",
+  "duration_s": 11,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-NORA"], "function": "As the boat slides away with Ed at the rail, Nora's inner voice says what the audience has not known: this is the Lake Queen's last season and she is never to run again.", "source_beats": [27], "lines": [{ "beat": 27, "sentences": [1, 2] }], "est_s": 5.8 },
+    { "id": "r2", "who": ["CHAR-NORA", "CHAR-CAL"], "function": "Beside her Cal watches the boat go with an easy, unknowing face; nobody on the dock suspects.", "source_beats": [27], "lines": [{ "beat": 27, "sentences": [3] }], "est_s": 3 },
+    { "id": "r3", "who": ["CHAR-NORA"], "function": "Nora alone carries it, and the audience sees her carry it.", "source_beats": [28], "lines": [{ "beat": 28, "sentences": [1] }], "est_s": 2 }
+  ],
+  "clarity": [
+    {
+      "turn": 28,
+      "event": "Nora alone knows the last season",
+      "steps": [
+        { "role": "prep", "see": "boat leaves, Ed at the rail", "beat": 27 },
+        { "role": "action", "see": "Nora says 'nobody but me'", "beat": 28 },
+        { "role": "result", "see": "Nora alone at the window", "beat": 28 },
+        { "role": "reaction", "see": "Cal unknowing, relaxed", "beat": 27, "who": "CHAR-CAL" }
+      ],
+      "evidence": { "see": "Nora's face as the line lands", "size": "close", "ref": null }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+IDEA KIỂM T2 (do AI viết cho kiểm thử P4, không phải IDEA của chủ dự án) — THE NIGHT SHIFT SYSTEM
+Thời lượng: 20 phút · Bối cảnh: Cleveland, Ohio, Mỹ hiện đại
+
+1. Lõi truyện
+Rosa Delgado, 34 tuổi, y tá ca đêm ở một bệnh viện công quá tải, vừa bị đổ lỗi cho cái chết của một bệnh nhân mà thật ra do bác sĩ trưởng khoa Grant Whitfield cho sai liều rồi sửa bệnh án. Đêm cô bị đình chỉ, trên màn hình điện thoại hiện một giao diện lạ tự gọi mình là "Triage System": nó giao nhiệm vụ cứu người trong thời hạn, trả thưởng bằng điểm, và mỗi cấp mở thêm một khả năng (nhìn chỉ số sống của người trước mặt; tua lại 30 giây cuối của một căn phòng; ra lệnh cho thiết bị y tế). Hệ thống có cửa hàng đổi điểm và nhiệm vụ ẩn. Rosa leo cấp bằng cứu người ngoài bệnh viện, dùng từng khả năng mới để lật lại hồ sơ, cứu chính bệnh nhân của Grant ngay trước mặt hội đồng, và cuối cùng hệ thống giao nhiệm vụ cuối: chọn giữa phần thưởng cấp tối đa và việc công khai sự thật làm mất quyền dùng hệ thống.
+
+2. Nhân vật
+- Rosa: giỏi nghề, nóng tính, nuôi em trai 15 tuổi Mateo.
+- Grant Whitfield: bác sĩ trưởng khoa, được hội đồng che chở, đang chuẩn bị thành giám đốc y khoa.
+- Danielle: điều dưỡng trưởng, bạn cũ của Rosa, ban đầu ký xác nhận chống Rosa vì sợ mất việc.
+- Mateo: em trai, là người đầu tiên thấy hệ thống "hoạt động".
+
+3. Yêu cầu
+Hệ thống có cấp độ và nâng cấp rõ ràng; mỗi cấp phải đổi cách Rosa thắng. Kết thúc thỏa mãn.

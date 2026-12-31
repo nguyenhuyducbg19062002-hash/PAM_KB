@@ -1,0 +1,486 @@
+{
+  "id": "SINH_TON_TAN_THE",
+  "name": "Sinh tồn – Tận thế",
+  "dna_version": "1.2",
+  "approved": true,
+  "approved_note": "Bản đồng bộ do chủ dự án phê duyệt có điều kiện ngày 05/12/2026 làm bản nguồn tích hợp (incoming_dna/DONG_BO_20261205.md; mã băm: incoming_dna/SHA256SUMS_ban_nguon_20261205.txt). Pack tích hợp theo phê duyệt kiến trúc đa DNA 05/12/2026. Chưa có chuẩn QC lớp 2 riêng: lớp 2 = bảng DNA + Đối chiếu DNA (ADAPTER mục F). Chưa nghiệm thu sản xuất: chỉ nghiệm thu sau kiểm thử P4 (docs/KIEN_TRUC_DA_DNA_CO_CHE_20261205.md).",
+  "files": {
+    "dna": {
+      "path": "SINH_TON_TAN_THE_DNA_V1.2.md",
+      "sha256": "b29746217abdb6dd1f361c9a2d0b6da35287c9f914b435a2913978c5b416781e",
+      "role": "DNA thể loại đã duyệt, nguồn chuẩn duy nhất. Toàn văn ở thiết kế và hai bước kiểm khi là DNA chính hoặc đồng chi phối; các bước khác nhận trích NGUYÊN VĂN theo mã mục (tools/dna.py stage-files, bind)."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mã mục DNA. Không thay DNA; DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "adapter",
+      "@always",
+      "@use"
+    ],
+    "design_check": [
+      "dna",
+      "adapter"
+    ],
+    "write": [
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "adapter"
+    ],
+    "fix": [
+      "adapter"
+    ]
+  },
+  "load_note": "Chính: toàn văn ở thiết kế, sửa thiết kế (runner) và kiểm; chia tập nhận adapter + @always (bind_always.write) + @use (tier_summary + DNA-USE của phim + mục đặt trong bảng tập); viết/sửa kịch bản nhận adapter + bind (mục của từng tập + bind_always.write). Vai trò khác: DEFAULT_ROLE_LOAD của tools/dna.py.",
+  "identity": [
+    "I.1",
+    "I.3",
+    "C1"
+  ],
+  "tier_summary": [
+    "0.3",
+    "II",
+    "VI",
+    "VII.2"
+  ],
+  "mechanics_sections": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A7",
+    "A10",
+    "R2",
+    "R4",
+    "R6",
+    "VII.3",
+    "TANG3",
+    "R3",
+    "R7",
+    "VI"
+  ],
+  "qc_layer2": {
+    "score_table": "không có (quyết định chủ dự án 05/12/2026)",
+    "blocking": "ADAPTER mục F.8"
+  },
+  "shared_lint_terms": [
+    "tận thế",
+    "sinh tồn",
+    "điều kiện sống",
+    "tích trữ",
+    "hầm trú",
+    "zombie",
+    "apocalyp",
+    "survival",
+    "doomsday",
+    "bunker",
+    "stockpil",
+    "hoard"
+  ],
+  "sections": {
+    "_note": "Sinh bằng tools/dna.py index từ dòng tiêu đề '#' của DNA (không đặt tên lại). [mã, cấp, số dòng, dòng tiêu đề nguyên văn].",
+    "file": "dna",
+    "index": [
+      [
+        "TITLE",
+        0,
+        1,
+        "# SINH_TON_TAN_THE_DNA_V1.2"
+      ],
+      [
+        "HEAD",
+        1,
+        2,
+        "## GEPA STUDIO — Bộ nguyên lý cảm xúc và cơ chế giữ chân dành cho AI biên kịch Micro Drama Sinh tồn – Tận thế"
+      ],
+      [
+        "0",
+        1,
+        12,
+        "## 0. Phạm vi, chứng cứ và thẩm quyền"
+      ],
+      [
+        "0.1",
+        2,
+        14,
+        "### 0.1. Cơ sở nghiên cứu"
+      ],
+      [
+        "0.2",
+        2,
+        22,
+        "### 0.2. Phân định trách nhiệm"
+      ],
+      [
+        "0.3",
+        2,
+        30,
+        "### 0.3. Cách đọc ba tầng"
+      ],
+      [
+        "I",
+        1,
+        36,
+        "## I. Bản sắc và lời hứa cảm xúc"
+      ],
+      [
+        "I.1",
+        2,
+        38,
+        "### 1. Điều kiện sống trở thành vấn đề có ý nghĩa"
+      ],
+      [
+        "I.2",
+        2,
+        46,
+        "### 2. Bốn hướng lời hứa (không phải bốn chặng bắt buộc)"
+      ],
+      [
+        "I.3",
+        2,
+        57,
+        "### 3. Phép thử bản sắc và mức độ chi phối"
+      ],
+      [
+        "II",
+        1,
+        70,
+        "## II. Kiến trúc ba tầng DNA"
+      ],
+      [
+        "TANG1",
+        2,
+        72,
+        "### Tầng 1 — Cốt lõi ở cấp toàn phim"
+      ],
+      [
+        "C1",
+        3,
+        74,
+        "#### C1. Hoàn cảnh làm điều kiện sống trở nên có ý nghĩa đặc biệt"
+      ],
+      [
+        "C2",
+        3,
+        78,
+        "#### C2. Kỳ vọng đặc trưng về khả năng sống và điều kiện sống"
+      ],
+      [
+        "C3",
+        3,
+        82,
+        "#### C3. Hệ quả sinh tồn có ý nghĩa"
+      ],
+      [
+        "TANG2",
+        2,
+        88,
+        "### Tầng 2 — Cơ chế tăng cường có điều kiện"
+      ],
+      [
+        "TANG3",
+        2,
+        105,
+        "### Tầng 3 — Mô típ sáng tạo mở"
+      ],
+      [
+        "III",
+        1,
+        111,
+        "## III. Đặc tả cơ chế tăng cường"
+      ],
+      [
+        "A1",
+        2,
+        113,
+        "### A1. Hiểm họa, nhận diện, thoát hiểm và bảo toàn an toàn"
+      ],
+      [
+        "A2",
+        2,
+        122,
+        "### A2. Chuẩn bị, dự phòng và hiện thực hóa sự chuẩn bị"
+      ],
+      [
+        "A3",
+        2,
+        131,
+        "### A3. Thay đổi giá trị tài nguyên, tìm kiếm và tiếp nhận"
+      ],
+      [
+        "A4",
+        2,
+        140,
+        "### A4. Khai thác, thích nghi, ứng biến và kết hợp công dụng"
+      ],
+      [
+        "A5",
+        2,
+        149,
+        "### A5. Khám phá, suy luận và kiểm chứng quy luật hoàn cảnh"
+      ],
+      [
+        "A6",
+        2,
+        158,
+        "### A6. Lựa chọn, phân bổ, đánh đổi và ưu tiên"
+      ],
+      [
+        "A7",
+        2,
+        167,
+        "### A7. Kiến thiết, củng cố, phục hồi và mở rộng khả năng sống"
+      ],
+      [
+        "A8",
+        2,
+        176,
+        "### A8. Bảo vệ người có ý nghĩa, gắn kết và đoàn tụ"
+      ],
+      [
+        "A9",
+        2,
+        185,
+        "### A9. Lòng tin, hợp tác và tổ chức điều kiện sống chung"
+      ],
+      [
+        "A10",
+        2,
+        194,
+        "### A10. Khai thác chênh lệch, ưu thế lớn và đòn bẩy"
+      ],
+      [
+        "A11",
+        2,
+        203,
+        "### A11. Xung đột quyền sống, tài nguyên và đối đầu"
+      ],
+      [
+        "A12",
+        2,
+        212,
+        "### A12. Tương phản, trải nghiệm an toàn và tận hưởng thành quả"
+      ],
+      [
+        "IV",
+        1,
+        222,
+        "## IV. Mạng lưới kỳ vọng và cơ chế giữ chân"
+      ],
+      [
+        "R1",
+        2,
+        226,
+        "### R1. Lời hứa toàn phim và hook"
+      ],
+      [
+        "R2",
+        2,
+        230,
+        "### R2. Kỳ vọng tự hình thành từ tiền đề và quy luật"
+      ],
+      [
+        "R3",
+        2,
+        234,
+        "### R3. Chờ phát hiện, nhận được hoặc tiếp cận điều có giá trị"
+      ],
+      [
+        "R4",
+        2,
+        238,
+        "### R4. Chờ phương thức và lần ứng dụng cụ thể"
+      ],
+      [
+        "R5",
+        2,
+        242,
+        "### R5. Hồi hộp về sự an toàn, lựa chọn và điều có thể mất"
+      ],
+      [
+        "R6",
+        2,
+        246,
+        "### R6. Tò mò về quy luật, thế giới và khả năng mới"
+      ],
+      [
+        "R7",
+        2,
+        250,
+        "### R7. Chờ tiến triển, thành quả và khả năng kế tiếp"
+      ],
+      [
+        "R8",
+        2,
+        254,
+        "### R8. Chờ phản ứng, quan hệ và đối đầu"
+      ],
+      [
+        "R9",
+        2,
+        258,
+        "### R9. Giải tỏa, tận hưởng và chuyển tiếp kỳ vọng"
+      ],
+      [
+        "R10",
+        2,
+        262,
+        "### R10. Duy trì sức hút khi đã an toàn, giàu tài nguyên hoặc rất mạnh"
+      ],
+      [
+        "R11",
+        2,
+        266,
+        "### R11. Giữ chân vi mô — từng lượt có chức năng"
+      ],
+      [
+        "IV.MANG-KY",
+        2,
+        270,
+        "### Mạng kỳ vọng đan xen"
+      ],
+      [
+        "V",
+        1,
+        276,
+        "## V. Giải phẫu tình huống và mật độ giá trị"
+      ],
+      [
+        "V.1",
+        2,
+        280,
+        "### 1. ST01 — Lõi nhà cây và lựa chọn công dụng (N3 §4B)"
+      ],
+      [
+        "V.2",
+        2,
+        290,
+        "### 2. ST03 — Khai thác trận mưa và hồi sinh vùng đất (N2 §2.2; N3 §4A)"
+      ],
+      [
+        "V.3",
+        2,
+        300,
+        "### 3. ST02 — Tiện nghi toa tàu và bữa ăn (N3 §4C)"
+      ],
+      [
+        "V.4",
+        2,
+        310,
+        "### 4. ST01/ST05 — Chuẩn bị và hiện thực hóa (N3 §3)"
+      ],
+      [
+        "V.5",
+        2,
+        314,
+        "### 5. ST06/ST01 — Tài nguyên mang ý nghĩa bảo vệ (N2 §2.4; N3 §1.2)"
+      ],
+      [
+        "V.6",
+        2,
+        318,
+        "### 6. ST02 — Đối đầu kinh tế và sự thay đổi giá trị (N2 §3.2)"
+      ],
+      [
+        "V.7",
+        2,
+        329,
+        "### 7. Nguyên tắc mật độ giá trị"
+      ],
+      [
+        "VI",
+        1,
+        335,
+        "## VI. Ranh giới và phối hợp năm DNA đã chốt"
+      ],
+      [
+        "VII",
+        1,
+        353,
+        "## VII. Chống rập khuôn và chống làm mềm"
+      ],
+      [
+        "VII.1",
+        2,
+        355,
+        "### 1. Giữ chức năng, tự do về mô típ"
+      ],
+      [
+        "VII.2",
+        2,
+        359,
+        "### 2. Bảo toàn cường độ đã hứa"
+      ],
+      [
+        "VII.3",
+        2,
+        367,
+        "### 3. Khai thác sâu tiền đề và mật độ giá trị"
+      ],
+      [
+        "VII.4",
+        2,
+        371,
+        "### 4. Những lỗi chức năng cần tránh"
+      ],
+      [
+        "VIII",
+        1,
+        391,
+        "## VIII. Bản địa hóa Micro Drama người thật phương Tây"
+      ],
+      [
+        "IX",
+        1,
+        401,
+        "## IX. Bản đồ nguồn và giới hạn dẫn chứng"
+      ],
+      [
+        "IX.1",
+        2,
+        403,
+        "### 1. Danh mục theo báo cáo N3 §6"
+      ],
+      [
+        "IX.2",
+        2,
+        421,
+        "### 2. Mức độ hỗ trợ và điều cần kiểm nghiệm"
+      ],
+      [
+        "X",
+        1,
+        430,
+        "## X. Ghi chú phiên bản và trạng thái chốt"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục áp cho mọi tập ở bước viết/sửa (DNA chính và đồng chi phối).",
+    "write": [
+      "0.3",
+      "TANG1",
+      "R11",
+      "IV.MANG-KY",
+      "V.7",
+      "VI",
+      "VII.1",
+      "VII.2",
+      "VII.3",
+      "VIII"
+    ]
+  }
+}

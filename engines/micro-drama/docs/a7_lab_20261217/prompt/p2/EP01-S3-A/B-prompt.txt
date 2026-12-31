@@ -1,0 +1,40 @@
+{{slot:1}} is Cal Halvorsen, {{slot:2}} is Nora Lindgren, {{slot:3}} is Woman in the yellow hat, {{slot:4}} is Honeymooner (woman), {{slot:5}} is Honeymooner (man) and {{slot:6}} is Man with the cooler (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:7}} is the Lake Queen's dock beside the canal, with the ticket booth and the gangway, one place in two views (upper: from the street end along the dock to the gangway; lower: from the boat deck back to the booth) (location only; take no people from it). Cal's dock line (no image): a mooring line. Nora's ticket book (no image): a ticket book. The cooler (no image): a cooler. The beagle (no image): a beagle on a leash.
+
+Audio: spoken dialogue, the scripted voice-over and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.
+
+A lazy summer afternoon on the dock, until Nora calls the next passengers by name and they walk into view exactly as she said. Grounded live-action drama, eight shots. The camera is still unless a shot says it moves.
+
+Performance: Nora is breezy and a little smug: she knows the schedule, and she enjoys it. Cal is easy and bored, a boy with nothing to do who half-listens and teases. The mood is warm and sleepy, with a small spark of wonder when the prediction comes true.
+
+Opening state: Cal stands on the gangway, with the line in hand; Nora sits in the ticket booth behind the window, with the ticket book in hand.
+
+[0-6s] Shot 1: The Lake Queen and the dock, establishing: Cal on the gangway, the ticket booth with Nora behind the window. Cal coils the line on the gangway, badly, the loops slipping. Behind the booth glass Nora fans herself with the ticket book. Cal fights the rope with easy irritation and no real hurry. Nora fans slowly, tired of waiting, her eyes resting on Cal with fond, amused patience. The booth clock shows 2:41. <line slapping against the gangway, water lapping at the hull>
+Nora's line (V.O., heard by the audience only, no lips move to it) (Inner voice, dry and fond, not whispered. A small private smile on 'mooned', then a flat, teasing drop on 'fold a map'): {Cal Halvorsen. I mooned over that boy all summer. He can't fold a map.}
+Camera: at eye level on the dock near the street end, looking east along the dock toward the booth, the gangway and the boat.
+
+[6-10s] Shot 2: Cal at the booth window, medium, leaning on the sill; Nora behind the glass beside him. Cal walks along the dock to the booth, the badly coiled line still in his hand, and leans on the booth window. He drifts over like a boy with nowhere to be and props himself on his forearms, close to the glass. Nora does not look up at once; she lets him arrive. <the creak of the sill under his weight>
+Camera: same spot as shot 1; Cal at frame left, Nora at frame right.
+
+[10-11s] Shot 3: Cal's face, close, at the window, the empty dock soft behind him. Cal looks out over the empty dock and says the day is dead. A bored sigh in the voice, his eyes sliding along the empty dock and back to Nora.
+Cal's line (Flat, lazy, half a yawn, aimed at Nora to make her talk): {Dead today.}
+Camera: at Nora's eye line.
+
+[11-16s] Shot 4 (dialogue cut): Nora's face, close, through the booth window, the ticket book lowered. Nora, not looking at the dock, tells Cal who is coming next. She stops fanning. She answers lightly, almost bored, as if reading a list she has read many times; the certainty is the joke. A small private pleasure at being so sure.
+Nora's line (Matter-of-fact, quick, a Range plainness; she ticks the items off without looking up): {Honeymooners from Ames. A man with a cooler and a dog.}
+Camera: at Cal's eye line.
+
+[16-21s] Shot 5 (dialogue cut): Cal's face, close, at the window, listening to Nora. Cal listens as Nora finishes naming them. His half-smile slowly stops being sure of itself. He thinks it is a bit, and cannot find the joke in it. His eyes narrow at the last detail, the bathroom.
+Nora's line, off screen (Said last, with relish and the deadpan of someone who knows the punchline; a hair slower on 'where the bathroom is'): {And a lady in a yellow hat who'll ask where the bathroom is.} Cal listens without speaking, no lip-sync.
+Camera: same spot as shot 3.
+
+[21-22s] Shot 6 (dialogue cut): Cal and Nora at the booth window, two-shot, Cal leaning in and Nora behind the glass. Cal answers with a grin. He grins and rolls his eyes, a teasing nudge. Nora lets the grin ride, then turns her eyes down the dock.
+Cal's line (Teasing, amused, half-believing; the tag 'psychic' stretched a little): {Okay, psychic.}
+Camera: same spot as shot 1; Cal at frame left, Nora at frame right.
+
+[22-26s] Shot 7: The dock seen from the boat deck, wide: a couple in Iowa State sweatshirts, a man with a cooler and a beagle, a woman in a yellow hat coming down the dock; the booth small beyond them. Also in frame: (woman), (man), Cal and Nora. Down the dock the honeymooners, the man with the cooler and beagle, and the woman in the yellow hat appear and walk toward the booth. They walk in a loose group at holiday pace: the couple close together, the cooler man hauling his cooler, the beagle pulling on its leash, the woman in the yellow hat a few strides ahead of them all. <footsteps on planks, the beagle's nails and a short bark>
+Camera: at eye level on the boat's deck near the bow,, looking down at the dock toward the street end.
+
+[26-30s] Shot 8: The woman in the yellow hat at the booth window, medium, Nora and Cal staring at her from the other side of the glass. The woman in the yellow hat reaches the window first. She arrives brisk and a little flustered. Cal turns slowly to Nora with his mouth open a fraction; Nora meets his look with a small, steady, satisfied one.
+Camera: same spot as shot 1.
+
+Throughout: Bright summer daylight over the dock; The Lake Queen lies beside the canal at the dock; screens, pages and photos show only what a shot says they show; only Cal and Nora speak aloud; the voice-over is heard as scripted. Ambience: <lake water against the hull, gulls, distant traffic from the street end of the dock>. Real skin texture, natural real-time movement.

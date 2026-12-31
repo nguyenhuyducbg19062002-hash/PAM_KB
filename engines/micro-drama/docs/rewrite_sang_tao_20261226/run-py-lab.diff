@@ -1,0 +1,72 @@
+diff --git a/D:/MICRO_DRAMA_WORKFLOW_DNA_DEV/tools/run.py b/n/tools/run.py
+index 30f83fe..e402a8e 100644
+--- a/D:/MICRO_DRAMA_WORKFLOW_DNA_DEV/tools/run.py
++++ b/n/tools/run.py
+@@ -23,7 +23,7 @@ from pathlib import Path
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(0, str(ROOT / "tools"))
+ import readcheck  # noqa: E402
+-LOG_ROOT = Path(r"D:\MICRO_DRAMA_DNA_TEST_LOGS")
++LOG_ROOT = ROOT / "lab_logs"
+ STAGES = ROOT / "workflow" / "stages"
+ PY = [sys.executable, "-B", "-I"]
+ CLAUDE = shutil.which("claude") or r"C:\Users\Grrr\.local\bin\claude.exe"
+@@ -1035,6 +1035,25 @@ class Runner:
+             self.finish(name)
+         tool("gate.py", "freeze", str(self.run))
+ 
++    def s5b_creative(self):
++        """LAB 26/12/2026: one fresh writer session upgrades the finished draft; script QC then judges the upgraded draft."""
++        if self.done("s5b"):
++            return
++        total = self.total_eps()
++        draft = self.run / "draft-1"
++        if draft.exists():
++            shutil.move(str(draft), str(ROOT / "lab_writer_draft"))
++        p = self.header("5b — Nâng cấp sáng tạo", "writer", "write") + self.card("05b-creative-upgrade.md") + (
++            f"\n\nNhiệm vụ: nâng cấp {self.rel}/episodes/ep01.md … ep{total:02d}.md theo thẻ, rồi viết {self.rel}/CREATIVE-LOG.md."
++            + self.runtime_budget())
++        self.call("s5b-creative", "writer", p, need=self.required_reads("writer", "write"),
++                  story=self.story_files(total + 1))
++        self.log(tool("gate.py", "runtime", str(self.run))[1])
++        tool("gate.py", "freeze", str(self.run))
++        if (self.run / "CREATIVE-LOG.md").exists():      # the checker must not see that a draft was upgraded
++            shutil.move(str(self.run / "CREATIVE-LOG.md"), str(ROOT / "lab_CREATIVE-LOG.md"))
++        self.finish("s5b")
++
+     def s9_report(self):
+         if self.done("s9"):
+             return
+@@ -1042,6 +1061,9 @@ class Runner:
+         _, asm = tool("gate.py", "assemble", str(self.run))
+         self.log(asm)
+         cost = sum(c.get("cost_usd") or 0 for c in self.state["calls"])
++        if os.environ.get("LAB_NO_REPORT"):
++            self.finish("s9")
++            return
+         p = self.header("9 — Xuất và báo cáo", "writer") + self.card("09-export.md") + (
+             f"\n\nRunner đã chạy cổng và ghép file:\n```\n{gate_out}\n{asm}\n```\n"
+             f"Mục `kiểm ở bước sau` (tools/gate.py carry):\n{tool('gate.py', 'carry', str(self.run))[1]}\n"
+@@ -1117,6 +1139,12 @@ class Runner:
+             self.status("complete", "--until design")
+             return
+         self.s5_write()
++        if self.a.until == "write":
++            self.log("stopped after step 5 (--until write)")
++            self.status("complete", "--until write")
++            return
++        if self.a.creative:
++            self.s5b_creative()
+         ok = self.checker_round("script", "script_qc", "07-script-qc.md", "s7-script-qc", "s8b-script-recheck",
+                                 "08-script-fix.md", "fix",
+                                 f"Kịch bản chấm: {self.rel}/draft-1/episodes/ (từng file). Đọc theo đúng thứ tự trong thẻ.")
+@@ -1136,7 +1164,8 @@ def main():
+     ap.add_argument("slug")
+     ap.add_argument("--idea")
+     ap.add_argument("--minutes", default="")
+-    ap.add_argument("--until", default="all", choices=["design", "all"])
++    ap.add_argument("--until", default="all", choices=["design", "write", "all"])
++    ap.add_argument("--creative", action="store_true", help="LAB: one creative upgrade between step 5 and script QC")
+     ap.add_argument("--model", default="claude-opus-5-5")
+     ap.add_argument("--effort", default="high")
+     ap.add_argument("--wait", action="store_true", help="wait silently; exit once when the run is stopped or complete")

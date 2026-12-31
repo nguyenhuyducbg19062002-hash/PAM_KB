@@ -1,0 +1,2 @@
+# Store every file byte for byte: prompts and golden outputs are compared by sha256.
+* -text

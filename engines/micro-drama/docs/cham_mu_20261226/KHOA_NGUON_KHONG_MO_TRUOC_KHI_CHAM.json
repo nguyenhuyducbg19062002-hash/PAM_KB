@@ -1,0 +1,513 @@
+{
+ "DUNG_MO_TRUOC_KHI_CHAM": true,
+ "seed": 118,
+ "controls": "mục phải sửa đầu tiên theo random.sample(seed 20261226) của mỗi phim",
+ "text": "draft-1/viewer (bản trước khi sửa) cho mọi trường hợp",
+ "cach_doc_ket_qua_chot_truoc": [
+  "Đối chứng: >=4/6 được chấm mức 1 thì ngưỡng của Owner gần ngưỡng QC. <=2/6 thì không so được, chỉ báo số liệu.",
+  "QC xếp nhẹ: >=4/18 mục 'lựa chọn sáng tạo' được chấm mức 1. 2-3/18: dấu hiệu yếu. 0-1/18: không có bằng chứng.",
+  "Mức 2 không tính là QC sai: đúng nghĩa của nhãn cũ là có yếu nhưng không chặn. Báo riêng, vì cho biết có nên có hàng đợi cải thiện hay không.",
+  "Mỗi mục mức 1: truy IDEA, thiết kế, kịch bản; xem còn trong episodes/ hiện hành không; mới kết luận có cần Rewrite.",
+  "Phép này chỉ đo xếp mức. Nó không đo được lỗi QC chưa từng thấy (năng lực phát hiện).",
+  "Trường hợp 'Chưa đủ ngữ cảnh' bị loại khỏi mẫu số."
+ ],
+ "cases": [
+  {
+   "case": 1,
+   "film": "r113",
+   "code": "R8",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     13,
+     1
+    ],
+    [
+     13,
+     2
+    ],
+    [
+     13,
+     4
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    13,
+    13,
+    13
+   ]
+  },
+  {
+   "case": 2,
+   "film": "r110",
+   "code": "R7",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     10,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    10
+   ]
+  },
+  {
+   "case": 3,
+   "film": "r113",
+   "code": "R6",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     8,
+     2
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    8
+   ]
+  },
+  {
+   "case": 4,
+   "film": "r112",
+   "code": "R6",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     8,
+     3
+    ],
+    [
+     9,
+     1
+    ],
+    [
+     12,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    8,
+    12
+   ]
+  },
+  {
+   "case": 5,
+   "film": "r108",
+   "code": "R6",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     5,
+     3
+    ],
+    [
+     9,
+     5
+    ],
+    [
+     13,
+     1
+    ],
+    [
+     14,
+     2
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    5,
+    9,
+    13,
+    14
+   ]
+  },
+  {
+   "case": 6,
+   "film": "r112",
+   "code": "R19",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     13,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    13
+   ]
+  },
+  {
+   "case": 7,
+   "film": "r115",
+   "code": "R2",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     3,
+     1
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     13,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    3,
+    13
+   ]
+  },
+  {
+   "case": 8,
+   "film": "r110",
+   "code": "R8",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     7,
+     null
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    7
+   ]
+  },
+  {
+   "case": 9,
+   "film": "r115",
+   "code": "R3",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     4,
+     2
+    ]
+   ],
+   "episodes_changed_after_fix": []
+  },
+  {
+   "case": 10,
+   "film": "r117",
+   "code": "R4",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     5,
+     2
+    ],
+    [
+     8,
+     1
+    ],
+    [
+     9,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    5,
+    8,
+    9
+   ]
+  },
+  {
+   "case": 11,
+   "film": "r108",
+   "code": "R7",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     12,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    12
+   ]
+  },
+  {
+   "case": 12,
+   "film": "r110",
+   "code": "R4",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     6,
+     1
+    ],
+    [
+     8,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    6,
+    8
+   ]
+  },
+  {
+   "case": 13,
+   "film": "r112",
+   "code": "R8",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     4,
+     1
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     6,
+     1
+    ],
+    [
+     11,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    6
+   ]
+  },
+  {
+   "case": 14,
+   "film": "r113",
+   "code": "R5",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     12,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    12
+   ]
+  },
+  {
+   "case": 15,
+   "film": "r117",
+   "code": "R12",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     2,
+     2
+    ],
+    [
+     15,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    2,
+    15
+   ]
+  },
+  {
+   "case": 16,
+   "film": "r108",
+   "code": "R5",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     7,
+     1
+    ],
+    [
+     10,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    7,
+    10
+   ]
+  },
+  {
+   "case": 17,
+   "film": "r115",
+   "code": "R4",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     9,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": []
+  },
+  {
+   "case": 18,
+   "film": "r117",
+   "code": "R3",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     3,
+     null
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    3
+   ]
+  },
+  {
+   "case": 19,
+   "film": "r112",
+   "code": "R14",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     2,
+     1
+    ],
+    [
+     12,
+     1
+    ],
+    [
+     13,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    12,
+    13
+   ]
+  },
+  {
+   "case": 20,
+   "film": "r113",
+   "code": "R16",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     3,
+     1
+    ],
+    [
+     10,
+     4
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    10
+   ]
+  },
+  {
+   "case": 21,
+   "film": "r112",
+   "code": "R7",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     12,
+     1
+    ],
+    [
+     10,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    12
+   ]
+  },
+  {
+   "case": 22,
+   "film": "r108",
+   "code": "R2",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     8,
+     1
+    ],
+    [
+     13,
+     1
+    ],
+    [
+     14,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    8,
+    13,
+    14
+   ]
+  },
+  {
+   "case": 23,
+   "film": "r117",
+   "code": "R1",
+   "original": "phải sửa",
+   "control": true,
+   "core": [
+    [
+     4,
+     2
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     8,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    4,
+    5,
+    8
+   ]
+  },
+  {
+   "case": 24,
+   "film": "r115",
+   "code": "R13",
+   "original": "lựa chọn sáng tạo",
+   "control": false,
+   "core": [
+    [
+     13,
+     1
+    ]
+   ],
+   "episodes_changed_after_fix": [
+    13
+   ]
+  }
+ ]
+}

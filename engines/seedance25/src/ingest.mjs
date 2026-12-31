@@ -75,18 +75,57 @@ function unquote(s) {
   return m ? m[1] : t;
 }
 
+// Markdown emphasis inside a line ("We *lived* here?") is the Writer's typography, never a sign to be spoken: the same
+// rule as for action beats (the-millionaire-next-door, 2026-12-24).
+const spoken = (s) => norm(s.replace(/\*+/g, ''));
+
+// What a live far voice comes out of when the cue names something other than a phone; the prompt calls it that.
+export function deviceOf(paren) {
+  const m = /^(?:(?:V\.?O|O\.?S)\b[\s.,;/-]*)?(?:ON|OVER|THROUGH|VIA)\s+(?:THE\s+|A\s+)?(?:(?:BUS|TWO-WAY)\s+)?(RADIO|LOUDSPEAKER|SPEAKER)S?(?![A-Z])/.exec(String(paren || '').trim().toUpperCase());
+  return m ? (m[1] === 'RADIO' ? 'radio' : 'speaker') : null;
+}
 export function channelOf(paren) {
   const p = (paren || '').toUpperCase();
   // "(V.O., phone)" is a phone voice the people in the room may hear, and "(on video)" a recording that plays in the
   // scene; only a bare V.O. is for the audience alone (the-favorite-daughter-in-law, 2026-12-22).
   if (/\b(?:V\.?O|O\.?S)\b[\s.,;/-]*(?:(?:ON|OVER|THROUGH|VIA)\s+)?(?:THE\s+|A\s+)?(?:SPEAKER)?PHONE(?![A-Z])/.test(p)) return 'on_phone';
   if (/(?:^|[\s.,;/-])(?:ON|IN)\s+(?:THE\s+|A\s+)?(?:VIDEO|RECORDING|VOICEMAIL)(?![A-Z])/.test(p)) return 'on_video';
+  // A live voice that comes out of a radio or a loudspeaker, or another person's phone: the room hears it, its speaker is
+  // elsewhere (r111 "(over the speakers)", "(on Miss Odile's phone, held up)"; r113 "(V.O., on the radio)"; 2026-12-25).
+  // "(on his phone)" stays a visible person busy with a phone.
+  if (deviceOf(paren)) return 'on_phone';
+  if (/^(?:ON|OVER)\s+(?:THE\s+OTHER|(?:[A-Z.]+\s+){0,2}[A-Z]+['’]S)\s+(?:SPEAKER)?PHONE(?![A-Z])/.test(p.trim())) return 'on_phone';
   if (/\bV\.?O\b/.test(p)) return 'voiceover';
+  // "(over the flash, to Sarah)": the teller's voice over pictures of another time; nobody in them says it (2026-12-30).
+  if (/^OVER (?:THE |A |THIS )?(?:FLASH(?:BACKS?|ES)?|MEMORY|MEMORIES|MONTAGE)(?![A-Z])/.test(p.trim())) return 'voiceover';
   if (/\bO\.?S\b/.test(p)) return 'offscreen';
+  // "(off, to someone with him)": "off" alone before a comma or the end is the same cue as O.S.; "(off her look)" is not (r107, 2026-12-24).
+  if (/^OFF\s*(?:[,;]|$)/.test(p.trim())) return 'offscreen';
+  // "(on the TV)", "(on the laptop)", "(on the screen)", "(from the phones)": the speaker is in the picture a device plays, not in
+  // the room; a live call is "(on the phone)" (r109 the-woman-paid-to-ruin-him, 2026-12-24).
+  if (/^(?:(?:ON|FROM)\s+(?:THE\s+|A\s+|HER\s+|HIS\s+)?(?:(?:BIG|GIANT)\s+)?(?:TV|TELEVISION|LAPTOP|TABLET|SCREEN)|FROM\s+(?:THE\s+|A\s+|HER\s+|HIS\s+)?PHONES?)(?![A-Z])/.test(p.trim())) return 'on_video';
   // Heard through a phone only when the cue says so ("(PHONE)", "(on the phone)", "(over speakerphone)").
   // "(into phone)", "(to phone)", "(holding her phone high)" are a visible speaker talking to or with a phone.
   if (/^(ON |OVER |THROUGH |VIA )?(THE |A )?(SPEAKER)?PHONE(?![A-Z])/.test(p.trim())) return 'on_phone';
+  // The same three channels in plain words (the-millionaire-next-door, 2026-12-24): a call heard over a car's speaker,
+  // a recording of a voice, a person who calls from another floor or room.
+  if (/^(?:ON|OVER|THROUGH|VIA)\s+(?:THE\s+|A\s+|HER\s+|HIS\s+)?(?:CAR(?:'S|’S)?\s+)(?:SPEAKERS?|BLUETOOTH)(?![A-Z])/.test(p.trim())) return 'on_phone';
+  if (/^(?:PRE-?)?RECORDED(?![A-Z])/.test(p.trim())) return 'on_video';
+  if (/^(?:(?:CALLING|SHOUTING|YELLING|HOLLERING|CALLS|SHOUTS)\s+)?(?:DOWN\s+|UP\s+)?FROM\s+(?:UPSTAIRS|DOWNSTAIRS|(?:THE\s+NEXT|ANOTHER)\s+ROOM)(?![A-Z])/.test(p.trim())) return 'offscreen';
   return null;
+}
+
+// A direction inside a spoken line ("I know who YOU are. (calling back) SAM!") is the writer's note to the actor, never a
+// word they say: in the braces of a prompt it would be read aloud (the-father-she-rented EP04-S1, 2026-12-24). It joins
+// the cue's parenthetical with the words it stands before; the line keeps only what is spoken.
+const INLINE_DIR = /\s*\(([a-z][^()]*)\)\s*/g;
+export function spokenPart(text) {
+  const notes = [];
+  const said = norm(String(text).replace(INLINE_DIR, (m, dir, at, all) => {
+    const next = all.slice(at + m.length).replace(INLINE_DIR, ' ').trim().split(/\s+/).slice(0, 4).join(' ');
+    notes.push(next ? `${norm(dir)}, before "${next}"` : norm(dir)); return ' ';
+  }));
+  return said ? { said, notes } : { said: text, notes: [] };
 }
 
 export function parseScreenplay(md) {
@@ -113,22 +152,25 @@ export function parseScreenplay(md) {
     const n = scene.beats.length + 1;
     if ((m = line.match(LINE)) && /^[A-Z0-9 .'\-&]+$/.test(m[1].trim())) {
       const label = m[1].trim();
-      const beat = { n, kind: 'line', speakerLabel: label, speaker: speakerId(label), parenthetical: (m[2] || '').trim(), text: norm(unquote(m[3])) };
+      const beat = { n, kind: 'line', speakerLabel: label, speaker: speakerId(label), parenthetical: (m[2] || '').trim(), text: spoken(unquote(m[3])) };
       const ch = channelOf(beat.parenthetical);
       if (ch) beat.channel = ch;
+      if (ch === 'on_phone' && deviceOf(beat.parenthetical)) beat.over = deviceOf(beat.parenthetical);
       scene.beats.push(beat);
       continue;
     }
     const bare = bareCueParts(line);
     if (bare) {
-      let cueCh = null;
+      let cueCh = null; let cueOver = null;
       for (const p of bare.parts) {
         if (p.action) { scene.beats.push({ n: scene.beats.length + 1, kind: 'action', text: norm(p.action) }); continue; }
-        const beat = { n: scene.beats.length + 1, kind: 'line', speakerLabel: bare.label, speaker: speakerId(bare.label), parenthetical: p.parenthetical, text: norm(p.text) };
+        const beat = { n: scene.beats.length + 1, kind: 'line', speakerLabel: bare.label, speaker: speakerId(bare.label), parenthetical: p.parenthetical, text: spoken(p.text) };
         // A later part of the same cue ("(beat)", "(a sip)") keeps the cue's channel: a V.O. speaker
         // does not come into the room between two parts of one cue (2026-12-02, the-dropped-pen EP12-S2 b6).
-        const ch = channelOf(beat.parenthetical) || cueCh;
+        const ch = channelOf(p.parenthetical) || cueCh;
         if (ch) { beat.channel = ch; cueCh = ch; }
+        const over = deviceOf(p.parenthetical) || cueOver;
+        if (over && ch === 'on_phone') { beat.over = over; cueOver = over; }
         scene.beats.push(beat);
       }
       if (bare.trailing) scene.beats.push({ n: scene.beats.length + 1, kind: 'action', text: norm(bare.trailing) });
@@ -139,6 +181,13 @@ export function parseScreenplay(md) {
     scene.beats.push(action);
   }
   flush();
+  for (const b of scenes.flatMap((s) => s.beats.filter((x) => x.kind === 'line'))) {
+    const { said, notes } = spokenPart(b.text);
+    if (notes.length) { b.text = said; b.parenthetical = [b.parenthetical, ...notes].filter(Boolean).join('; '); }
+  }
+  // "ROCHELLE'S VOICE (V.O.)": a cue that names a voice, not a person, is a message or a tape somebody in the scene plays
+  // and hears ("He presses the button."), not a narrator for the audience alone (the-bus-that-never-stopped EP11-S1, 2026-12-25).
+  for (const b of scenes.flatMap((s) => s.beats)) if (b.channel === 'voiceover' && /['’]S VOICE$/i.test(b.speakerLabel)) b.channel = 'on_video';
   // One person, two cue spellings: a cue "FIRST LAST" whose first word is itself a cue of the same
   // script ("KAYLA PRICE (22, ...)" at her introduction, "KAYLA" later) names the same speaker.
   // The label stays as written; only the speaker id is the short one (2026-12-02, the-empty-chair).

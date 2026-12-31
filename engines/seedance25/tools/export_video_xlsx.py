@@ -67,6 +67,10 @@ def rows(film_dir):
     cap = max_images(film_dir, state)
     numbered = route_of(state).get("prompt_prefix") == "numbered"
     out, fails = [], []
+    # Ark Studio writes a prompt of its own, from the name alone, for an id this workbook uses and the reference workbook
+    # has no row for (2026-12-28: CHAR-DOOR-BULWARK came out as a door). So every id has a row there, or its image.
+    man = os.path.join(film_dir, "reference-prompts", "BOARD-PROMPTS.json")
+    rowed = {r["reference_id"] for r in load_json(man)["rows"]} if os.path.exists(man) else None
     clips = state.get("clips")
     units = [dict(s, segment=s["clip"], g3_ready=s.get("stage") == "exported") for s in clips] if clips is not None else state["segments"]
     for k, s in enumerate(units, 1):
@@ -92,6 +96,10 @@ def rows(film_dir):
         for im in spec["images"]:
             if im.get("file") and not os.path.exists(os.path.join(d, im["file"])):
                 fails.append(f"{seg}: {im['file']} not on disk")
+        for im in spec["images"]:
+            rid = im.get("image_id") or im["entity"]
+            if rowed is not None and rid not in rowed and not im.get("file"):
+                fails.append(f"{seg}: {rid} has no image and no row in the reference workbook; the image tool would invent it from its name")
         ids = "\n".join(f"{im['token']} = {im.get('image_id') or im['entity']}" for im in spec["images"])
         out.append(dict(stt=k, seg=seg, dur=spec["route"]["render_duration_s"], ids=ids, prompt=prompt, ready=bool(s.get("render_ready")),
                         g3=bool(s.get("g3_ready")), blocked="; ".join(spec.get("render_blocked_by") or []) or None,

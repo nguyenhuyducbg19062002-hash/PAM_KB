@@ -1,0 +1,18 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-C",
+  "duration_s": 24,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-CAL"], "function": "At the bow Cal stops coiling: he has heard the threat about his mornings", "source_beats": [9], "est_s": 2 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora looks past Arne at the boat, white under the dock lights", "source_beats": [10], "est_s": 3 },
+    { "id": "r3", "who": ["CHAR-NORA"], "function": "Nora says it is the boat's last run", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-ARNE"], "function": "Arne's hand stays flat on the cash box: he does not move", "source_beats": [12], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-NORA"], "function": "Nora says he owes the boat one good run", "source_beats": [13], "lines": [{ "beat": 13, "sentences": [1] }], "est_s": 3 },
+    { "id": "r6", "who": ["CHAR-ARNE"], "function": "Arne, shaken, asks what she said", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [1] }], "est_s": 2 },
+    { "id": "r7", "who": ["CHAR-ARNE", "CHAR-NORA"], "function": "Nora gives no answer and Arne turns away from her toward the bow", "source_beats": [15], "est_s": 3 },
+    { "id": "r8", "who": ["CHAR-ARNE"], "function": "Arne calls to Cal and asks if he has been in his desk", "source_beats": [16], "lines": [{ "beat": 16, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r9", "who": ["CHAR-CAL"], "function": "Cal, puzzled, answers from the bow", "source_beats": [17], "lines": [{ "beat": 17, "sentences": [1] }], "est_s": 1 },
+    { "id": "r10", "who": ["CHAR-NORA"], "function": "Nora says nobody told her", "source_beats": [18], "lines": [{ "beat": 18, "sentences": [1] }], "est_s": 1.5, "may_share_shot_with": "r11" },
+    { "id": "r11", "who": ["CHAR-ARNE"], "function": "Arne does not believe her", "source_beats": [19], "lines": [{ "beat": 19, "sentences": [1] }], "est_s": 1.5 }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP07-S2-B",
+  "duration_s": 29,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ETHAN", "function": "Ethan clamps the glued joint of the birdhouse, as the boy told him.", "source_beats": [8], "est_s": 2 },
+    { "id": "r2", "who": "CHAR-OLIVER", "function": "Oliver takes the star roof from Ethan and sets it on top, frowning like a foreman.", "source_beats": [8], "est_s": 2 },
+    { "id": "r3", "who": "CHAR-SARAH", "function": "Sarah leaves the sink and comes to the table.", "source_beats": [8], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-SARAH", "function": "Sarah fits a tiny walnut bowtie into the crack of the roof.", "source_beats": [8], "est_s": 2 },
+    { "id": "r5", "who": "CHAR-OLIVER", "function": "Oliver points out, deadpan, that his father has glued his finger.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [1, 2] }], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-ETHAN", "function": "Ethan looks at his finger stuck to the gable and laughs, surprised at himself; Oliver laughs too, and the two of them are laughing together for the first time.", "source_beats": [10], "est_s": 3 },
+    { "id": "r7", "who": "CHAR-FRANK", "function": "Frank, who came to see Ethan fail, sees the joint is out of square; he cannot leave it, and asks for it.", "source_beats": [11, 12], "lines": [{ "beat": 12, "sentences": [1] }], "est_s": 3 },
+    { "id": "r8", "who": "CHAR-FRANK", "function": "Frank squares the joint: three pairs of hands on one birdhouse.", "source_beats": [13], "est_s": 3 },
+    { "id": "r9", "who": "CHAR-ETHAN", "function": "Ethan, not looking up, asks where the Lakeshore men go on Saturdays: the question that is the next plan.", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [1] }], "est_s": 4 },
+    { "id": "r10", "who": "CHAR-FRANK", "function": "Frank answers: Dot's, and not one of them would work for him.", "source_beats": [15], "lines": [{ "beat": 15, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r11", "who": "CHAR-ETHAN", "function": "Ethan says not for me; Frank grunts: he has heard what Ethan means.", "source_beats": [16, 17], "lines": [{ "beat": 16, "sentences": [1] }], "est_s": 2 }
+  ],
+  "clarity": [
+    {
+      "turn": 10,
+      "event": "Ethan and Oliver laugh together",
+      "steps": [
+        { "role": "prep", "see": "Oliver says you glued your finger", "beat": 9 },
+        { "role": "action", "see": "Ethan laughs", "beat": 10 },
+        { "role": "result", "see": "Oliver laughs too", "beat": 10 },
+        { "role": "reaction", "see": "Frank watches them", "beat": 11, "who": "CHAR-FRANK" }
+      ]
+    }
+  ]
+}

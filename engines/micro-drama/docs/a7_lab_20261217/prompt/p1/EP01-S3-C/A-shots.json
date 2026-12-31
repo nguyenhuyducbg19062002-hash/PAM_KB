@@ -1,0 +1,143 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP01-S3-C",
+  "intent": "Alma closes the door on her father's reach and then comes back out to close the matter by the book.",
+  "performance": "Alma speaks to her father the way she has for a year, gently and sure she knows what he means. Earl does not argue; he looks at the jar. Back on the porch she is cold and exact: she is not giving Maggie a chance, she is making sure the record is clean.",
+  "shots": [
+    {
+      "t": [0, 2],
+      "beats": [{ "id": "r1", "how": "main" }, { "id": "r2", "how": "background" }],
+      "framing": "Alma, medium close, her hand still on Earl's chest, her face turned down to him; Earl close in front of her, his eyes lifting past her shoulder to the porch",
+      "camera": "still",
+      "action": "Alma tells Earl that Maggie is going; Earl looks at the jar",
+      "performance": "Alma speaks low and kind and final, the voice she uses to settle him, her eyes on his face. Earl does not answer her; his eyes go past her shoulder to the jar in Maggie's hand and stay on it, steady, his jaw set.",
+      "dialogue": [{ "beat": 11, "sentences": [1], "delivery": "low and gentle, a decision given to him as if it were his own" }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }, { "who": "CHAR-EARL", "read": "face" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "from": "street", "toward": ["CHAR-ALMA", "CHAR-EARL"], "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [2, 4],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "The front door and Alma, medium shot from the street, Maggie's back at the edge of frame",
+      "camera": "still",
+      "action": "Alma shuts the front door",
+      "performance": "She pulls it closed with one smooth pull, her face the last thing to leave the gap.",
+      "dialogue": [],
+      "sfx": ["the door closing"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "body" }, { "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": ["b12-1"],
+      "cam": { "from": "street", "toward": "porch-door", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [4, 6],
+      "beats": [{ "id": "r3", "how": "continued" }],
+      "framing": "The shut front door under the yellow porch light, medium shot from the street, Maggie standing in front of it with her back to the camera",
+      "camera": "still",
+      "action": "The door stands shut; Alma and Earl are gone from the doorway",
+      "performance": "Maggie stays a moment facing the shut door, the rain loud on the porch roof.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP01-S3-B12-1-ALMA-EXIT", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B12-2-EARL-EXIT", "phase": "completes" }
+      ],
+      "cam": { "from": "street", "toward": "porch-door", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [6, 8],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Maggie, medium shot from the street, the shut door behind her, the jar at her side",
+      "camera": "still",
+      "action": "Maggie turns for the steps; behind her the lock turns",
+      "performance": "She turns toward the steps with the jar held low. The lock turning behind her makes her shoulders drop, and she keeps walking.",
+      "dialogue": [],
+      "sfx": ["the lock turning behind her"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "face" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP01-S3-B13-1-MAGGIE-ANCHOR", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B13-2-MAGGIE-FACING", "phase": "completes" }
+      ],
+      "cam": { "from": "street", "toward": "CHAR-MAGGIE", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [8, 10],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Alma at the door, medium shot from the street, Maggie's back small on the top step in the foreground",
+      "camera": "still",
+      "action": "Alma comes back out through the door with her phone in hand",
+      "performance": "She comes out quick and set, the phone held up in front of her like a document.",
+      "dialogue": [],
+      "sfx": ["the lock and the door"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "body" }, { "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [{ "id": "PROP-ALMA-PHONE", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP01-S3-B13-3-ALMA-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B13-4-ALMA-PHONE-AT", "phase": "completes" }
+      ],
+      "cam": { "from": "street", "toward": "porch-door", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [10, 14],
+      "beats": [{ "id": "r7", "how": "main" }, { "id": "r6", "how": "background" }],
+      "framing": "Alma, medium close at the door, the phone out in front of her with her thumb on the screen, the yellow porch light on her face",
+      "camera": "still",
+      "action": "Alma puts the phone on speaker and speaks to Maggie",
+      "performance": "One firm press of the thumb, the phone held out toward the steps; then she speaks, cold and level, her eyes on Maggie's back, as if reading the procedure out.",
+      "dialogue": [{ "beat": 14, "sentences": [1], "delivery": "level and exact, reading it out" }],
+      "sfx": ["a ring tone on the phone's speaker"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }],
+      "props": [{ "id": "PROP-ALMA-PHONE", "holder": "CHAR-ALMA", "carry": "hand", "read": "detail" }],
+      "handling": ["b13-1"],
+      "cam": { "from": "walk-left", "toward": "CHAR-ALMA", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [14, 17],
+      "beats": [{ "id": "r7", "how": "main" }],
+      "framing": "Alma, close, the phone just below the edge of the frame",
+      "camera": "still",
+      "action": "Alma finishes",
+      "performance": "The second sentence is shorter and harder; the last is quiet and closing. She holds her look on Maggie after the words, unmoved, while the phone stays open in her hand.",
+      "dialogue": [{ "beat": 14, "sentences": [2, 3], "delivery": "short and hard; then quiet and closing, each word set down" }],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }],
+      "props": [{ "id": "PROP-ALMA-PHONE", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "from": "street", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["steady rain on the porch roof and the street"],
+    "music": "none",
+    "source": [{ "sound": "the phone ringing on speaker" }]
+  }
+}

@@ -20,8 +20,9 @@ flowchart LR
   WPS & BR & PS & SD & FC --> CS["ClaudeService / ClaudeCli<br/>(cổng Claude duy nhất)"]
   CS --> CL["CostLedger<br/>cost-ledger.jsonl"]
   PS -->|node, khóa hash| OM["engines/omni-flash-b"]
-  WPS -->|đọc RUN_PROMPT| WP["engines/writer-pipeline"]
-  SD -->|node| S25["engines/seedance25"]
+  WPS -->|"python tools/run.py (MicroDramaWriter)"| MD["engines/micro-drama"]
+  SD -->|"node (888API)"| S25["engines/seedance25"]
+  SD -->|"node (Happywan)"| S25H["engines/seedance25-happywan"]
   API --> ST["ProjectStore · SettingsStore · RulesStore<br/>data/"]
 ```
 
@@ -32,8 +33,8 @@ Node / Python đi kèm ở `tools/` (không vào git), `Paths2` tìm thư mục 
 
 ```mermaid
 flowchart TD
-  I["IDEA (tự nhập / gợi ý / cải biên)<br/>IdeaService"] --> W["Writer Pipeline<br/>thiết kế → chia tập → viết → thời lượng → đóng băng draft-1"]
-  W --> Q["Người đọc QC độc lập → QC-REPORT<br/>(tùy chọn 1 vòng sửa → draft-2)"]
+  I["IDEA (tự nhập / gợi ý / cải biên)<br/>IdeaService"] --> W["MICRO_DRAMA (runner của sếp)<br/>bước 0–4 → cổng thiết kế → bước 5–9<br/>(kiểm độc lập + sửa do runner làm)"]
+  W --> Q["Chép runs/&lt;slug&gt;/ về dự án → đóng băng draft-1<br/>QC-REPORT = REPORT.md của runner"]
   Q --> A{"Chủ dự án duyệt"}
   K["Kịch bản có sẵn<br/>Word + Excel (KbImportService)"] --> B
   A --> B["Cầu nối BridgeService<br/>kịch bản + characters.md → input Omni"]
@@ -83,7 +84,8 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/Steps.java` | Khóa bước của mọi lượt gọi Claude |
 | `backend/src/main/java/studio/script/CostLedger.java` | Sổ chi phí `cost-ledger.jsonl` |
 | `backend/src/main/java/studio/script/IdeaService.java` | Ba nguồn IDEA |
-| `backend/src/main/java/studio/script/WriterPipelineService.java` | Writer Pipeline: viết → draft-1 → QC độc lập → draft-2 |
+| `backend/src/main/java/studio/script/WriterPipelineService.java` | Khâu viết: chạy MICRO_DRAMA (MicroDramaWriter), chép kết quả runs/<slug>/ về, đóng băng draft-1, duyệt |
+| `backend/src/main/java/studio/script/MicroDramaWriter.java` | Bộ viết MICRO_DRAMA v2.0-dev (bộ viết duy nhất từ 31/12/2026; Writer Pipeline v0.1 đã gỡ, tag `truoc-bo-writer-v01`): lệnh runner `tools/run.py`, log từng dòng, status.json, cổng thiết kế |
 | `backend/src/main/java/studio/script/BridgeService.java` | Cầu nối Writer → input Omni |
 | `backend/src/main/java/studio/script/KbImportService.java` | Nhập kịch bản có sẵn (Word + Excel) thành input Omni |
 | `backend/src/main/java/studio/script/KbSource.java` | Bộ đọc Word/Excel của biên kịch |
@@ -138,6 +140,6 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `engines/omni-flash-b/` | Omni Nhánh B 15s (không sửa) |
 | `engines/omni-flash-b/run-pipeline.mjs` | Điểm vào Omni, mã thoát 0/10/2/3/1 |
 | `engines/omni-flash-b/CLAUDE.md` | Định nghĩa các STAGE của Omni |
-| `engines/writer-pipeline/` | Writer Pipeline v0.1 (không sửa) |
-| `engines/writer-pipeline/writer-pipeline-v0.1/RUN_PROMPT.md` | Phương pháp viết, đọc nguyên văn |
-| `engines/seedance25/` | Engine Seedance25 — gói v6 "director/1" của sếp (24/12/2026, `D:/TAI NGUYEN/MCP_2243`): routes.json của gói Happywan (888api-30img 30 s + happywan-45s 45 s); PAM chỉ vá `tools/production_preset.mjs` (`--max-s`). Bản trước (space3d, camcheck, con vật, phim trường): tag `truoc-seedance-v6` |
+| `engines/seedance25/` | Engine Seedance nhánh 888API — gói `Seedance25-Pipeline-2026-12-30-v11` của sếp (director/1, có bước 4b đọc lại prompt): route 888api-30img 30 s; PAM chỉ vá `tools/production_preset.mjs` (`--max-s`). Bản 24/12: tag `truoc-seedance-30-12`; bản trước nữa: tag `truoc-seedance-v6` |
+| `engines/seedance25-happywan/` | Engine Seedance nhánh Happywan — gói `Seedance25-Pipeline-Happywan-2026-12-30-b` của sếp: route happywan-45s 45 s, 50 ảnh, prompt ≤ 18.000 ký tự; cùng bản vá `--max-s`. Phim Happywan làm dở ở `seedance25/films` được chuyển sang đây ở lần chạy sau |
+| `engines/micro-drama/` | Bộ viết MICRO_DRAMA v2.0-dev của sếp (DNA thể loại, commit cdedcea 27/12/2026; không có `.git`). PAM chỉ vá `tools/run.py` + `tools/cost_report.py`: `MICRO_DRAMA_LOG_ROOT` (app đặt `data/micro-drama-logs`). Lượt chạy ở `runs/<slug>/` |

@@ -1,0 +1,170 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP07-S2-A",
+  "intent": "A boy who has stopped hoping puts a bottle of glue on the table to see whether his father will pick it up, and the father, on time, with a shaking hand, does.",
+  "performance": "No one in the kitchen is warm. Frank has come to watch a man fail and keeps the time like a verdict. Sarah keeps her back to the room and her ears open. Oliver is the one with the most at stake and shows the least: he is polite and still, and he tests. Ethan comes in without a word of explanation and lets the hand do what it does.",
+  "genre_dna": [{ "id": "TRUNG_SINH", "ends": "triển khai – Tự do về sáng tạo." }],
+  "shots": [
+    {
+      "t": [0, 2],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "The kitchen calendar on the wall by the phone, close, the square for THU 16 filled in a child's careful letters, sharp and readable; Oliver small and soft at the table in the background",
+      "camera": "still",
+      "action": "The calendar's square for THU 16 reads DAD 7:00.",
+      "performance": "",
+      "shot_type": "medium",
+      "environment_view": "secondary",
+      "cast": [{ "who": "CHAR-OLIVER", "read": "blurred" }],
+      "props": [{ "id": "PROP-KITCHEN-CALENDAR", "holder": "ground", "read": "detail" }],
+      "handling": [],
+      "display": [{ "id": "kitchen-calendar", "side": "face", "focus": "sharp" }],
+      "sfx": ["a refrigerator hum"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [2, 5],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "The whole kitchen at night under the small table lamp: Oliver at the side of the table with the glue and the broken birdhouse in front of him and his closed coffee can on the next chair; Frank opposite at the head of the table with his arms folded and his wrist raised; Sarah at the sink with her back to the room and the dark window above her",
+      "camera": "still, from the back door across the table",
+      "action": "Frank checks his watch.",
+      "performance": "Frank turns his wrist to the lamp and reads the watch without hurry; he says the time quietly, to Oliver, a man preparing a child for a letdown, not unkindly. Oliver does not look up from the birdhouse. At the sink Sarah's hands stop in the water.",
+      "shot_type": "group",
+      "environment_view": "primary",
+      "cast": [
+        { "who": "CHAR-FRANK", "read": "face" },
+        { "who": "CHAR-OLIVER", "read": "body" },
+        { "who": "CHAR-SARAH", "read": "back" }
+      ],
+      "visible_entities": [],
+      "props": [
+        { "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "present" },
+        { "id": "PROP-OLIVER-GLUE", "holder": "ground", "read": "present" },
+        { "id": "PROP-COFFEE-CAN", "holder": "ground", "read": "present" }
+      ],
+      "handling": [],
+      "dialogue": [{ "beat": 2, "sentences": [1], "delivery": "Low and dry, the time given like a count; no triumph, a little weariness." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [5, 7],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "The back door swinging open on the dark night, Ethan standing in the doorway with the little grey-pine star roof held in his shaking hand; the table and Oliver soft in the background",
+      "camera": "still, from the stove corner",
+      "action": "The back door opens. Ethan comes in with the little roof in his hand.",
+      "performance": "Ethan stands in the doorway for a moment with the cold behind him, the roof held carefully in front of him as if it were something that might not survive the walk. He looks at the table and at no one else.",
+      "shot_type": "medium",
+      "environment_view": "secondary",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-OLIVER", "read": "blurred" }
+      ],
+      "props": [{ "id": "PROP-BIRDHOUSE-ROOF", "holder": "CHAR-ETHAN", "carry": "hand", "read": "detail" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP07-S2-B03-1-ETHAN-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP07-S2-B03-2-BIRDHOUSE-ROOF-AT", "phase": "completes" }
+      ],
+      "sfx": ["a back door opening", "night wind"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [7, 9],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "The stove clock, close, its face reading 7:00 sharp and readable; Ethan small and soft in the doorway beyond it",
+      "camera": "still",
+      "action": "The stove clock reads 7:00.",
+      "performance": "",
+      "shot_type": "medium",
+      "environment_view": "secondary",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "blurred" }],
+      "props": [],
+      "handling": [],
+      "display": [{ "id": "stove-clock", "side": "face", "focus": "sharp" }],
+      "sfx": ["a clock ticking"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [9, 11],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Oliver in the foreground, medium close, looking up and across at his father coming toward the table; Ethan in the middle distance coming up beside the table with the roof",
+      "camera": "still",
+      "action": "Ethan comes to the table while Oliver watches him.",
+      "performance": "Oliver does not smile and does not cheer. He watches the whole of the walk with the flat attention of a boy who has been disappointed before; only his hand tightens on the edge of the table.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-OLIVER", "read": "face" },
+        { "who": "CHAR-ETHAN", "read": "body" }
+      ],
+      "props": [{ "id": "PROP-BIRDHOUSE-ROOF", "holder": "CHAR-ETHAN", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [{ "event_id": "EVT-EP07-S2-B04-ETHAN-ANCHOR", "phase": "completes" }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [11, 13],
+      "beats": [{ "id": "r6", "how": "main" }],
+      "framing": "Oliver's small hands on the kitchen table, close, pushing the bottle of glue and the small bar clamp across the wood toward Ethan's side of the table; Oliver's unsmiling face above it",
+      "camera": "still",
+      "action": "Oliver slides the glue across the table.",
+      "performance": "He pushes it across with two fingers and a straight face, and takes his hand away at once. He does not say anything. It is a test, and he watches the glue and not the man.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-OLIVER", "read": "body" }],
+      "props": [{ "id": "PROP-OLIVER-GLUE", "holder": "ground", "read": "detail" }],
+      "handling": ["b4-1"],
+      "sfx": ["a glue bottle sliding on a wooden table"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [13, 16],
+      "beats": [{ "id": "r7", "how": "main" }],
+      "framing": "Ethan's hand closing around the bottle of glue on the table, close; the bottle rattling against the wood in his tremor; Ethan's face soft above it",
+      "camera": "still",
+      "action": "Ethan picks up the glue; his hand shakes so hard the bottle rattles on the wood.",
+      "performance": "He reaches for it as if the table were moving. His fingers close and the bottle chatters on the wood before he can raise it; he holds it there a moment until the shaking steadies enough to lift. He does not hide it.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "body" }],
+      "props": [{ "id": "PROP-OLIVER-GLUE", "holder": "CHAR-ETHAN", "carry": "hand", "read": "detail" }],
+      "handling": ["b5-1"],
+      "state_event_refs": [{ "event_id": "EVT-EP07-S2-B05-OLIVER-GLUE-AT", "phase": "completes" }],
+      "sfx": ["a bottle rattling on wood"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [16, 18],
+      "beats": [{ "id": "r8", "how": "main" }],
+      "framing": "Ethan, medium close, the glue in his hand, looking down at the split birdhouse joint and then at Oliver",
+      "camera": "still",
+      "action": "Ethan asks Oliver to show him.",
+      "performance": "He holds the bottle uncertainly over the split joint like a man who has no idea what to do next, and he says so plainly, without any pretending.",
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "face" }],
+      "props": [{ "id": "PROP-OLIVER-GLUE", "holder": "CHAR-ETHAN", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "dialogue": [{ "beat": 6, "sentences": [1], "delivery": "Quiet and open, a request, with no pitch in it at all." }],
+      "sfx": [],
+      "cut_out": "dialogue"
+    },
+    {
+      "t": [18, 22],
+      "beats": [{ "id": "r9", "how": "main" }],
+      "framing": "Oliver, close, looking up at his father, one finger raised; his eyes flick to Frank on the last sentence",
+      "camera": "still",
+      "action": "Oliver corrects him.",
+      "performance": "Something lights in the boy for the first time. He cannot help it: he is the expert here, and he is a little bossy about it. His eyes go to his grandfather on the last sentence and come back, glad of the backing.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-OLIVER", "read": "face" }],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 7, "sentences": [1, 2, 3], "delivery": "Sharp and certain on the first word; brisk and instructing on the second; the last sentence recited with the pride of something he has been taught." }],
+      "sfx": [],
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["a quiet kitchen at night", "a refrigerator hum"],
+    "music": "none",
+    "not_heard": [{ "beat": 4, "why": "Oliver does not cheer: the boy stays silent when his father arrives." }]
+  }
+}

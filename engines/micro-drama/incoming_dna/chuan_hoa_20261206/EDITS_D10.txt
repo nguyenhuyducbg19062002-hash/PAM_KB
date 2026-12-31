@@ -1,0 +1,69 @@
+D10 — Owner duyệt 06/12/2026: lịch sử phiên bản, dẫn chiếu phiên bản, phạm vi thể loại của BCQB. Không đổi nguyên lý; số dòng và tiêu đề giữ nguyên.
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 33
+  cũ: Nếu thiếu, tác phẩm sẽ mất hoàn toàn chất Micro Drama.
+  mới: Nếu thiếu, kịch bản thuộc thể loại Bất công – Quả báo sẽ mất hoàn toàn chất của thể loại này.
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 65
+  cũ: Micro Drama không bán nội dung đơn thuần;
+  mới: Micro Drama Bất công – Quả báo không bán nội dung đơn thuần;
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 83
+  cũ: Để đạt được sức hút gây nghiện của Micro Drama,
+  mới: Để đạt được sức hút gây nghiện của Micro Drama Bất công – Quả báo,
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 132
+  cũ: Một kịch bản Micro Drama xuất sắc
+  mới: Một kịch bản Micro Drama Bất công – Quả báo xuất sắc
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 169
+  cũ: Một phân cảnh Micro Drama đạt chuẩn
+  mới: Một phân cảnh Micro Drama Bất công – Quả báo đạt chuẩn
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 374
+  cũ: Xung đột trong Micro Drama không được dậm chân tại chỗ.
+  mới: Xung đột trong Micro Drama Bất công – Quả báo không được dậm chân tại chỗ.
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 448
+  cũ: Quả báo trong Micro Drama phải đạt được
+  mới: Quả báo trong Micro Drama Bất công – Quả báo phải đạt được
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 486
+  cũ: giữ chân khán giả đại chúng, Micro Drama xây dựng
+  mới: giữ chân khán giả đại chúng, Micro Drama Bất công – Quả báo xây dựng
+
+BATCONG_QUABAO/BATCONG_QUABAO_DNA_V1.3.md dòng 567
+  cũ: đóng vai trò là tài liệu tri thức lõi cho hệ sinh thái AI biên kịch Micro Drama chất lượng cao.
+  mới: đóng vai trò là tài liệu tri thức lõi của thể loại Bất công – Quả báo trong hệ sinh thái AI biên kịch Micro Drama chất lượng cao; khi một phim dùng nhiều DNA, DNA này được áp ở mức tương ứng với vai trò của nó trong phim.
+
+SINH_TON_TAN_THE/SINH_TON_TAN_THE_DNA_V1.2.md dòng 339
+  cũ: thẩm quyền: BATCONG_QUABAO_DNA_V1.2,
+  mới: thẩm quyền: BATCONG_QUABAO_DNA_V1.3,
+
+DI_NANG/DI_NANG_DNA_V1.2.md dòng 4
+  cũ: giữ nguyên toàn bộ phần 0–IX, 3C/12A/11R và lịch sử V1.1.
+  mới: giữ nguyên nguyên lý của toàn bộ phần 0–IX, 3C/12A/11R và lịch sử V1.1 (các thay đổi hình thức của phép đồng bộ 05/12/2026 ghi ở dòng Đồng bộ dưới đây).
+
+DI_NANG/DI_NANG_DNA_V1.2.md dòng 6
+  cũ: **Trạng thái:** V1.1 —
+  mới: **Trạng thái V1.1 (lịch sử):**
+
+HE_THONG/HE_THONG_DNA_V1.2.md dòng 4
+  cũ: giữ nguyên nền tảng V1.1 để kiểm nghiệm bằng sáng tác.
+  mới: giữ nguyên nguyên lý nền tảng V1.1 (đồng bộ hình thức 05/12/2026 ghi ở dòng dưới) để kiểm nghiệm bằng sáng tác.
+
+HE_THONG/HE_THONG_DNA_V1.2.md dòng 10
+  cũ: không thay đổi 3C, 12A, 11R hoặc các phần nội dung 0–IX của V1.1.
+  mới: không thay đổi 3C, 12A, 11R hoặc các phần nội dung 0–IX của V1.1, ngoài các đồng bộ hình thức ở dòng Đồng bộ V1.2.
+
+XUYEN_KHONG/XUYEN_KHONG_DNA_V1.2.md dòng 4
+  cũ: giữ nguyên nền tảng V1.1 (Phần 0–IX),
+  mới: giữ nguyên nguyên lý nền tảng V1.1 (Phần 0–IX; đồng bộ hình thức 05/12/2026 ghi ở dòng dưới),
+
+TRUNG_SINH/TRUNG_SINH_DNA_V1.4.md dòng 4
+  cũ: **Trạng thái:** V1.3 —
+  mới: **Trạng thái V1.3 (lịch sử):**
+
+TRUNG_SINH/TRUNG_SINH_DNA_V1.4.md dòng 12
+  cũ: Bản V1.4 giữ nguyên nền tảng V1.3 và bổ sung Visual Storytelling ở Phần IX.
+  mới: Bản V1.4 giữ nguyên nguyên lý nền tảng V1.3 (kể cả đồng bộ hình thức 05/12/2026) và bổ sung Visual Storytelling ở Phần IX.

@@ -231,7 +231,7 @@ public class ForecastService {
     Integer actualSegments(Project p) {
         if (p.film == null || p.film.isBlank()) return null;
         if (Seedance.is(p)) { // nhánh Seedance: số segment engine đã chia (films/<slug>/segments/*/segment.json)
-            Path sd = Seedance.filmDir(Engines.seedance(settings.get()), p.film).resolve("segments");
+            Path sd = Seedance.filmDir(Engines.seedance(p), p.film).resolve("segments");
             if (!Files.isDirectory(sd)) return null;
             try (var ls = Files.list(sd)) {
                 long n = ls.filter(d -> Files.isRegularFile(d.resolve("segment.json"))).count();

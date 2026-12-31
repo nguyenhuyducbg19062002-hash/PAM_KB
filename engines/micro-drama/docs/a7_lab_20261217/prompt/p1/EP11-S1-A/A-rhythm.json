@@ -1,0 +1,13 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP11-S1-A",
+  "duration_s": 11,
+  "beats": [
+    { "id": "r1", "who": "CHAR-MAGGIE", "function": "Maggie answers Alma's call on the radio: the bridge is clear, and she is the one who acts now.", "source_beats": [1], "lines": [{ "beat": 1, "sentences": [1] }], "est_s": 0.8 },
+    { "id": "r2", "who": "CHAR-MAGGIE", "function": "Maggie puts the radio away to free her hands.", "source_beats": [2], "est_s": 1, "may_share_shot_with": "r1" },
+    { "id": "r3", "who": "CHAR-MAGGIE", "function": "Maggie plants her feet and cranks the wheel up; deep in the concrete the iron groans.", "source_beats": [2], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-MAGGIE", "function": "Brown water blasts out of the dry mouth below her and slams down the east channel toward the creek.", "source_beats": [2], "est_s": 2 },
+    { "id": "r5", "who": "CHAR-PIKE", "function": "Pike steps back out of the spray.", "source_beats": [3], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-MAGGIE", "function": "Maggie keeps cranking.", "source_beats": [3], "est_s": 2 }
+  ]
+}

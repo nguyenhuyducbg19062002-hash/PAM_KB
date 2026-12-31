@@ -1,6 +1,6 @@
-# Seedance25-Pipeline — gói sản xuất v6 (chưa nghiệm thu bằng video)
+# Seedance25-Pipeline — gói sản xuất v11 (chưa nghiệm thu bằng video)
 
-Đóng gói 2026-12-23 từ nhánh `master`, commit `67457ba3`, cộng bản sửa file hướng dẫn cho Codex (`.agents`). Thay cho gói v5 (2026-12-14). Gói này dành cho 888API: video tối đa 30 s, 30 ảnh tham chiếu. Làm video 45 s bằng HJ-Happywan thì dùng gói `Happywan-2026-12-22`.
+Đóng gói 2026-12-30 từ nhánh `master`; commit nằm trong ghi chú (comment) của file ZIP. Thay cho gói v10 (2026-12-30). Gói này dành cho 888API: video tối đa 30 s, 30 ảnh tham chiếu. Làm video 45 s bằng HJ-Happywan thì dùng gói `Happywan-2026-12-30-b`.
 
 ## Cấu hình mặc định
 
@@ -8,7 +8,36 @@
 - **Gom clip:** tối đa 4 cảnh liền nhau trong một clip; clip được nối qua tập (khi dựng, cắt ở mốc "HARD CUT at …s" ghi trong prompt).
 - Model 10 ảnh: thêm `--route 888api-manual-ui` vào lệnh `production_preset` bên dưới.
 
-## Mới so với v5
+## Mới so với gói v10
+
+- **Đọc lại prompt trước khi xuất Excel:** ở lần xuất đầu, agent không viết các shot đó đọc hết prompt video và prompt ảnh, so với kịch bản, rồi mới xuất. Các lần chạy sau chỉ đọc câu đã đổi. Với phim khoảng 90 phút, riêng việc đọc tốn ước chừng 0,5–0,6 triệu token, chưa kể sửa lỗi.
+- **Chạy cùng lúc:** hai lượt chạy trên cùng một phim tự chờ nhau, không ghi đè trạng thái của nhau.
+- **Hồi tưởng:** lời kể đè lên cảnh hồi tưởng không còn hiện trên môi người trong cảnh đó; đồ vật của quá khứ không sót lại ở hiện tại.
+- **Trạng thái mở đầu clip:** đồ vật giữ một tên trong cả prompt; đồ trong túi ghi đúng túi nào; người đứng cạnh ghế không bị ghi là đứng trên ghế.
+- **Ảnh bối cảnh:** `PENDING.md` cảnh báo khi lời tả góc máy nhìn vào một vật mà khung hình tính ra không có.
+- Các lỗi trên tìm ra khi đọc lại 137 prompt của một phim Happywan; chưa kiểm chứng trên ảnh hay video.
+
+## Đã có từ gói v10
+
+- **Nhịp dựng (2026-12-28):** độ dài đoạn tính theo nhịp một phim đã dựng: 3,0 từ/giây, không cộng thêm giây quanh câu thoại. Độ dài đó là giới hạn: đạo diễn được rút ngắn, không được kéo dài. Khoảng lặng chỉ có khi cảnh cần. Chỉ áp dụng cho phim mới (`init`). Chưa kiểm chứng trên video: để ý câu thoại bị vội, động tác nhỏ bị mất và quá nhiều shot 1–2 s.
+- **Bàn đông người:** một bản phác thảo chỗ ngồi cho mỗi cảnh cần giữ chỗ (`SKETCH-<cảnh>`, dòng cuối của Excel ảnh), góc toàn quay từ phía của bản phác, ai nói thì quay riêng người đó. Owner chốt ngày 2026-12-29 trên hai clip render bằng Happywan; chưa render bằng 888API.
+- **Ảnh nhóm:** 2–6 người luôn đi cùng nhau dùng chung một ảnh, để mỗi clip không vẽ ra người mới. Chưa kiểm chứng trên video.
+- **Các hình thái của một nhân vật:** hình thái sau được tạo từ ảnh hình thái trước (`evolves_from`), nên phải duyệt ảnh gốc trước. Owner đã xem ảnh của một phim; chưa kiểm chứng trên video.
+- **Mỗi hành động một lần, trong một shot;** hành động quá ngắn bị chặn. `PENDING.md` có mục "Read each before the export", đọc trước khi render.
+- **Sửa lỗi:** báo động giả của bước kiểm tra tiền đề; "come here from" giữa hai phòng trùng tên; "seen through the window" chỉ nói ở cảnh có cửa sổ; đạo cụ giữ tên từ cảnh trước; phía khung hình của người đứng giữa nhóm.
+
+## Đã có từ v7–v9
+
+- **Tuyển vai như phim thương mại (2026-12-27):** mỗi người lớn trong dàn có một câu `casting` nêu điểm cuốn hút, vai chính nổi bật nhất, đúng tuổi và đúng dáng của hồ sơ. Board được chụp như diễn viên sẵn sàng lên hình. Owner đã xem 4 ảnh thử; chưa kiểm chứng trên cả một dàn hay trên video.
+- Thiết kế nhân vật theo cơ chế đã chốt ngày 2026-12-26: mỗi nhân vật có ý tưởng, chi tiết và tư thế riêng, khớp với hồ sơ của Writer.
+- Thực thể không phải người có board riêng (`views-board/v1`), góc chụp chọn theo hình thể.
+- Phong cách hình ảnh khác photoreal (`style`) và quy luật riêng của thế giới (`world`), chỉ dùng khi kịch bản, hồ sơ hoặc Owner nêu.
+- Các lỗi chung tìm thấy khi chạy phim r103–r114 đã sửa (giọng từ thiết bị, chỗ đứng của từng người, đồ vật đặt trên đùi, cảnh báo sai).
+- Giới hạn đã biết: `docs/KNOWN-LIMITS.md`. Lịch sử thay đổi: `docs/CHANGELOG.md`.
+
+Khi nhập phim vào Studio Tool, bật "Tự duyệt ảnh AI" cho từng dự án mới (mặc định đang tắt).
+
+## Đã có từ v6
 
 - Kiến trúc `director/1`: mỗi cảnh được đạo diễn trong một lượt; bỏ các lớp diễn xuất cũ và genre DNA.
 - Cẩm nang đạo diễn viết lại, thêm ghi chú theo loại cảnh (`knowledge/`).

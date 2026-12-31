@@ -5,7 +5,7 @@
 // Exit: 0 done · 10 LLM files owed (see PENDING.md) · 11 an LLM file failed validation/lint · 1 input/code error
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { join, exists, readJSON, readText, writeJSON, writeText, sha256, moveFile, listDir } from './util.mjs';
+import { join, exists, readJSON, readText, writeJSON, writeText, sha256, moveFile, listDir, withRunLock } from './util.mjs';
 import { ingest, readPerformanceMap } from './ingest.mjs';
 import { checkScript, intakeReport, overview, overviewMarkdown, initFilm } from './intake.mjs';
 import { runV11 } from './run-v11.mjs';
@@ -19,7 +19,7 @@ export function run(filmDirArg, opts = {}) {
   const filmDir = resolve(filmDirArg);
   const film = { dir: filmDirArg, ...readJSON(join(filmDir, 'film.json')) };
   if (film.pipeline !== PIPELINE) throw new Error(`film.json "pipeline" is ${JSON.stringify(film.pipeline ?? null)}, not "${PIPELINE}". A new film gets it from tools/production_preset.mjs. A film made by an earlier pipeline is not changed: its prompts and exports stay as they are; to run it again, restore the code it was made with (work/checkpoints/*/RESTORE.md).`);
-  return runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent, staleIssue, staleSegment, pendingMarkdown });
+  return withRunLock(filmDir, () => runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent, staleIssue, staleSegment, pendingMarkdown }));
 }
 
 // Each file of the director is tied to what it was decided from (inputs.lock.json in its segment folder). A rewritten
@@ -112,6 +112,8 @@ function pendingMarkdown(p, film) {
   // C / D for the Owner (DECISIONS.md). Other films print as before.
   const tag = (e) => (p.classify ? ` (class ${e.class || p.classify(e.rule)})` : '');
   if (p.errors.length) out.push('## Fix these (exit 11) — edit the named file, then run again', '', ...p.errors.map((e) => `- [${e.rule}] ${e.where}: ${e.msg}${tag(e)}`), '');
+  // The few signals that rendered clips proved worth a look (2026-12-29). Never a block: they are counted from words.
+  if (p.review?.length) out.push(`## Read each before the export (${p.review.length})`, 'Look at the shot: fix the file when the finding is right; when it is not, leave the shot as it is. Never drop an act or a look the story needs to make a line go away. The report to the Owner says how many were fixed and why the others stand.', '', ...p.review.map((e) => `- [${e.rule}] ${e.where}: ${e.msg}`), '');
   if (p.warnings?.length) out.push('## Warnings (do not block; read them and fix the named file if they are right)', '', ...p.warnings.map((e) => `- [${e.rule}] ${e.where}: ${String(e.msg).split('\n')[0]}${tag(e)}`), '');
   out.push(`Run: \`node src/cli.mjs run ${film.dir}\``);
   return out.join('\n') + '\n';

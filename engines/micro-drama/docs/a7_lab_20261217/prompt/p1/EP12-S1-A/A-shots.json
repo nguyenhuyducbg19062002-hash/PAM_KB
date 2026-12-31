@@ -1,0 +1,171 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP12-S1-A",
+  "intent": "At dawn the town stands on the ridge above what is left of the valley, Alma gives her count, and Maggie's pickup arrives into a silence with Pike already waiting.",
+  "performance": "Everyone on the ridge is spent and quiet. Alma works because it is what she knows, her voice steady and her eyes red; Earl watches the valley and the road. The town looks at Maggie and gives her nothing, neither welcome nor insult.",
+  "shots": [
+    {
+      "t": [0, 7],
+      "beats": [{ "id": "r1", "how": "main" }, { "id": "r2", "how": "background" }],
+      "framing": "The brown water of the valley to the rooftops, wide shot from the gravel turnout in first grey light, the caption in small white letters at the bottom of the frame",
+      "camera": "slow pan right across the valley to the bowl of gray mud upstream with the dock hanging over it, arriving at 4 s",
+      "action": "The rain has stopped; below, the valley is brown water to the rooftops; upstream, where the lake was, is a bowl of gray mud with a dock hanging over it in the air",
+      "performance": "",
+      "dialogue": [],
+      "sfx": ["water dripping off wet pickups", "a far-off dog barking"],
+      "shot_type": "establishing",
+      "cast": [{ "who": "CHAR-ALMA", "read": "back" }],
+      "visible_entities": [{ "who": "CHAR-EARL", "read": "present" }, { "who": "CHAR-PIKE", "read": "offscreen", "why": "behind_camera" }],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "behind-tailgate", "toward": "ridge-edge", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [7, 10],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Alma at the tailgate and Earl beside her in the folding chair, medium two-shot from behind the tailgate, the blankets and pickups of the turnout around them",
+      "camera": "still",
+      "action": "Alma holds the radio and a clipboard of names; Earl sits beside her in a folding chair",
+      "performance": "Alma stands with the clipboard against her hip and the radio in her other hand, her eyes red-rimmed and her back straight. Earl sits with his cane across his knees, looking out over the valley.",
+      "dialogue": [],
+      "sfx": ["low radio static"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "body" }, { "who": "CHAR-EARL", "read": "body" }],
+      "props": [
+        { "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" },
+        { "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" },
+        { "id": "PROP-FOLDING-CHAIR", "holder": "ground", "read": "present" },
+        { "id": "PROP-CANE", "holder": "CHAR-EARL", "carry": "lap", "read": "present" }
+      ],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP12-S1-B03-1-COUNTY-RADIO-AT", "phase": "completes" },
+        { "event_id": "EVT-EP12-S1-B03-2-CLIPBOARD-AT", "phase": "completes" }
+      ],
+      "cam": { "from": "behind-tailgate", "toward": ["CHAR-ALMA", "CHAR-EARL"], "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [10, 13],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Alma, close on the face and the radio in her hand, grey light on the wet gravel behind her",
+      "camera": "still",
+      "action": "The dispatcher calls Alma on the radio",
+      "performance": "She listens with her eyes on the clipboard, a tired breath out, the thumb already moving on the radio key.",
+      "dialogue": [{ "beat": 4, "sentences": [1], "delivery": "over the radio, brisk and official, a little distorted" }],
+      "sfx": ["the dispatcher's voice on the radio"],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }, { "who": "CHAR-DISPATCHER", "read": "offscreen" }],
+      "props": [{ "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "from": "road-end-cam", "toward": "CHAR-ALMA", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [13, 16],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Alma, medium close, the clipboard in her hand and the radio at her mouth",
+      "camera": "still",
+      "action": "Alma answers the dispatcher",
+      "performance": "Her pen finishes a name as she keys the radio. She gives the count steady and low and the last two words slower, because they are the whole of the night for her.",
+      "dialogue": [{ "beat": 5, "sentences": [1, 2], "delivery": "steady and low; then slower, each word weighed" }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }],
+      "props": [
+        { "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" },
+        { "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }
+      ],
+      "handling": [],
+      "cam": { "from": "road-end-cam", "toward": "CHAR-ALMA", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [16, 18],
+      "beats": [{ "id": "r6", "how": "main" }],
+      "framing": "Maggie's pickup at the west end of the turnout where the ridge road comes in, wide shot from the tailgate end, the moving boxes under the tarp in the bed, headlights on in the grey light, Maggie and Ben small behind the windscreen",
+      "camera": "still",
+      "action": "Maggie's pickup arrives at the road end of the turnout with Maggie at the wheel and Ben beside her",
+      "performance": "The headlights sweep across the wet gravel and the pickup stops short at the edge of the crowd.",
+      "dialogue": [],
+      "sfx": ["an engine labouring up the wet road", "tyres on gravel"],
+      "shot_type": "wide",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "blurred" }, { "who": "CHAR-BEN", "read": "blurred" }],
+      "visible_entities": [{ "who": "CHAR-ALMA", "read": "offscreen", "why": "behind_camera" }, { "who": "CHAR-EARL", "read": "offscreen", "why": "behind_camera" }, { "who": "CHAR-PIKE", "read": "offscreen", "why": "behind_camera" }],
+      "props": [{ "id": "PROP-PICKUP", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP12-S1-B06-1-MAGGIE-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP12-S1-B06-2-BEN-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP12-S1-B06-3-PICKUP-AT", "phase": "completes" }
+      ],
+      "cam": { "from": "alma-tailgate", "toward": "road-end", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [18, 20],
+      "beats": [{ "id": "r6", "how": "main" }],
+      "framing": "The cab of the pickup through the windscreen, medium close from the turnout: Maggie in the driver's seat, Ben in the passenger seat",
+      "camera": "still",
+      "action": "The pickup comes on up the ridge road onto the turnout",
+      "performance": "Maggie's eyes are fixed ahead and her hands stay on the wheel as the truck rolls slowly onto the gravel; Ben looks out through the side window at the town.",
+      "dialogue": [],
+      "sfx": ["the engine idling"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "face" }, { "who": "CHAR-BEN", "read": "face" }],
+      "props": [{ "id": "PROP-PICKUP", "holder": "ground", "read": "present" }],
+      "handling": ["b6-1"],
+      "cam": { "from": "alma-tailgate", "toward": ["CHAR-MAGGIE", "CHAR-BEN"], "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [20, 22],
+      "beats": [{ "id": "r7", "how": "main" }],
+      "framing": "Earl seated in the folding chair, with townspeople on the gravel among the pickups and blankets behind him, medium shot from the road end, heads turning toward the arriving truck",
+      "camera": "still",
+      "action": "People turn and look at her; nobody says anything",
+      "performance": "One by one they turn their heads. A woman pulls a child closer, a man looks at his boots, another keeps staring; no one speaks.",
+      "dialogue": [],
+      "sfx": ["the pickup idling, no voices"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-EARL", "read": "face" }],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "road-end-cam", "toward": "crowd", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [22, 24],
+      "beats": [{ "id": "r8", "how": "main" }],
+      "framing": "Pike at Alma's tailgate, medium close, mud to his knees and his hands hanging, the valley grey behind him",
+      "camera": "still",
+      "action": "Pike, mud to the knees, is already at Alma's tailgate",
+      "performance": "He stands very straight with his eyes on Alma and nothing in his face; his phone is in his pocket and his flashlight hangs from one hand.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-PIKE", "read": "face" }],
+      "props": [
+        { "id": "PROP-PIKE-FLASHLIGHT", "holder": "CHAR-PIKE", "carry": "hand", "read": "present" },
+        { "id": "PROP-PIKE-PHONE", "holder": "CHAR-PIKE", "carry": "pocket", "read": "present" }
+      ],
+      "handling": [],
+      "cam": { "from": "behind-tailgate", "toward": "CHAR-PIKE", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["dripping water and a low wind on the open ridge", "a far-off dog"],
+    "music": "none",
+    "source": [{ "sound": "the county radio crackling in Alma's hand with the dispatcher's voice" }]
+  }
+}

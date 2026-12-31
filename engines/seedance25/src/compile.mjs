@@ -2,11 +2,13 @@
 // Output text is platform-neutral: image slots are written {{slot:N}} and resolved at export.
 // Every printed line carries a trace back to the field (and rhythm beat) it came from.
 import { joinNames, numberWord, sentenceEnd, cap, issue, norm, callName, isPlural, LOCATIVE } from './util.mjs';
-import { placeName } from './chain.mjs';
+import { cameWords } from './chain.mjs';
+import { sketchSentence, sideInView, ofSeveral } from './sketch.mjs';
 import { NON_NAMED, representationOf, catalogInitial, coveredAttrs } from './resolver.mjs';
 import { WIDE_TYPES } from './shots.mjs';
 import { cameraSentence, camPeople, isInsertCam } from './camera.mjs';
 import { displaysIn, postureBound } from './contract.mjs';
+import { isGroup, worldLaws } from './references.mjs';
 import { seatDefault } from './storycheck.mjs';
 
 export const SLOT = (n) => `{{slot:${n}}}`;
@@ -15,9 +17,11 @@ export const SLOT = (n) => `{{slot:${n}}}`;
 //   a: { music, vo, phone, heard: [sound words], captions }
 export function audioHeadText(a) {
   // Rendered clips spoke delivery notes, acting notes and sound tags aloud (12 of 60 clips, 2026-12-18; that this line stops it is not yet seen in a render).
-  const subs = `The only words anyone speaks are those inside { }. ${a.captions ? 'No subtitles; the only lettering laid over the picture is the caption a shot names.' : 'No subtitles or captions.'}`;
+  // Words the script puts in a sound ("a voice on the message says …") are heard: the policy must not rule them out (2026-12-24).
+  const quoted = (a.heard || []).some((h) => /["“][^"”]*[a-z][^"”]*["”]/i.test(h));
+  const subs = `The only words anyone speaks are those inside { }${quoted ? ' and those quoted in the sounds heard in the scene' : ''}. ${a.captions ? 'No subtitles; the only lettering laid over the picture is the caption a shot names.' : 'No subtitles or captions.'}`;
   if (a.music) return subs;
-  const voices = ['spoken dialogue', a.vo ? 'the scripted voice-over' : '', a.phone ? 'the scripted voice on the phone' : '', a.video ? 'the scripted voices in the video' : ''].filter(Boolean).join(', ');
+  const voices = ['spoken dialogue', a.vo ? 'the scripted voice-over' : '', a.phone ? 'the scripted voice on the phone' : '', ...(a.over || []).map((d) => `the scripted voice over the ${d}`), a.video ? 'the scripted voices in the video' : '', a.tape ? 'the scripted recorded voices' : ''].filter(Boolean).join(', ');
   return a.heard?.length ? `Audio: ${voices}, natural ambience and, heard in the scene, ${joinNames(a.heard)}; no background score, BGM or ambient pad. ${subs}`
     : `Audio: ${voices} and natural ambience only; no background music, score, BGM, melody or ambient pad. ${subs}`;
 }
@@ -58,30 +62,62 @@ const placeWords = (t) => noDot(t).replace(/^(A|An|The) /, (m) => m.toLowerCase(
 const verbOf = (posture) => POSTURE_VERB[posture] || 'is';
 export const LAYOUT_TAIL = {
   'char-board-5/v1': ['(character: one person in five views of one look; take face, hair, body and clothes from it; ignore the background).', '(characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds).'],
+  'group-board/v1': ['(a group: several different people, each once, side by side; take the face, hair, body and clothes of each from it; the same people in every shot, each shown once; ignore the background and their order in it).', '(groups: each image is several different people, each once, side by side; take the face, hair, body and clothes of each from it; the same people in every shot, each shown once; ignore the backgrounds and their order in them).'],
+  'views-board/v1': ['(character: one character in several views of one look; take its whole body, surfaces and proportions from it; ignore the background).', '(characters: each image is one character in several views of one look; take its whole body, surfaces and proportions from it; show each character once; ignore the backgrounds).'],
   legacy: ['(character: take face, hair, body and outfit from it; ignore the image background).', '(characters: take face, hair, body and outfit from each; ignore the image backgrounds).'],
 };
 // RC2 (2026-12-03): the tail never places people; where each one is seen (in the room, through a
 // glass door, only in a picture) is said once, next to their own binding, by presenceClause.
 const IN_PICTURES_OS = 'show each person once, and also inside a photo or on a screen where a shot says so;';
+export const layoutOf = (img) => (img.layout in LAYOUT_TAIL ? img.layout : 'legacy');
 export const layoutTail = (lay, count, inPictures = false) => {
   const t = LAYOUT_TAIL[lay][count === 1 ? 0 : 1];
-  return inPictures ? t.replace('show each person once;', IN_PICTURES_OS) : t;
+  return inPictures ? t.replace(/show each (person|character) once;/, (_, w) => IN_PICTURES_OS.replace('person', w)) : t;
 };
 
 // A camera that does not move (the shot plan's word for almost every shot).
 const STILL = /^(still|static|locked|locked off|fixed)$/i;
 const wordIn = (w, text) => new RegExp(`\\b${String(w).replace(/[.*+?^${}()|[\]\\]/g, (m) => `\\${m}`)}\\b`).test(String(text || ''));
 
+// A place looked at is named without which way it faces and without the word that puts a person there ("inside at the
+// screen door", "in front of the office window": the lens looks at the door, at the window; 2026-12-30).
+export const targetWords = (t) => String(t ?? '').replace(/,?\s+(?:facing|looking|overlooking)\b.*$/, '').replace(/^(?:inside )?at (?=the |a |an )/i, '').replace(/^(?:in )?front of (?=the |a |an )/i, '');
+// "at the window table, in the chair that faces the door", said of someone on their feet, stands them on the seat (2026-12-30).
+export const seatBeside = (t) => t.replace(/,\s+(?:in|on)\s+(the\s+(?:[\w-]+\s+){0,3}?(?:chair|armchair|seat|stool)\b)/i, ', beside $1');
+// A thing that stays where it is: "are still at the front door", never "still are at" (2026-12-30).
+export const stillRest = (t) => (/^(?:is|are|stands?|hangs?|lies?)\s/.test(t) ? t.replace(/^(\w+)\s/, '$1 still ') : `still ${t}`);
+// A back with writing on it is not plain: "plain" would wipe the line a later shot shows (2026-12-30).
+const WRITTEN_BACK = /\b(?:handwrit\w+|written|writing|inscri\w+|words?|note)\b[^.;]*\bon (?:its|the) back\b/i;
+export const backWords = (desc) => (WRITTEN_BACK.test(desc || '') ? 'its back, the writing on it too small to read' : 'its plain back');
+// Words that measure a place from another one ("four cars ahead in the same lane", "two steps behind him") name no thing (2026-12-30).
+export const MEASURED = /^(?:(?:two|three|four|five|six|seven|eight|nine|ten|several|(?:a|the) few|a couple of)\s+(?:\w+\s+)?(?:cars?|seats?|rows?|doors?|houses|floors|stairs|blocks|tables|places|lanes|steps|paces|feet|yards|met(?:er|re)s|inches)|(?:a|an|one|half a)\s+(?:\w+\s+)?(?:step|pace|foot|yard|met(?:er|re)|inch|hand's breadth|arm's length|row|seat|floor|block))\s+(?:ahead|away|down|up|back|off|behind|below|above|past|along|from|in front|to the|inside|outside|over|apart)\b/i;
+// A child in someone's arms is there and nowhere else: the anchor's words put him beside the chair (2026-12-30).
+export const IN_ARMS = /^(?:held |asleep |lying )?in [\w'’ -]+['’]s? arms\b/i;
+// A scene that plays wholly in another time: its `places` with `when` hold every beat the contract knows, from the first.
+export function memoryScene(contract) {
+  const P = Array.isArray(contract?.places) ? contract.places : [];
+  if (!P.length || P.some((pl) => !pl?.when || !Array.isArray(pl.beats))) return false;
+  const last = Math.max(1, ...(contract.prop_states || []).map((e) => e?.beats?.[1] || 0), ...[...(contract.state_events || []), ...(contract.handling || []), ...(contract.emotional_turns || [])].map((e) => e?.beat || 0));
+  for (let b = 1; b <= last; b++) if (!P.some((pl) => pl.beats[0] <= b && b <= pl.beats[1])) return false;
+  return true;
+}
+
 export function compileV11({ film, contract, seg, plan, slice, expected, resolution, spec, rhythm = null, overrides = [], seam = null }) {
   const shots = plan.shots || [];
-  const labelOf = (id) => ((contract.props || []).find((p) => p.id === id)?.label || null);
+  // A thing carried on from an earlier scene keeps the name that scene gave it (film_labels, run-v11.mjs), never its id
+  // in words ("the lift car", "the jack chair").
+  const labelOf = (id) => ((contract.props || []).find((p) => p.id === id)?.label || contract.film_labels?.get(id) || null);
   const carryWords = (c) => ({ hand: ' in hand', both_hands: ' in both hands', lap: ' on the lap', eye: ' at the eye', pocket: ' in a pocket', bag: ' tucked away out of sight' }[c] || '');
   // A phrase whose content words all belong to the anchor's description says the same place again ("at the hope chest
   // in front of the workbench" + "at the workbench beside the hope chest"): it is not printed (RC7, 2026-12-03).
   const repeatsPlace = (anchor, phrase) => { if (!phrase) return false; const a = (loc?.anchors || []).find((x) => x?.id === anchor); const core = (t) => norm(t).replace(/^(standing|sitting|seated|kneeling|lying)\s+/, ''); if (!a?.desc) return false; if (core(phrase).includes(core(a.desc))) return true; const cw = contentWords(phrase); const dw = new Set(contentWords(a.desc)); return cw.length > 0 && cw.every((x) => dw.has(x)); };
   const phraseOk = (anchor, phrase) => (repeatsPlace(anchor, phrase) ? null : phrase);
   const loc = (spec?.locations || []).find((l) => l.id === contract.location?.id) || null;
-  const fullName = (id) => contract.characters?.find((c) => c.id === id)?.name || (spec?.characters || []).find((c) => c.id === id)?.name || idWords(id).replace(/\b\w/g, (m) => m.toUpperCase());
+  // A voice with no face ("ROCHELLE'S VOICE", ingest.mjs) is a recording that is heard; nothing shows its speaker.
+  const isTape = (id) => /-S-VOICE$/.test(id);
+  // A role written "The gate guard" in the data reads "the gate guard" inside a sentence; a line that starts with it is capitalised (2026-12-25).
+  const fullName = (id) => rawName(id).replace(/^The (?=[a-z])/, 'the ');
+  const rawName = (id) => contract.characters?.find((c) => c.id === id)?.name || (spec?.characters || []).find((c) => c.id === id)?.name || (isTape(id) ? `the ${idWords(id).replace(/ s voice$/i, "'s recorded voice")}` : '') || idWords(id).replace(/\b\w/g, (m) => m.toUpperCase());
   // Lean prompt (2026-12-11): the binding line gives each person's full name once; after it a person is called
   // by the name the script calls them (callName), unless two people of the scene share it. "Marcus Reed" thirty times
   // in one prompt was length with nothing to execute (the-last-key, B18 hand prompt).
@@ -99,7 +135,10 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // A spot written for someone seated in it ("in the west armchair, facing ...") said of someone standing there reads as
   // standing on the seat (the-perfect-couple EP01-S2-B, 2026-12-21): a person who is up stands beside it.
   const upright = (posture) => !posture || /^stand/i.test(posture);
-  const personAt = (id, posture) => { const t = anchorText(id); if (!upright(posture) || !postureBound(t)) return t; const m = /^(?:on the edge of|in|on|inside)\s+((?:the|a|an|his|her|their)\s+.*)$/i.exec(t); return m ? `beside ${m[1]}` : t; };
+  // Only a seat or a bed is stood beside: a person stands on a floor mark, the floor itself or a ladder. Only the spot
+  // the words begin with counts ("on the west cross of white tape on the floor" is a cross; 2026-12-24).
+  const onSeat = (t) => { const [, lead, rest] = /^(on the edge of|in|on|inside)\s+(.*)$/i.exec(t) || []; if (!lead) return false; const spot = `${lead} ${rest.split(/,|\s+(?:of|on|at|by|beside|under|against|near|with|facing|in)\s/)[0]}`; return postureBound(spot) && !/\b(?:floor|ground|step ?ladder)$/i.test(spot); };
+  const personAt = (id, posture) => { const t = /^l(?:ying|ies)/i.test(posture || '') ? anchorText(id).replace(/,\s*against the headboard\b/i, '') : anchorText(id); if (!upright(posture) || !postureBound(t)) return t; const u = seatBeside(t); if (u !== t) return u; if (!onSeat(t)) return t; const m = /^(?:on the edge of|in|on|inside)\s+((?:the|a|an|his|her|their)\s+.*)$/i.exec(t); return m ? `beside ${m[1]}` : t; };
   // The ledger holds where an object is, not how it rests: a wall calendar or a hung door never "lies" there.
   const stands = (id) => (spec?.props || []).find((p) => p.id === id)?.rests === 'stands';
   const beOf = (id) => (isPlural(nounOf(id)) ? 'are' : 'is');
@@ -110,7 +149,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   const nounOf = (id) => {
     if (String(id).startsWith('CHAR-')) return nameOf(id);
     if (String(id).startsWith('PROP-')) return labelOf(id) || ownerWords(id) || `the ${idWords(id)}`;
-    const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc).replace(LOCATIVE, '').trim() : idWords(id);
+    const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc).replace(LOCATIVE, '').replace(/,\s*(?:inside|outside)$/i, '').trim() : idWords(id);
     return /^the\b/i.test(d) ? d : `the ${d}`;
   };
   // An object at an anchor named after itself (the hope chest at anchor "the hope chest in front of the workbench") is
@@ -120,8 +159,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     const d = noDot((loc?.anchors || []).find((x) => x?.id === at)?.desc || '').replace(LOCATIVE, '').trim();
     const head = contentWords(nounOf(pid)).pop();
     const m = head ? new RegExp(`^(?:the\\s+)?(?:[\\w'-]+\\s+){0,3}?${head}\\b\\s*(.*)$`, 'i').exec(d) : null;
+    // An anchor placed by the object itself ("on the shoulder beside the black car"): the car is "on the shoulder", never beside itself.
+    const by = !m && head ? new RegExp(`^(.+?)\\s+(?:beside|behind|by|next to|in front of|near|with)\\s+(?:the|an?|her|his)\\s+(?:[\\w'-]+\\s+){0,3}?${head}$`, 'i').exec(noDot((loc?.anchors || []).find((x) => x?.id === at)?.desc || '')) : null;
+    if (by) return `${restOf(pid)} ${by[1].replace(/,$/, '')}`;
     if (!m) return null;
-    const rest = m[1].trim();
+    const rest = m[1].replace(/^\s*,?\s*(?:inside|outside)$/i, '').trim();
     return !rest ? (isPlural(nounOf(pid)) ? 'are in their place' : 'is in its place') : LOCATIVE.test(rest) ? `${restOf(pid)} ${rest}` : null;
   };
   const propAt = (pid, at) => selfAt(pid, at) || `${restOf(pid)} ${anchorText(at)}`;
@@ -129,17 +171,31 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // beat is a resting state (no change in it) and the ledger agrees with it: an anchor is a spot for a person ("in the
   // east armchair, facing the west armchair"), and an object left behind the chair, inside a light fixture or on the
   // counter above the floor anchor was put on that spot by the anchor's words (the-perfect-couple, 2026-12-21).
+  // When the first beat itself moves the object, the ledger's start is still the entry before it ("held level, just clear
+  // of its stand", then carried off at this beat): that entry's words are the place, not its floor anchor (2026-12-24).
   const restingWhere = (pid, st, beat) => {
     if (!st) return null;
-    const e = (contract.prop_states || []).find((x) => x?.prop === pid && Array.isArray(x.beats) && x.beats[0] <= beat && beat <= x.beats[1]);
+    const mine = (contract.prop_states || []).filter((x) => x?.prop === pid && Array.isArray(x.beats));
+    const now = mine.find((x) => x.beats[0] <= beat && beat <= x.beats[1]);
+    return restingEntry(now, st) ?? (now?.beats[0] === beat ? restingEntry(mine.find((x) => x.beats[1] === beat - 1), st) : null);
+  };
+  // An object with no place on the floor plan is where the contract's words put it ("in the passenger door"), also when
+  // its state changes in that entry; "on the ground" is only for one the contract gives no words (2026-12-24).
+  const whereWords = (pid, st) => {
+    const e = (contract.prop_states || []).find((x) => x?.prop === pid && Array.isArray(x.beats) && x.beats[0] <= seg.beats[0] && seg.beats[0] <= x.beats[1]);
+    const w = e && e.holder === st?.holder && !(e.at ?? null) && typeof e.where === 'string' ? noDot(e.where.trim()) : '';
+    return LOCATIVE.test(w) && !/\bthen\b/i.test(w) ? `${beOf(pid)} ${w}` : null;
+  };
+  const restingEntry = (e, st) => {
     // An entry that ends in a hand-over (to, with the new holder's to_carry) says where the thing rests until then: the ledger still holding it there
     // (same holder and place) is that time. A change of state or carry, or words that tell the change ("then"), do not.
     if (!e || typeof e.where !== 'string' || !e.where.trim() || e.to_state || (e.to_carry && !e.to) || /\bthen\b/i.test(e.where)) return null;
-    if (e.holder !== st.holder || (e.at ?? null) !== (st.at ?? null)) return null;
+    if (e.holder !== st.holder || (e.at ?? null) !== (st.at ?? null) || (e.state && st.state && e.state !== st.state) || (e.carry && st.carry && e.carry !== st.carry)) return null; // a phone taken out on this beat is still in the pocket
     // Only words that say a place ("on the bench", "hanging on the wall", "open on the table"): words that name the
     // thing first keep only their resting part ("a single page lying on the desk" -> "lying on the desk"), and a name
     // with none ("the beam ends of the bar, a star on every end") is no place (the-million-dollar-junk EP14-S3, 2026-12-21).
     const w = noDot(e.where.trim());
+    if (MEASURED.test(w)) return w;
     if (!/^(?:the|a|an|its|his|her|their|one|two|three|four|five|every|each|all|some)\b/i.test(w)) return w;
     const m = /\b(?:lying|hanging|resting|standing|leaning|leaned|propped|set|parked|taped|pinned|stacked|left)\s+(?:on|in|at|by|beside|against|under|inside|atop|over|across|behind|near)\b.*$/i.exec(w);
     return m ? m[0] : null;
@@ -149,7 +205,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // P2 (director/1, 2026-12-15): a place phrase that is a place of its own ("in the leather armchair", "behind the walnut
   // desk inside her office") is said instead of the anchor's words, never after them: two places for one person is what
   // the model cannot draw. A phrase built on another person ("at Vivian's left", "beside Damon") adds to the anchor.
-  const ownPlace = (ph) => { if (!ph) return null; const t = noDot(ph).replace(/^(?:standing|sitting|seated|kneeling|lying)\s+/i, ''); const m = /^(?:just )?(?:on|in|inside|outside|at|behind|in front of)\s+(?:the\s+)?([\w]+)/i.exec(t); return m && !personWords.has(m[1]) ? t : null; };
+  const ownPlace = (ph) => { if (!ph) return null; if (IN_ARMS.test(ph)) return noDot(ph); const t = noDot(ph).replace(/^(?:standing|sitting|seated|kneeling|lying)\s+/i, ''); const m = /^(?:just )?(?:on|in|inside|outside|at|behind|in front of)\s+(?:the\s+)?([\w]+)/i.exec(t); return m && !personWords.has(m[1]) ? t : null; };
+  // Where a person is and how, in the words of the Opening state; the seating sketch says the same words.
+  const seatWords = (p, ph, own = ownPlace(ph)) => `${verbOf(p.posture)}${own ? ` ${own}` : `${p.anchor ? ` ${personAt(p.anchor, p.posture)}` : ''}${ph ? `, ${noDot(ph)}` : ''}`}`;
   // A position phrase that names another person ("at Richard's left hand") holds only while that person stays where
   // they were when the phrase was set; once they move or leave, the phrase is not printed (spatial repair 2026-11-27).
   const sceneIdx = new Map((film.scenes || []).map((k, i) => [k, i]));
@@ -172,7 +230,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // An object with a person: its container (`at` another prop) or its state when not the default. A prop `at`
   // a fixture (a case, a bench, a table) is at it, not inside it: the state does not say which.
   const inProp = (at) => `${isFixture(at) ? 'at' : 'in'} ${nounOf(at)}`;
-  const carried = (pid, st) => { const def = (spec?.props || []).find((x) => x.id === pid)?.default_state; return `${nounOf(pid)}${carryWords(st.carry)}${st.at && String(st.at).startsWith('PROP-') ? ` ${inProp(st.at)}` : ''}${st.state && st.state !== def ? `, ${hv(st.state)}` : ''}`; };
+  // Someone on their feet has no lap: what lay there is in the hand once they stand (2026-12-25).
+  const carried = (pid, st0, posture) => { const st = st0.carry === 'lap' && posture === 'standing' ? { ...st0, carry: 'hand' } : st0; const def = (spec?.props || []).find((x) => x.id === pid)?.default_state; const kept = ['pocket', 'bag'].includes(st.carry) ? restingWhere(pid, st, seg.beats[0]) : null; return `${nounOf(pid)}${kept ? ` ${kept}` : carryWords(st.carry)}${st.at && String(st.at).startsWith('PROP-') ? ` ${inProp(st.at)}` : ''}${st.state && st.state !== def ? `, ${hv(st.state)}` : ''}`; };
   const binding = (id) => resolution.bindings.find((b) => b.id === id);
   const lev = (p, k) => (p?.trace?.[k]?.event_id ? `event:${p.trace[k].event_id}` : null);
   const A = (who, attr, value, at) => ({ who, attr, value: value ?? null, at });
@@ -206,7 +265,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     // A family name's bare possessive ("Loretta Brooks' hand") becomes the call name's own ("Loretta's hand").
     return text.split(/(\{[^}]*\}|"[^"]*")/).map((part) => (/^[{"]/.test(part) ? part : nameSwaps.reduce((x, [re, b]) => x.replace(new RegExp(`(?<!['‘"“])${re.source}['’](?=\\s)`, 'g'), `${b}'s`).replace(re, b), part))).join('');
   };
-  const put = (s, kind, text, trace, extra = {}) => { text = shorten(text); s.sentences.push({ kind, text, join: extra.join ?? (s.sentences.length ? ' ' : ''), trace, ...(extra.asserts?.length ? { asserts: extra.asserts } : {}) }); };
+  // A sentence that opens with a role ("the guard ends the shot...") after a full stop, or first in its section, starts with a capital.
+  const put = (s, kind, text, trace, extra = {}) => { text = shorten(text); const before = s.sentences.at(-1)?.text; if (/^the [a-z]/.test(text) && (before == null || /[.!?]['")}\]]*\s*$/.test(before))) text = cap(text); s.sentences.push({ kind, text, join: extra.join ?? (s.sentences.length ? ' ' : ''), trace, ...(extra.asserts?.length ? { asserts: extra.asserts } : {}) }); };
   // Display as data (2026-11-30): the displays of this segment, and whether a shot shows people inside one.
   const displays = new Map(displaysIn(contract, seg.beats).map((d) => [d.id, d]));
   // The first mention of each person in the picture gets their image token, as the binding line does for the room.
@@ -228,6 +288,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   function presenceClause(w) {
     const p = slice.start?.people?.[w];
     const eb = enterBeyond(w);
+    // Who comes over from the far side in this segment is not a person "seen through the window" (2026-12-30).
+    if ((slice.events || []).some((e) => e.who === w && e.attr === 'anchor')) return null;
     const beyond = p?.presence === 'present' && p.side === 'beyond' ? p.anchor : eb?.initial_state?.anchor;
     if (beyond) return { text: `seen through ${nounOf(beyond)} from outside`, trace: [p?.side ? `ledger:${w}.side@start` : `event:${eb.event_id}`] };
     const inRoom = p?.presence === 'present' || shots.some((s) => (s.cast || []).some((c) => c.who === w && c.read !== 'offscreen')) || (slice.events || []).some((e) => e.who === w && e.attr === 'scene_presence' && e.to === 'present');
@@ -298,7 +360,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   const B = sec('bindings');
   const runs = [];
   for (const img of resolution.images.filter((i) => i.kind === 'character')) {
-    const lay = img.layout === 'char-board-5/v1' ? 'char-board-5/v1' : 'legacy';
+    const lay = layoutOf(img);
     if (runs.length && runs[runs.length - 1].lay === lay) runs[runs.length - 1].imgs.push(img); else runs.push({ lay, imgs: [img] });
   }
   for (const run of runs) {
@@ -342,21 +404,46 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     const b = binding(img.bindings[0]); const d = displays.get(b.display); const L = (spec?.locations || []).find((l) => `${b.id}`.startsWith(l.id));
     put(B, 'binding', `${SLOT(img.slot)} is only what ${noDot(d.surface)} shows: ${String(L?.name || L?.place || '').replace(/^(A|An|The) /, (x) => x.toLowerCase())}${b.state?.phrase ? `, ${noDot(b.state.phrase)}` : ''} (use it inside that picture, never for the place around it; take no people from it).`, [`binding:${img.image_id}`, `contract.displays ${d.id} place`]);
   }
-  for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${propDesc(img.bindings[0])} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
+  // The board of a state (PROP-X@faded) is described by that state's own words: the subject describes the base board and
+  // may say the opposite ("fully restored", 2026-12-24).
+  const boardWords = (img) => { const pid = img.bindings[0]; const key = String(img.image_id || '').split('@')[1]; const st = key && (spec?.props || []).find((p) => p.id === pid)?.state_boards?.find((b) => b.state === key); return st?.phrase ? `${nounOf(pid)}: ${noDot(st.phrase)}` : propDesc(pid); };
+  for (const img of resolution.images.filter((i) => i.kind === 'prop')) put(B, 'binding', `${SLOT(img.slot)} is ${boardWords(img)} (prop).`, [`binding:${img.image_id}`, `resolver:${img.class}`, 'spec:contract.props desc']);
   shortNames = true;
+  for (const img of resolution.images.filter((i) => i.kind === 'sketch')) {
+    const P = slice.start.people; const who = resolution.sketch.who;
+    const specOf = (w) => (spec?.characters || []).find((c) => c.id === w); const Lx = (spec?.locations || []).find((l) => l.id === contract.location?.id);
+    const people = who.map((w) => {
+      const seat = seatWords(P[w], phraseOk(P[w].anchor, freshPhrase(w, P[w], P)));
+      // A group sits on more than its one anchor: its own words say where, never a side of the picture.
+      return { id: w, image: binding(w).image, name: nameOf(w), ...(isGroup(specOf(w)) ? { seat: ofSeveral(seat), group: true, side: null } : { seat, side: sideInView(Lx, P[w].anchor) }) };
+    });
+    const others = Object.entries(P).some(([w, p]) => p.presence === 'present' && !who.includes(w)) || (slice.events || []).some((e) => e.attr === 'scene_presence' && e.to === 'present');
+    put(B, 'binding', sketchSentence(SLOT(img.slot), people.map((p) => [p.name, p.seat]), others, spec?.style?.look), [`binding:${img.image_id}`, `resolver:${img.class} (${binding(img.image_id).class_trace})`, ...who.map((w) => `ledger:${w}.anchor@start`)]);
+    const L = resolution.images.find((i) => i.kind === 'location');
+    const { segment, seats, scene: from } = resolution.sketch;
+    ir.sketch = { id: img.image_id, scene: from, segment, who, seats, place: contract.location?.id ?? null, location: { id: L?.image_id ?? contract.location?.id, layout: L?.layout ?? null }, people };
+  }
   for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
 
   // How a line is heard. A voice-over is heard by the audience alone; a line of a phone call is spoken by a person a shot
   // shows with the phone, or comes out of the phone (the far end is never in frame).
-  const inCast = (s, w) => (s.cast || []).some((c) => c.who === w && c.read !== 'offscreen');
+  // Words said by all of them together (the script's own ALL cue) come from the people in the picture: "off screen" over
+  // the open mouths of the family saying it, or "listens without speaking", is false (the-father-she-rented EP01-S1).
+  const TOGETHER = /^CHAR-(?:ALL|EVERYONE|EVERYBODY|BOTH|TOGETHER)$/;
+  const inCast = (s, w) => (s.cast || []).some((c) => (c.who === w || TOGETHER.test(w)) && c.read !== 'offscreen');
+  // A cue of several people at once ("ALL THREE DRIVERS"): the contract names them (characters[].members). They are the
+  // ones who speak the line, seen and named; the group is nobody of its own (2026-12-24).
+  const membersOf = (w) => { const m = (contract.characters || []).find((c) => c.id === w)?.members; return Array.isArray(m) && m.length ? m : [w]; };
   const farVoices = [...new Set(shots.flatMap((s) => (s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)).filter((l) => l?.channel === 'on_phone' && !inCast(s, l.speaker)).map((l) => l.speaker)))];
+  // What a far voice comes out of (ingest.mjs deviceOf); a phone unless the cue names a radio or a speaker.
+  const overOf = (w) => seg.lines.find((l) => l.speaker === w && l.channel === 'on_phone' && l.over)?.over || 'phone';
   const videoVoices = [...new Set(seg.lines.filter((l) => l.channel === 'on_video').map((l) => l.speaker))]; // a recording that plays: never spoken in the room
   // 2. Audio policy (head), 3. summary.
   const noMusic = (film.audio?.music ?? 'none') === 'none' && (plan.audio?.music ?? 'none') === 'none';
   // Sound heard in the scene that is not a line (shots audio.source): named, never banned.
   const heard = Array.isArray(plan.audio?.source) ? plan.audio.source.filter((x) => x && String(x.sound || '').trim()) : [];
   // A caption of this clip is the one lettering laid over the picture; subtitles stay the editor's.
-  const audio = { ...(noMusic ? {} : { music: true }), ...(seg.lines.some((l) => l.channel === 'voiceover') ? { vo: true } : {}), ...(farVoices.length ? { phone: true } : {}), ...(videoVoices.length ? { video: true } : {}), ...(heard.length ? { heard: heard.map((x) => noDot(x.sound)) } : {}), ...(captionsAt.size ? { captions: true } : {}) };
+  const audio = { ...(noMusic ? {} : { music: true }), ...(seg.lines.some((l) => l.channel === 'voiceover') ? { vo: true } : {}), ...(farVoices.some((w) => overOf(w) === 'phone') ? { phone: true } : {}), ...(farVoices.some((w) => overOf(w) !== 'phone') ? { over: [...new Set(farVoices.map(overOf).filter((d) => d !== 'phone'))] } : {}), ...(videoVoices.some((w) => !isTape(w)) ? { video: true } : {}), ...(videoVoices.some(isTape) ? { tape: true } : {}), ...(heard.length ? { heard: heard.map((x) => noDot(x.sound)) } : {}), ...(captionsAt.size ? { captions: true } : {}) };
   if (Object.keys(audio).length) ir.audio = audio; // absent = the plain policy
   put(sec('audio_head'), 'audio', audioHeadText(audio), ['film.audio', 'shots.audio.music', ...(heard.length ? ['shots.audio.source'] : []), ...(captionsAt.size ? ['contract.displays caption'] : [])]);
   const n = shots.length;
@@ -414,14 +501,14 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     const ph = phraseOk(p.anchor, freshPhrase(w, p, slice.start?.people))?.replace(/^(?:standing|sitting|seated|kneeling|lying)\s+(?=\S)/i, '') || null;
     // S2: a person who comes here from another place in the same moment is said to, so the first shots read as what
     // follows that ending (EP03-S2-A: put out of the salon, not walking in).
-    const came = slice.arrived_from?.[w]; const cameText = came ? `, just come here from ${placeName(spec, came.location)},` : '';
+    const cameText = cameWords(spec, slice.arrived_from?.[w]?.location, contract.location?.id);
     const mv = movingAtStart(w, p);
     const own = ownPlace(ph);
     const meta = p.side !== 'beyond' && !mv && p.anchor && !montage && !own && personAt(p.anchor, p.posture) === anchorText(p.anchor) ? { anchor: p.anchor, text: `${nameOf(w)}${cameText} ${verbOf(p.posture)}${ph ? ` ${noDot(ph)}` : ' there'}`, name: nameOf(w), bare: !ph && !cameText ? verbOf(p.posture) : null } : null;
     if (p.side === 'beyond') cl.push(['opening', beyondWords(w, p), [lev(p, 'anchor') || `ledger:${w}.side@start`], [A(w, 'presence', 'present', 'start'), A(w, 'anchor', p.anchor, 'start')]]);
     else if (mv) cl.push(['opening', `${nameOf(w)} is already walking from ${placeNoun(p.anchor)} toward ${placeNoun(mv.e.to)}, partway there`,
       [mv.trace, lev(p, 'anchor') || `ledger:${w}.anchor@start`], [A(w, 'presence', 'present', 'start'), A(w, 'anchor', p.anchor, 'start')]]);
-    else if (p.anchor || p.posture) cl.push(['opening', `${nameOf(w)}${cameText} ${verbOf(p.posture)}${own ? ` ${own}` : `${p.anchor ? ` ${personAt(p.anchor, p.posture)}` : ''}${ph ? `, ${noDot(ph)}` : ''}`}`,
+    else if (p.anchor || p.posture) cl.push(['opening', `${nameOf(w)}${cameText} ${seatWords(p, ph, own)}`,
       [lev(p, 'anchor') || lev(p, 'presence') || `ledger:${w}.anchor@start`, ...(p.posture ? [lev(p, 'posture') || `ledger:${w}.posture@start`] : [])],
       [A(w, 'presence', 'present', 'start'), ...(p.anchor ? [A(w, 'anchor', p.anchor, 'start')] : []), ...(p.posture ? [A(w, 'posture', p.posture, 'start')] : [])]]);
     if (facingText(p.facing)) cl.push(['facing', facingText(p.facing), [lev(p, 'facing') || `ledger:${w}.facing@start`], [A(w, 'facing', p.facing, 'start')]]);
@@ -437,13 +524,13 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       const isWorn = st?.state === 'worn' || st?.carry === 'worn';
       if (st?.holder !== w || (isWorn && !needed.has(pid))) continue; // worn: the board shows it, unless this segment handles it
       if (!needed.has(pid) && !['hand', 'both_hands', 'lap', 'eye'].includes(st.carry)) continue; // stowed and untouched here
-      if (isWorn) { const how = restingWhere(pid, st, seg.beats[0]); const def = (spec?.props || []).find((x) => x.id === pid)?.default_state; cl.push(['opening', `wearing ${how ? nounOf(pid).replace(/\s+(?:on|in|at|around)\s+.*$/i, '') : nounOf(pid)}${how ? ` ${how.replace(/^(?:worn|wearing)\s+/i, '')}` : st.state && st.state !== def && st.state !== 'worn' ? ` ${hv(st.state)}` : ''}`, [st.trace?.event_id ? `event:${st.trace.event_id}` : `ledger:${pid}.holder@start`], [A(pid, 'holder', w, 'start'), ...(st.carry ? [A(pid, 'carry', st.carry, 'start')] : [])]]); continue; }
+      if (isWorn) { const how = restingWhere(pid, st, seg.beats[0]); const def = (spec?.props || []).find((x) => x.id === pid)?.default_state; cl.push(['opening', `${/\b(?:hand)?bag\b|\bpurse\b|\bbackpack\b/i.test(nounOf(pid)) ? 'carrying' : 'wearing'} ${how ? nounOf(pid).replace(/\s+(?:on|in|at|around)\s+.*$/i, '') : nounOf(pid)}${how ? ` ${how.replace(/^(?:worn|wearing)\s+/i, '')}` : st.state && st.state !== def && st.state !== 'worn' ? ` ${hv(st.state)}` : ''}`, [st.trace?.event_id ? `event:${st.trace.event_id}` : `ledger:${pid}.holder@start`], [A(pid, 'holder', w, 'start'), ...(st.carry ? [A(pid, 'carry', st.carry, 'start')] : [])]]); continue; }
       // holder = this person means the object is theirs (in a pocket, a bag, on a wrist or in a hand): the state has
       // no "in hand", so the prompt says possession ("with"), its container and its own state, never "holding".
       const more = !montage && cl.length && (/^with /.test(cl[cl.length - 1][1]) || (cl[cl.length - 1][1].startsWith(`${nameOf(w)} has `)) || (cl[cl.length - 1][4] === ' and '));
       // director/1: after words that name someone else ("..., facing Vivian") a bare "with the pen" would read as theirs.
       const other = !more && !montage && cl.length && !/ has /.test(cl[cl.length - 1][1]) && resolution.bindings.some((q) => q.kind === 'character' && q.id !== w && cl.some((c) => wordIn(callOf(q.id), c[1])));
-      cl.push(['opening', `${more ? '' : other ? `${nameOf(w)} has ` : 'with '}${carried(pid, st)}`, [st.trace?.event_id ? `event:${st.trace.event_id}` : `ledger:${pid}.holder@start`], [A(pid, 'holder', w, 'start'), ...(st.at ? [A(pid, 'at', st.at, 'start')] : []), ...(st.carry ? [A(pid, 'carry', st.carry, 'start')] : [])], ...(more ? [' and '] : other ? ['; '] : [])]);
+      cl.push(['opening', `${more ? '' : other ? `${nameOf(w)} has ` : 'with '}${carried(pid, st, p.posture)}`, [st.trace?.event_id ? `event:${st.trace.event_id}` : `ledger:${pid}.holder@start`], [A(pid, 'holder', w, 'start'), ...(st.at ? [A(pid, 'at', st.at, 'start')] : []), ...(st.carry ? [A(pid, 'carry', st.carry, 'start')] : [])], ...(more ? [' and '] : other ? ['; '] : [])]);
     }
     if (!cl.length) continue;
     if (listedHere && !cl.length) continue;
@@ -467,7 +554,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       continue;
     }
     const own = restingWhere(pid, st, seg.beats[0]);
-    const where = own ? `${beOf(pid)} ${own}` : st.at ? (String(st.at).startsWith('PROP-') ? `${beOf(pid)} ${inProp(st.at)}` : propAt(pid, st.at)) : `${restOf(pid)} on the ground`;
+    const where = own ? `${beOf(pid)} ${own}` : st.at ? (String(st.at).startsWith('PROP-') ? `${beOf(pid)} ${inProp(st.at)}` : propAt(pid, st.at)) : whereWords(pid, slice.start?.props?.[pid]) ?? `${restOf(pid)} on the ground`;
     gPlace.push(montage ? placeOfAt(st.at) : null);
     gMeta.push(!own && !montage && st.at && !String(st.at).startsWith('PROP-') && !selfAt(pid, st.at) ? { anchor: st.at, prop: { noun: nounOf(pid), stands: stands(pid), rest: restOf(pid), odd } } : null);
     // The contract's own words may already say the state ("open on the table"): it is not said twice.
@@ -478,7 +565,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // and says from which shot, so the first picture is the memory its shot names, not the present positions.
   const whenOf = (s) => (Array.isArray(contract.places) ? contract.places.find((x) => x.id === s.place)?.when : null);
   const firstNow = shots.findIndex((s) => !whenOf(s));
-  const openHead = firstNow > 0 ? `Opening state (in the present, from shot ${firstNow + 1}): ` : firstNow < 0 && shots.length ? 'In the present, outside this clip: ' : 'Opening state: ';
+  // A scene that is all another time has no present: its state is what the clip shows (2026-12-24), when every one of its beats is (2026-12-30).
+  const allThen = memoryScene(contract);
+  const openHead = allThen ? 'Opening state: ' : firstNow > 0 ? `Opening state (in the present, from shot ${firstNow + 1}): ` : firstNow < 0 && shots.length ? 'In the present, outside this clip: ' : 'Opening state: ';
   const seamText = seamSentence();
   if (seamText && !groups.length) put(sec('opening'), 'opening', seamText.text, seamText.trace);
   if (groups.length) {
@@ -491,7 +580,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       order.forEach(([q, gs], qi) => gs.forEach(([cl], gi) => cl.forEach(([kind, text, trace, asserts], ci) => {
         const first = gi === 0 && ci === 0; const last = gi === gs.length - 1 && ci === cl.length - 1;
         const head = `${qi === 0 ? openHead : ''}At ${placeWords(q.pl.desc || q.pl.id)} (${q.first === q.last ? `shot ${q.first}` : `shots ${q.first}-${q.last}`}): `;
-        O.sentences.push({ kind, text: `${first ? head + cap(text) : text}${last ? '.' : ''}`, join: first ? (qi === 0 ? '' : ' ') : ci === 0 ? '; ' : ', ', trace: first ? [...trace, `contract.places ${q.pl.id}`] : trace, ...(asserts.length ? { asserts } : {}) });
+        O.sentences.push({ kind, text: `${first ? head + cap(text) : text}${last ? '.' : ''}`, join: first ? (O.sentences.length ? ' ' : '') : ci === 0 ? '; ' : ', ', trace: first ? [...trace, `contract.places ${q.pl.id}`] : trace, ...(asserts.length ? { asserts } : {}) });
       })));
     } else {
       const byAnchor = new Map(); gMeta.forEach((m, gi) => { if (m) (byAnchor.get(m.anchor) || byAnchor.set(m.anchor, []).get(m.anchor)).push(gi); });
@@ -500,7 +589,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       groups.forEach((cl, gi) => {
         if (done.has(gi)) return;
         const block = gMeta[gi] && byAnchor.get(gMeta[gi].anchor).length >= 2 ? byAnchor.get(gMeta[gi].anchor) : null;
-        if (!block) { cl.forEach(([kind, text, trace, asserts, j], ci) => out.push({ kind, text, join: ci === 0 ? (inRun ? '; ' : ' ') : j ?? ', ', trace, asserts })); inRun = true; return; }
+        if (!block) { cl.forEach(([kind, text, trace, asserts, j], ci) => out.push({ kind, text: ci === 0 && !inRun ? cap(text) : text, join: ci === 0 ? (inRun ? '; ' : ' ') : j ?? ', ', trace, asserts })); inRun = true; return; }
         if (inRun) endSentence();
         block.forEach((g) => done.add(g));
         let first = true;
@@ -523,7 +612,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
         endSentence();
       });
       if (inRun) endSentence();
-      out.forEach((x, k) => O.sentences.push({ kind: x.kind, text: k === 0 ? `${openHead}${cap(x.text)}` : x.text, join: k === 0 ? (O.sentences.length ? ' ' : '') : x.join, trace: x.trace, ...(x.asserts?.length ? { asserts: x.asserts } : {}) }));
+      out.forEach((x, k) => O.sentences.push({ kind: x.kind, text: k === 0 ? `${openHead}${cap(x.text)}` : x.join === ' ' && /\.$/.test(out[k - 1].text) ? cap(x.text) : x.text, join: k === 0 ? (O.sentences.length ? ' ' : '') : x.join, trace: x.trace, ...(x.asserts?.length ? { asserts: x.asserts } : {}) }));
     }
     const moves = (slice.events || []).filter((e) => e.kind !== 'prop' && ['scene_presence', 'anchor', 'posture'].includes(e.attr));
     // A walk still under way at the start, or begun here and landing in a later clip, is a change of place
@@ -548,7 +637,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       if (!h || (q.to && q.to !== h) || !['hand', 'both_hands'].includes(carry) || !onFrame(h)) continue;
       const other = [...ops.filter((o) => o.who !== h && o.obj === q.id).map((o) => o.who), ...mainWho.filter((w) => w !== h)].find((w) => onFrame(w));
       if (!other) continue;
-      const nm = /^the /i.test(nameOf(h)) ? nameOf(h) : callName(nameOf(h), h);
+      const nm = callOf(h); // two people whose names share the first word (First Deputy, Second Deputy) keep the full name
       const noun = nounOf(q.id);
       put(S, 'action', `${cap(noun)} ${isPlural(noun) ? 'stay' : 'stays'} in ${nm}'s ${carry === 'both_hands' ? 'hands' : 'hand'}.`, [`ledger:${q.id}.holder@shot ${i + 1}`, `shots[${i}].props`], { asserts: [A(q.id, 'holder', h, `shot:${i + 1}`)] });
     }
@@ -566,9 +655,15 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       // An entry with `to` changes holder inside its own beats (the-man-with-a-thousand-stolen-talents EP26-S3-C: the
       // violin goes from its case into S. Park's hands within beats 1-19): the object is not "still" in place here.
       if (cur.to && cur.to !== cur.holder) continue;
+      // Only a change of holder or of place needs the sentence. A door that shuts, a chair pulled out or a wall stripped bare
+      // changes state where it is: "still at the door" says nothing, and beside the change itself it denies it. A state that
+      // changes inside this clip leaves the old `where` untrue too (the-daughter-on-the-payroll EP02-S1-A, EP06-S1-B).
+      const next = states.find((p) => p.beats[0] === cur.beats[1] + 1);
+      const moved = next.holder !== cur.holder || (next.at || '') !== (cur.at || '') || !!(cur.where && next.where && norm(cur.where) !== norm(next.where));
+      if (!moved || (cur.to_state && cur.to_state !== cur.state && cur.beats[1] <= seg.beats[1])) continue;
       // `where` is the place only: what follows a ";" there is the beat's action ("…; Ray pushes it back"), not a state.
       const place = cur.where ? noDot(String(cur.where).split(';')[0].replace(/\s*\([^)]*\)/g, '').trim()) : '';
-      const where = place ? `${beOf(o.obj)} still ${place}` : cur.at ? `still ${propAt(o.obj, cur.at)}` : null;
+      const where = place ? `${beOf(o.obj)} still ${place}` : cur.at ? stillRest(propAt(o.obj, cur.at)) : null;
       if (!where) continue;
       said.add(o.obj);
       put(S, 'action', `${cap(nounOf(o.obj))} ${where} when the shot ends.`, [`contract.prop_states ${o.obj} beats ${cur.beats[0]}-${cur.beats[1]} (changes at beat ${cur.beats[1] + 1}, after this clip)`, `shots[${i}].handling ${o.id}`], { asserts: [A(o.obj, 'holder', 'ground', `shot:${i + 1}`)] });
@@ -587,7 +682,16 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     // A shot in another place than the shot before says where it is and who is there.
     if (Array.isArray(contract.places) && s.place && (i === 0 || shots[i - 1].place !== s.place)) {
       const pl = contract.places.find((x) => x.id === s.place); const L = (spec?.locations || []).find((l) => l.id === pl?.location);
-      const where = noDot(pl?.desc || L?.place || L?.name || pl?.location || s.place); const who = (pl?.present || []).map((w) => nameOf(w));
+      const where = noDot(pl?.desc || L?.place || L?.name || pl?.location || s.place);
+      // Someone who comes into the place later in the clip is not "here" yet (an early arrival spoils the entrance, 2026-12-24).
+      const comes = (w) => x?.before?.people?.[w]?.presence !== 'present' && (slice.events || []).some((e) => e.who === w && e.attr === 'scene_presence' && (e.to === 'present' || e.kind === 'enter')) || (contract.state_events || []).some((e) => e.who === w && e.attr === 'scene_presence' && e.to === 'present' && e.beat > seg.beats[1]);
+      // Who has left before this shot is not here any more, although the place's list is of all its beats (seven-days-to-save-main-street EP14-S1-D, 2026-12-25).
+      const left = (w) => !!x && x.before?.people?.[w]?.presence !== 'present' && (contract.state_events || []).some((e) => e.who === w && e.attr === 'scene_presence' && (e.to === 'absent' || e.kind === 'exit') && e.beat <= seg.beats[1]);
+      // Who is here: the place's own list (the driver beside the one in the picture is here too). The list is of the whole
+      // stretch of beats: when it lacks someone this shot shows, the people shown are named instead, so a picture of one is
+      // never introduced by the name of another alone (the-daughter-on-the-payroll EP07-S1); a picture of a thing alone (an empty chair) names nobody.
+      const listed = (pl?.present || []).filter((w) => !comes(w) && !left(w)); const shown = pl?.when || !x ? listed : visibleIn(s).filter((w) => x.may_appear.includes(w));
+      const who = (shown.length && shown.every((w) => listed.includes(w)) ? listed : shown).map((w) => nameOf(w));
       // Another time (place "when"): the shot opens on its visible sign; the first shot back says it is now again.
       const prevPl = i > 0 ? contract.places.find((x) => x.id === shots[i - 1].place) : null;
       const lead = pl?.when ? `${cap(noDot(pl.when))}, ${noDot(pl.look)}: at` : prevPl?.when ? 'Back in the present, at' : 'At';
@@ -603,8 +707,9 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     let camLine = null; let camParts = null;
     if (s.cam && x && !isInsertCam(s.cam)) {
       const { people, moving } = camPeople(x, byId);
-      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving });
-      camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, parts: true });
+      const spread = (w) => isGroup((spec?.characters || []).find((c) => c.id === w));
+      camLine = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, spread });
+      camParts = cameraSentence({ loc, shot: s, people, props: x.before.props, nameOf, moving, spread, parts: true });
     }
     const names = visibleIn(s).filter((w) => !x || x.may_appear.includes(w));
     if (WIDE_TYPES.includes(s.shot_type) && names.length >= 2) {
@@ -636,7 +741,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
         const dflt = seatP === null ? null : seatP ? 'sitting' : 'standing';
         // director/1: the Opening state has said the posture; it is said again only against a seat the place suggests.
         if (st.posture === dflt || !POSTURE_IS[st.posture] || (dflt === null)) continue;
-        const first = callName(nameOf(w), w);
+        const first = callOf(w);
         if (new RegExp(`\\b${first}\\b[^.;]{0,40}\\b(stands?|standing|sits?|sitting|seated|kneels?|kneeling|lies|lying)\\b`, 'i').test(`${s.framing} ${s.action} ${s.performance || ''}`)) continue;
         if (!postureNow.has(st.posture)) postureNow.set(st.posture, []);
         postureNow.get(st.posture).push([w, st]);
@@ -660,7 +765,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
       for (const [j, sd] of (s.display || []).entries()) {
         const d = displays.get(sd.id); if (!d || d.caption === true) continue;
         const trace = [`shots[${i}].display[${j}]`, `contract.displays ${d.id} (beat ${d.beat})`];
-        if (sd.side === 'back') { const [be, back] = isPlural(noDot(d.surface)) ? ['are', 'their plain backs'] : ['is', 'its plain back']; put(S, 'display', `${cap(noDot(d.surface))} ${be} turned ${sd.faces ? `to ${nameOf(sd.faces)}` : 'away from the camera'}; the camera sees only ${back}.`, trace); continue; }
+        if (sd.side === 'back') { const [be, back] = isPlural(noDot(d.surface)) ? ['are', 'their plain backs'] : ['is', backWords(d.prop ? propDesc(d.prop) : '')]; put(S, 'display', `${cap(noDot(d.surface))} ${be} turned ${sd.faces ? `to ${nameOf(sd.faces)}` : 'away from the camera'}; the camera sees only ${back}.`, trace); continue; }
         // The content is printed once per clip; a later shot says it is still there only when the audience must read it (sharp).
         if (shownDisplays.has(d.id)) { if (sd.focus !== 'soft') put(S, 'display', `${cap(noDot(d.surface))}${toward(d, sd)} ${isPlural(noDot(d.surface)) ? 'still show' : 'still shows'} the same.`, trace); continue; }
         shownDisplays.add(d.id);
@@ -695,19 +800,21 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
     for (const [j, d] of (s.dialogue || []).entries()) {
       const line = seg.lines.find((l) => l.beat === d.beat);
       const spk = line.speaker;
-      const inFrame = inCast(s, spk);
-      const tag = line.channel === 'voiceover' ? ' (V.O., heard by the audience only, no lips move to it)' : line.channel === 'on_phone' ? (inFrame ? ', spoken into the phone' : ' (voice on the phone, not seen)') : line.channel === 'on_video' ? ((s.display || []).some((sd) => sd.side === 'face' && (displays.get(sd.id)?.depicts || []).includes(spk)) ? ', spoken inside the video on the screen' : ' (recorded voice from the video, no lips in the room move to it)') : inFrame ? '' : ', off screen';
-      put(S, 'dialogue', `${nameOf(spk)}'s line${tag} (${noDot(norm(d.delivery))}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].delivery`], { join: '\n' });
+      const voices = membersOf(spk); const inFrame = voices.some((w) => inCast(s, w));
+      // The speaker's face on a screen in this shot (a video call, a recording): the lips on that screen say the line.
+      const onScreen = (s.display || []).some((sd) => sd.side === 'face' && (displays.get(sd.id)?.depicts || []).includes(spk));
+      const tag = line.channel === 'voiceover' ? ' (V.O., heard by the audience only, no lips move to it)' : line.channel === 'on_phone' ? (onScreen ? ', spoken on the screen of the video call' : inFrame ? `, spoken into the ${line.over === 'radio' ? 'radio' : 'phone'}` : line.over ? ` (voice over the ${line.over}, not seen)` : ' (voice on the phone, not seen)') : line.channel === 'on_video' ? (onScreen ? ', spoken inside the video on the screen' : isTape(spk) ? ' (a recording heard in the room, its speaker not seen, no lips in the room move to it)' : ' (recorded voice from the video, no lips in the room move to it)') : inFrame ? '' : ', off screen';
+      put(S, 'dialogue', `${voices.length > 1 ? `${joinNames(voices.map((w) => callName(nameOf(w), w)))}, all together${tag}` : `${cap(nameOf(spk))}'s line${tag}`} (${noDot(norm(d.delivery))}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].delivery`], { join: '\n' });
     }
     // S2: a line heard over someone else's face; that face listens and does not mouth the words. No one in the scene
     // hears a voice-over: that face is only silent (it can be the thinker's own).
     {
       const said = (s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)).filter(Boolean);
-      const spk = new Set(said.map((l) => l.speaker));
-      const unseen = said.filter((l) => !inCast(s, l.speaker));
-      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
+      const spk = new Set(said.flatMap((l) => membersOf(l.speaker)));
+      const unseen = said.filter((l) => !membersOf(l.speaker).some((w) => inCast(s, w)));
+      const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && ![...spk].some((w) => TOGETHER.test(w)) && !NON_NAMED.test(c.who)).map((c) => c.who);
       const one = listeners.length === 1;
-      if (unseen.length && listeners.length) put(S, 'acting', `${joinNames(listeners.map((w) => callName(nameOf(w), w)))} ${unseen.every((l) => l.channel === 'voiceover') ? `${one ? 'stays' : 'stay'} silent` : `${one ? 'listens' : 'listen'} without speaking`}, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
+      if (unseen.length && listeners.length) put(S, 'acting', `${joinNames(listeners.map(callOf))} ${unseen.every((l) => l.channel === 'voiceover') ? `${one ? 'stays' : 'stay'} silent` : `${one ? 'listens' : 'listen'} without speaking`}, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
     }
     {
       // Lean camera line (2026-12-11): the spot is said in full the first time the clip uses it and as "same
@@ -729,7 +836,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
         // director/1: a close shot of an object names its subject in the framing; the plan's far target ("the driveway
         // facing the front steps") is not what is seen. A place is named without which way it faces.
         const own = camParts.toward.every((tw) => String(tw).startsWith('CHAR-') && wordIn(callOf(tw), s.framing)) || (s.shot_type === 'close' && !camParts.toward.some((tw) => String(tw).startsWith('CHAR-')));
-        camParts.target = camParts.target.replace(/,?\s+(?:facing|looking|overlooking)\b.*$/, '');
+        camParts.target = targetWords(camParts.target);
         // Frame sides the director wrote stand alone (L5 checks them on the ground plan); "behind X" already puts X in front.
         camParts.sides = camParts.sides.filter((t) => (/ at frame /.test(t) ? !/\bframe[- ](?:left|right)\b/i.test(s.framing) : t !== `${nameOf(s.cam.over)} in the foreground`));
         // A camera place named by the thing it looks at ("behind the phone rig", toward the rig) says it once: "behind the
@@ -754,8 +861,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
 
   // 6. Throughout: light, stateless scenery (contract.fixed), who speaks; 7. audio tail.
   // Who speaks aloud, and the voices that are heard with no one speaking them: said together, or the first rules out the second.
-  const speakers = [...new Set(seg.lines.filter((l) => l.channel !== 'voiceover' && l.channel !== 'on_video' && !(l.channel === 'on_phone' && farVoices.includes(l.speaker))).map((l) => l.speaker))];
-  const unspoken = [audio.vo ? 'the voice-over' : '', farVoices.length ? `${joinNames(farVoices.map((w) => nameOf(w)))} on the phone` : '', videoVoices.length ? `${joinNames(videoVoices.map((w) => nameOf(w)))} in the video` : ''].filter(Boolean);
+  const speakers = [...new Set(seg.lines.filter((l) => l.channel !== 'voiceover' && l.channel !== 'on_video' && !(l.channel === 'on_phone' && farVoices.includes(l.speaker))).flatMap((l) => membersOf(l.speaker)))];
+  const unspoken = [audio.vo ? 'the voice-over' : '', ...[...new Set(farVoices.map(overOf))].map((d) => `${joinNames(farVoices.filter((w) => overOf(w) === d).map((w) => nameOf(w)))} ${d === 'phone' ? 'on' : 'over'} the ${d}`), videoVoices.some((w) => !isTape(w)) ? `${joinNames(videoVoices.filter((w) => !isTape(w)).map((w) => nameOf(w)))} in the video` : '', videoVoices.some(isTape) ? joinNames(videoVoices.filter(isTape).map((w) => nameOf(w))) : ''].filter(Boolean);
   const aloud = speakers.length ? `only ${joinNames(speakers.map((s) => nameOf(s)))} speak${speakers.length === 1 ? 's' : ''}` : '';
   const who = unspoken.length ? `${aloud ? `${aloud} aloud` : 'no one speaks aloud'}; ${unspoken.join(' and ')} ${unspoken.length > 1 || farVoices.length > 1 || videoVoices.length > 1 ? 'are' : 'is'} heard as scripted` : aloud;
   // A screen, page or photo of this segment shows only what a shot prints (the location board may show other content).
@@ -768,17 +875,23 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
   // Another time is another place for light and scenery even on the same location id: the scene's light and its fixed
   // scenery hold only for now.
   const otherTime = usedPlaces.some((pl) => pl.when);
-  const perPlace = new Set(usedPlaces.map((pl) => pl.location)).size > 1 || otherTime;
+  // A clip that plays wholly in a second place of the scene (the hall after the kitchen) has that place's light too.
+  const perPlace = new Set(usedPlaces.map((pl) => pl.location)).size > 1 || otherTime || (usedPlaces.length > 0 && usedPlaces.every((pl) => pl.location !== contract.location?.id));
+  // The light of a place with none of its own: the scene's in the scene's location, elsewhere that of the board state this clip uses (night, not the base board's day).
+  const lightOf = (id) => { if (id === contract.location?.id) return contract.location.light || ''; const L = (spec?.locations || []).find((l) => l.id === id); const key = binding(id)?.state?.key; return (key && (L?.states || []).find((q) => q.key === key)?.light) || L?.light || ''; };
   const placeLabel = (pl) => { const L = (spec?.locations || []).find((l) => l.id === pl.location); return placeWords(pl.desc || (otherTime && !pl.when ? `the ${String(L?.name || L?.place || '').replace(/^(a|an|the) /i, '')}` : '') || pl.id); };
   // A place in another time states only its own light: never the present location's (a memory is not lit by today's sun).
   // Two contract places can be one place to the eye (the shop before and after a flash): each light and label is said once.
   const once = (xs) => [...new Set(xs)]; const lower = (x) => x.charAt(0).toLowerCase() + x.slice(1);
-  const placeLight = perPlace ? `Light: ${once(usedPlaces.map((pl) => [pl, noDot(pl.light || (pl.when ? '' : (spec?.locations || []).find((l) => l.id === pl.location)?.light || ''))]).filter(([pl, l]) => l || !pl.when).map(([pl, l]) => `at ${placeLabel(pl)}, ${lower(l)}`)).join('; ')}` : null;
+  const lightParts = perPlace ? once(usedPlaces.map((pl) => [pl, noDot(pl.light || (pl.when ? (allThen ? contract.location.light || '' : '') : lightOf(pl.location)))]).filter(([pl, l]) => l || !pl.when).map(([pl, l]) => `at ${placeLabel(pl)}, ${lower(l)}`)) : null;
+  const placeLight = lightParts?.length ? `Light: ${lightParts.join('; ')}` : null;
   const fixedNow = (Array.isArray(contract.fixed) ? contract.fixed.filter((x) => typeof x === 'string') : []).map((x) => noDot(x));
   const nowPlaces = usedPlaces.filter((pl) => !pl.when);
   const fixedLine = otherTime && fixedNow.length ? (nowPlaces.length ? `in the present only (${once(nowPlaces.map((pl) => placeLabel(pl))).join(', ')}): ${fixedNow.map(lower).join('; ')}` : null) : null;
-  const thr = [placeLight || contract.location.light, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
-  let throughout = `Throughout: ${thr.join('; ')}.`;
+  const thr = [placeLight || (perPlace ? null : contract.location.light), ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
+  // A law of nature of this film's own (references.json `world`): said in every clip that plays where it holds.
+  const laws = worldLaws(spec, perPlace ? usedPlaces.map((pl) => pl.location) : [contract.location.id]);
+  let throughout = `Throughout: ${thr.join('; ')}.${laws.length ? ` In this place, instead of ordinary physics: ${laws.join('; ')}.` : ''}`;
   if (perPlace && usedPlaces.every((pl) => pl.ambience?.length)) throughout += ` Ambience: ${once(usedPlaces.map((pl) => `at ${placeLabel(pl)} <${pl.ambience.join(', ')}>`)).join('; ')}.`;
   else if (plan.audio?.ambience?.length) throughout += ` Ambience: <${plan.audio.ambience.join(', ')}>.`;
   if (film.texture_line) throughout += ` ${film.texture_line}`;

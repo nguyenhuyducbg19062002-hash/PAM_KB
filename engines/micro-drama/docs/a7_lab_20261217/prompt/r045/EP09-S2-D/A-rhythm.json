@@ -1,0 +1,26 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-D",
+  "duration_s": 13,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ETHAN", "function": "Ethan closes the deal with one word: Friday.", "source_beats": [26], "lines": [{ "beat": 26, "sentences": [1] }], "est_s": 2 },
+    { "id": "r2", "who": "CHAR-LOU", "function": "Nine men are on their feet.", "source_beats": [27], "est_s": 2 },
+    { "id": "r3", "who": "CHAR-ETHAN", "function": "Ethan goes back to the counter, where Dot waits at her register.", "source_beats": [28], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-DOT", "function": "Dot sets a cup of coffee in front of Ethan without a word; the card stays on the register.", "source_beats": [28], "est_s": 3 },
+    { "id": "r5", "who": "CHAR-ETHAN", "function": "Ethan's eyes go to MON 20 on the wall calendar behind Dot.", "source_beats": [29], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-VICTOR", "function": "Victor's inner voice: Monday.", "source_beats": [30], "lines": [{ "beat": 30, "sentences": [1] }], "est_s": 2 }
+  ],
+  "clarity": [
+    {
+      "turn": 27,
+      "event": "Nine men stand behind Ethan's offer",
+      "steps": [
+        { "role": "prep", "see": "Ethan says Friday", "beat": 26 },
+        { "role": "action", "see": "men standing along the table", "beat": 27 },
+        { "role": "result", "see": "nine men on their feet", "beat": 27 },
+        { "role": "reaction", "see": "Ethan looks at them, then turns", "beat": 28, "who": "CHAR-ETHAN" }
+      ],
+      "evidence": { "see": "nine men standing in the diner", "size": "wide", "ref": null }
+    }
+  ]
+}

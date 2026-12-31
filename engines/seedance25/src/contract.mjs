@@ -54,6 +54,7 @@ export function validateContractV2(c, scene, { assetExists, spec = null, script 
     if (!ch.id || !ch.name) E.push(issue('C1', at('characters'), 'every character needs id and name'));
     if (!assetExists(ch.id)) W.push(issue('C1', at(ch.id), `no reference image for ${ch.id} (REFERENCE_MISSING: export continues)`));
   }
+  for (const ch of c.characters || []) if ('members' in ch && !(Array.isArray(ch.members) && ch.members.length > 1 && ch.members.every((m) => m !== ch.id && chars.has(m) && !chars.get(m).members))) E.push(issue('C1', at(`${ch.id}.members`), 'members: two or more other characters of this contract who say the cue together'));
   const speakers = new Set(scene.beats.filter((b) => b.kind === 'line' && !b.channel).map((b) => b.speaker));
   for (const s of speakers) if (!chars.has(s)) E.push(issue('C1', at('characters'), `speaker ${s} is not in characters`));
   if (!c.location?.id || !c.location?.desc || !c.location?.light) E.push(issue('C1', at('location'), 'location needs id, desc, light'));
@@ -538,7 +539,13 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
     const timeGap = boundary === 'gap' || boundary === 'location_change';
     // 1. What crosses the boundary into this scene.
     const next = new Map();
-    for (const [id, it] of cur) {
+    // The memory (`places` with `when`) a beat plays in. What a memory leaves lying stays in that time: the scene after
+    // it gets back what the present had before (a truck at the curb sixteen years ago, 2026-12-30).
+    const memoryAt = (beat) => (Array.isArray(c?.places) ? c.places : []).find((pl) => pl?.when && pl.beats?.[0] <= beat && pl.beats?.[1] >= beat)?.when || null;
+    const startsIn = memoryAt(sc?.beats?.[0]?.n ?? 1);
+    for (const [id, seen] of cur) {
+      const it = seen.memory && seen.memory !== startsIn ? seen.before : seen;
+      if (!it) continue;
       const per = persistenceOf(spec, id, it.at);
       // A personal object nobody holds any more (dropped, kicked away, unlocked) is a loose object from then on.
       const eff = per === 'personal' && !isChar(it.holder) ? 'loose' : per;
@@ -569,9 +576,12 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
       const ch = chainOf(c, id); const first = ch[0]; const last = ch[ch.length - 1];
       const prev = next.get(id); const f = entryStart(spec, id, first);
       // A thing first seen in a place of another time (a memory: `places` with `when`) is not that thing moving now.
-      const otherTime = (Array.isArray(c.places) ? c.places : []).some((pl) => pl?.when && pl.beats?.[0] <= first.beats[0] && pl.beats?.[1] >= first.beats[0]);
+      const otherTime = !!memoryAt(first.beats[0]);
       if (prev && prev.holder !== 'offscreen' && prev.status !== 'unresolved' && first.holder !== null && !otherTime) {
-        const cmp = compareStates(prev, f, prev.loc, loc, samePlace);
+        // A fixture on the same anchor, seen first from one place and then from another (a gate from the yard, then
+        // from the street), has not moved: only its state can have changed (any-monster-i-touch EP06 > EP07, 2026-12-28).
+        const seenFromBoth = prev.holder === 'ground' && f.holder === 'ground' && prev.at && prev.at === f.at && persistenceOf(spec, id, f.at) === 'fixture';
+        const cmp = compareStates(prev, f, prev.loc, seenFromBoth ? prev.loc : loc, samePlace);
         if (cmp === 'differs') jumps.push({ id, from: prev, to: f, fromScene: prev.from_scene, fromIdx: prev.from_idx, toScene: key, toIdx: idx, toBeat: first.beats[0], assumed: prev.status === 'assumed' });
         else if (cmp === 'unknown' && prev.holder === 'ground') findings.push({ level: 'warn', kind: 'unverifiable', prop: id, scenes: [prev.from_scene, key], msg: `${id}: ${prev.from_scene} ends ${describe(prev)} and ${key} starts ${describe(f)}; one side names a place or state the other does not, so the pipeline cannot tell whether it moved. Add \`at\`/\`state\` to both entries.` });
       }
@@ -585,8 +595,8 @@ function foldObjects({ film, script, contracts, spec, boundaries = null }) {
       }
       const lastKnown = [...ch].reverse().find((e) => e.holder !== null);
       const e = entryEnd(spec, id, last);
-      const unresolved = last.holder === null;
-      next.set(id, { id, ...e, loc, desc: descs.get(id) || prev?.desc || null, from_scene: key, from_idx: idx, from_beat: last.beats[1],
+      const unresolved = last.holder === null; const memory = memoryAt(last.beats[1]);
+      next.set(id, { ...(memory ? { memory, before: prev?.memory ? prev.before : prev || null } : {}), id, ...e, loc, desc: descs.get(id) || prev?.desc || null, from_scene: key, from_idx: idx, from_beat: last.beats[1],
         status: unresolved ? 'unresolved' : 'scripted', persistence: persistenceOf(spec, id, e.at),
         ...(unresolved ? { od: last.open_decision, possibilities: [lastKnown ? entryEnd(spec, id, lastKnown) : prev ? { holder: prev.holder, at: prev.at, state: prev.state } : null].filter(Boolean) } : {}) });
     }
@@ -1162,7 +1172,7 @@ export function sliceSegment(world, key, contract, seg, spec) {
     findings: rec.findings.filter((f) => f.beat === undefined || f.beat === null || (f.beat >= from && f.beat <= to)),
     objects: segmentWorld(world, key, contract, seg, spec),
     // S2: who comes here from another place in the same moment (first segment of a continuous_move scene).
-    arrived_from: from === 1 ? chainArrivals(world, key) : {},
+    arrived_from: from === 1 ? chainArrivals(world, key, spec) : {},
     // Places of a montage, distant figures, and the handling ops of these beats.
     places: (contract?.places || []).filter((p) => Array.isArray(p.beats) && p.beats[0] <= to && p.beats[1] >= from),
     seen: seenChars(contract),
@@ -1173,7 +1183,10 @@ export function sliceSegment(world, key, contract, seg, spec) {
 // end(N) against start(N+1). continuous (segment to segment, or scene to scene): every carried value must be
 // equal; a difference is explained only by a segment-scoped value ending or, at a scene start, by the
 // scene's initial[] / initial events. At a time gap only what persists (until_changed, permanent) is checked.
-export function handoffCheck(endSlice, startSlice) {
+// left: the scene before is in an adjoining place (references adjoins): {props: the ids its contract lists}. A person the new
+// scene does not have stayed behind there, and what lay about in the new place all along, which the scene before never
+// showed, is no handover (the-day-mom-clocked-out EP11-S2, EP12-S2, 2026-12-25).
+export function handoffCheck(endSlice, startSlice, { left = null } = {}) {
   const boundary = startSlice.boundary?.kind || 'segment';
   const timeGap = !['segment', 'continuous', 'continuous_move'].includes(boundary);
   const samePlace = ['segment', 'continuous'].includes(boundary); // continuous_move: positions are the chain check's (S2)
@@ -1181,7 +1194,7 @@ export function handoffCheck(endSlice, startSlice) {
   const a = endSlice.end; const b = startSlice.start;
   for (const who of Object.keys(a.people)) {
     const p = a.people[who]; const q = b.people[who];
-    if (!q) { if (p.presence === 'present' && samePlace) diffs.push({ entity: who, attr: 'presence', end: 'present', start: '(not in slice)', explained: null }); continue; }
+    if (!q) { if (p.presence === 'present' && samePlace) diffs.push({ entity: who, attr: 'presence', end: 'present', start: '(not in slice)', explained: left ? 'stayed in the adjoining place' : null }); continue; }
     const keys = samePlace ? ['presence', ...POS_KEYS] : [];
     // A scene in an adjoining place places its people anew (crossPeople): that reset explains a spot that is not carried.
     for (const k of keys) if ((p[k] ?? null) !== (q[k] ?? null)) diffs.push({ entity: who, attr: k, end: p[k], start: q[k], explained: q.trace[k]?.source === 'event' && q.trace[k]?.event_id?.includes('-INIT-') ? q.trace[k].event_id : q.trace[k]?.source === 'reset' && q.trace[k]?.reset === 'adjoining place' ? 'adjoining place' : null });
@@ -1198,6 +1211,7 @@ export function handoffCheck(endSlice, startSlice) {
     const x = a.props[id]; const y = b.props[id];
     // In another place only what someone carries can be compared (what lies in the old place stays there).
     if (!samePlace && x?.holder === 'ground') continue;
+    if (left && x?.holder === 'ground' && !left.props.includes(id)) continue;
     if (y && sig(x) !== sig(y)) diffs.push({ entity: id, attr: 'prop', end: sig(x), start: sig(y), explained: null });
   }
   // compared: what this check could look at. A time gap never proves positions: an undecided boundary or a change

@@ -1,6 +1,6 @@
 # PAM Studio — Kịch Bản Drama & Video Google Flow
 
-App mới, làm lại từ bộ gốc trong `D:\Dev\Tai nguyen` (Writer Pipeline v0.1 + Omni-Flash-Pipeline Nhánh B 15s).
+App mới, làm lại từ bộ gốc trong `D:\Dev\Tai nguyen` (Omni-Flash-Pipeline Nhánh B 15s). Từ 31/12/2026 khâu viết là bộ MICRO_DRAMA v2.0-dev của sếp; Writer Pipeline v0.1 đã gỡ (tag `truoc-bo-writer-v01`).
 App cũ `D:\Dev\Script-Studio` không bị đụng tới. PAM Studio chạy song song được với Script-Studio-2: PAM dùng cổng **8097** (Script-Studio-2 giữ 8096), dữ liệu riêng ở `data/`, cửa sổ riêng (`%LOCALAPPDATA%\PAMStudio`), thư mục giao mặc định riêng (`PAM <tên>` / `KET QUA PAM - <tên>`). Luật R-DEV-10 giữ việc tách này.
 
 ## Chạy
@@ -13,7 +13,7 @@ App cũ `D:\Dev\Script-Studio` không bị đụng tới. PAM Studio chạy song
 
 | Chế độ | Các bước |
 |---|---|
-| 🚀 Trọn gói | ① IDEA (tự nhập / AI gợi ý / cải biên đối thủ) → Writer Pipeline (thiết kế → chia tập → viết → thời lượng → đóng băng draft-1 → người đọc QC độc lập → QC-REPORT → tùy chọn 1 vòng sửa) → **bạn duyệt** → cầu nối Writer → Omni (tự chạy) · ② xem / sửa đầu vào Omni · ③ **dự báo khối lượng + chi phí → xác nhận** → Omni Nhánh B → 6 file · ④ giao file + **bảng render** · 💰 chi phí |
+| 🚀 Trọn gói | ① IDEA (tự nhập / AI gợi ý / cải biên đối thủ) → MICRO_DRAMA (bước 0–4 → cổng thiết kế, bạn đọc → bước 5–9: viết, QC độc lập, sửa, xuất) → **bạn duyệt** → cầu nối Writer → Omni (tự chạy) · ② xem / sửa đầu vào Omni · ③ **dự báo khối lượng + chi phí → xác nhận** → Omni Nhánh B → 6 file · ④ giao file + **bảng render** · 💰 chi phí |
 | ✍ Chỉ viết kịch bản | ① như trên, dừng sau khi duyệt |
 | 📄 Kịch bản có sẵn | ② dán/nhập kịch bản + nhân vật (**giữ nguyên 100% câu thoại gốc, không sửa lời thoại**) → kiểm bằng bộ đọc của Omni (không tốn token) · ③ · ④ giao 6 file qua **Google Flow** tạo ảnh tham chiếu & render video drama · 💰 |
 
@@ -22,7 +22,7 @@ Quy chế làm video (🛡 Quy chuẩn, `data/rules.json`, chép nguyên từ ap
 
 ## Khác app cũ
 
-**Engine: dùng bản gốc, không sửa.** `engines/writer-pipeline` chép nguyên từ `D:\Dev\Tai nguyen`. Từ 23/11/2026 `engines/omni-flash-b` là bản chép nguyên `C:\Users\admin\Desktop\New folder\Omni-Flash-Pipeline-15s` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED). Bản này bỏ bước TIMING và kiểu prompt văn xuôi (chỉ còn prompt theo shot, omni-prompt/4 lean). Bản Omni cũ cất ở `D:\Dev\Script-Studio-2-engine-backup-20261123`.
+**Engine: dùng bản gốc, không sửa.** Từ 23/11/2026 `engines/omni-flash-b` là bản chép nguyên `C:\Users\admin\Desktop\New folder\Omni-Flash-Pipeline-15s` (đã kiểm bằng `diff`; `node run-pipeline.mjs --selftest` → SELFTEST PASSED). Bản này bỏ bước TIMING và kiểu prompt văn xuôi (chỉ còn prompt theo shot, omni-prompt/4 lean). Bản Omni cũ cất ở `D:\Dev\Script-Studio-2-engine-backup-20261123`.
 
 **Bản vá đạo diễn 25/11/2026 (sửa có chủ đích, có ghi lại).** Engine = bản gốc của sếp + đúng 4 file chữ trong `engines/PATCH-DAO-DIEN.sha256` (test R-DEV-1 khóa cả hai; không đụng code gate/planner, chọn góc máy vẫn theo cơ chế gốc setups + purpose + closest). Patch: `docs/patches/engine-dao-dien-2026-11-25.patch`; bản gốc của các file đó: `docs/patches/goc-20261123/`. Chi tiết: `docs/NANG-CAP-DAO-DIEN-2026-11-25.md`.
 
@@ -110,8 +110,8 @@ Mỗi dự án (Trọn gói hoặc Kịch bản có sẵn) chọn **1 trong 3 nh
 | Nhánh | Engine | Ảnh tham chiếu | Thời lượng chọn được | Kết quả giao |
 |---|---|---|---|---|
 | Omni | `engines/omni-flash-b` (như cũ) | theo Omni | Tự động ≤15s, hoặc trần 14/13/12/11/10s | 6 file |
-| Seedance 888API | `engines/seedance25`, route `888api-30img` | 30 | 30 / 25 / 20s | 2 Excel (prompt video + prompt ảnh) |
-| Seedance Happywan | `engines/seedance25`, route `happywan-45s` | 50 | 45 / 40 / 35 / 30s | 2 Excel |
+| Seedance 888API | `engines/seedance25` (gói 888API của sếp), route `888api-30img` | 30 | 30 / 25 / 20s | 2 Excel (prompt video + prompt ảnh) |
+| Seedance Happywan | `engines/seedance25-happywan` (gói Happywan riêng của sếp, từ 30/12/2026), route `happywan-45s` | 50 | 45 / 40 / 35 / 30s | 2 Excel |
 
 Yêu cầu của sếp — **chỉ áp cho 2 nhánh Seedance** (Omni giữ nguyên): không trần ký tự prompt (`prompt_chars: null`), tối đa **4 cảnh trong 1 clip**, clip **nối qua tập**. Cấu hình cũ 888API 10 ảnh / 6.500 ký tự đã bỏ.
 
@@ -119,9 +119,23 @@ Luồng Seedance (tab ③ Prompt Seedance): app đổi kịch bản trong `input
 
 - Nút **🔍 Kiểm bằng bộ đọc của Seedance** (tab ②) chạy chuyển định dạng + bộ đọc + khoá thoại, không tốn token, không tạo phim.
 - Đổi nhánh khi đã có phim = làm phim mới ở nhánh kia (phim cũ giữ trong engine). Thời lượng Seedance khoá khi đã tạo phim (muốn đổi: “Chạy lại từ đầu”).
-- Phim Seedance nằm ở `engines/seedance25/films/<tên>`; bộ giao: 2 Excel ở thư mục giao, báo cáo / DECISIONS / prompt từng clip ở `Tài liệu phụ/Seedance`.
+- Gói 30/12/2026: sau khi `run` exit 0, Claude làm **bước 4b của SKILL — đọc lại prompt** (lần đầu đọc hết bằng subagent theo dải clip, lần sau chỉ phần đã đổi; lưu `work/READ-video.txt`, `work/READ-images.txt`) rồi app mới xuất 2 Excel.
+- Phim Seedance nằm ở `engines/seedance25/films/<tên>` (888API) hoặc `engines/seedance25-happywan/films/<tên>` (Happywan); bộ giao: 2 Excel ở thư mục giao, báo cáo / DECISIONS / prompt từng clip ở `Tài liệu phụ/Seedance`.
 - Ảnh tham chiếu bạn để vào `Ảnh tham chiếu` của thư mục giao (tên `<ID>.png/.jpg`) được chép vào phim ở lần chạy sau.
 - Chi phí Seedance chưa có số hiệu chỉnh — dự báo lấy hệ số Omni nhân độ dài segment.
+
+## Bộ viết MICRO_DRAMA v2.0-dev — DNA thể loại (31/12/2026)
+
+Tab ① Kịch bản dùng bộ `MICRO_DRAMA v2.0-dev` (gói sếp gửi 27/12/2026, ở `engines/micro-drama`) — bộ viết duy nhất; Writer Pipeline v0.1 đã gỡ. Dự án cũ viết bằng v0.1 đã có QC vẫn duyệt / dùng được; đang viết dở thì “Làm lại từ đầu”.
+
+- App chạy đúng runner của gói: `python -B -I tools/run.py <slug> --idea <input.md> [--minutes …] --until design|all`. Mỗi bước là một phiên Claude Code riêng (cùng tài khoản đã đăng nhập; model / effort lấy theo bước “Writer” trong Cài đặt; người đọc mới ở bước 7a dùng model runner tự chọn).
+- Lần bấm đầu: bước 0–4 rồi **dừng ở cổng thiết kế**; đọc tab “Thiết kế” và “Kiểm thiết kế độc lập” rồi bấm **Chạy tiếp** để viết các tập (5–9). Bật Tự duyệt / Tự động hoàn toàn thì chạy một mạch.
+- Thể loại: thêm dòng `GENRE: <MÃ>` hoặc `GENRE: NONE` vào IDEA (danh sách ở `genres/DNA INDEX.md`). IDEA ghi thể loại chưa có DNA thì runner dừng và báo nguyên văn.
+- Hết hạn mức 5 giờ: runner tự chờ rồi chạy tiếp. Bấm Dừng rồi chạy lại: làm tiếp từ bước đang dở. Log: `data/micro-drama-logs/<slug>/` (`runner.log`, `status.json`).
+- Xong (hai cổng mở): app chép `final script.md`, `characters.md`, `episodes/`, `REPORT.md` vào thư mục writer của dự án, đóng băng draft-1; QC-REPORT = REPORT.md của runner. Không có “vòng sửa” riêng của app (runner đã tự kiểm, tự sửa).
+- Sau khi duyệt: nhánh **Seedance** đọc thẳng `runs/<slug>/final script.md` + `characters.md` (có Scene Intent, `handover.json`); nhánh **Omni** qua cầu nối như cũ, bỏ các dòng `> SCENE INTENT:` / `> HIDDEN FROM VIEWER:`.
+- Runner dừng vì cần quyết định của chủ dự án (STOP-REQUEST): mở Claude Code ở `engines/micro-drama`, ghi quyết định bằng `tools/gate.py decide …` theo `CLAUDE.md` của gói, rồi bấm Chạy tiếp.
+- Chi phí của runner không vào sổ chi phí của app (runner tự gọi Claude Code); log in số `$` runner báo. Xem chi tiết: `python -B -I tools/cost_report.py <slug>` (đặt `MICRO_DRAMA_LOG_ROOT` = `data/micro-drama-logs`).
 
 ## Chuyển bộ Seedance sang Google Flow Omni ≤15s (17/12/2026)
 

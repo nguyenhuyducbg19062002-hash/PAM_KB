@@ -1,0 +1,38 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-D",
+  "duration_s": 28,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-NORA"], "function": "Nora will not name a source: she says only that she just knows", "source_beats": [20], "lines": [{ "beat": 20, "sentences": [1, 2] }], "est_s": 2 },
+    { "id": "r2", "who": ["CHAR-ARNE"], "function": "Arne looks at her, then at the empty lantern hooks in the rail: the proof is on his own dock", "source_beats": [21], "est_s": 4 },
+    { "id": "r3", "who": ["CHAR-ARNE"], "function": "Arne lists what she has known: the lanterns, nine-fourteen, the passengers' names", "source_beats": [22], "lines": [{ "beat": 22, "sentences": [1, 2, 3] }], "est_s": 8.5 },
+    { "id": "r4", "who": ["CHAR-ARNE"], "function": "Arne steps back from the booth, away from her", "source_beats": [23], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-ARNE"], "function": "Arne demands the booth key", "source_beats": [24], "lines": [{ "beat": 24, "sentences": [1] }], "est_s": 1 },
+    { "id": "r6", "who": ["CHAR-NORA"], "function": "Nora takes the key off her neck and sets it on the cash box", "source_beats": [25], "est_s": 3 },
+    { "id": "r7", "who": ["CHAR-ARNE"], "function": "Arne dismisses her from the booth and the boat", "source_beats": [26], "lines": [{ "beat": 26, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r8", "who": ["CHAR-NORA"], "function": "Nora stands without the key, dismissed", "source_beats": [26], "kind": "reaction", "est_s": 1 }
+  ],
+  "clarity": [
+    {
+      "turn": 20,
+      "event": "Nora will not name a source",
+      "steps": [
+        { "role": "prep", "see": "Arne insists somebody told her", "beat": 19 },
+        { "role": "action", "see": "Nora says she just knows", "beat": 20 },
+        { "role": "result", "see": "Arne looks at the empty hooks", "beat": 21 }
+      ],
+      "no_reaction": "Arne's look at her and at the hooks is the result itself"
+    },
+    {
+      "turn": 26,
+      "event": "Arne takes the booth key and dismisses Nora",
+      "steps": [
+        { "role": "prep", "see": "Arne asks for the booth key", "beat": 24 },
+        { "role": "action", "see": "Nora sets the key down", "beat": 25 },
+        { "role": "result", "see": "Arne says she is done", "beat": 26 },
+        { "role": "reaction", "see": "Nora stands without the key", "beat": 26, "who": "CHAR-NORA" }
+      ],
+      "evidence": { "see": "key lying on the cash box", "size": "insert", "ref": "PROP-BOOTH-KEY" }
+    }
+  ]
+}

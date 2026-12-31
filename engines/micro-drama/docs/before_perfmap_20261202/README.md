@@ -1,0 +1,40 @@
+# Workflow viết kịch bản micro drama đa thể loại + DNA riêng — v2.0-dev
+
+**Bản phát triển, chưa thay thế workflow đang dùng.** Không sửa `short-drama/` hay `writer-pipeline-v0.1/`.
+
+- Một workflow dùng chung: `workflow/WORKFLOW.md` + thẻ bước `workflow/stages/`.
+- Mỗi thể loại một pack DNA: `genres/<MÃ>/` (hiện có `BATCONG_QUABAO` — DNA V1.2 đã duyệt 22/11/2026 + chuẩn QC V1.4 bản 09/11/2026 làm chuẩn lớp 2; V1.1 giữ nguyên trong pack làm hồ sơ, manifest không nạp).
+- QC hai lớp: `workflow/qc/GENERAL_QC.md` (chung) + chuẩn của DNA; trạng thái/cổng: `workflow/qc/STATUS_AND_GATES.md`.
+- Công cụ: `tools/dna.py` (nạp DNA), `tools/gate.py` (cổng, thời lượng, đóng băng, ghép), `tools/run.py` (chạy tự động), `tools/estimate_runtime.py`.
+
+## Chạy
+
+Tương tác: mở phiên Claude Code ở thư mục này, dán IDEA (thêm dòng `GENRE: <MÃ>` nếu muốn chỉ định). Xem `CLAUDE.md`.
+
+Tự động:
+```
+python -B -I tools/run.py <slug> --idea <file IDEA> --minutes 30-40
+python -B -I tools/run.py <slug> --idea <file IDEA> --until design     # chỉ tới cổng thiết kế
+```
+Kết quả ở `runs/<slug>/`; log ở `D:\MICRO_DRAMA_DNA_TEST_LOGS\<slug>\`.
+
+Kiểm công cụ: `python -B -I -m unittest discover -s tests -v` và `python -B -I tools/dna.py lint-shared`.
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| `docs/AUDIT.md` | Audit workflow hiện tại (giai đoạn A) |
+| `docs/ARCHITECTURE.md` | Sơ đồ kiến trúc, ranh giới, dòng dữ liệu |
+| `docs/COMPONENTS.md` | Giữ / sửa / thay / bỏ và lý do |
+| `docs/ADD_NEW_DNA.md` | Thêm DNA mới không sửa workflow chung |
+| `docs/TEST_REPORT.md` | Kiểm thử đã chạy, chưa chạy, so sánh với workflow cũ |
+| `docs/OPEN_ISSUES.md` | Vấn đề chưa giải quyết, quyết định chờ chủ dự án |
+| `docs/QC_AUDIT_20261122.md` | Rà soát QC ba tầng (chung · DNA · IDEA), kiểm nạp DNA, chống làm mềm |
+| `docs/IMPLEMENTATION_M1.md` | Giai đoạn 1 (M1): mục `kiểm ở bước sau` của kiểm thiết kế phải được QC kịch bản trả lời theo mã |
+| `docs/IMPLEMENTATION_M2_M5.md` | Giai đoạn 2: sổ tổn thất, khoảnh khắc yếu ba câu hỏi, hai phép kiểm cú đảo chiều, thứ tự sửa logic, luật chuyển bước |
+| `docs/T3_REPORT_20261122.md` | Phép thử T3: 2 lượt QC mới trên r020 draft-1, so với QC cũ; khuyến nghị K1–K5 |
+| `docs/DNA_APPLICATION_AUDIT_20261122.md` | Hướng dẫn sáng tác nằm ở đâu (DNA / chung / lặp / mâu thuẫn); r020 đã dùng DNA thế nào; sửa: chỉ mục mục DNA, cột `DNA (mục)`, trích nguyên văn theo tập (`dna.py sections|excerpt|bind`) |
+| `docs/DNA_CONFORMANCE_QC_20261122.md` | QC thiết kế kiểm việc làm đúng nguyên văn DNA (chọn module, từng vế, không nhận "tương đương", không biến tùy chọn thành bắt buộc); F.4 bỏ phần nới DNA-06.1 |
+| `docs/DNA_PROPOSALS_20261122.md` | Đề xuất sửa DNA V1.1 (P1–P4), hồ sơ; đã duyệt và áp thành V1.2 |
+| `docs/DNA_V1.2_SYNC_20261122.md` | Tạo DNA V1.2 (P1–P4) và đồng bộ workflow (W1, W2, ba điểm ADAPTER); trước/sau và kiểm kỹ thuật |

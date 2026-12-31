@@ -1,0 +1,480 @@
+diff --git a/knowledge/DIRECTOR.md b/knowledge/DIRECTOR.md
+index 059a6c72..392db31e 100644
+--- a/knowledge/DIRECTOR.md
++++ b/knowledge/DIRECTOR.md
+@@ -49,7 +49,7 @@ Choose each frame by what the audience must take from it at normal speed.
+ - Wide shots establish position and power; over-the-shoulder pairs and two-shots carry a relation; close shots carry what it does to each person; an object or a hand action that carries information gets an insert. Height and distance carry power only through something physical in the place. Do not rotate angles for variety. Do not re-introduce the place or the people by default: show the space again when someone enters or moves, a relation changes, or the space itself carries the feeling.
+ 
+ ## Places and camera
+-Places, postures, who faces whom, looks and the light come from the state and the events in the brief. The code prints them once at the start and again where an event changes them: do not restate them. Where the state leaves something open between people (who is nearer, beside, behind, turned to whom), it is yours: say it in `staging` (below) and the code prints it and keeps it. If the scene plays better with people standing beside or turned to each other in another way than the state says, change it there too: no one has to edit the Scene Contract.
++Places, postures, who faces whom, looks and the light come from the state and the events in the brief. The code prints them once at the start and again where an event changes them: do not restate them, and write no line against them ("does not get up" of a man who is standing). Where the state leaves something open between people (who is nearer, beside, behind, turned to whom), it is yours: say it in `staging` (below) and the code prints it and keeps it. If the scene plays better with people standing beside or turned to each other in another way than the state says, change it there too: no one has to edit the Scene Contract.
+ 
+ `cam` (on every shot, when the brief lists camera places): {from: a camera place, an anchor or a CHAR-id (that person's eye line; they are then not in cast) | over: a CHAR-id (just behind that person), toward: a CHAR-id, a list of CHAR-ids, an anchor or a camera place, height: ground|low|eye|high, level?: an anchor level}. Left and right in the picture belong to each angle and may swap from shot to shot; write them in `framing` when the picture needs them. Two people who face each other are seen from between them, over a shoulder or from the side. Crossing the line is yours to use. The code refuses only what cannot be seen.
+ 
+diff --git a/src/clips.mjs b/src/clips.mjs
+index e6ef2289..b2d3fc63 100644
+--- a/src/clips.mjs
++++ b/src/clips.mjs
+@@ -5,7 +5,7 @@
+ // and renumbered, and each location is bound to its own scene. The join text is the one rendered and passed in
+ // _experiments/joined-clips-test-2026-11-29 (REVIEW.md: 3/3 clips, 5/5 criteria).
+ import { numberWord } from './util.mjs';
+-import { layoutTail, SLOT } from './compile.mjs';
++import { audioHeadText, layoutTail, SLOT } from './compile.mjs';
+ import { clipConfig } from './segment.mjs';
+ 
+ const LOADS = ['speech_s', 'turns', 'action_beats', 'lines'];
+@@ -122,8 +122,11 @@ export function joinClip({ film, parts }) {
+     const span = `(${starts[k]}-${starts[k] + p.seg.duration_s}s)`;
+     if (k === 0) blocks.push(`SCENE 1 — ${labels[0]} ${span}${locRef}.`);
+     else {
+-      const samePlace = loc && parts[k - 1].resolution.images.some((i) => i.kind === 'location' && imageKey(i) === imageKey(loc));
+-      blocks.push(samePlace
++      const before = loc ? parts[k - 1].resolution.images.filter((i) => i.kind === 'location' && i.entity === loc.entity) : [];
++      blocks.push(before.length && !before.some((i) => imageKey(i) === imageKey(loc))
++        // the same place in another board (night, dawn): never "a different place"
++        ? `HARD CUT at ${starts[k]}s to another time at the same place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k}'s action continues after the cut: the same place, its light and state as that image shows them, only the people named below.`
++        : before.length
+         ? `HARD CUT at ${starts[k]}s to the next scene in the same place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k}'s action continues after the cut: only the people named below.`
+         : `HARD CUT at ${starts[k]}s to a different place: SCENE ${k + 1} — ${labels[k]} ${span}${locRef}. Nothing of scene ${k} continues after the cut: new place, new light, only the people named below.`);
+     }
+@@ -146,7 +149,10 @@ export function joinClip({ film, parts }) {
+   });
+   const tail = [film.texture_line, sec(parts[0], 'audio_tail')?.text].filter(Boolean);
+   const perfHead = (() => { const ps = parts.map((p) => sec(p, 'performance')).find(Boolean); if (!ps) return ''; const t = ps.sentences.filter((x) => x.kind === 'performance').map((x) => x.text).join(' '); return /^Performance:/.test(t) ? t : t ? `Performance: ${t}` : ''; })();
+-  const text = [bindings, sec(parts[0], 'audio_head')?.text, head, perfHead, ...blocks, ...tail].filter(Boolean).join('\n\n') + '\n';
++  // The audio policy covers every scene of the clip, not only the first.
++  const audio = parts.map((p) => p.ir.audio || {}); const any = (f) => audio.some((a) => a[f]);
++  const audioHead = sec(parts[0], 'audio_head') ? audioHeadText({ music: any('music'), vo: any('vo'), phone: any('phone'), heard: [...new Set(audio.flatMap((a) => a.heard || []))], captions: any('captions') }) : '';
++  const text = [bindings, audioHead, head, perfHead, ...blocks, ...tail].filter(Boolean).join('\n\n') + '\n';
+   return { text, images: merged.map(({ part, ...i }) => i), cuts: starts.slice(1), duration_s: total, shots: nShots };
+ }
+ 
+diff --git a/src/compile.mjs b/src/compile.mjs
+index 606922e3..f1da0e52 100644
+--- a/src/compile.mjs
++++ b/src/compile.mjs
+@@ -10,8 +10,16 @@ import { displaysIn } from './contract.mjs';
+ import { seatDefault } from './storycheck.mjs';
+ 
+ export const SLOT = (n) => `{{slot:${n}}}`;
+-const AUDIO_NONE_HEAD = 'Audio: spoken dialogue and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.';
+-const AUDIO_SUBS_ONLY = 'No subtitles or captions.';
++// The audio policy of a clip, from what its lines and shots hold. A voice-over or a voice on the phone is named: "spoken
++// dialogue only" ruled it out (r045). Also used for a joined clip, with the parts' values put together (clips.mjs).
++//   a: { music, vo, phone, heard: [sound words], captions }
++export function audioHeadText(a) {
++  const subs = a.captions ? 'No subtitles; the only lettering laid over the picture is the caption a shot names.' : 'No subtitles or captions.';
++  if (a.music) return subs;
++  const voices = ['spoken dialogue', a.vo ? 'the scripted voice-over' : '', a.phone ? 'the scripted voice on the phone' : ''].filter(Boolean).join(', ');
++  return a.heard?.length ? `Audio: ${voices}, natural ambience and, heard in the scene, ${joinNames(a.heard)}; no background score, BGM or ambient pad. ${subs}`
++    : `Audio: ${voices} and natural ambience only; no background music, score, BGM, melody or ambient pad. ${subs}`;
++}
+ 
+ // ==== Compiler =============================================================================================
+ // Inputs are code results, never prose: the World State slice and the expected state per
+@@ -87,7 +95,8 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const nameOf = (id) => (shortNames ? callOf(id) : fullName(id));
+   const personWords = new Set([...(contract.characters || []), ...(spec?.characters || [])].flatMap((c) => String(c.name || '').split(/\s+/)).filter((w) => /^[A-Z]/.test(w)));
+   const anchorText = (id) => { const a = (loc?.anchors || []).find((x) => x?.id === id); const d = a?.desc ? noDot(a.desc) : `the ${idWords(id)}`; return LOCATIVE.test(d) ? d : `at ${d}`; };
+-  const restOf = (id) => ((spec?.props || []).find((p) => p.id === id)?.rests === 'stands' ? 'stands' : 'lies');
++  // The ledger holds where an object is, not how it rests: a wall calendar or a hung door never "lies" there.
++  const restOf = (id) => ((spec?.props || []).find((p) => p.id === id)?.rests === 'stands' ? 'stands' : 'is');
+   // A prop id that starts with its owner's name (PROP-SABRINA-CLUTCH) is said as theirs ("Sabrina's clutch"), never
+   // "the sabrina clutch" (RC7).
+   const ownerWords = (id) => { const w = idWords(id).split(' '); const c = (contract.characters || []).find((x) => callName(x.name, x.id).toLowerCase() === w[0]); return c && w.length > 1 ? `${callName(c.name, c.id)}'s ${w.slice(1).join(' ')}` : null; };
+@@ -98,7 +107,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     return /^the\b/i.test(d) ? d : `the ${d}`;
+   };
+   // An object at an anchor named after itself (the hope chest at anchor "the hope chest in front of the workbench") is
+-  // placed by the rest of the anchor's words: "lies in front of the workbench", never "lies at the hope chest" (RC7).
++  // placed by the rest of the anchor's words: "is in front of the workbench", never "is at the hope chest" (RC7).
+   const selfAt = (pid, at) => {
+     if (!at || String(at).startsWith('PROP-')) return null;
+     const d = noDot((loc?.anchors || []).find((x) => x?.id === at)?.desc || '').replace(LOCATIVE, '').trim();
+@@ -281,15 +290,18 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   shortNames = true;
+   for (const c of resolution.converted_to_text) put(B, 'text_sub', c.sentence, [`resolver:converted_to_text ${c.id} (${c.reason})`, `binding:${c.image}`, ...(c.override ? [`decision:${c.override.decision}`] : [])]);
+ 
++  // How a line is heard. A voice-over is heard by the audience alone; a line of a phone call is spoken by a person a shot
++  // shows with the phone, or comes out of the phone (the far end is never in frame).
++  const inCast = (s, w) => (s.cast || []).some((c) => c.who === w && c.read !== 'offscreen');
++  const farVoices = [...new Set(shots.flatMap((s) => (s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)).filter((l) => l?.channel === 'on_phone' && !inCast(s, l.speaker)).map((l) => l.speaker)))];
+   // 2. Audio policy (head), 3. summary.
+   const noMusic = (film.audio?.music ?? 'none') === 'none' && (plan.audio?.music ?? 'none') === 'none';
+   // Sound heard in the scene that is not a line (shots audio.source): named, never banned.
+   const heard = Array.isArray(plan.audio?.source) ? plan.audio.source.filter((x) => x && String(x.sound || '').trim()) : [];
+-  const heardWords = joinNames(heard.map((x) => noDot(x.sound)));
+   // A caption of this clip is the one lettering laid over the picture; subtitles stay the editor's.
+-  const subs = captionsAt.size ? 'No subtitles; the only lettering laid over the picture is the caption a shot names.' : 'No subtitles or captions.';
+-  const audioHead = heard.length ? `Audio: spoken dialogue, natural ambience and, heard in the scene, ${heardWords}; no background score, BGM or ambient pad. ${subs}` : captionsAt.size ? AUDIO_NONE_HEAD.replace('No subtitles or captions.', subs) : AUDIO_NONE_HEAD;
+-  put(sec('audio_head'), 'audio', noMusic ? audioHead : captionsAt.size ? subs : AUDIO_SUBS_ONLY, ['film.audio', 'shots.audio.music', ...(heard.length ? ['shots.audio.source'] : []), ...(captionsAt.size ? ['contract.displays caption'] : [])]);
++  const audio = { ...(noMusic ? {} : { music: true }), ...(seg.lines.some((l) => l.channel === 'voiceover') ? { vo: true } : {}), ...(farVoices.length ? { phone: true } : {}), ...(heard.length ? { heard: heard.map((x) => noDot(x.sound)) } : {}), ...(captionsAt.size ? { captions: true } : {}) };
++  if (Object.keys(audio).length) ir.audio = audio; // absent = the plain policy
++  put(sec('audio_head'), 'audio', audioHeadText(audio), ['film.audio', 'shots.audio.music', ...(heard.length ? ['shots.audio.source'] : []), ...(captionsAt.size ? ['contract.displays caption'] : [])]);
+   const n = shots.length;
+   const allHard = shots.slice(0, -1).every((s) => (s.cut_out || 'hard') === 'hard');
+   const count = n === 1 ? 'one continuous shot' : allHard ? `${numberWord(n)} shots joined by hard cuts` : `${numberWord(n)} shots`;
+@@ -311,7 +323,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const shownProps = [...new Set([...listedProps, ...needed, ...Object.entries(slice.start?.props || {}).filter(([, st]) => ['hand', 'both_hands', 'lap', 'eye'].includes(st?.carry)).map(([id]) => id)])];
+   const groups = []; const gPlace = [];
+   // Lean Opening (2026-12-11): groups at one anchor are said under it once ("At the workbench: Marcus stands …;
+-  // Brandon stands …; the key and the toolbox lie there."), not "at the long steel workbench on the north wall" five times.
++  // Brandon stands …; the key and the toolbox are there."), not "at the long steel workbench on the north wall" five times.
+   const gMeta = [];
+   // G5 repair (Owner 2026-12-02): a montage in more than one location opens per place, in the order the shots reach
+   // them; a person the place lists is there even though the scene's fold has one presence for all its places.
+@@ -433,7 +445,7 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+         const props = block.filter((g) => gMeta[g].prop);
+         for (const rest of [...new Set(props.filter((g) => !gMeta[g].prop.odd).map((g) => gMeta[g].prop.rest))]) {
+           const gs = props.filter((g) => !gMeta[g].prop.odd && gMeta[g].prop.rest === rest);
+-          const verb = gs.length > 1 ? rest.replace(/s$/, '') : rest;
++          const verb = gs.length > 1 ? (rest === 'is' ? 'are' : 'stand') : rest;
+           out.push({ kind: 'opening', text: lead(`${joinNames(gs.map((g) => gMeta[g].prop.noun))} ${verb} there`), join: first ? ' ' : '; ', trace: gs.flatMap((g) => groups[g][0][2]), asserts: gs.flatMap((g) => groups[g][0][3]) }); first = false;
+         }
+         for (const g of props.filter((g) => gMeta[g].prop.odd)) { out.push({ kind: 'opening', text: lead(`${gMeta[g].prop.noun} ${gMeta[g].prop.rest} there, ${gMeta[g].prop.odd}`), join: first ? ' ' : '; ', trace: groups[g][0][2], asserts: groups[g][0][3] }); first = false; }
+@@ -612,16 +624,19 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+     for (const [j, d] of (s.dialogue || []).entries()) {
+       const line = seg.lines.find((l) => l.beat === d.beat);
+       const spk = line.speaker;
+-      const inFrame = (s.cast || []).some((c) => c.who === spk && c.read !== 'offscreen');
+-      const tag = line.channel === 'voiceover' || line.channel === 'on_phone' ? ' (V.O.)' : inFrame ? '' : ', off screen';
++      const inFrame = inCast(s, spk);
++      const tag = line.channel === 'voiceover' ? ' (V.O., heard by the audience only, no lips move to it)' : line.channel === 'on_phone' ? (inFrame ? ', spoken into the phone' : ' (voice on the phone, not seen)') : inFrame ? '' : ', off screen';
+       put(S, 'dialogue', `${nameOf(spk)}'s line${tag} (${noDot(norm(d.delivery))}): {${d.sentences.map((k) => line.sentences[k - 1]).join(' ')}}`, [`script beat ${d.beat} sentences ${d.sentences.join(',')}`, `shots[${i}].dialogue[${j}].delivery`], { join: '\n' });
+     }
+-    // S2: a line heard over someone else's face; that face listens and does not mouth the words.
++    // S2: a line heard over someone else's face; that face listens and does not mouth the words. No one in the scene
++    // hears a voice-over: that face is only silent (it can be the thinker's own).
+     {
+-      const spk = new Set((s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)?.speaker).filter(Boolean));
+-      const heard = [...spk].some((w) => !(s.cast || []).some((c) => c.who === w && c.read !== 'offscreen'));
++      const said = (s.dialogue || []).map((d) => seg.lines.find((l) => l.beat === d.beat)).filter(Boolean);
++      const spk = new Set(said.map((l) => l.speaker));
++      const unseen = said.filter((l) => !inCast(s, l.speaker));
+       const listeners = (s.cast || []).filter((c) => c.read === 'face' && !spk.has(c.who) && !NON_NAMED.test(c.who)).map((c) => c.who);
+-      if (heard && listeners.length) put(S, 'acting', `${joinNames(listeners.map((w) => callName(nameOf(w), w)))} ${listeners.length === 1 ? 'listens' : 'listen'} without speaking, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
++      const one = listeners.length === 1;
++      if (unseen.length && listeners.length) put(S, 'acting', `${joinNames(listeners.map((w) => callName(nameOf(w), w)))} ${unseen.every((l) => l.channel === 'voiceover') ? `${one ? 'stays' : 'stay'} silent` : `${one ? 'listens' : 'listen'} without speaking`}, no lip-sync.`, [`shots[${i}].cast`, `shots[${i}].dialogue`]);
+     }
+     {
+       // Lean camera line (2026-12-11): the spot is said in full the first time the clip uses it and as "same
+@@ -654,9 +669,11 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   if (stillShots) { const sm = ir.sections.find((x) => x.key === 'summary')?.sentences[0]; if (sm) { sm.text += ' The camera is still unless a shot says it moves.'; sm.trace.push('shots[].camera (still)'); } }
+ 
+   // 6. Throughout: light, stateless scenery (contract.fixed), who speaks; 7. audio tail.
+-  const speakers = [...new Set(seg.lines.filter((l) => !l.channel).map((l) => l.speaker))];
+-  let who = '';
+-  who = speakers.length ? `only ${joinNames(speakers.map((s) => nameOf(s)))} speak${speakers.length === 1 ? 's' : ''}` : '';
++  // Who speaks aloud, and the voices that are heard with no one speaking them: said together, or the first rules out the second.
++  const speakers = [...new Set(seg.lines.filter((l) => l.channel !== 'voiceover' && !(l.channel === 'on_phone' && farVoices.includes(l.speaker))).map((l) => l.speaker))];
++  const unspoken = [audio.vo ? 'the voice-over' : '', farVoices.length ? `${joinNames(farVoices.map((w) => nameOf(w)))} on the phone` : ''].filter(Boolean);
++  const aloud = speakers.length ? `only ${joinNames(speakers.map((s) => nameOf(s)))} speak${speakers.length === 1 ? 's' : ''}` : '';
++  const who = unspoken.length ? `${aloud ? `${aloud} aloud` : 'no one speaks aloud'}; ${unspoken.join(' and ')} ${unspoken.length > 1 || farVoices.length > 1 ? 'are' : 'is'} heard as scripted` : aloud;
+   // A screen, page or photo of this segment shows only what a shot prints (the location board may show other content).
+   const dspRest = displays.size ? 'screens, pages and photos show only what a shot says they show' : '';
+   // A light that depends on a source whose state changes inside this segment is never stated for the whole segment.
+@@ -670,13 +687,15 @@ export function compileV11({ film, contract, seg, plan, slice, expected, resolut
+   const perPlace = new Set(usedPlaces.map((pl) => pl.location)).size > 1 || otherTime;
+   const placeLabel = (pl) => { const L = (spec?.locations || []).find((l) => l.id === pl.location); return placeWords(pl.desc || (otherTime && !pl.when ? `the ${String(L?.name || L?.place || '').replace(/^(a|an|the) /i, '')}` : '') || pl.id); };
+   // A place in another time states only its own light: never the present location's (a memory is not lit by today's sun).
+-  const placeLight = perPlace ? `Light: ${usedPlaces.map((pl) => [pl, noDot(pl.light || (pl.when ? '' : (spec?.locations || []).find((l) => l.id === pl.location)?.light || ''))]).filter(([pl, l]) => l || !pl.when).map(([pl, l]) => `at ${placeLabel(pl)}, ${l}`).join('; ')}` : null;
++  // Two contract places can be one place to the eye (the shop before and after a flash): each light and label is said once.
++  const once = (xs) => [...new Set(xs)]; const lower = (x) => x.charAt(0).toLowerCase() + x.slice(1);
++  const placeLight = perPlace ? `Light: ${once(usedPlaces.map((pl) => [pl, noDot(pl.light || (pl.when ? '' : (spec?.locations || []).find((l) => l.id === pl.location)?.light || ''))]).filter(([pl, l]) => l || !pl.when).map(([pl, l]) => `at ${placeLabel(pl)}, ${lower(l)}`)).join('; ')}` : null;
+   const fixedNow = (Array.isArray(contract.fixed) ? contract.fixed.filter((x) => typeof x === 'string') : []).map((x) => noDot(x));
+   const nowPlaces = usedPlaces.filter((pl) => !pl.when);
+-  const fixedLine = otherTime && fixedNow.length ? (nowPlaces.length ? `in the present only (${nowPlaces.map((pl) => placeLabel(pl)).join(', ')}): ${fixedNow.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join('; ')}` : null) : null;
++  const fixedLine = otherTime && fixedNow.length ? (nowPlaces.length ? `in the present only (${once(nowPlaces.map((pl) => placeLabel(pl))).join(', ')}): ${fixedNow.map(lower).join('; ')}` : null) : null;
+   const thr = [placeLight || contract.location.light, ...steadyLight, ...(otherTime ? (fixedLine ? [fixedLine] : []) : fixedNow), dspRest, who].filter(Boolean).map((v) => v.replace(/\.$/, ''));
+   let throughout = `Throughout: ${thr.join('; ')}.`;
+-  if (perPlace && usedPlaces.every((pl) => pl.ambience?.length)) throughout += ` Ambience: ${usedPlaces.map((pl) => `at ${placeLabel(pl)} <${pl.ambience.join(', ')}>`).join('; ')}.`;
++  if (perPlace && usedPlaces.every((pl) => pl.ambience?.length)) throughout += ` Ambience: ${once(usedPlaces.map((pl) => `at ${placeLabel(pl)} <${pl.ambience.join(', ')}>`)).join('; ')}.`;
+   else if (plan.audio?.ambience?.length) throughout += ` Ambience: <${plan.audio.ambience.join(', ')}>.`;
+   if (film.texture_line) throughout += ` ${film.texture_line}`;
+   put(sec('throughout'), 'throughout', throughout, ['contract.location.light', 'contract.fixed', ...(dspRest ? ['contract.displays'] : []), 'non-speakers from shots.cast vs lines', 'shots.audio.ambience', 'film.texture_line']);
+diff --git a/src/ingest.mjs b/src/ingest.mjs
+index ced7e13c..e3ae9729 100644
+--- a/src/ingest.mjs
++++ b/src/ingest.mjs
+@@ -36,6 +36,10 @@ const TRAILING = /^\s*\(([^)]*)\)\s*$/;
+ // no quote inside. A speech tag ("she says.") is not one, and text after the last part still stops the
+ // intake (2026-12-11, r041 the-house-i-built-for-her line 795).
+ const BETWEEN = /^\s*([A-Z][^"“”(]*[.!?])\s*(?=["“(])/;
++// A whole sentence after the last quoted part ("line—" He can't finish it.) is the same action, written without brackets
++// and placed last: same shape as BETWEEN (capital first, end mark last, no quote or bracket inside), so a speech tag
++// or loose words ("No." and then he leaves) still stop the intake (2026-12-15, r045 the-million-dollar-junk line 821).
++const TRAILING_SENTENCE = /^\s*([A-Z][^"“”()]*[.!?])\s*$/;
+ export function bareCueParts(line) {
+   const m = line.match(BARE_CUE);
+   if (!m || !/[A-Z]/.test(m[1])) return null;
+@@ -53,7 +57,7 @@ export function bareCueParts(line) {
+     parts.push({ parenthetical: (p[1] || '').trim(), text: p[2] });
+     rest = rest.slice(p[0].length);
+   }
+-  const t = parts.length ? rest.match(TRAILING) : null;
++  const t = parts.length ? (rest.match(TRAILING) || rest.match(TRAILING_SENTENCE)) : null;
+   if (!parts.length || (rest.trim() && !(t && t[1].trim()))) return null;
+   return t ? { label: m[1].trim(), parts, trailing: t[1].trim() } : { label: m[1].trim(), parts };
+ }
+diff --git a/src/references.mjs b/src/references.mjs
+index 71d3d9b7..9dedeaa1 100644
+--- a/src/references.mjs
++++ b/src/references.mjs
+@@ -36,7 +36,7 @@ export function writeReferencePrompts(args) {
+ // source are quoted verbatim; everything else is a design decision and is listed for the Owner.
+ 
+ const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', 'hair', 'wardrobe', 'silhouette'];
+-const DESIGN_LABEL = { role: 'ROLE SIGNAL', status: 'SOCIAL STATUS SIGNAL', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
++const DESIGN_LABEL = { role: 'ROLE IN THE STORY', status: 'SOCIAL STATUS (seen in the clothes and grooming, not in the face or body)', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
+ const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
+ const HEX = /^#[0-9A-Fa-f]{6}$/;
+ const nrm = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+@@ -158,7 +158,7 @@ function checkSpecV2(spec, at, propIds, E) {
+     c.looks.forEach((lk, k) => {
+       const lw = (f) => w(`looks[${k}]${f ? '.' + f : ''}`);
+       for (const f of Object.keys(lk || {})) if (!['key', 'depicts', 'occludes', 'phrase', 'look_note', 'changes'].includes(f)) err('RF10', lw(f), `"${f}" is not a look field (key, depicts, occludes, phrase, look_note, changes)`);
+-      if (lk?.changes !== undefined && (!Array.isArray(lk.changes) || !lk.changes.length || lk.changes.some((x) => !IDENTITY.includes(x)) || lk.key === 'base')) err('RF10', lw('changes'), `changes: a non-empty list of ${IDENTITY.join('|')} (what this look changes in the person, e.g. a flashback: age, build), never on base`);
++      if (lk?.changes !== undefined && (!Array.isArray(lk.changes) || !lk.changes.length || lk.changes.some((x) => !IDENTITY.includes(x)) || (lk.key === 'base' && !samePersonAs(c, spec)))) err('RF10', lw('changes'), `changes: a non-empty list of ${IDENTITY.join('|')} (what this look changes in the person, e.g. a flashback: age, build); on base only with board.source_sheet = another character's board`);
+       if (!KEY_RE.test(lk?.key || '')) err('RF10', lw('key'), 'key: lower-case words joined by "-"');
+       if (keys.has(lk?.key)) err('RF10', lw('key'), `duplicate look ${lk?.key}`);
+       keys.add(lk?.key);
+@@ -254,7 +254,6 @@ function checkSpecV2(spec, at, propIds, E) {
+   for (const [i, p] of (spec.props || []).entries()) if (!REFERENCE_CLASSES.includes(p.reference_class)) err('RF13', `props[${i}].reference_class`, `reference_class must be ${REFERENCE_CLASSES.join(' | ')}`);
+ }
+ 
+-const DIFFERENTIATION = "DIFFERENTIATION RULES: this person is one member of an ensemble cast and must be told apart from every other character at a glance, even as a small thumbnail and even as a pure silhouette. Build the figure from the brief above, not from a generic template. Wardrobe follows who this person is — role, social position, habits, temperament, age and dramatic function — not a default office look: do not fall back to a dark suit, white shirt and tie unless the WARDROBE line says so, and even then give the garments this person's own cut, fit, fabric weight and wear. Do not idealize: this is not a fashion-catalog model, with no stock handsome or beautiful face, no uniformly symmetric features and no over-polished styling unless the brief calls for it; age, tiredness, severity or plain practicality must show wherever the brief lists them. Show personality through stance, gesture and expression. Add no scars, tattoos, glasses or makeup effects, and no jewelry or accessories beyond those named in the brief; nothing else is specified.";
+ const colourList = (cs) => cs.map((c) => `${c.part.toUpperCase()} — ${c.hex.toUpperCase()} — ${c.desc}`).join(' ');
+ const end = (s) => String(s).trim().replace(/[\s.]+$/, '') + '.';
+ 
+@@ -290,23 +289,27 @@ ${scenes.join('\n')}
+ ${speakers.join('\n') || '- none'}
+ 
+ ## Characters
+-- One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
++- One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role, not an action or a passing state; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
++- Cast each person as a film would. \`role\` opens with their weight in the story (lead, main antagonist, supporting, background); that weight, never social status alone, decides how much presence the face and figure have. A lead is attractive and holds the screen: features of their own that stay in the mind, eyes and a mouth that carry feeling. A main antagonist has presence and weight on screen; bad is not ugly. Poverty, hard work, drink or a hard past are told mainly by wardrobe, grooming and passing state, not by plainer looks. Leads are easy to tell apart, and everyone stays a real, photographed person: skin with texture, lines of their age, uneven features; no beauty-advert, generic or plastic face. This is a direction, not a measure: what the sources say or the plot needs (age, build, a scar, an injury, plainness) always stands.
++- \`face\`, \`build\` and \`hair\` are the lasting identity, the same in every scene. A passing state (bloodshot eyes, a hangover, a fresh cut, sweat, dirt, grief) is played in the video; only when the script keeps it across scenes or changes it is it \`tracked\` with its looks.
++- \`wardrobe\` is what is worn. A thing carried in the hand (a phone, a cane, a bag) is never in it: the board shows empty hands, and the thing is a prop. When a source line you quote names it, add it to \`traits\` as \`held_prop\` and the board leaves it out.
++- One person seen at two ages is one identity. Under one id: a look with \`changes\`. Under two ids (the script gives the older self its own name): the second entry comes after the first, has \`board.source_sheet\`: "references/<first id>.png", describes the same bone structure and eye colour, and its \`base\` look lists in \`changes\` what the years changed.
+ - \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`). A board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
+ - \`traits\`? [{text, class: permanent_identity | stable_design | removable_attachment | held_prop}].
+ - \`tracked\` {attr: {initial, values?}}: only an appearance the script changes and the audience would notice (e.g. coat worn → off). lower_snake_case; never scene_presence, anchor, posture, facing or look. \`initial\` is the value at the film start.
+-- \`looks\` [{key, depicts, phrase?, occludes?, look_note?, changes?}]: \`base\` shows the film-start values only (with a person who has other looks, give base a \`phrase\` too: a clip that binds another look and returns to base says it in words); a later state is its own look, with \`phrase\` (the short clause the binding line adds, e.g. "coatless, his shirt ripped open down his back") and \`depicts\` {tracked attr: value, PROP-ID: "worn" | "absent"}. \`occludes\` {by: a tracked garment this look shows worn, attrs: [tracked attrs it covers completely]}. No \`outfits\` (they are looks in references/2). Add a look only when a scene needs it. \`changes\` [age|build|face|hair|facial_hair|skin]: only for a look that changes the person (a flashback years earlier, a weight change, a shaved head); the look edit then lets those change and keeps the rest.
++- \`looks\` [{key, depicts, phrase?, occludes?, look_note?, changes?}]: \`base\` shows the film-start values only (with a person who has other looks, give base a \`phrase\` too: a clip that binds another look and returns to base says it in words); a later state is its own look, with \`phrase\` (the short clause the binding line adds, e.g. "coatless, his shirt ripped open down his back") and \`depicts\` {tracked attr: value, PROP-ID: "worn" | "absent"}. \`occludes\` {by: a tracked garment this look shows worn, attrs: [tracked attrs it covers completely]}. No \`outfits\` (they are looks in references/2). Add a look only when a scene needs it. \`changes\` [age|build|face|hair|facial_hair|skin]: only for a look that changes the person (a flashback years earlier, a weight change, a shaved head), or for the \`base\` of a person made from another id's board; those change and the rest is kept.
+ 
+ ## Locations
+-- One per place the headings name (id \`LOC-<PLACE>\`): \`name\`, \`source_quotes\`, \`place\`, \`plan\` (size and what is on each side; every door, window and fixed object in one place), \`light\`, \`zones\` (where people stand), \`time\`: the time of day the board shows (day | evening | night, a list when one image serves both, or "any" for a place with no window whose light never changes).
++- One per place the headings name (id \`LOC-<PLACE>\`): \`name\`, \`source_quotes\`, \`place\`, \`plan\` (size and what is on each side; every door, window and fixed object in one place), \`light\`, \`zones\` (where people stand), all as the place is when the script plays there (a yard the story has emptied is empty), \`time\`: the time of day the board shows (day | evening | night, a list when one image serves both, or "any" for a place with no window whose light never changes).
+ - A place the script plays at another time of day too gets one more state for it, only if the script does: {key "night", time "night", light (the same place at that hour: its lamps, what the windows show)}. Its image \`LOC-<PLACE>@night\` is made by changing only the light of the approved board. A scene whose hour no image shows waits for one; the wrong hour is never used.
+ - \`board.layout\`: \`"env-board-2/v1"\` (two views of one place, joined top/bottom). \`board.generation\`? \`"chain"\` (default: views, state edits, then joined) or \`"one-pass"\` (the whole board of one state in one prompt, only when the Owner asks for it). \`board.source_sheet\`? (film-relative path): an existing location image of another layout that the new board is made from (its design source, never bound as a board); with \`"one-pass"\` it is image 1 of the one board prompt (no views to join). A state's \`edit_of\`? (one-pass only): the key of an approved state whose board this state edits.
+ - \`anchors\` [{id, zone, level?, desc?}]: the places people and objects stand (lower-case ids; \`desc\` the prompt words, e.g. "on the bottom step"); 1-3 rough areas for a simple place. Positions in contracts use these ids.
+ - \`ground\`? {rise, cameras: {<id>: {at: [x, y], level?, words}}, fixtures?: {<PROP-id>: [x, y]}} with \`at\`: [x, y] on every anchor (metres, x east, y north): the ground plan shots place their camera on (\`cam\`). \`rise\` = metres of height per anchor \`level\` (0 for a flat place); \`cameras\` = the usual camera places, each with the prompt words for where it stands; \`fixtures\` = where fixed objects stand (a statue). Give it to places with levels, several rooms or zones, or people facing different ways.
+-- \`views\` {primary, secondary}: each {\`camera\` (for the board prompt: where the camera stands, which way it looks, what is left and right), \`label\` (at most 10 words for the video prompt, e.g. "from the square toward the steps"), \`visible_anchors\` [anchor ids]}. The secondary is a real second camera, never a mirrored copy.
++- \`views\` {primary, secondary}: each {\`camera\` (for the board prompt: where the camera stands, which way it looks, what is left and right), \`label\` (at most 10 words for the video prompt, e.g. "from the square toward the steps"), \`visible_anchors\` [anchor ids]}. The secondary is a real second camera, never a mirrored copy. With \`layout\`, its cameras decide what each view shows: \`camera\` then says only where it stands and looks, \`visible_anchors\` lists only places inside that frame, and a place the film plays at that no view holds means the camera (\`at\`, \`look\`, \`fov\`) is changed, not the words.
+ - \`states\`? [{key, depicts {PROP-ID: "absent" | "present" | {present?, at?, state?}}, delta? (what differs from base, for the board prompt: only place, size, facing and state; never the look of a \`reference_required\` prop, whose own image is its design), phrase? (short clause for the binding line)}], with \`base\` = what the location's own board shows. \`adjoins\`? [other LOC ids of one physical place].
+ 
+ ## Props
+-- Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}.
++- Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}. All three describe one object in one state, its \`default_state\`: one image cannot show before and after. What a later state looks like is written only in that state's \`phrase\`.
+ - \`reference_class\`: \`reference_required\` only for an object the audience must recognise as this very one in two or more scenes (or whose marking they read there); every other object, one seen in a single scene included, is \`text_eligible\` (only the kind of object matters: it gets no image and the video prompt says it in words) or \`optional\`. Each image is one the Owner makes by hand (Owner 2026-12-13).
+ - \`persistence\`? fixture | personal | loose; \`default_state\`? one lower-case word (e.g. standing).
+ - \`state_boards\`? [{state (of \`states\`, not the default), why evidence|design|continuity, phrase}]: an image of the object in a later state, decided by need, not by how often it appears: \`evidence\` the audience must read the changed object (a torn or mended document), \`design\` the change is too large for words to keep the same object (burnt, rebuilt), \`continuity\` it must match across cuts and the model would redraw it differently. A small change words can carry (open, folded once, a cup now empty) gets none. One appearance can be enough.
+@@ -356,7 +359,7 @@ const headNoun = (s) => noDot(s).split(/\s+(?:with|of|holding|that|which|on|in|a
+ const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+ function withoutHeldMentions(s, nouns) {
+   return nouns.reduce((t, n) => t
+-    .replace(new RegExp(`,\\s*(?:and\\s+)?(?:a|an|the|his|her|their) (?:[\\w-]+ ){0,3}${reEsc(n)}s?\\b`, 'gi'), '')
++    .replace(new RegExp(`,\\s*(?:and\\s+)?(?:(?:a|an|the|his|her|their) (?:[\\w-]+ ){0,3})?${reEsc(n)}s?\\b`, 'gi'), '')
+     .replace(new RegExp(`\\s*\\b(?:(?:walks|walking|leans|leaning|limps|limping)\\s+)?(?:with|on) (?:a|an|the|his|her|their) (?:[\\w-]+ ){0,3}${reEsc(n)}s?\\b(?: and)?`, 'gi'), ''), String(s));
+ }
+ function identityText(c) {
+@@ -368,6 +371,9 @@ function identityText(c) {
+   return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
+ }
+ 
++// A board made from another character's board (board.source_sheet = "references/CHAR-X.png"): the same person at another
++// age under another id (r045: Hale at 35 and Victor at 53 came out as two men).
++const samePersonAs = (c, spec) => { const id = /(?:^|\/)(CHAR-[A-Z0-9-]+)\.\w+$/.exec(c.board?.source_sheet || '')?.[1]; return id && id !== c.id && (spec?.characters || []).some((x) => x.id === id) ? id : null; };
+ export function charBoardPrompt(c, spec) {
+   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
+   const side = c.board?.profile_side || 'right';
+@@ -375,7 +381,8 @@ export function charBoardPrompt(c, spec) {
+   return [
+     `Photorealistic live-action character reference board: real photographs of one real-looking person, an original character who does not resemble any real actor or public figure. Natural skin texture, true-to-life colours, real fabrics. ${identityText(c)}`,
+     // A base board rebuilt from an old character image (board.source_sheet, D1 2026-11-27): image 1 is the identity source.
+-    c.board?.source_sheet ? 'IDENTITY SOURCE: image 1 is the existing character sheet of this very person. Keep from it the same face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin, and every garment, colour and detail of the outfit; where the text above differs from image 1 in these, image 1 wins. Take nothing of its layout, panel borders, captions, labels, background, poses or held objects; the board below is made new.' : '',
++    samePersonAs(c, spec) ? `IDENTITY SOURCE: image 1 is the approved board of this same person at another age. It is the same human being, recognisable at once: keep the bone structure, the eyes and their colour, the nose, mouth, jaw and ears${(base.changes || []).length ? `; only the ${changeWords(base.changes)} ${base.changes.length > 1 ? 'have' : 'has'} changed with the years, as the text above says` : ''}. Take nothing of its clothes, layout, poses or background.`
++      : c.board?.source_sheet ? 'IDENTITY SOURCE: image 1 is the existing character sheet of this very person. Keep from it the same face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin, and every garment, colour and detail of the outfit; where the text above differs from image 1 in these, image 1 wins. Take nothing of its layout, panel borders, captions, labels, background, poses or held objects; the board below is made new.' : '',
+     `ONE LOOK, ONE MOMENT: all five views show the same person in this one state and nothing from any other time: ${lookStateLines(c, base, spec).join('; ') || 'the outfit described above'}.`,
+     'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
+     'P1, left column, full height, about 34 % of the width: main full-body view from the front, head to feet with margin, the figure about 85-90 % of the panel height.',
+@@ -780,6 +787,20 @@ function framed(l, which, extra = []) {
+ // With a ground plan the panel list says what is where; the camera text keeps only where it stands and looks
+ // (the part before its colon), so nothing is said twice.
+ const cameraWords = (v, lock) => end(lock ? String(v.camera || '').split(':')[0] : v.camera || '');
++// The standing places a panel must hold: the listed ones, less those the ground plan puts out of this frame (the anchor's own
++// point, the landmark with its id, or the only landmark its words name). Listed by hand next to a camera that does not
++// see them, they asked for what "Not in this panel" ruled out (r045: the bay door behind the camera).
++function placesIn(l, v, which, lock) {
++  const all = v.visible_anchors || []; if (!lock) return all;
++  const marks = (l.anchors || []).filter((a) => isPt(a.at)).map((a) => ({ id: `anchor:${a.id}`, what: a.id, at: a.at }));
++  const view = layoutView(lock, which, marks); const seen = new Set(view.in.map((x) => x.id));
++  const named = (a) => [...view.in, ...view.out].filter((x) => !x.id.startsWith('anchor:') && String(a?.desc || '').toLowerCase().includes(x.what.toLowerCase())).map((x) => x.id);
++  return all.filter((id) => {
++    const a = (l.anchors || []).find((x) => x.id === id);
++    const by = isPt(a?.at) ? [`anchor:${id}`] : (lock.landmarks || []).some((m) => m.id === id) ? [id] : named(a);
++    return !by.length || by.some((x) => seen.has(x));
++  });
++}
+ const LOCK = 'Between the panels only the camera position and direction change: no landmark is added, removed, moved, turned or redesigned, and each appears at most once in a panel.';
+ 
+ // imgs: the prop inputs [{n, id}] in upload order. sheet: image 1 is the old sheet of this place (Case A).
+@@ -808,7 +829,7 @@ export function envBoardV2Prompt(l, st, spec, { imgs = [], sheet = false, from =
+     from ? `The same camera as the ${panel} panel of image 1.` : '',
+     frame(which),
+     // Case D: image 1 already fixes this camera and what it shows; the places are not listed again (template §7).
+-    !from && (v.visible_anchors || []).length ? `It must show these places where people will stand: ${anchorPlaces(l, v.visible_anchors).join('; ')}.` : '',
++    !from && placesIn(l, v, which, lock).length ? `It must show these places where people will stand: ${anchorPlaces(l, placesIn(l, v, which, lock)).join('; ')}.` : '',
+     orientation(l, st, spec, which, imgOf),
+   ];
+   const text = textRule(l, st, spec, 'secondary', 'In the bottom panel');
+@@ -908,7 +929,9 @@ export function boardPrompts(spec, { looksNeeded = [], sources = null, filmDir =
+   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
+   for (const c of spec.characters || []) {
+     if (c.board?.layout === 'legacy-sheet') { out.push({ id: c.id, image: c.id, kind: 'legacy-sheet', input: null, prompt: null, note: 'old character image kept as it is (legacy-sheet); no board prompt' }); continue; }
+-    const sheet = c.board?.source_sheet ? [{ n: 1, id: c.id, rel: c.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, c.board.source_sheet)) : null, required: true,
++    const kin = samePersonAs(c, spec);
++    const sheet = kin ? [{ n: 1, id: kin, ...locate(ctx, kin), required: true, role: `identity: the approved board of ${kin}, the same person at another age`, keep: 'bone structure, eyes and eye colour, nose, mouth, jaw, ears', notFrom: 'its clothes, layout, poses and background' }]
++      : c.board?.source_sheet ? [{ n: 1, id: c.id, rel: c.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, c.board.source_sheet)) : null, required: true,
+       role: `identity source: the existing character sheet of ${c.id} (old layout, not a board); it sets the face, hair, age, build, skin and the whole outfit`,
+       keep: 'face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build, skin, every garment, colour and detail', notFrom: 'its layout, panel borders, captions, labels, background, poses and held objects' }] : [];
+     out.push(job({ id: c.id, image: c.id, kind: 'character board', output: `${saveDir}/${c.id}.png`, method: METHOD(sheet), inputs: sheet, prompt: charBoardPrompt(c, spec) }));
+diff --git a/src/resolver.mjs b/src/resolver.mjs
+index a633ac99..cf050187 100644
+--- a/src/resolver.mjs
++++ b/src/resolver.mjs
+@@ -332,8 +332,14 @@ export function resolveSegment({ spec, slice, plan, contract, route, routeId, fi
+     const wornBy = charBoards.find((b) => b.look?.depicts?.[pid] === 'worn' && wornState(start.props, pid, b.id) === 'worn');
+     const onLoc = !!loc?.image && loc.shows.includes(pid);
+     const coveredBy = !changing.has(pid) && onlyPresent ? (onLoc ? loc.image : wornBy ? wornBy.image : null) : null;
+-    // RC5: a prop whose state at the start of this segment has its own board binds that board (never the base in its place).
+-    const stBoard = (sp?.state_boards || []).find((b) => b.state === start.props?.[pid]?.state);
++    // RC5: a prop whose state has its own board binds that board (never the base in its place). The state is the one it has
++    // when the segment first shows it: at the start, after a change no shot has shown yet, or, when it is not there
++    // yet, the state it comes in with (r045: a restored door, seen when the truck is opened, was bound in its old state).
++    const evs = (slice?.events || []).filter((e) => e.kind === 'prop' && e.who === pid && e.to && typeof e.to === 'object');
++    const done = new Set(shots.slice(0, x.first - 1).flatMap((s) => (s.state_event_refs || []).filter((r) => r?.phase === 'completes').map((r) => r.event_id)));
++    const here = evs.filter((e) => done.has(e.event_id)).pop()?.to ?? start.props?.[pid];
++    const first = here && here.holder !== 'absent' ? here : evs.find((e) => !done.has(e.event_id))?.to;
++    const stBoard = (sp?.state_boards || []).find((b) => b.state === first?.state);
+     bindings.push({ id: pid, kind: 'prop', image: coveredBy || (stBoard ? `${pid}@${stBoard.state}` : pid), class: cls, class_trace: why, role, first_shot: x.first, shots: x.reads.filter((r) => (ROLE_RANK[r] ?? 2) > 0).length,
+       ...(coveredBy ? { covered_by: coveredBy } : {}), in_kept_board: onLoc || !!wornBy, changing: changing.has(pid) || undefined });
+   }
+diff --git a/tests/cut.mjs b/tests/cut.mjs
+index 4df1ecdb..e8357869 100644
+--- a/tests/cut.mjs
++++ b/tests/cut.mjs
+@@ -104,10 +104,26 @@ export async function cutChecks({ srcDir = join(ROOT, 'src') } = {}) {
+     const go = (film) => C.compileV11({ film: { ...film, style_line: 'Drama', audio: { music: 'none' } }, contract, seg, plan: { intent: 'A test', shots: [shot] }, slice: { segment: 'X-A', start, end: start, events: [] }, expected: { shots: [{ before: start, after: start, playing: [], completes: [], may_appear: ['CHAR-ANN', 'CHAR-BO'] }] }, resolution, spec }).text;
+     const on = go({});
+     must(/\{\{slot:1\}\} is Ann Lee/.test(on), `binding lost the full name: ${on}`);
+-    must(/Opening state: At the desk: Ann stands there; Bo stands there; the brass sign lies there\./.test(on), `opening not grouped: ${on}`);
++    must(/Opening state: At the desk: Ann stands there; Bo stands there; the brass sign is there\./.test(on), `opening not grouped: ${on}`);
+     must(/Bo points at the chair\./.test(on) && !/Bo Ray points/.test(on) && /\{Ann Lee, sit down\.\}/.test(on), `names in the plan's words or the spoken words wrong: ${on}`);
+   });
+ 
++  // r045 (2026-12-16): the sentences about who speaks fit a voice-over and a phone call; one light is said once.
++  await add('CUT-10 voices and light: a voice-over, the far end of a call and a visible speaker on the phone are each said for what they are, in the head, the line and the last line; two contract places with one light say it once', () => {
++    const contract = { location: { id: 'LOC-R', desc: 'a hall', light: 'Noon' }, characters: [{ id: 'CHAR-ANN', name: 'Ann' }, { id: 'CHAR-BO', name: 'Bo' }, { id: 'CHAR-CY', name: 'Cy' }], props: [], state_events: [], handling: [], prop_states: [], places: [{ id: 'now-1', location: 'LOC-R', beats: [1, 1], light: 'Grey daylight' }, { id: 'then', location: 'LOC-R', beats: [2, 2], when: 'In a flash' }, { id: 'now-2', location: 'LOC-R', beats: [3, 4], light: 'Grey daylight' }], fixed: ['A rug lies here'] };
++    const st = { people: { 'CHAR-ANN': { presence: 'present', anchor: 'desk', posture: 'standing' }, 'CHAR-BO': { presence: 'present', anchor: 'desk', posture: 'standing' } }, props: {} };
++    const resolution = { images: [], bindings: [], converted_to_text: [], dropped: [], transitions: [], route: { id: 'r' }, count: 0, max_images: 10 };
++    const go = (lines, shots) => C.compileV11({ film: { style_line: 'Drama', audio: { music: 'none' } }, contract, seg: { segment: 'X-A', scene: 'X', beats: [1, 4], lines }, plan: { intent: 'A test', shots }, slice: { segment: 'X-A', start: st, end: st, events: [] }, expected: { shots: shots.map(() => ({ before: st, after: st, playing: [], completes: [], may_appear: [] })) }, resolution, spec: { ...spec, locations: [...(spec.locations || []).filter((l) => l.id !== 'LOC-R'), { id: 'LOC-R', name: 'The hall', place: 'a hall', anchors: [{ id: 'desk' }] }] } });
++    const shot = (k, place, who, beat) => ({ t: [k * 5, k * 5 + 5], place, framing: 'A face, close', camera: 'still', action: 'Nothing moves.', shot_type: 'close', cast: [{ who, read: 'face' }], props: [], dialogue: [{ beat, sentences: [1], delivery: 'flat' }], cut_out: k === 3 ? 'end' : 'hard' });
++    const L = (beat, speaker, channel) => ({ beat, speaker, channel, sentences: ['Yes.'] });
++    const { text, ir } = go([L(1, 'CHAR-CY', 'voiceover'), L(2, 'CHAR-BO', 'on_phone'), L(3, 'CHAR-CY', 'on_phone'), L(4, 'CHAR-ANN', null)], [shot(0, 'now-1', 'CHAR-ANN', 1), shot(1, 'then', 'CHAR-BO', 2), shot(2, 'now-2', 'CHAR-ANN', 3), shot(3, 'now-2', 'CHAR-ANN', 4)]);
++    for (const x of ['Audio: spoken dialogue, the scripted voice-over, the scripted voice on the phone and natural ambience only;', "Cy's line (V.O., heard by the audience only, no lips move to it) (flat)", 'Ann stays silent, no lip-sync.', "Bo's line, spoken into the phone (flat)", "Cy's line (voice on the phone, not seen) (flat)", 'Ann listens without speaking, no lip-sync.', 'only Bo and Ann speak aloud; the voice-over and Cy on the phone are heard as scripted']) must(text.includes(x), `missing "${x}": ${text}`);
++    must(text.split('grey daylight').length === 2 && !/Grey daylight/.test(text) && /in the present only \(the hall\): a rug/i.test(text), `light or place said twice: ${text}`);
++    must(JSON.stringify(ir.audio) === '{"vo":true,"phone":true}', 'the clip join reads the voices from the record');
++    const plain = go([L(4, 'CHAR-ANN', null)], [shot(3, 'now-1', 'CHAR-ANN', 4)]);
++    must(plain.text.includes('Audio: spoken dialogue and natural ambience only; no background music') && /only Ann speaks\./.test(plain.text) && !plain.ir.audio, `a plain clip changed: ${plain.text}`);
++  });
++
+   // Packing toward 30 s (Owner 2026-12-11): one prompt budget in real characters for a segment and a clip, a model
+   // fitted on the lean prompts, no cap on turns, action beats or lines; speech keeps its cap.
+   await add('CUT-9 packing: budget 6,500 real characters for a segment and for a clip, lean prompt model, no turns / action beats / lines cap (speech 24 s kept); a film\'s own clips.max_prompt_chars still wins', async () => {
+diff --git a/tests/run-tests.mjs b/tests/run-tests.mjs
+index cb00b783..e8344ae9 100644
+--- a/tests/run-tests.mjs
++++ b/tests/run-tests.mjs
+@@ -141,6 +141,13 @@ t('intake: colon-less cues with several parts, EXT./INT. headings and SUPER line
+   eq(bad.suspicious.map((x) => x.what), ['bold NAME cue the parser does not read as dialogue']);
+   ok(bad.fatal.length === 1, bad.fatal.join(' | '));
+ });
++t('intake: a whole action sentence after the last quote is its own action beat; loose words still stop (r045 the-million-dollar-junk line 821)', () => {
++  const md = '# Episode 1: X\n## Scene 1\n**INT. ROOM — DAY**\n**ETHAN** "Sarah. Back there — what you said—" He can\'t finish it.\n**SARAH** "Drive."\n';
++  const chk = checkScript(md);
++  eq(chk.fatal, []);
++  eq(chk.scenes[0].beats.map((b) => [b.kind, b.text]), [['line', 'Sarah. Back there — what you said—'], ['action', "He can't finish it."], ['line', 'Drive.']]);
++  ok(checkScript('# Episode 1: X\n## Scene 1\n**INT. ROOM — DAY**\n**SAMUEL** "No." he says.\n').fatal.length === 1, 'a speech tag must still stop');
++});
+ t('init: a new film copies the Writer files, references are photoreal and only inside the film; never overwrites', () => {
+   const d = mkdtempSync(join(tmpdir(), 'sd25-init-'));
+   writeText(join(d, 'in', 'script.md'), GOOD_MD); writeText(join(d, 'in', 'chars.md'), CHARS_MD);
+@@ -1560,6 +1567,43 @@ t('board prompts (P6b fix): a string state prints no String.prototype.at, `at` i
+   const b = charBoardPrompt(c, { props: [] });
+   ok(b.includes('WARDROBE: a grey coat, boots.') && !/POSTURE|SILHOUETTE|#222222/.test(b) && b.includes('#111111') && b.includes('his stick is a held prop added only in the video') && !/crooked/.test(b), 'board: no pose, no held prop in wardrobe or colours');
+ });
++t('r045: a held thing named in a source line without an article is cut too; the social status is seen in the clothes; one person at two ages under two ids is made from the first board', () => {
++  const person = (id, x) => ({ id, name: id, subject: 'one adult man', source_quotes: ['HALE (35), sharp suit, BlackBerry.'], design: { role: 'lead; a buyer', status: 'broke', age: '35', wardrobe: 'a charcoal suit' }, board: { layout: 'char-board-5/v1' }, looks: [{ key: 'base', depicts: {} }], ...x });
++  const young = person('CHAR-HALE', { traits: [{ text: 'a BlackBerry', class: 'held_prop' }] });
++  const old = person('CHAR-VIC', { board: { layout: 'char-board-5/v1', source_sheet: 'references/CHAR-HALE.png' }, looks: [{ key: 'base', depicts: {}, changes: ['age', 'hair'] }] });
++  const spec = { schema: 'references/2', characters: [young, old], locations: [], props: [] };
++  const a = charBoardPrompt(young, spec);
++  ok(a.includes('HALE (35), sharp suit.') && !/BlackBerry/.test(a), 'the quote keeps the suit, not the phone');
++  ok(a.includes('ROLE IN THE STORY: lead; a buyer.') && a.includes('SOCIAL STATUS (seen in the clothes and grooming, not in the face or body): broke.'), 'role and status');
++  const b = charBoardPrompt(old, spec);
++  ok(b.includes('this same person at another age') && b.includes('only the apparent age, hair have changed') && !b.includes('every garment, colour and detail of the outfit'), b);
++  const rows = boardPrompts(spec).filter((r) => r.kind === 'character board');
++  eq(rows.map((r) => [r.id, (r.inputs || []).map((i) => i.id)]), [['CHAR-HALE', []], ['CHAR-VIC', ['CHAR-HALE']]], 'the second board waits for the first');
++  const own = { ...old, board: { layout: 'char-board-5/v1', source_sheet: 'references/old/CHAR-VIC.png' }, looks: [{ key: 'base', depicts: {} }] };
++  ok(charBoardPrompt(own, spec).includes('the existing character sheet of this very person'), 'an old sheet of the same id reads as before');
++  const rf10 = (c) => validateReferenceSpecV2({ ...spec, characters: [young, c] }, { sourceText: '' }).errors.some((e) => e.rule === 'RF10' && /changes/.test(e.where));
++  ok(!rf10(old) && rf10({ ...own, looks: old.looks }), 'changes on base only for a board made from another id');
++});
++t('r045: a standing place the ground plan puts out of a panel is not asked for in that panel; a place the plan cannot judge stays as listed', () => {
++  const l = { id: 'LOC-Y', name: 'Yard', place: 'a yard', plan: 'x', light: 'day', board: { layout: 'env-board-2/v1' }, anchors: [{ id: 'door', zone: 'a', desc: 'at the door' }, { id: 'gate', zone: 'b', desc: 'at the gate' }, { id: 'ramp', zone: 'b', desc: 'on the ramp', at: [9, 10] }, { id: 'apron', zone: 'a', desc: 'in front of the open door' }, { id: 'ruts', zone: 'c', desc: 'in the ruts' }],
++    views: { primary: { camera: 'From the gate looking west to the door, the pile on the right', visible_anchors: ['door', 'gate', 'ramp', 'apron', 'ruts'] }, secondary: { camera: 'From the door looking east: the gate ahead', visible_anchors: ['door', 'gate', 'ramp', 'apron', 'ruts'] } },
++    layout: { landmarks: [{ id: 'door', what: 'door', where: 'west', at: [0, 10] }, { id: 'gate', what: 'gate', where: 'east', at: [30, 10] }, { id: 'pile', what: 'pile', where: 'north', at: [12, 19] }], cameras: { primary: { at: [26, 10], look: [0, 10], fov: 70 }, secondary: { at: [3, 10], look: [30, 10], fov: 70 } } } };
++  const p = envBoardV2Prompt(l, { key: 'base', depicts: {} }, { props: [], locations: [l], characters: [] }, {});
++  const [top, bottom] = [p.split('TOP PANEL, CAMERA VIEW A:')[1].split('BOTTOM PANEL, CAMERA VIEW B:')[0], p.split('BOTTOM PANEL, CAMERA VIEW B:')[1].split('CROSS-VIEW CONSISTENCY:')[0]];
++  ok(top.includes('It must show these places where people will stand: at the door; on the ramp; in front of the open door; in the ruts.'), top);
++  ok(bottom.includes('It must show these places where people will stand: at the gate; on the ramp; in the ruts.') && bottom.includes('Camera: From the door looking east. In this panel'), bottom);
++});
++t('r045: a prop binds the board of the state it is first seen in, also when it comes into the scene later than the segment start', () => {
++  const ev = (id, to) => ({ event_id: id, kind: 'prop', who: 'PROP-D', attr: 'state', beat: 1, to });
++  const img = (start, events, shots) => resolveSegment({ spec: { characters: [], locations: [], props: [{ id: 'PROP-D', reference_class: 'reference_required', states: ['old', 'new'], default_state: 'old', state_boards: [{ state: 'new', why: 'design', phrase: 'x' }] }] },
++    slice: { segment: 'X-A', start: { people: {}, props: { 'PROP-D': start } }, end: { people: {}, props: {} }, events }, plan: { shots }, contract: {}, route: { max_images: 10 }, routeId: 'r' }).bindings.find((b) => b.id === 'PROP-D').image;
++  const see = { cast: [], props: [{ id: 'PROP-D' }] }; const doing = (id) => ({ state_event_refs: [{ event_id: id, phase: 'completes' }] });
++  const isNew = { holder: 'ground', state: 'new' }; const isOld = { holder: 'ground', state: 'old' };
++  eq(img({ holder: 'absent' }, [ev('E', isNew)], [{ cast: [], props: [] }, { ...see, ...doing('E') }]), 'PROP-D@new', 'it comes in restored');
++  eq(img(isOld, [ev('E', isNew)], [{ cast: [], props: [], ...doing('E') }, see]), 'PROP-D@new', 'changed before any shot shows it');
++  eq(img(isOld, [ev('E', isNew)], [{ ...see, ...doing('E') }, see]), 'PROP-D', 'changed in the shot that shows it: the old state opens it');
++  eq(img(isNew, [], [see]), 'PROP-D@new', 'the start state, as before');
++});
+ t('board prompt repair (P6b): no held-prop action on the board, sculpture is not people, frame left/right per camera, statue faces away from the steps, canon inscriptions only, input roles', () => {
+   // text_eligible: the text-design path (no prop image); the same place with prop images is tested in 'reference inputs'.
+   const spec = { props: [
+@@ -2108,6 +2152,12 @@ console.log('# clips (episode packing and joined clips, Owner unlock 2026-11-29)
+     ok(txt.includes('HARD CUT at 13s to a different place: SCENE 2'), 'the cut sentence');
+     ok(txt.includes('(location of scene 1 only; take no people from it).') && txt.includes('(location of scene 2 only; take no people from it).'), 'locations bound per scene');
+     ok(txt.startsWith('@Image 1 is Amelia Novak'), 'characters first');
++    // r045: the same place in another board (night) is not "a different place"; the audio policy covers every scene.
++    const p1 = part('EP10-S1-A'); const p2 = part('EP10-S2-A'); const here = p1.resolution.images.find((i) => i.kind === 'location');
++    const night = { ...p2, ir: { ...p2.ir, audio: { vo: true } }, resolution: { images: p2.resolution.images.map((i) => (i.kind === 'location' ? { ...i, entity: here.entity, image_id: `${here.entity}@night` } : i)) } };
++    const jn = joinClip({ film: fx.film, parts: [p1, night] }).text;
++    ok(jn.includes('HARD CUT at 13s to another time at the same place: SCENE 2') && !jn.includes('to a different place'), 'another time, same place');
++    ok(jn.includes('Audio: spoken dialogue, the scripted voice-over and natural ambience only') && !j.text.includes('voice-over'), 'a voice-over of scene 2 is in the head of the clip');
+     const one = joinClip({ film: fx.film, parts: [part('EP10-S1-A')] });
+     eq(one.text, fx.irs['EP10-S1-A'].sections.map((s) => s.text).join('\n\n') + '\n', 'one part: its own text');
+   });

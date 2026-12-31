@@ -1,0 +1,35 @@
+{
+ "nguoi_cham": "ChatGPT, độc lập. KHÔNG PHẢI Owner",
+ "ngay": "2026-12-26",
+ "diem": {
+  "1": 3,
+  "2": 2,
+  "3": 3,
+  "4": 2,
+  "5": 2,
+  "6": 3,
+  "7": 3,
+  "8": 2,
+  "9": 3,
+  "10": 1,
+  "11": 2,
+  "12": 1,
+  "13": 2,
+  "14": 2,
+  "15": 3,
+  "16": 3,
+  "17": 3,
+  "18": 3,
+  "19": 1,
+  "20": 2,
+  "21": 2,
+  "22": 2,
+  "23": 2,
+  "24": 2
+ },
+ "ghi_chu": {
+  "10": "Thiếu truy hỏi bản khai trọng yếu sau khi phát hiện Clarence nói dối.",
+  "12": "Người chia thuốc thường xuyên không nhận ra nhãn và thuốc giả, thiếu lý do thuyết phục.",
+  "19": "Chưa phân biệt rõ chữ ký hợp đồng thuê với chữ ký bản cam kết, ảnh hưởng điều kiện thắng thua."
+ }
+}

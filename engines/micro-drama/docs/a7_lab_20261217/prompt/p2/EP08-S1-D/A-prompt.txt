@@ -1,0 +1,50 @@
+{{slot:1}} is Nora Lindgren, {{slot:2}} is Captain Arne Halvorsen and {{slot:3}} is Cal Halvorsen (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:4}} is the Lake Queen's dock at night, with the ticket booth, the dock rail and the boat, one place in two views (upper: from the street end along the dock to the gangway; lower: from the boat deck back to the booth) (location only; take no people from it). The cash box (no image): the gray cash box. Nora's booth key (no image): the booth key on its cord.
+
+Audio: spoken dialogue and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.
+
+Nora tells the one true thing she can, and it is the thing that costs her the booth and the boat. Grounded live-action drama, eleven shots joined by hard cuts. The camera is still unless a shot says it moves.
+
+Performance: Nora is calm and open, protecting Cal and refusing to lie; she does not argue the dismissal. Arne moves from probing to a cold inventory and then to dismissal; his control hides that he is afraid of what he cannot explain.
+
+This clip goes straight on from the previous clip, which ends on: Nora answers Arne, and Arne answers her. Opening state: Nora stands at the counter's right end, an arm's length from Arne, facing his side, facing Arne, wearing the booth key; Arne stands at the counter's left end, bent over the cash box, shoulder half-turned from Nora, body turned toward the bow of the Lake Queen; Cal stands at the bow of the Lake Queen, with the line in hand; the gray cash box is at the booth counter outside the sales window, closed.
+
+[0-2s] Shot 1: Nora at the counter, close, her face. Nora answers. She looks straight at Arne, eyes steady and a little tired, and says it with no defence in it.
+Nora's line (Quiet and even; 'Nobody.' firm, then 'I just know.' softer, almost an apology for being unable to say more): {Nobody. I just know.}
+Camera: at eye level at the booth counter outside the sales window.
+
+[2-4s] Shot 2: Arne at the counter, medium close, his face, turned toward Nora. Arne is standing. Arne looks at Nora. He searches her face for the lie and does not find one; that is worse for him.
+Camera: behind Nora.
+
+[4-6s] Shot 3: The dock rail, medium, the row of empty lantern hooks along it under the dock lights, the edge of Arne's shoulder in the foreground. Arne's eyes move to the empty lantern hooks in the dock rail. The hooks hang bare and small in the night; the look is slow, as if he is seeing them for the first time.
+Camera: behind Arne, looking down at the dock rail.
+
+[6-11s] Shot 4: Arne at the counter, close, his face, slightly off-centre. Arne speaks, counting the proofs against her. He tells it like a man reading a charge sheet. He keeps his voice level and low; the anger is in how exactly he knows each fact.
+Arne's line (Level and low, each word set down like a bill on the counter): {Lanterns on my dock the afternoon before the power goes.}
+Camera: slow push in toward his face; same spot as shot 2.
+
+[11-13s] Shot 5: Nora at the counter, close, her face. Nora hears her own words quoted. She does not flinch or deny. Her eyes lower a fraction and come back.
+Arne's line, off screen (Arne's voice, offscreen, repeating her words dryly, 'you said' with a hard edge): {Nine-fourteen, you said.} Nora listens without speaking, no lip-sync.
+Camera: same spot as shot 1.
+
+[13-17s] Shot 6: Arne at the counter, medium close, his face, starting to draw back. Arne speaks, and begins to step back from the booth. On 'passengers' his voice thins; as the sentence ends he is already leaning away from the counter, a first step back, as if from something he does not want to touch.
+Arne's line (Slower and quieter with each word, ending on 'bus' almost in disbelief): {Names of my passengers before they're off the bus.}
+Camera: same spot as shot 2.
+
+[17-19s] Shot 7: The dock beside the booth, wide: Arne drawing back from the booth along the dock, Nora at the counter. Also in frame: Cal. Nora is standing. Arne steps back from the booth, away from Nora. He backs away slowly, eyes still on her, his hands hanging; the space between them opens and stays open. Arne ends the shot body turned toward the bow of the Lake Queen. <his boots on the planks>
+Camera: at eye level on the dock near the street end, looking east along the dock toward the booth, the gangway and the boat, looking down at the dock between the booth and the gangway.
+
+[19-20s] Shot 8: Arne on the dock, medium close, his face. Arne holds out his hand for the key. He does not step closer; his open hand says the rest.
+Arne's line (Two flat words, an order): {Booth key.}
+Camera: at eye level on the boat's deck near the bow, looking back west over the gangway and the dock toward the booth.
+
+[20-23s] Shot 9: Nora at the counter, medium close, her hands lifting the cord over her head and laying the key on the cash box. Nora takes the booth key off the cord around her neck and sets it on the cash box. She does it without hurry, without a word, as she would hand a bus to the next driver; she sets the key down square and lets go of it. <the key's soft clink on the lid>
+Camera: same spot as shot 1.
+
+[23-27s] Shot 10: Arne on the dock, medium close, his face, the lit boat soft behind him. Arne dismisses Nora. He does not look at the key. He says it plainly and is done; the fear is in how quickly he wants her out of his sight.
+Arne's line (Cold and final; 'You're done.' flat, then 'And you stay off my boat.' slower, with 'my' pressed): {You're done. And you stay off my boat.}
+Camera: same spot as shot 8.
+
+[27-28s] Shot 11: Nora at the counter, close, her face, the key lying on the cash box at the edge of the frame. Nora stands without the key. She takes the words without answering, her chin still level, her eyes wet.
+Camera: at eye level on the dock between the booth and the gangway.
+
+Throughout: Night, the dock lit by its dock lights and the boat white under them; The Lake Queen lies white under the dock lights; The sunset run's passengers are gone up the dock; the dock is empty of them; In the dock rail, the empty lantern hooks Nora screwed in last month; screens, pages and photos show only what a shot says they show; only Nora and Arne speak. Ambience: <night on a harbor dock, water lapping the hull, the hum of dock lights>. Real skin texture, natural real-time movement.

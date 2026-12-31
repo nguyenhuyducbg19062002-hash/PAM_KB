@@ -1,0 +1,163 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP01-S3-A",
+  "intent": "Maggie brings the jar to a door that opens only as far as procedure allows, and Alma will not touch it.",
+  "performance": "Maggie comes in tired and certain, giving facts the way she would give a reading over the radio; each fact that does not land makes her push harder. Alma stands in the door as the county, flat and clipped, and gives nothing away.",
+  "shots": [
+    {
+      "t": [0, 4],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Maggie Dunn at the front door, medium shot from the left sidewalk, the jar held at her hip, the yellow porch light above her, rain in its beam",
+      "camera": "still",
+      "action": "Maggie knocks on the door with the jar in her hand",
+      "performance": "Three firm knocks, then she waits with her jaw set and rain running off her hair, listening for steps.",
+      "dialogue": [],
+      "sfx": ["three knocks on the wooden door", "rain on the porch roof"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "body" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": ["b1-1"],
+      "cam": { "from": "walk-left", "toward": "CHAR-MAGGIE", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [4, 6],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "The front door swinging inward, medium shot from the street, Maggie in the foreground with her back to the camera and the lit hall opening behind the door",
+      "camera": "still",
+      "action": "The front door is opened from inside",
+      "performance": "The door opens only part way, a hand on its edge, light spilling out onto the wet boards.",
+      "dialogue": [],
+      "sfx": ["the lock and the door opening"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "present" }],
+      "handling": ["b2-1"],
+      "cam": { "from": "street", "toward": "porch-door", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [6, 8],
+      "beats": [{ "id": "r2", "how": "continued" }],
+      "framing": "Alma Rhodes in the open doorway, medium shot from the street, Maggie's shoulder at the edge of frame",
+      "camera": "still",
+      "action": "Alma stands in the doorway, the county radio clipped to her sweats",
+      "performance": "Alma fills the doorway as wide as her own body and keeps one hand on the door.",
+      "dialogue": [],
+      "sfx": ["a short burst of static from the county radio"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "body" }, { "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [{ "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "worn", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP01-S3-B02-1-ALMA-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B02-3-COUNTY-RADIO-AT", "phase": "completes" }
+      ],
+      "cam": { "from": "street", "toward": "CHAR-ALMA", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [8, 10],
+      "beats": [{ "id": "r2", "how": "continued" }],
+      "framing": "The lit hall behind Alma, medium shot from the street past her shoulder: Earl in the armchair with his cane against it, the coat hook with the work coat and the truck keys beside the door",
+      "camera": "still",
+      "action": "Earl sits in the armchair behind Alma; the work coat and keys hang on the hook beside the door",
+      "performance": "Earl lifts his eyes to the visitor and keeps them on her, his good hand still on the arm of the chair.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-EARL", "read": "body" }, { "who": "CHAR-ALMA", "read": "back" }],
+      "props": [
+        { "id": "PROP-CANE", "holder": "ground", "read": "present" },
+        { "id": "PROP-WORK-COAT", "holder": "ground", "read": "present" },
+        { "id": "PROP-TRUCK-KEYS", "holder": "ground", "read": "present" }
+      ],
+      "handling": [],
+      "state_event_refs": [
+        { "event_id": "EVT-EP01-S3-B02-2-EARL-ENTER", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B02-4-WORK-COAT-AT", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B02-5-TRUCK-KEYS-AT", "phase": "completes" },
+        { "event_id": "EVT-EP01-S3-B02-6-CANE-AT", "phase": "completes" }
+      ],
+      "cam": { "from": "street", "toward": "CHAR-EARL", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [10, 12],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Alma, close, in the doorway, the porch light on her face",
+      "camera": "still",
+      "action": "Alma speaks",
+      "performance": "She does not step back to let anyone in. Her eyes go from the visitor's face to the jar and back.",
+      "dialogue": [{ "beat": 3, "sentences": [1, 2, 3], "delivery": "clipped and formal, the name given like a title, then the time laid down like a closed door" }],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "CHAR-MAGGIE", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [12, 19],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Maggie, medium close, the jar lifted into frame beside her shoulder, the lit doorway soft behind her",
+      "camera": "still",
+      "action": "Maggie holds the jar up and gives the reading",
+      "performance": "Fast and flat, one fact after another, the jar pushed a little toward the door on 'right now'. The second fact comes lower, as if it should settle the matter.",
+      "dialogue": [{ "beat": 4, "sentences": [1, 2], "delivery": "flat and fast like a reading over the radio, the weight on 'right now'; then lower and certain" }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "face" }],
+      "props": [{ "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "detail" }],
+      "handling": [],
+      "cam": { "from": "walk-left", "toward": "CHAR-MAGGIE", "height": "eye" },
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [19, 22],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Maggie, close, eyes on the person in the doorway",
+      "camera": "still",
+      "action": "Maggie asks Alma to call it",
+      "performance": "The push gives way to something nearer a plea: she says the name straight to Alma and holds her eyes, and under it she knows what she sounds like.",
+      "dialogue": [{ "beat": 4, "sentences": [3], "delivery": "plain and low, 'Alma' said straight to her" }],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-MAGGIE", "read": "face" }],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "porch-door", "toward": "CHAR-MAGGIE", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [22, 24],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Alma, medium close over Maggie's shoulder, the jar at the edge of frame between them",
+      "camera": "still",
+      "action": "Alma looks at the jar; she does not take it",
+      "performance": "Her gaze rests on the jar for a long beat. Her hands stay where they are, one on the door, one at her radio, and the rain fills the silence.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }, { "who": "CHAR-MAGGIE", "read": "back" }],
+      "props": [
+        { "id": "PROP-JAR", "holder": "CHAR-MAGGIE", "carry": "hand", "read": "detail" },
+        { "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "worn", "read": "present" }
+      ],
+      "handling": ["b5-1"],
+      "cam": { "over": "CHAR-MAGGIE", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["steady rain on the porch roof and the street", "a distant truck on a wet road"],
+    "music": "none",
+    "source": [{ "sound": "low static and a murmur of voices from the county radio on Alma's sweats" }]
+  }
+}

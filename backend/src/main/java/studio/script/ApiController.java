@@ -134,11 +134,7 @@ public class ApiController {
                     var again = bridgeRestart.get(id);
                     if (again != null) again.call(); else if (!"SCRIPT".equals(p.mode)) startBridge(id, null);
                 }
-                case "writer" -> {
-                    if (st != null && st.qcDone && st.approvedAt.isBlank() && !st.fixDone && "Sửa".equals(String.valueOf(writer.qcDecision(id)).split(" ")[0]))
-                        jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done));
-                    else jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done));
-                }
+                case "writer" -> jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done));
                 default -> { }
             }
         } catch (Exception e) {
@@ -210,7 +206,6 @@ public class ApiController {
         m.put("stageModels", s.stageModels);
         m.put("stageEffort", s.stageEffort);
         m.put("pipelineDir", s.pipelineDir);
-        m.put("writerDir", s.writerDir);
         m.put("deliverRoot", s.deliverRoot);
         m.put("maxCostPerRun", s.maxCostPerRun);
         m.put("nightBudget", s.nightBudget);
@@ -218,16 +213,17 @@ public class ApiController {
         m.put("parallelWorkers", s.parallelWorkers);
         m.put("renderCreditUsd", s.renderCreditUsd);
         m.put("fidelityCheck", s.fidelityCheck);
-        Path omni = Engines.omni(s), wr = Engines.writer(s);
+        Path omni = Engines.omni(s);
         m.put("pipelineFound", Engines.omniOk(omni));
         m.put("pipelineUsed", omni.toString());
         m.put("pipelineBundled", Engines.isBundled(omni, Engines.OMNI));
-        Path seed = Engines.seedance(s);
+        Path seed = Engines.seedance(Seedance.S888), seedHw = Engines.seedance(Seedance.HAPPYWAN);
         m.put("seedanceFound", Seedance.engineOk(seed));
         m.put("seedanceUsed", seed.toString());
-        m.put("writerFound", Engines.writerOk(wr));
-        m.put("writerUsed", wr.toString());
-        m.put("writerBundled", Engines.isBundled(wr, Engines.WRITER));
+        m.put("seedanceHappywanFound", Seedance.engineOk(seedHw));
+        m.put("seedanceHappywanUsed", seedHw.toString());
+        m.put("writerFound", MicroDramaWriter.ok(MicroDramaWriter.root()));
+        m.put("writerUsed", MicroDramaWriter.root().toString());
         m.put("pythonPath", Env.python());
         m.put("home", Paths2.home().toString());
         String node;
@@ -247,7 +243,6 @@ public class ApiController {
         if (b.get("stageModels") instanceof Map<?, ?> v) s.stageModels = clean(v);
         if (b.get("stageEffort") instanceof Map<?, ?> v) s.stageEffort = clean(v);
         if (b.get("pipelineDir") instanceof String v) s.pipelineDir = v.trim();
-        if (b.get("writerDir") instanceof String v) s.writerDir = v.trim();
         if (b.get("deliverRoot") instanceof String v) s.deliverRoot = v.trim();
         if (b.get("maxCostPerRun") instanceof Number v) s.maxCostPerRun = Math.max(0, v.doubleValue());
         if (b.get("nightBudget") instanceof Number v) s.nightBudget = Math.max(0, v.doubleValue());
@@ -495,13 +490,15 @@ public class ApiController {
 
     private static final Map<String, String> WRITER_FILES = Map.of(
             "qc", "QC-REPORT.md", "script", "final script.md", "characters", "characters.md", "plan", "story-plan.md",
-            "reader", "qc-reader.md", "input", "input.md", "final", "BAO-CAO-CUOI.md", "draft1", "draft-1/final script.md");
+            "reader", "qc-reader.md", "input", "input.md", "final", "BAO-CAO-CUOI.md", "draft1", "draft-1/final script.md",
+            "designQc", "qc-design.md");
 
     @GetMapping("/projects/{id}/writer")
     public Map<String, Object> writerInfo(@PathVariable String id) throws Exception {
-        store.get(id);
+        Project p = store.get(id);
         Map<String, Object> m = new HashMap<>();
         m.put("found", writer.found());
+        m.put("dnaRoot", MicroDramaWriter.root().toString());
         m.put("dir", writer.dir(id).toString());
         m.put("state", writer.state(id));
         Map<String, String> files = new HashMap<>();
@@ -518,50 +515,27 @@ public class ApiController {
     public Map<String, Object> writerRun(@PathVariable String id) throws Exception {
         Project p = store.get(id);
         if (p.writerIdea == null || p.writerIdea.isBlank()) throw new IllegalArgumentException("Dán IDEA trước");
-        if (!writer.found()) throw new IllegalArgumentException("Không thấy bộ Writer Pipeline. Kiểm tra thư mục trong Cài đặt.");
+        if (!writer.found()) throw new IllegalArgumentException("Không thấy bộ viết MICRO_DRAMA ở " + MicroDramaWriter.root() + ".");
         return jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done)).summary();
-    }
-
-    @PostMapping("/projects/{id}/writer/fix")
-    public Map<String, Object> writerFix(@PathVariable String id) throws Exception {
-        Project p = store.get(id);
-        return jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done)).summary();
     }
 
     // ------------------------------------------------------------------ tự chạy / tự duyệt (Project.autoRun, Project.autoApprove)
 
-    /** Writer xong (đã có QC): tự duyệt theo quyết định QC của người đọc độc lập. */
+    /**
+     * Bộ viết xong (đã có QC-REPORT): tự duyệt khi QC ghi Đạt — MICRO_DRAMA chỉ báo xong khi cổng thiết kế và cổng kịch bản đều mở.
+     * Không có vòng sửa riêng của app; không đọc ra Đạt thì chờ chủ dự án duyệt tay.
+     */
     private void afterWriter(String id, Job done) throws Exception {
         Project p = store.get(id);
         WriterPipelineService.State st = writer.state(id);
         if (!p.autoApprove || st == null || !st.qcDone || !st.approvedAt.isBlank()) return;
         String d = writer.qcDecision(id);
-        if ((d == null || d.equals("Chưa đủ dữ liệu")) && p.fullAuto && !st.fixDone) {
-            // Tự động hoàn toàn (chạy qua đêm): không dừng chờ người — chạy vòng sửa duy nhất (RUN_PROMPT), duyệt bản sau sửa và đánh dấu đỏ trong báo cáo sáng
-            AutoPilot.note(store.dir(id), "🔴 KỊCH BẢN CHƯA ĐẠT QC (" + (d == null ? "không đọc ra quyết định QC" : "QC ghi “Chưa đủ dữ liệu”") + ") → tự chạy vòng sửa rồi đi tiếp; xem QC-REPORT trước khi render.");
-            done.log("info", "🤖 Tự động hoàn toàn: QC chưa đạt → tự chạy vòng sửa rồi đi tiếp (đánh dấu đỏ trong báo cáo sáng).");
-            jobs.start(id, "writer", job -> writer.fix(job, p), next -> afterFix(id, next));
+        if ("Đạt".equals(d)) {
+            autoApprove(id, done, "QC: " + d);
             return;
         }
-        if (d == null || d.equals("Chưa đủ dữ liệu")) {
-            done.log("info", "⏸ Tự duyệt: " + (d == null ? "không đọc ra quyết định QC" : "QC ghi “Chưa đủ dữ liệu”")
-                    + " — chờ chủ dự án đọc QC-REPORT và duyệt tay.");
-            return;
-        }
-        if (d.equals("Đạt") || st.fixDone) {
-            autoApprove(id, done, "QC: " + d + (st.fixDone ? " (đã chạy vòng sửa)" : ""));
-            return;
-        }
-        done.log("info", "⏭ Tự duyệt: QC ghi “" + d + "” → tự chạy vòng sửa (một vòng), xong sẽ tự duyệt draft-2.");
-        jobs.start(id, "writer", job -> writer.fix(job, p), next -> afterFix(id, next));
-    }
-
-    /** Vòng sửa xong: tự duyệt draft-2 (RUN_PROMPT chỉ cho đúng một vòng sửa). */
-    private void afterFix(String id, Job done) throws Exception {
-        Project p = store.get(id);
-        WriterPipelineService.State st = writer.state(id);
-        if (!p.autoApprove || st == null || !st.fixDone || !st.approvedAt.isBlank()) return;
-        autoApprove(id, done, "sau một vòng sửa, QC ban đầu: " + writer.qcDecision(id));
+        if (p.fullAuto) AutoPilot.note(store.dir(id), "🔴 KỊCH BẢN CHƯA ĐẠT QC (" + (d == null ? "không đọc ra quyết định QC" : "QC ghi “" + d + "”") + ") → dừng chờ chủ dự án duyệt tay.");
+        done.log("info", "⏸ Tự duyệt: " + (d == null ? "không đọc ra quyết định QC" : "QC ghi “" + d + "”") + " — chờ chủ dự án đọc QC-REPORT và duyệt tay.");
     }
 
     private void autoApprove(String id, Job done, String why) throws Exception {
@@ -649,7 +623,7 @@ public class ApiController {
             throw new IllegalArgumentException("Chưa có kịch bản hoặc nhân vật trong input/.");
         Project p = store.get(id);
         if (Seedance.is(p)) // nhánh Seedance: kiểm bằng bộ đọc của Seedance (chuyển định dạng + khóa thoại), không tạo phim
-            return Seedance.check(store.dir(id), in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS), Engines.seedance(settings.get()), PipelineService.findNode());
+            return Seedance.check(store.dir(id), in.resolve(ProjectStore.SCRIPT), in.resolve(ProjectStore.CHARACTERS), Engines.seedance(p), PipelineService.findNode());
         String out = bridge.dryRun(null, in);
         return Map.of("ok", !out.contains("input errors"), "output", AgentTools.tail(out, 8000));
     }
@@ -853,7 +827,7 @@ public class ApiController {
             next.put("label", "Đang chạy");
         } else if (last != null && List.of("PAUSED", "FAILED", "CANCELLED").contains(last.status.name()) && !"meta".equals(last.kind) && !"idea".equals(last.kind)) {
             boolean omni = last.kind.equals("omni");
-            next.put("action", omni ? "omni" : last.kind.equals("writer") ? (qcDone && !approved ? "writer-fix" : "writer") : "goto");
+            next.put("action", omni ? "omni" : last.kind.equals("writer") && !qcDone ? "writer" : "goto");
             next.put("tab", omni ? "omni" : last.kind.equals("bridge") ? "input" : "writer");
             next.put("label", "▶ Chạy tiếp " + (omni ? "Omni" : last.kind.equals("writer") ? "Writer" : "(xem tab)"));
             next.put("why", (last.status.name().equals("PAUSED") ? "Đã tạm dừng" : last.status.name().equals("FAILED") ? "Lỗi" : "Đã dừng")
@@ -908,7 +882,6 @@ public class ApiController {
             case "omni-first" -> startOmni(id, false, true);
             case "bridge" -> startBridge(id, null);
             case "writer" -> jobs.start(id, "writer", job -> writer.run(job, p), done -> afterWriter(id, done));
-            case "writer-fix" -> jobs.start(id, "writer", job -> writer.fix(job, p), done -> afterFix(id, done));
             default -> throw new IllegalArgumentException("Không có việc tự chạy cho “" + a + "”.");
         };
         return j == null ? Map.of() : j.summary();
@@ -956,7 +929,7 @@ public class ApiController {
         Map<String, Object> m = new HashMap<>();
         m.put("ledger", renders.get(id));
         m.put("stats", renders.stats(id, settings.get().renderCreditUsd));
-        Path camChecks = Seedance.is(p) && p.film != null && !p.film.isBlank() ? Seedance.filmDir(Engines.seedance(settings.get()), p.film).resolve("work").resolve("camera-checks") : null;
+        Path camChecks = Seedance.is(p) && p.film != null && !p.film.isBlank() ? Seedance.filmDir(Engines.seedance(p), p.film).resolve("work").resolve("camera-checks") : null;
         m.put("readiness", renders.readiness(id, p.deliveredTo == null || p.deliveredTo.isBlank() ? null : Path.of(p.deliveredTo), camChecks));
         m.put("seedance", Seedance.is(p));
         return m;

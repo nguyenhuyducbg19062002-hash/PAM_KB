@@ -1,0 +1,14 @@
+ 15715 workflow/PERFORMANCE_MAP.md
+ 17031 workflow/WORKFLOW.md
+  5537 workflow/stages/00-intake.md
+ 21081 workflow/stages/01-design.md
+  5295 workflow/stages/02-episode-plan.md
+ 13758 workflow/stages/03-design-check.md
+  3913 workflow/stages/04-design-fix.md
+ 11250 workflow/stages/05-write.md
+ 12057 workflow/stages/07-script-qc.md
+  4885 workflow/stages/08-script-fix.md
+  2028 workflow/stages/09-export.md
+ 44487 workflow/qc/GENERAL_QC.md
+ 19136 workflow/qc/STATUS_AND_GATES.md
+176173 total

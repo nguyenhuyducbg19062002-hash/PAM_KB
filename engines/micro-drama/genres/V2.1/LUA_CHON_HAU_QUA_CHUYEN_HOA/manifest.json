@@ -1,0 +1,43 @@
+{
+  "id": "LUA_CHON_HAU_QUA_CHUYEN_HOA",
+  "name": "Lựa chọn – Hậu quả – Chuyển hóa",
+  "dna_version": "2.1",
+  "status": "APPROVED",
+  "approved": true,
+  "approved_note": "Owner duyệt bật production ngày 20/12/2026. Nội dung ánh xạ từ source spec của Owner (derived_from).",
+  "derived_from": {"source_spec": "D:/GEPA STUDIO AI/DNA V2/DNA V2.1/DNA_7_CHOICE_CONSEQUENCE_TRANSFORMATION_SOURCE_SPEC.md", "sha256": "2a698a7936f4e17a2fd53b82430125743c8d415517210bb31973110088f72605"},
+  "files": {
+    "dna": {"path": "LUA_CHON_HAU_QUA_CHUYEN_HOA_V2.1.md", "sha256": "dc65df56de0d040bf3cbbda93a1bb381c1aa98019c0bd9b367db18dab40a6509"}
+  },
+  "shared_lint_terms": ["chuyển hóa", "cơ chế tự vệ", "nhận thức sai", "lựa chọn sửa chữa", "cách sống cũ", "redemption", "choice–consequence"],
+  "sections": {
+    "file": "dna",
+    "_note": "[mã, dòng đầu, dòng cuối, dòng tiêu đề nguyên văn]",
+    "index": [
+      ["1", 3, 5, "## 1. AUTHORITY"],
+      ["2", 7, 28, "## 2. IDENTITY TEST"],
+      ["3", 30, 66, "## 3. CORE"],
+      ["3.1", 32, 34, "### 3.1 Lời hứa cảm xúc"],
+      ["3.2", 36, 45, "### 3.2 Quy luật nhân quả"],
+      ["3.3", 47, 49, "### 3.3 Biến đổi của nhân vật"],
+      ["3.4", 51, 58, "### 3.4 Ý nghĩa của khoản trả"],
+      ["3.5", 60, 66, "### 3.5 Ranh giới tone"],
+      ["4", 68, 77, "## 4. ANTI-DEFAULTS"],
+      ["5", 79, 97, "## 5. STAGE VIEW CONTENT"],
+      ["5.1", 91, 93, "### 5.1 Khi là đồng chi phối: thêm một lời hứa cho cả phim"],
+      ["5.2", 95, 97, "### 5.2 Khi là bổ trợ: một đóng góp đúng chỗ"]
+    ]
+  },
+  "stage_views": {
+    "INTAKE": {"sections": ["2"], "pipeline_stages": ["intake"], "use": "Nhận diện thể loại và chọn vai trò."},
+    "STORY_DESIGN": {"sections": ["1", "3", "4"], "pipeline_stages": ["design"], "use": "CORE bắt buộc về chức năng. Mục 4 đọc sau khi đã nháp, để khai thác hay hơn."},
+    "DESIGN_QC": {"sections": ["1", "3", "4"], "pipeline_stages": ["design_check"], "use": "Chỉ mục 3 làm căn cứ ghi lỗi. Mục 4 chỉ để đặt câu hỏi."},
+    "WRITER": {"sections": ["3.4", "3.5"], "pipeline_stages": ["write"], "use": "Ý nghĩa khoản trả và ranh giới tone."},
+    "SCRIPT_QC": {"sections": ["1", "3"], "pipeline_stages": ["script_qc"], "use": "Chấm tác dụng, không chấm hình thức."}
+  },
+  "role_views": {
+    "main": {"use": "stage_views"},
+    "co-dominant": {"sections": ["5.1"], "stage": "STORY_DESIGN", "use": "Thêm một lời hứa hấp dẫn cho cả phim. Không cần tuyến truyện, cao trào hay kết cục riêng."},
+    "supporting": {"sections": ["5.2"], "stage": "STORY_DESIGN", "max_chars": 600, "use": "Một đóng góp làm hành động, lựa chọn, cảm xúc hay hệ quả khác đi."}
+  }
+}

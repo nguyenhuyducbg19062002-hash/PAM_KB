@@ -1,0 +1,30 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-B",
+  "duration_s": 26,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-YELLOW-HAT"], "function": "The woman in the yellow hat asks the very question Nora said she would.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1] }], "est_s": 3 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora answers at once, by heart, down to the sticking door.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r3", "who": ["CHAR-ARNE", "CHAR-MAN-WITH-COOLER"], "function": "Captain Arne appears at the gangway and looks down at the man's beagle.", "source_beats": [10], "est_s": 3 },
+    { "id": "r4", "who": ["CHAR-CAL"], "function": "Cal flags the dog to his uncle, expecting the rule to stop it.", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-ARNE"], "function": "Arne settles it with his one rule: whoever pays rides.", "source_beats": [12], "lines": [{ "beat": 12, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r6", "who": ["CHAR-CAL"], "function": "Cal turns to Nora, now properly puzzled: the dog was in her list.", "source_beats": [13], "lines": [{ "beat": 13, "sentences": [1] }], "est_s": 2 },
+    { "id": "r7", "who": ["CHAR-NORA"], "function": "Nora deflects with a pet name she says without thinking.", "source_beats": [14], "lines": [{ "beat": 14, "sentences": [1] }], "est_s": 2 },
+    { "id": "r8", "who": ["CHAR-CAL"], "function": "Cal catches the word and turns it over; the girl who used to blush has called him honey.", "source_beats": [15], "lines": [{ "beat": 15, "sentences": [1] }], "est_s": 1 },
+    { "id": "r9", "who": ["CHAR-ED"], "function": "Ed Pulaski, the regular, steps up and lays out his exact eight dollars.", "source_beats": [16], "est_s": 4 },
+    { "id": "r10", "who": ["CHAR-NORA"], "function": "Nora knows his seat before he says a word, and asks it as a question to him.", "source_beats": [17], "lines": [{ "beat": 17, "sentences": [1] }], "est_s": 2 }
+  ],
+  "clarity": [
+    {
+      "turn": 14,
+      "event": "Nora calls Cal honey",
+      "steps": [
+        { "role": "prep", "see": "Cal asks, puzzled", "beat": 13 },
+        { "role": "action", "see": "Nora says 'honey'", "beat": 14 },
+        { "role": "result", "see": "Cal's face stops, 'Honey?'", "beat": 15 },
+        { "role": "reaction", "see": "Nora does not notice", "beat": 15, "who": "CHAR-NORA" }
+      ],
+      "evidence": { "see": "Cal's face as the word lands", "size": "close", "ref": null }
+    }
+  ]
+}

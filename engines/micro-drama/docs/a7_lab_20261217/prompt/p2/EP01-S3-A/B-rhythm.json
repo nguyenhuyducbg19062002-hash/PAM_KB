@@ -1,0 +1,27 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-A",
+  "duration_s": 30,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-NORA", "CHAR-CAL"], "function": "The dock on a slow afternoon: Cal fumbling the line on the gangway, Nora bored behind the glass, fanning herself.", "source_beats": [1], "est_s": 3 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora's inner voice tells us she has lived this summer before, and that she once pined for the boy now fumbling the line.", "source_beats": [2], "lines": [{ "beat": 2, "sentences": [1, 2, 3] }], "est_s": 5.4, "may_share_shot_with": "r1" },
+    { "id": "r3", "who": ["CHAR-CAL"], "function": "Cal drops the line and wanders over to lean on the booth window.", "source_beats": [3], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-CAL"], "function": "Cal complains the day is dead.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1] }], "est_s": 1 },
+    { "id": "r5", "who": ["CHAR-NORA"], "function": "Nora names the three o'clock passengers before they reach the booth, flat and sure, the way she would read a route sheet.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2, 3] }], "est_s": 9.5 },
+    { "id": "r6", "who": ["CHAR-CAL"], "function": "Cal laughs it off with a nickname; he takes it as a joke.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1] }], "est_s": 1, "kind": "reaction" },
+    { "id": "r7", "who": ["CHAR-YELLOW-HAT", "CHAR-HONEYMOON-WOMAN", "CHAR-HONEYMOON-MAN", "CHAR-MAN-WITH-COOLER"], "function": "Down the dock the very people Nora named come walking, and the woman in the yellow hat reaches the window first.", "source_beats": [7], "est_s": 8 }
+  ],
+  "clarity": [
+    {
+      "turn": 5,
+      "event": "Nora names the passengers before they arrive",
+      "steps": [
+        { "role": "prep", "see": "dock empty, Cal bored", "beat": 4 },
+        { "role": "action", "see": "Nora names them", "beat": 5 },
+        { "role": "result", "see": "named people walk down dock", "beat": 7 },
+        { "role": "reaction", "see": "Cal's amused look", "beat": 6, "who": "CHAR-CAL" }
+      ],
+      "evidence": { "see": "couple, cooler man with beagle, yellow hat walking up the dock", "size": "wide", "ref": null }
+    }
+  ]
+}

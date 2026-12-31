@@ -1,0 +1,81 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP01-S3-D",
+  "intent": "The boat sails off in bright sun and only Nora knows it is sailing toward its end.",
+  "performance": "Quiet. Nora is still and heavy-hearted, holding a secret too big for the afternoon; Cal, beside her, is as easy as the weather. The sadness lives in her face and in how small the boat looks.",
+  "shots": [
+    {
+      "t": [0, 3],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "The Lake Queen pulling away along the canal, wide, Ed small at its starboard rail, the booth at the near edge of the frame",
+      "camera": "still",
+      "action": "The boat slides away from the dock.",
+      "performance": "The boat moves out slowly into bright water. Ed holds the rail and does not wave.",
+      "dialogue": [{ "beat": 27, "sentences": [1], "delivery": "Inner voice, soft and level, the first sentence like a farewell said under the breath." }],
+      "sfx": ["the engine's low throb receding", "gulls"],
+      "shot_type": "wide",
+      "cast": [{ "who": "CHAR-ED", "read": "body" }],
+      "visible_entities": [{ "who": "CHAR-NORA", "read": "present" }, { "who": "CHAR-CAL", "read": "present" }],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "primary", "toward": "starboard-rail", "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [3, 7],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Nora in the booth window, close, her face, the glass faintly holding the boat's reflection",
+      "camera": "slow push in toward her face, arriving at the end of the shot",
+      "action": "Nora watches the boat go.",
+      "performance": "She watches the boat leave with her mouth closed, the lightness gone from her eyes; they are steady, tired, a little wet.",
+      "dialogue": [{ "beat": 27, "sentences": [2], "delivery": "Inner voice, quieter, each word set down plainly; 'never runs again' the lowest and slowest." }],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-NORA", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "booth-counter", "toward": "CHAR-NORA", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [7, 9],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "Cal at the booth window, medium, watching the boat with the line in his hand",
+      "camera": "still",
+      "action": "Cal watches the boat go.",
+      "performance": "He squints into the sun with a lazy half-smile and shifts his weight, a man with nothing on his mind.",
+      "dialogue": [{ "beat": 27, "sentences": [3], "delivery": "Inner voice, dry and distant, almost to herself." }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-CAL", "read": "face" }],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-DOCK-LINE", "holder": "CHAR-CAL", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "from": "booth-inside", "toward": "CHAR-CAL", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [9, 11],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Nora in the booth window, close, her face, the sunlit water behind her",
+      "camera": "still",
+      "action": "Nora keeps her eyes on the boat.",
+      "performance": "She keeps her eyes on the boat. A breath goes out of her; the secret settles on her alone.",
+      "dialogue": [{ "beat": 28, "sentences": [1], "delivery": "Inner voice, barely a whisper, final." }],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-NORA", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "cam": { "from": "booth-counter", "toward": "CHAR-NORA", "height": "eye" },
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["bright summer afternoon on a harbor dock", "water against the hull", "distant gulls"],
+    "music": "none"
+  }
+}

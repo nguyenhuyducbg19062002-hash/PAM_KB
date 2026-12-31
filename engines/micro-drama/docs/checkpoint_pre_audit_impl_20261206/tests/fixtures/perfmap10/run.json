@@ -1,0 +1,8 @@
+{
+  "slug": "perfmap10",
+  "genre": "BATCONG_QUABAO",
+  "performance_map": 1,
+  "started": "2026-12-02T10:00:00",
+  "target_minutes": "30-40",
+  "note": "Fixture: r032-hired-bride Ep10-Ep14 (11 consecutive scenes) copied read-only on 2026-12-02 for Performance Map tests. Corrections vs r032 (02/12/2026, semantic QC R10): Ep14 'pictures of me crying in a car' -> 'pictures of me in a car' (no crying in the car on screen; r032 itself is unchanged)."
+}

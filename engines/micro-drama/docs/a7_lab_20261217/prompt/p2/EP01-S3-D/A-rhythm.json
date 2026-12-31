@@ -1,0 +1,22 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-D",
+  "duration_s": 11,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-NORA"], "function": "As the boat goes, Nora's inner voice says it is the Lake Queen's last season and that she will never run again", "source_beats": [27], "lines": [{ "beat": 27, "sentences": [1, 2] }], "est_s": 6 },
+    { "id": "r2", "who": ["CHAR-CAL"], "function": "Cal, beside the booth, watches the boat with no idea; nobody on the dock knows", "source_beats": [27], "lines": [{ "beat": 27, "sentences": [3] }], "est_s": 2 },
+    { "id": "r3", "who": ["CHAR-NORA"], "function": "Nora alone knows", "source_beats": [28], "lines": [{ "beat": 28, "sentences": [1] }], "est_s": 3 }
+  ],
+  "clarity": [
+    {
+      "turn": 28,
+      "event": "Nora alone knows the last season",
+      "steps": [
+        { "role": "prep", "see": "boat leaving, last season said", "beat": 27 },
+        { "role": "action", "see": "Nora says nobody but her", "beat": 28 },
+        { "role": "result", "see": "Cal unaware beside her", "beat": 28 }
+      ],
+      "no_reaction": "Nora is the only one who knows; Cal's ignorance is the point"
+    }
+  ]
+}

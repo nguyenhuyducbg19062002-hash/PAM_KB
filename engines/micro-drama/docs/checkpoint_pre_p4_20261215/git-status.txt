@@ -1,0 +1,37 @@
+ M AGENTS.md
+ M CLAUDE.md
+ M README.md
+ M docs/ARCHITECTURE.md
+ M tests/test_token_opt.py
+ M tests/test_tools.py
+ M tools/estimate_runtime.py
+ M tools/gate.py
+ M tools/perfmap.py
+ M tools/run.py
+ M workflow/PERFORMANCE_MAP.md
+ M workflow/WORKFLOW.md
+ M workflow/qc/GENERAL_QC.md
+ M workflow/qc/STATUS_AND_GATES.md
+ M workflow/stages/00-intake.md
+ M workflow/stages/01-design.md
+ M workflow/stages/02-episode-plan.md
+ M workflow/stages/03-design-check.md
+ M workflow/stages/05-write.md
+ M workflow/stages/07-script-qc.md
+ M workflow/stages/08-script-fix.md
+ M workflow/stages/09-export.md
+?? docs/ACTING_V2_IMPLEMENTATION_REPORT.md
+?? docs/CHARACTER_AND_PERFORMANCE_PIPELINE_AUDIT.md
+?? docs/CHARACTER_AND_PERFORMANCE_UPGRADE_PLAN.md
+?? docs/P3_WRITER_REFACTOR_REPORT.md
+?? docs/TOTAL_PIPELINE_ARCHITECTURE_AUDIT.md
+?? docs/TOTAL_PIPELINE_ARCHITECTURE_AUDIT_APPENDIX.md
+?? docs/VOICE_DIRECTION_AUDIT_20261215.md
+?? docs/acting_v2_writer_tests_20261215/
+?? docs/audit_ad_prompts_20261215/
+?? docs/checkpoint_acting_v2_writer_20261215/
+?? docs/checkpoint_pre_p3_writer_20261215/
+?? docs/checkpoint_pre_p4_20261215/
+?? docs/checkpoint_pre_quality_20261208/
+?? docs/p0_hand_prompts/
+?? docs/p3_writer_tests_20261215/

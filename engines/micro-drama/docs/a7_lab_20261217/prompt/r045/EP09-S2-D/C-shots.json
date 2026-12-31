@@ -1,0 +1,301 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-D",
+  "intent": "The men stand for Sarah, Dot gives Ethan the coffee he could not pay for, and his eyes land on Monday.",
+  "performance": "Ethan does not celebrate; the hire is the beginning of work and the calendar is the real news to him. Dot's coffee is an unspoken verdict on how the room has turned; the unpaid card stays where it is. The standing men look at Ethan like men who have agreed to something they have not forgiven.",
+  "genre_dna": [
+    {
+      "id": "TRUNG_SINH",
+      "ends": "về triển khai – Tự do về sáng tạo."
+    }
+  ],
+  "shots": [
+    {
+      "t": [
+        0,
+        2
+      ],
+      "beats": [
+        {
+          "id": "r1",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan, close-up, looking at Walt",
+      "camera": "still",
+      "action": "Ethan answers",
+      "performance": "A single nod of his chin; he takes no pleasure in it.",
+      "dialogue": [
+        {
+          "beat": 26,
+          "sentences": [
+            1
+          ],
+          "delivery": "quiet, a promise and nothing more"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        2,
+        4
+      ],
+      "beats": [
+        {
+          "id": "r2",
+          "how": "main"
+        }
+      ],
+      "framing": "The long table with every man on his feet, wide shot from the front door end, Frank's back on his stool in the foreground",
+      "camera": "still",
+      "action": "Nine men stand around the long table",
+      "performance": "They stand heavily, jackets on, looking at Ethan, Lou with the money in his hand.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "wide",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-FRANK",
+          "read": "back"
+        }
+      ],
+      "visible_entities": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "present"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "present"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "CHAR-LOU",
+          "carry": "hand",
+          "read": "present"
+        }
+      ],
+      "handling": [],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        4,
+        6
+      ],
+      "beats": [
+        {
+          "id": "r3",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan walking back to the counter, medium shot from the table side, Dot behind her register",
+      "camera": "follows Ethan and settles when he stops at the counter",
+      "action": "Ethan walks back to the counter and stops in front of Dot",
+      "performance": "",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        },
+        {
+          "who": "CHAR-DOT",
+          "read": "face"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B28-1-ETHAN-ANCHOR",
+          "phase": "completes"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        6,
+        9
+      ],
+      "beats": [
+        {
+          "id": "r4",
+          "how": "main"
+        }
+      ],
+      "framing": "Dot behind her register, medium close-up from the customer side, the taped card beside her and Ethan's hands low in the foreground",
+      "camera": "still",
+      "action": "Dot sets a cup of coffee in front of Ethan without a word",
+      "performance": "She meets his eye, says nothing, and goes back to her register; the card stays where it is.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-DOT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-COFFEE-CUP",
+          "holder": "ground",
+          "read": "detail"
+        },
+        {
+          "id": "PROP-DOT-CARD",
+          "holder": "ground",
+          "read": "present"
+        }
+      ],
+      "handling": [
+        "b28-1"
+      ],
+      "state_event_refs": [
+        {
+          "event_id": "EVT-EP09-S2-B28-2-COFFEE-CUP-AT",
+          "phase": "completes"
+        },
+        {
+          "event_id": "EVT-EP09-S2-B28-3-COFFEE-CUP-AT",
+          "phase": "completes"
+        }
+      ],
+      "display": [
+        {
+          "id": "dot-card",
+          "side": "face",
+          "focus": "sharp"
+        }
+      ],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        9,
+        11
+      ],
+      "beats": [
+        {
+          "id": "r5",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan, close-up at the counter, eyes lifting past Dot's shoulder",
+      "camera": "still",
+      "action": "Ethan's eyes go up to the wall calendar behind Dot",
+      "performance": "His face goes still; the coffee in front of him is forgotten.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-COFFEE-CUP",
+          "holder": "ground",
+          "read": "present"
+        }
+      ],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        11,
+        13
+      ],
+      "beats": [
+        {
+          "id": "r7",
+          "how": "main"
+        },
+        {
+          "id": "r6",
+          "how": "background"
+        }
+      ],
+      "framing": "The wall calendar behind Dot's register, close insert, Dot's shoulder soft at the edge",
+      "camera": "still",
+      "action": "The calendar hangs behind Dot at the end of the counter",
+      "performance": "",
+      "dialogue": [
+        {
+          "beat": 30,
+          "sentences": [
+            1
+          ],
+          "delivery": "inner voice, low and close, a single word with dread in it; his lips do not move"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-DOT",
+          "read": "body"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "display": [
+        {
+          "id": "diner-calendar",
+          "side": "face",
+          "focus": "sharp"
+        }
+      ],
+      "cut_out": "hard"
+    }
+  ],
+  "audio": {
+    "ambience": [
+      "fluorescent tubes humming",
+      "a coffee machine",
+      "chairs and boots as the men settle their feet"
+    ],
+    "music": "none"
+  }
+}

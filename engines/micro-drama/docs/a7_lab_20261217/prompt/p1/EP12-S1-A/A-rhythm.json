@@ -1,0 +1,15 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-A",
+  "duration_s": 24,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ALMA", "function": "The caption gives the hour, 6:50, at dawn.", "source_beats": [1], "est_s": 3 },
+    { "id": "r2", "who": "CHAR-ALMA", "function": "The rain has stopped; below, the valley is brown water to the rooftops, and upstream where the lake was is a bowl of gray mud with a dock hanging over it in the air.", "source_beats": [2], "est_s": 4, "may_share_shot_with": "r1" },
+    { "id": "r3", "who": "CHAR-ALMA", "function": "Alma at the tailgate of her pickup with a radio and a clipboard of names, Earl beside her in a folding chair.", "source_beats": [3], "est_s": 3 },
+    { "id": "r4", "who": "CHAR-DISPATCHER", "function": "The state wants Alma's count.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1] }], "est_s": 2.3 },
+    { "id": "r5", "who": "CHAR-ALMA", "function": "Alma reports every name of the lower town accounted for.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2] }], "est_s": 2.7 },
+    { "id": "r6", "who": "CHAR-MAGGIE", "function": "Maggie's pickup comes up the ridge road with the moving boxes still in the bed, Ben beside her.", "source_beats": [6], "est_s": 4 },
+    { "id": "r7", "who": "CHAR-ALMA", "function": "People turn and look at her and nobody says anything.", "source_beats": [6], "est_s": 2, "may_share_shot_with": "r6" },
+    { "id": "r8", "who": "CHAR-PIKE", "function": "Pike, mud to the knees, is already at Alma's tailgate.", "source_beats": [7], "est_s": 2 }
+  ]
+}

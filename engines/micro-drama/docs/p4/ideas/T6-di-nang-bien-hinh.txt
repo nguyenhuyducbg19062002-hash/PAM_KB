@@ -1,0 +1,15 @@
+IDEA KIỂM T6 (do AI viết cho kiểm thử P4, không phải IDEA của chủ dự án) — IRON SKIN
+Thời lượng: 20 phút · Bối cảnh: Pittsburgh, Pennsylvania, Mỹ hiện đại
+
+1. Lõi truyện
+Luke Harmon, 31 tuổi, thợ hàn ở một xưởng thép, sống sót sau vụ nổ lò mà công ty đổ lỗi cho anh. Từ sau vụ nổ, khi tim anh đập quá 150 nhịp, da anh hóa thành một lớp kim loại xám xanh: chịu được nhiệt, đạn và sức ép, nhưng anh nặng gấp ba và không thể chạm vào ai mà không làm họ bị thương. Hình thái biến đổi có những dấu hiệu nhìn thấy (vân kim loại lan từ ngực ra cổ tay, mắt chuyển màu thép) và dần mở thêm dạng mới khi Luke học kiểm soát: chỉ hóa một bàn tay; hóa toàn thân trong nước; truyền nhiệt qua lớp kim loại.
+Chủ xưởng Dale Corrigan đã tắt cảm biến an toàn để tiết kiệm chi phí và đang chuẩn bị bán xưởng. Ba công nhân khác vẫn đang làm ca trong một lò có cùng lỗi. Luke phải chứng minh sự thật và cứu họ trước khi lò thứ hai nổ, trong khi con gái 6 tuổi của anh sợ hình dạng mới của bố.
+
+2. Nhân vật
+- Luke: trầm, thương con, mặc cảm.
+- Dale Corrigan: chủ xưởng, mua chuộc thanh tra.
+- Tasha: đồng nghiệp, người đầu tiên thấy anh biến đổi.
+- Ivy: con gái 6 tuổi.
+
+3. Yêu cầu
+Biến hình phải là trung tâm của sức hút: mỗi dạng mới mở một cách thắng mới, và hình dạng phải nhất quán từ tập này sang tập khác.

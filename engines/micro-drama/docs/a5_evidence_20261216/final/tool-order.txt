@@ -1,0 +1,38 @@
+## logs/s-summer/s1-design.jsonl
+   1 Read   labZ/workflow/WORKFLOW.md [:]
+   2 Read   labZ/runs/s-summer/input.md [:]
+   3 Read   labZ/runs/s-summer/00-intake.md [:]
+   4 Read   labZ/runs/s-summer/run.json [:]
+   5 Write  labZ/runs/s-summer/candidates.md 
+   6 Bash   cd "labZ" && python -B -I tools/dna.py after-draft runs/s-summer 
+   7 Read   labZ/runs/s-summer/.runner/dna/TRUNG_SINH.design.anti.md [:]
+   8 Edit   labZ/runs/s-summer/candidates.md 
+   9 Write  labZ/runs/s-summer/01-story-design.md 
+  10 Bash   cd "labZ/runs/s-summer" && python -B -I -c "
+t=open('01-story-design.md',encoding 
+  11 Read   labZ/runs/s-summer/01-story-design.md [1:25]
+  12 Bash   cd "labZ/runs/s-summer" && python -B -I - <<'EOF'
+t=open('01-story-design.md',enc 
+  13 Edit   labZ/runs/s-summer/01-story-design.md 
+  14 Write  labZ/runs/s-summer/characters.md 
+  15 Write  labZ/runs/s-summer/mechanics.md 
+  16 Edit   labZ/runs/s-summer/mechanics.md 
+  17 Edit   labZ/runs/s-summer/01-story-design.md 
+## logs/s-dance/s1-design.jsonl
+   1 Read   labZ/workflow/WORKFLOW.md [:]
+   2 Read   labZ/runs/s-dance/input.md [:]
+   3 Read   labZ/runs/s-dance/00-intake.md [:]
+   4 Read   labZ/runs/s-dance/run.json [:]
+   5 Bash   cd "labZ" && ls -la runs/s-dance/ && python -B -I tools/dna.py stage-files runs/s 
+   6 Glob   runs/s-dance/** 
+   7 Write  labZ/runs/s-dance/candidates.md 
+   8 Bash   cd "labZ" && python -B -I tools/dna.py after-draft runs/s-dance 
+   9 Edit   labZ/runs/s-dance/candidates.md 
+  10 Write  labZ/runs/s-dance/01-story-design.md 
+  11 Bash   cd "labZ/runs/s-dance" && awk '/^## STORY BLUEPRINT/{f=1;next} /^---$/{f=0} f' 01 
+  12 Bash   python -B -I -c "import re;t=open(r'labZ/runs/s-dance/01-story-design.md',encodin 
+  13 Read   labZ/runs/s-dance/01-story-design.md [1:40]
+  14 Bash   echo skip 
+  15 Edit   labZ/runs/s-dance/01-story-design.md 
+  16 Write  labZ/runs/s-dance/characters.md 
+  17 Edit   labZ/runs/s-dance/01-story-design.md 

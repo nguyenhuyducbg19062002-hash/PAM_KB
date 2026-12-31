@@ -1,0 +1,39 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP07-S2-A",
+  "duration_s": 22,
+  "beats": [
+    { "id": "r1", "who": "CHAR-OLIVER", "function": "The calendar in a child's hand says THU 16 - DAD 7:00: the promise the boy wrote down because he expected it to be broken.", "source_beats": [1], "est_s": 2 },
+    { "id": "r2", "who": "CHAR-FRANK", "function": "The kitchen at the last minute: Oliver with the glue and the broken birdhouse, Frank opposite, Sarah at the sink; Frank checks his watch and counts it aloud, as a man preparing the boy for a letdown.", "source_beats": [1, 2], "lines": [{ "beat": 2, "sentences": [1] }], "est_s": 3 },
+    { "id": "r3", "who": "CHAR-ETHAN", "function": "The back door opens and Ethan comes in with the little roof in his hand.", "source_beats": [3], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-ETHAN", "function": "The stove clock reads 7:00: he is on time.", "source_beats": [3], "est_s": 2 },
+    { "id": "r5", "who": "CHAR-OLIVER", "function": "Oliver does not cheer: he watches his father come to the table, giving nothing away.", "source_beats": [4], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-OLIVER", "function": "Oliver slides the glue across the table: the test of whether the man will pick it up.", "source_beats": [4], "est_s": 2 },
+    { "id": "r7", "who": "CHAR-ETHAN", "function": "Ethan picks the glue up; his hand shakes so hard the bottle rattles on the wood.", "source_beats": [5], "est_s": 3 },
+    { "id": "r8", "who": "CHAR-ETHAN", "function": "He asks the boy to show him how.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1] }], "est_s": 2 },
+    { "id": "r9", "who": "CHAR-OLIVER", "function": "Oliver corrects him at once, with the authority of the one who knows: clamp first, and Grandpa says why.", "source_beats": [7], "lines": [{ "beat": 7, "sentences": [1, 2, 3] }], "est_s": 4 }
+  ],
+  "clarity": [
+    {
+      "turn": 3,
+      "event": "Ethan comes in at seven with the roof",
+      "steps": [
+        { "role": "prep", "see": "Frank checks his watch", "beat": 2 },
+        { "role": "action", "see": "back door opens", "beat": 3 },
+        { "role": "result", "see": "Ethan enters with the roof", "beat": 3 },
+        { "role": "reaction", "see": "Oliver watches Ethan", "beat": 4, "who": "CHAR-OLIVER" }
+      ],
+      "evidence": { "see": "stove clock reads 7:00", "size": "display", "ref": "stove-clock" }
+    },
+    {
+      "turn": 4,
+      "event": "Oliver slides the glue across",
+      "steps": [
+        { "role": "prep", "see": "Ethan reaches the table", "beat": 4 },
+        { "role": "action", "see": "Oliver slides the glue", "beat": 4 },
+        { "role": "result", "see": "glue reaches Ethan", "beat": 4 },
+        { "role": "reaction", "see": "Ethan picks up the glue", "beat": 5, "who": "CHAR-ETHAN" }
+      ]
+    }
+  ]
+}

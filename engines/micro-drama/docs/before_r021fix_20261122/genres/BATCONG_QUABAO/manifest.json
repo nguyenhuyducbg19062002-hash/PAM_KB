@@ -1,0 +1,659 @@
+{
+  "id": "BATCONG_QUABAO",
+  "name": "Bất công – Quả báo",
+  "dna_version": "1.2",
+  "approved": true,
+  "approved_note": "DNA V1.2 do chủ dự án duyệt ngày 22/11/2026: toàn văn V1.1 cộng đúng các quyết định P1, P3, P4 (P2: giữ nguyên DNA-02) trong DNA_V1.2_QUYET_DINH_DA_DUYET_20261122.md. BATCONG_QUABAO_DNA_V1.1.md giữ nguyên byte trong pack làm hồ sơ (các lượt chạy cũ trỏ tới nó; sha256 d11f842d…ac10); manifest không nạp V1.1. dna.py từ chối chạy nếu mã băm của V1.2 khác.",
+  "files": {
+    "dna": {
+      "path": "BATCONG_QUABAO_DNA_V1.2.md",
+      "sha256": "16863a58f3c8273e387f899ad8f8a2465a96f489ff74d70231a9502756fbad2a",
+      "role": "DNA thể loại đã duyệt. Nạp TOÀN BỘ ở mọi bước có trong load_at; không tóm tắt, không thay bằng adapter."
+    },
+    "qc_standard": {
+      "path": "MICRO_DRAMA_QC_STANDARD_V1.4_REVISED_20261109.md",
+      "sha256": "2cc1a22ee237aebfdcd33786bd22f81fcdd19d7b42364cfc2b4c311d0c8a88bc",
+      "first_line": "# Bộ tiêu chí QC kịch bản Micro Drama — V1.4, bản cập nhật 09/11/2026",
+      "role": "Chuẩn QC lớp 2 của thể loại này (A–F, §4, §5, §8, §9). Chỉ người kiểm độc lập đọc; người viết không nạp."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối: mỗi bước dùng chung phải lấy mục nào của DNA, quyết định gì, và lớp 2 QC chấm gì. Không thay DNA; DNA và adapter khác nhau thì DNA thắng."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "dna",
+      "adapter"
+    ],
+    "design_check": [
+      "dna",
+      "qc_standard",
+      "adapter"
+    ],
+    "write": [
+      "dna",
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "qc_standard",
+      "adapter"
+    ],
+    "fix": [
+      "dna",
+      "adapter"
+    ]
+  },
+  "qc_layer2": {
+    "score_table": "qc_standard §7 (A–F 20/15/15/25/15/10)",
+    "blocking": "qc_standard §8 (bốn điều kiện, nguyên văn) + điều kiện khả năng thể hiện của §8",
+    "statuses": "dùng chung: workflow/qc/STATUS_AND_GATES.md (trùng với qc_standard §8.1)"
+  },
+  "shared_lint_terms": [
+    "phản diện",
+    "người hùa",
+    "quả báo",
+    "bất công",
+    "báo thù",
+    "trả đũa",
+    "kẻ ác",
+    "kẻ gây hại",
+    "sỉ nhục",
+    "điểm tựa quyền lực",
+    "cắn xé",
+    "sổ nợ",
+    "món nợ",
+    "villain",
+    "comeuppance",
+    "revenge",
+    "retribution",
+    "humiliat",
+    "sidekick",
+    "debt ledger",
+    "pressure debt",
+    "A–F",
+    "20/15/15/25/15/10",
+    "DNA-0"
+  ],
+  "sections": {
+    "_note": "Chỉ mục mục của DNA để trích NGUYÊN VĂN theo mã (tools/dna.py sections|excerpt|bind). Mỗi dòng: [mã, cấp, số dòng, dòng tiêu đề nguyên văn]. Một mục kéo tới trước tiêu đề kế tiếp có cấp ≤ cấp của nó. Cấp 0 (I, II, END) chỉ là mốc. Gắn với mã băm của DNA: dna.py từ chối nếu dòng tiêu đề không khớp.",
+    "file": "dna",
+    "index": [
+      [
+        "I",
+        0,
+        3,
+        "PHẦN I: BÁO CÁO AUDIT MICRO_DRAMA_DNA_V1 VÀ DANH MỤC THAY ĐỔI"
+      ],
+      [
+        "I-1",
+        1,
+        5,
+        "1. RÀ SOÁT CÁC QUY TẮC CỨNG NHẮC VÀ ÁP ĐẶT SAI CƠ SỞ THỰC NGHIỆM TRONG V1"
+      ],
+      [
+        "I-2",
+        1,
+        28,
+        "2. BẢNG PHÂN ĐỊNH 3 TẦNG QUY CHUẨN CẢM XÚC"
+      ],
+      [
+        "I-3",
+        1,
+        50,
+        "3. DANH MỤC CÁC ĐIỂM THAY ĐỔI CỐT LÕI TỪ V1 SANG V1.1"
+      ],
+      [
+        "II",
+        0,
+        59,
+        "PHẦN II: MICRO_DRAMA_DNA_V1.2 — BẢN QUY CHUẨN HOÀN CHỈNH"
+      ],
+      [
+        "1",
+        1,
+        61,
+        "1. NGUYÊN LÝ CẢM XÚC CỐT LÕI: ĐIỆN ÁP XUNG ĐỘT & BẤT ĐỐI XỨNG NHẬN THỨC"
+      ],
+      [
+        "1.1",
+        2,
+        63,
+        "1.1. Bản Chất Điện Áp Của Micro Drama"
+      ],
+      [
+        "1.2",
+        2,
+        73,
+        "1.2. Trục Bất Đối Xứng Nhận Thức"
+      ],
+      [
+        "2",
+        1,
+        81,
+        "2. NGHỆ THUẬT CƯỜNG ĐIỆU HÓA CẢM XÚC (5 CỰC ĐOAN LOGIC KHÔNG LÀM MỀM)"
+      ],
+      [
+        "2.1",
+        2,
+        85,
+        "2.1. Cực Đoan Hóa Sự Ngang Ngược Vô Lý (Absurd Entitlement)"
+      ],
+      [
+        "2.2",
+        2,
+        94,
+        "2.2. Cực Đoan Hóa Sự Bất Công Cấu Trúc (Systemic Injustice)"
+      ],
+      [
+        "2.3",
+        2,
+        103,
+        "2.3. Cực Đoan Hóa Cái Giá Của Sự Hy Sinh Trong Quá Khứ (Irreversible Sacrifice)"
+      ],
+      [
+        "2.4",
+        2,
+        112,
+        "2.4. Cực Đoan Hóa Sự Lăng Mạ Tại Không Gian Biểu Tượng (Public Arrogance)"
+      ],
+      [
+        "2.5",
+        2,
+        121,
+        "2.5. Cực Đoan Hóa Quả Báo Phản Chiếu Biểu Tượng (Symmetrical Poetic Retribution)"
+      ],
+      [
+        "3",
+        1,
+        130,
+        "3. THIẾT KẾ HỆ SINH THÁI XUNG ĐỘT PHÂN TẦNG"
+      ],
+      [
+        "3.1",
+        2,
+        144,
+        "3.1. Nhân Vật Chính"
+      ],
+      [
+        "3.2",
+        2,
+        149,
+        "3.2. Phản Diện Chủ Mưu"
+      ],
+      [
+        "3.3",
+        2,
+        154,
+        "3.3. Người Hùa & Kẻ Thực Thi"
+      ],
+      [
+        "3.4",
+        2,
+        162,
+        "3.4. Đồng Minh Thẩm Quyền"
+      ],
+      [
+        "4",
+        1,
+        167,
+        "4. GIẢI PHÃU CƠ CHẾ BÊN TRONG CỤM ĐỐI ĐẦU CẬN CẢNH"
+      ],
+      [
+        "5",
+        1,
+        202,
+        "5. HỆ THỐNG DNA ỨNG VIÊN V1.2 (8 MODULE THUẬT TOÁN BIÊN KỊCH)"
+      ],
+      [
+        "5.0",
+        2,
+        204,
+        "5.0. Quy Tắc Đọc Bảy Mục Của Mỗi Module"
+      ],
+      [
+        "DNA-01",
+        2,
+        221,
+        "DNA-01: BẤT ĐỐI XỨNG NHẬN THỨC VỊ THẾ & NĂNG LỰC (ASYMMETRIC REVELATION)"
+      ],
+      [
+        "DNA-01.1",
+        3,
+        223,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-01.2",
+        3,
+        227,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-01.3",
+        3,
+        234,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-01.4",
+        3,
+        240,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-01.5",
+        3,
+        245,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-01.6",
+        3,
+        249,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-01.7",
+        3,
+        254,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-02",
+        2,
+        259,
+        "DNA-02: BẪY SỈ NHỤC CÔNG KHAI & KHUẾCH ĐẠI TẬP THỂ (COLLECTIVE AGGRESSION)"
+      ],
+      [
+        "DNA-02.1",
+        3,
+        261,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-02.2",
+        3,
+        265,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-02.3",
+        3,
+        272,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-02.4",
+        3,
+        278,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-02.5",
+        3,
+        283,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-02.6",
+        3,
+        287,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-02.7",
+        3,
+        292,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-03",
+        2,
+        296,
+        "DNA-03: KẺ GÂY HẠI TỰ SẬP BẪY DO LÒNG THAM (THE GREED SELF-ENTRAPMENT ENGINE)"
+      ],
+      [
+        "DNA-03.1",
+        3,
+        298,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-03.2",
+        3,
+        302,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-03.3",
+        3,
+        309,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-03.4",
+        3,
+        315,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-03.5",
+        3,
+        320,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-03.6",
+        3,
+        324,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-03.7",
+        3,
+        329,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-04",
+        2,
+        333,
+        "DNA-04: ĐẢO CHIỀU TÍNH CHÍNH DANH CỦA VẬT CHỨNG (SUBVERSION OF MATERIAL LEGITIMACY)"
+      ],
+      [
+        "DNA-04.1",
+        3,
+        335,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-04.2",
+        3,
+        339,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-04.3",
+        3,
+        346,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-04.4",
+        3,
+        352,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-04.5",
+        3,
+        357,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-04.6",
+        3,
+        361,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-04.7",
+        3,
+        366,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-05",
+        2,
+        370,
+        "DNA-05: TĂNG TIẾN ÁP LỰC CẢM XÚC & LEO THANG TIỀN CƯỢC (ESCALATION OF STAKES)"
+      ],
+      [
+        "DNA-05.1",
+        3,
+        372,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-05.2",
+        3,
+        376,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-05.3",
+        3,
+        383,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-05.4",
+        3,
+        389,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-05.5",
+        3,
+        393,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-05.6",
+        3,
+        397,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-05.7",
+        3,
+        402,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-06",
+        2,
+        406,
+        "DNA-06: CHẶT ĐỨT ĐIỂM TỰA & LIÊN MINH TỘI ÁC TỰ CẮN XÉ (PILLAR DEPRIVATION & CANNIBALISM)"
+      ],
+      [
+        "DNA-06.1",
+        3,
+        408,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-06.2",
+        3,
+        412,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-06.3",
+        3,
+        421,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-06.4",
+        3,
+        427,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-06.5",
+        3,
+        432,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-06.6",
+        3,
+        436,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-06.7",
+        3,
+        440,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-07",
+        2,
+        444,
+        "DNA-07: QUẢ BÁO PHẢN CHIẾU ĐỐI XỨNG (POETIC JUSTICE RETRIBUTION)"
+      ],
+      [
+        "DNA-07.1",
+        3,
+        446,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-07.2",
+        3,
+        450,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-07.3",
+        3,
+        458,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-07.4",
+        3,
+        464,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-07.5",
+        3,
+        469,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-07.6",
+        3,
+        473,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-07.7",
+        3,
+        478,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "DNA-08",
+        2,
+        482,
+        "DNA-08: CHUỘC LỖI, CHỮA LÀNH & TÌNH CẢM TỪ KHẾ ƯỚC (CONTRACT TO HEALING ROMANCE)"
+      ],
+      [
+        "DNA-08.1",
+        3,
+        484,
+        "1. Nguyên Lý Vận Hành"
+      ],
+      [
+        "DNA-08.2",
+        3,
+        488,
+        "2. Hướng Dẫn Thuật Toán Cho AI Biên Kịch"
+      ],
+      [
+        "DNA-08.3",
+        3,
+        495,
+        "3. Dẫn Chứng Thực Tế Từ 20 Phim Nguồn"
+      ],
+      [
+        "DNA-08.4",
+        3,
+        501,
+        "4. Biến Thể Sáng Tạo"
+      ],
+      [
+        "DNA-08.5",
+        3,
+        506,
+        "5. Tác Dụng Cảm Xúc Kỳ Vọng"
+      ],
+      [
+        "DNA-08.6",
+        3,
+        510,
+        "6. Bẫy Khiến Cơ Chế Bị Nhạt"
+      ],
+      [
+        "DNA-08.7",
+        3,
+        515,
+        "7. Điều Kiện Áp Dụng & Ranh Giới Kiểm Chứng"
+      ],
+      [
+        "6",
+        1,
+        519,
+        "6. MA TRẬN DNA THEO TỪNG DẠNG TRUYỆN THỰC TẾ TRONG 20 PHIM"
+      ],
+      [
+        "7",
+        1,
+        533,
+        "7. NGUYÊN TẮC BẢN ĐỊA HÓA PHƯƠNG TÂY: BẢO TOÀN ĐIỆN ÁP CẢM XÚC"
+      ],
+      [
+        "8",
+        1,
+        546,
+        "8. HƯỚNG DẪN AI DUY TRÌ SỨC NÓNG CẢM XÚC TRONG SÁNG TÁC"
+      ],
+      [
+        "8.1",
+        2,
+        550,
+        "8.1. Kiểm Soát Tính Cực Đoan Của Phản Diện"
+      ],
+      [
+        "8.2",
+        2,
+        555,
+        "8.2. Kiểm Soát Sự Chống Trả Của Nhân Vật Chính"
+      ],
+      [
+        "8.3",
+        2,
+        562,
+        "8.3. Kiểm Soát Đòn Trừng Phạt"
+      ],
+      [
+        "END",
+        0,
+        567,
+        "Bản quy chuẩn MICRO_DRAMA_DNA_V1.2 chính thức thay thế toàn bộ các phiên bản trước, đóng vai trò là tài liệu tri thức lõi cho hệ sinh thái AI biên kịch Micro Drama chất lượng cao."
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục DNA áp cho MỌI tập ở bước viết và sửa kịch bản (ADAPTER A.5 trỏ tới Phần II mục 2, 7, 8; `5.0` là quy tắc đọc bảy mục của module, cần cạnh mọi đoạn module được dán). Runner dán nguyên văn cùng các mục mà cột `DNA (mục)` của bảng tập gắn cho từng tập.",
+    "write": [
+      "2",
+      "5.0",
+      "7",
+      "8"
+    ]
+  }
+}

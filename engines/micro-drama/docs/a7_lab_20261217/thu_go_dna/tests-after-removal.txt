@@ -1,0 +1,289 @@
+# ingest
+ok   parser matches the old normalized input on every scene (if the old repo is present)
+ok   parenthetical and channel
+ok   a visible speaker talking into a phone is not a phone channel (pilot EP01-S2 beat 4)
+ok   a later part of one cue keeps the cue channel: "(V.O.) ... (beat) ..." stays voiceover (the-dropped-pen EP12-S2 beat 6)
+ok   one person, two cue spellings: "KAYLA PRICE" and a later "KAYLA" are one speaker id; "BANK OFFICER" alone is unchanged (the-empty-chair)
+# export
+ok   platform tokens are configured, distinct, and checked with their own pattern
+# reference images
+ok   reference lookup: first source wins, any image extension, ID unchanged
+# new film intake
+ok   intake check: the supported layout passes (also the reference film); other layouts stop with the lines named
+ok   intake: colon-less cues with several parts, EXT./INT. headings and SUPER lines are read; an unreadable bold cue stops
+ok   intake: a whole action sentence after the last quote is its own action beat; loose words still stop (r045 the-million-dollar-junk line 821)
+ok   init: a new film copies the Writer files, references are photoreal and only inside the film; never overwrites
+# need-packing segmenter 
+ok   need-packing: beats are covered once, in order; durations are ceil(need), not a fill ratio
+ok   need-packing: reaction allowances come from the beats (turn type, speaker change, scripted pause, contract override)
+ok   need-packing: load limits split a segment; forced cuts and RM5 extensions are honoured
+# world state across scenes
+ok   world: leaving an object out of a contract never removes it; loose objects are only assumed in continuous time and lapse at a time gap
+ok   world: a change no scene shows is never decided; scenes in between get an undecided state and a WS- blocker
+# continuity v1.1 P1: flag, scene-contract/2, shot-plan/2, references/2, routes
+ok   scene-contract/2: the reference contract is valid; a scene-contract/1 file with staging is refused
+ok   T-V1 / T-L12: an event changes exactly one attr (B12); initial_state only on enter
+ok   T-V2 / T-L12: a beat with two or more events (prop changes included) needs distinct orders
+ok   T-V3: initial[] and enter carry initial_state (anchor, posture, facing); exit and enter are checked
+ok   T-V4: origin needs a quote (script), why (ai/director) or an Owner decision with its anchor quote (owner)
+ok   T-V5: facing is the body to an anchor, a fixture or (P2, 2026-12-15) another person of the scene
+ok   new film run: the reference spec comes first, contracts wait for it and then use its IDs
+ok   references/2: the reference spec is valid; another schema is refused
+ok   T-V6: occludes is {by: a garment the look shows worn, attrs: tracked attribute keys}
+ok   legacy-sheet: an old character image is accepted as is, keeps one look, and is never read as a five-view board
+ok   references/2: anchors with zones, two views on known anchors, reference_class on every prop, looks not outfits
+ok   T-V7: shot-plan/2 — a wide/establishing/group shot lists visible_entities (B11); fields keep their shape
+ok   presence data (Owner decision A): an enter/exit spans the shots that play it (begins on one shot, completes on a later one)
+ok   routes: both 888API routes are 10 images, +1 s pad, numbered prompts, owner-tested; bad values are refused
+ok   routes: render seconds = duration + 1 s tail, capped at the route max (30 s); never shorter than duration
+ok   display as data: displays validate (quote from a parenthetical), a fixed string naming a beat is refused, {text, beat} is accepted
+ok   display as data: a shot names a display of its segment and a side; a camera on the face of the person it is turned to warns (SP12)
+# continuity v1.1 P2: world fold, boundaries, persistence, slice, expected shot state, digest, segmenter
+ok   P2 fixture: the four synthetic contracts are valid scene-contract/2; the world folds their objects and their people
+ok   event ids: assigned by code from scene, beat, order, entity and attr; stable when the list is reordered; unique; traceable to the contract
+ok   T-F1: not mentioned = kept, for people across a continuous boundary (presence, anchor, posture, facing, appearance)
+ok   T-F2: order decides the fold inside one beat (cane -> slide -> down on one hand); events in one beat stay one beat
+ok   state_events and prop_states: one prop change is one event (counted once by B12, applied once by the fold)
+ok   T-B1: gap / change of place: everyone absent except initial[]; anchor, posture, facing reset; an enter brings the next person in at its beat
+ok   T-B4: default persistence by nature, with a trace: torn shirt kept across a gap, wet ends at a gap, spit ends with its segment; an event can override
+ok   T-B5: start(N+1) = end(N) across segments and a continuous scene; digest changes when inherited person state changes (STALE)
+ok   T-E3: expected_shot_state per shot from the event refs; a multi-shot event is in_motion; presence before, during and after enter/exit
+ok   T-FC1: facing carries over shots, segments and a continuous scene; resets at a gap unless initial[] gives it again; "none" ends it
+ok   T-S1: presentAt for scene-contract/2 (initial / enter / exit) gives the same people at every beat as an equivalent scene-contract/1
+# continuity v1.1 P3: continuity linter (B1 B2 B3 B5 B8 B9 B11 block; W1-W7 warn)
+ok   P3 fixture: contracts and shot plans are valid; the clean film lints with 0 B and 0 W (contract, shots, handoff)
+ok   T-B6 / T-L1 (B1): presence is checked per shot inside one beat — enter and exit both play in beat 3 over three shots
+ok   T-B2: after a gap, a person who comes in by an enter needs no initial[]; shown before it without initial[] is B8; an event for an absent person is B8
+ok   T-B3 / T-L8 (B8): a continuous scene that writes a different position for an inherited person in initial[] is B8; the same values are fine; a broken handoff is B8
+ok   T-L2 (B2) / T-L3 (B3): an event that starts from a position or posture the ledger does not have
+ok   T-L5 (B5): an object shown with a holder it does not have at that shot, or changing hands with no event playing there
+ok   T-OD1 (B5, full-film rollout fix 2026-11-27): an object that becomes undecided inside a segment keeps its open decision in the shot states, so a later shot is accepted under the decision assumption
+ok   T-E1 / T-L9 (B9): missing completes, twice, begins after completes, unknown or foreign id, two events of one attr run backwards; many events may complete in one shot
+ok   EVT-POS: the shot that completes an event carrying none of its beats is a cross-check warning, never a blocker
+ok   T-W1 / T-L11 (B11): a wide/group shot that leaves out someone present in the zones it shows; close/medium never have to list anyone
+ok   T-W2 (I5): a present person listed offscreen with a reason is information, whatever the reason (P2, 2026-12-15)
+ok   T-L17 (W5): a person present in the declared environment view, outside the zones framed and not listed, is a warning
+ok   T-L13 (W1): prose places a person at another anchor than the ledger (warning; the structured data stays valid)
+ok   T-L14 (W2): prose gives a person another posture than the ledger (warning)
+ok   T-L15 (W3): prose makes a lasting change with no event of that person in the shot (warning)
+ok   P6a repair W1: "around" + an anchor reads as a place (G3-W1a); around a person, or looking around, does not
+ok   P6a repair W3: a split phrasal verb ("pulls his shirt back on") is a change of look; with its event playing, or with no tracked garment, it is not
+ok   T-L16 (W4): a heading that decides nothing is a time gap with a warning; time_passes settles it
+ok   T-FC3 / T-L19 (W7): prose turns the body against the facing in force with no facing event — a warning; gaze is never locked
+ok   warnings never become blockers: a plan with W1, W2, W3, W7 together and a contract with W4 still have 0 errors
+ok   B12 regression (atomic events, order): the validator owns B12, the linter does not repeat it; order is fold order only
+ok   P3 integration (real modules; the runner stays blocked for V1.1 until P5): one planted error = exactly its code at its file; the clean film = 0 B, 0 W
+# continuity v1.1 P4: Reference Resolver (look, occludes, 10-image limit by file, O-4), B4/B6/B7, board prompts, RenderSpec V1.1, QC checkpoints, CTRL-ASSET-1
+ok   P4 fixture: references/2 spec and the three contracts are valid; the event ids the plans use exist
+ok   T-R1: the segment with the change keeps the START board (base); the next segment gets the target board; never two boards of one person
+ok   T-O1: coat worn over the torn shirt: the base board (coat) is chosen; shirt is covered, not compared, not described; the ledger keeps torn-back
+ok   T-O3: the coat comes off: the covered shirt counts again; the matching look is chosen, or LOOK-STATE-NEEDED, never the coat board
+ok   T-R2: a location state follows the same rule: start state board while the statue is hauled off; the next segment gets the state without it
+ok   T-R3 / T-L6 (B6): a missing target board blocks with B6 and is never replaced by an older board; files present -> no B6
+ok   T-L4 (B4): a base look that draws a later state; a board that contradicts the ledger; two boards of one entity — the P4 spec and the Resolver output pass
+ok   legacy-sheet and board metadata: the compiler gets the layout of every image; an old sheet is never read as a five-view board, and is never used for a state it cannot show
+ok   representation: text states need no board; an event or an Owner override (O-4) can ask for the board; hybrid is passed on
+ok   crowd: an unnamed background crowd needs no ledger and is optional; readable in cast it is text_eligible, never reference_required
+ok   route limit with a small route: optional dropped first (I4), then text_eligible converted just enough (I2), then B7 — counted in files
+ok   CAP fixture: the EP02-S1-D-like spec and contract are valid
+ok   T-C1: 10 files or fewer: every image kept, nothing turned into text by the Resolver
+ok   T-C2: 11 files -> the ring (text_eligible, seen later than the cane) becomes text; 10 images; the sentence is right
+ok   T-C3 / T-L7 (B7): reference_required over 10 files -> CAPACITY-<route>; nothing is cut silently; ≤ 10 -> no B7
+ok   T-30-C: the same 11 files on 888api-30img (30 images): every image kept, nothing to text, no B7, slots 1..11
+ok   T-C4: O-4 override turns a text_eligible image into text even under the limit; reference_required is only lowered with lower_required by the Owner
+ok   T-C5: one location board that shows the statue and the hat (both required, present) and 8 anchors is ONE file; 9 character boards + it = 10, no CAPACITY, no text
+ok   T-C6: the limit counts distinct files in the payload: the count is images[].length; bindings that share a file share a slot
+ok   T-X1 / T-X3: RenderSpec V1.1 records route, images with sha256, bindings and looks, kept / converted / dropped with reasons, blockers; pad 1 s and numbered prefix kept
+ok   T-X2: QC checkpoints at start, after each event, end and cut, with PASS / FAIL / KNOWN_DEVIATION; covered attributes are not asked; a filled QC-REVIEW.md is kept
+ok   CTRL-ASSET-1: new bytes under the same image id -> the earlier export is NOT current until accepted by name; no STALE, same digest, same prompt; a state change is different
+ok   board prompts: five-view character board (one look, no text, nothing held), look edit from the approved base, primary view from the topology, secondary view from the primary, state edits of both views; legacy sheets get none
+ok   board prompts (P6b fix): a string state prints no String.prototype.at, `at` ids print as words, an absent prop is named by its first clause; posture, silhouette and the held prop stay off the character board
+ok   r045: a held thing named in a source line without an article is cut too; the social status is seen in the clothes; one person at two ages under two ids is made from the first board
+ok   r045: a standing place the ground plan puts out of a panel is not asked for in that panel; a place the plan cannot judge stays as listed
+ok   r045: a prop binds the board of the state it is first seen in, also when it comes into the scene later than the segment start
+ok   board prompt repair (P6b): no held-prop action on the board, sculpture is not people, frame left/right per camera, statue faces away from the steps, canon inscriptions only, input roles
+ok   reference inputs (1, 2): the ID reference list of every row comes from references.json and the real files, never from name guessing or prose
+ok   reference inputs (one-pass from the old sheet, Owner 2026-11-27): a location with board.generation one-pass and board.source_sheet gives ONE board row per state, the old sheet as image 1, both views in one prompt, no view step and no join; without the sheet one-pass and chain are unchanged
+ok   reference inputs (D1 2026-11-27): a new character base board can take the old character sheet as image 1 (board.source_sheet); its looks still edit the new base board; without the field nothing changes
+ok   reference inputs (rollout 2026-11-27): a new location board takes its old sheet as image 1 (board.source_sheet); a one-pass state can be an edit of an approved state board (edit_of); without the fields nothing changes
+ok   reference inputs (prompt only): no operator metadata, file name, status or upload text in any prompt; prompt files hold the prompt and nothing else
+ok   reference inputs (3): a missing required image is detected in the control data and the export step; never dropped, never turned into text
+ok   reference inputs (4): an object with its own image is placed, never described again; a delta that repeats its look is reported in the control data, not in the prompt
+ok   reference inputs (5): a look edit is made from the approved base board, lists it as its only ID reference and describes only the change
+ok   reference inputs (6): a one-pass location makes the whole two-view board of a state in one prompt; the chain stays the default; the generation value is validated
+ok   reference inputs (7): the same data gives byte-identical prompt files, manifest and workbook cells on every run; files of prompts that no longer exist are removed
+ok   prop board (Owner 2026-11-29): references/2 props are two photographs filling a 16:9 frame, no area letters, no HANDHELD SCALE line, object markings only
+ok   reference inputs (workbook): STT | Reference ID | Prompt tạo reference | ID reference; IDs "; "-joined in image order; empty cell when none; the exporter re-reads and verifies
+ok   reference inputs (8, 9): image-prompt generation stays out of the video path
+ok   env master template V2.0 (A, C): an old sheet as image 1 and prop images 2..; one 16:9 board with two stacked full-width panels; the place is not described again in words
+ok   env master template V2.0 (B): a place with no image is designed by its text; images number from 1; fields with no data are left out
+ok   env master template V2.0 (D): a state edits the approved board of another state (image 1); a prop that board does not show comes from its own image (2..); only the change is described
+ok   env master template V2.0 (scope): only a location with board.template changes; characters, props, other locations, chain and default one-pass rows stay byte-identical; the value is validated
+ok   spatial lock (geometry): left and right come from one ground plan and the camera; a camera turned the other way sees the sides swapped; behind and at-the-camera are named; the shared landmarks are computed
+ok   spatial lock (prompt): the ground plan is given once with full words; each panel lists its landmarks left to right and what it does not show; both panels share named landmarks; old sheet views are one place, never recombined
+ok   spatial lock (fixtures, 2026-11-29): a fixed prop the state shows with a ground.fixtures point joins the ground plan and the panel lists by its nearest landmark; a state without it, or a fixture at a landmark point, adds nothing; an absent prop is named by its head noun, not by its size
+ok   spatial lock (scope): Case D edits keep the cameras of their approved board and ignore the layout; a layout whose panels share nothing is reported in the control data, never in the prompt; the layout is validated
+ok   env master template V2.0 (workbook): one row per board, column D = image 1..N in prompt order, the prompt cell is the prompt; the static board check reads a 16:9 two-panel board
+# runner (temporary copies of tests/fixtures/square)
+ok   R1: a run of unchanged files writes the same prompts and owes nothing; every image has a slot and a file
+ok   R2: a re-run keeps a filled QC sheet and files the Owner added to refs/
+ok   R3: STALE reaches only the segments that depend on what changed: another scene and the other segments of the scene go on
+ok   R4: a change that moves nothing a plan reads (layout of a file, a new board file) makes no STALE
+ok   R5: a rhythm that needs more than the segment but fits a clip extends it; one that cannot fit is cut again and its files go to stale/
+ok   R6: a missing contract is owed with a brief; a missing rhythm or plan is owed with ONE brief of its scene
+ok   R8: a run of one scene checks that scene and leaves the film's reports, clips and repair count to the full run
+ok   R7: a film of an earlier pipeline is refused before anything is written, and the message says how to run it
+# compiler, runner through the CLI, references, route, overrides, golden
+ok   T-I1 clean: the synthetic V1.1 film runs through the real CLI: exit 0, 4 segments exported, 0 B, 0 W, only the B6 render blockers of the two boards not made yet
+ok   T-P1: a V1.1 prompt has no "Staging for the whole clip" and no staging section; IR is prompt-ir/2
+ok   T-P2: Opening state names only who is present at the segment start; a person who comes in later is named by the shot that shows it
+ok   T-E2: what a shot changes is said in the shot that plays it, once, and only what its own words leave open; no "Now:" line
+ok   T-FC2: facing is said in the Opening state and by the shot that sets it
+ok   T-W3: In frame: only in wide / establishing / group shots, names only, people present at that shot; names the shot already gives are not listed again (P6a repair)
+ok   bindings: legacy-sheet keeps the old wording, char-board-5/v1 says five views of one look, env-board-2/v1 one place in two views; never two looks of one person
+ok   SR-2: no (upper view) / (lower view) tag in any prompt; environment_view kept in the IR only
+ok   T-P3: every sentence has a known kind; every continuity sentence traces to an event, the ledger, a binding, the Resolver, a decision or the spec
+ok   Resolver, prompt and RenderSpec agree: same slots and image ids; every slot is used in the prompt; no image beyond the route limit
+ok   G3 vs render: prompts and IR exist for every segment while boards are missing; a missing board keeps its slot, has no file in refs/ and is named MISSING; no older board in its place
+ok   T-L10: B10 finds an unknown kind, an untraced state sentence, two states at one time, a state the ledger does not have, a covered attribute printed; the compiler IR passes
+ok   T-O2: a torn shirt under the coat: no binding phrase, no Opening state, no Now: for it; the ledger keeps it; the next coat-off shows it
+ok   T-I1 B1: Tess in a shot after her exit -> B1 on that shot (no L6 beside it)
+ok   T-I1 B2: an anchor event that starts from a place the ledger does not have
+ok   T-I1 B3: a posture event that starts from a posture the ledger does not have
+ok   T-I1 B4: a base look that draws a later state -> blocked at references.json
+ok   T-I1 B5: the cane shown with a holder the ledger does not have
+ok   T-I1 B6: a missing board blocks render with LOOK-STATE-NEEDED (look declared, no file) / REFERENCE_MISSING (location state); the export runs, exit 0
+ok   T-I1 B6: no look matches the state -> LOOK-STATE-NEEDED:<ID>(attr=value), and never the older board
+ok   T-I1 B7: eleven reference_required image files on a 10-image route -> CAPACITY-888api-manual-ui, export still runs, nothing cut
+ok   T-I1 10-image limit: one text_eligible person over the limit is turned into text (I2), 10 images, the sentence is in the prompt and the RenderSpec
+ok   T-I1 B8: a continuous scene re-declares an inherited person in initial[]
+ok   T-I1 B8: after a time gap a person in a shot has no initial[] and no enter
+ok   T-I1 B9: an event of the segment that no shot completes
+ok   T-I1 B10: the IR of every clean segment passes B10 (the positive case is T-L10: no data can make the compiler write it)
+ok   T-I1 B11: a wide shot leaves out a person present in the zones it shows
+ok   T-I1 B12: a beat with two events and no order
+ok   T-I1 W1: a shot places a person at another anchor than the ledger
+ok   T-I1 W2: a shot gives a posture the ledger does not have
+ok   T-I1 W3: a lasting move written in a shot with no event
+ok   T-I1 W4: a heading that does not decide the boundary
+ok   T-I1 I5: a person listed at the frame edge is information, no warning (P2, 2026-12-15; W5 itself is T-L17)
+ok   T-I1 W7: prose turns the body toward the statue against the active facing
+ok   T-X4: adding the missing boards lifts B6 and changes neither prompt.txt nor prompt.ir.json (byte-identical), no STALE
+ok   CTRL-ASSET-1 through the CLI: new bytes under the same id -> NOT-CURRENT, not render-ready, no STALE; accepted by segment name only; "all" refused
+ok   route (Owner decision C): a V1.1 film without render.route stops (no default, never the first route); the route values are the verified ones
+ok   O-4 (Owner decision B): film.json representation_overrides needs a scope; a segment override applies only to its segments
+ok   T-G3: the invented film reproduces its locked golden: prompt.txt and prompt.ir.json byte-identical
+ok   P6a F3/F4/F6: a fixture in its own place says only its state; a worn object is worn, not held; one place named once for several
+ok   P6a binding: env-board-2/v1 names its two views by their short label; the board camera text is never printed
+ok   P6a F5: a location transition lists its events even when no state fits the segment start
+ok   P6a F1: a V1.1 film without a spec gets the references/2 brief (boards, looks, anchors, views with label)
+ok   SR-1a: a board file with a FAIL record is INVALID_SPATIAL_REFERENCE: not bound, its slot kept with no file, render blocked; no other board in its place
+ok   SR-1b: a location with `topology` accepts only a file with a PASS record (BOARD-CHECK-NEEDED until then)
+ok   SR-6: a place the segment uses must be confirmed on the PASS record: absent -> ANCHOR-ABSENT, not confirmed -> ANCHOR-UNCONFIRMED (W9)
+ok   SR-4 (W8): a body facing away from someone and an eyeline to them with no head turn is a warning; the head turn clears it
+ok   SR-3b: a position phrase naming someone is printed only until that person moves
+ok   CAM-1: ground data is valid without cam and changes no prompt; the brief lists the camera places
+ok   CAM-2: the compiler writes one short camera sentence from cam: place, height, direction; frame sides only for cast at different places; the foreground for a back/blurred read
+ok   CAM-3: a face read whose body (ledger facing) is turned away from the camera blocks; the same people with the camera in front pass
+ok   CAM-4: a cast member the camera cannot see (CAM2), a cam with no ground data (CAM1), a malformed cam (SP11)
+ok   P5 temp copies are removed
+# clips (episode packing and joined clips, Owner unlock 2026-11-29)
+ok   T-CL1: the episode plan covers every beat once, keeps every part a need-packing segment and every clip within 30 s, 2 parts and a scene cut
+ok   T-CL2: a range the scene alone would also cut gives a byte-identical segment (no STALE for unchanged segments); keep holds today's cuts when it costs no clip
+ok   T-CL3: joinClip reproduces the rendered TEST-J1 shots verbatim, merges and renumbers the images, binds each location to its scene
+ok   T-CL5: the planner counts real images and prompt length of segments on disk, and a new range never counts fewer images than the disk shows
+ok   T-CL4: planClips joins only the tail of a scene with the head of the next, within 30 s, the image cap and the prompt cap; nothing else
+ok   T-HW-CL1 (Owner 2026-12-11, phương án B): clips.cross_episode lets a clip cross an episode boundary and max_segments 4 joins four short scenes; without the flag the episode still ends a clip
+ok   T-HW-CL2: planEpisodes with clips.cross_episode plans clips over the episode boundary (scenes of two episodes); without it no clip holds two episodes
+ok   T-HW-CL3: a joined clip renumbers "in shots N-M:" of a later scene to the clip's shot numbers (regex fixed 2026-12-11: it had lost its backslashes and never matched)
+ok   T-HW-CL4: a three-scene clip names every scene a look or a place serves ("scenes 1 and 3"), cuts at both scene starts and numbers the shots straight through
+# offline (T-G0)
+ok   T-G0: src and tools read files only: no network, no eval, no package, no process
+ok   T-LF LF1a CS10 blocks a move placed before the beat that needs it, with no trigger at its own beat
+ok   T-LF LF1b a sit that only serves a later scripted rise is refused even when for_beat is not declared (inferred from the contract); a why naming a later beat on another move stays a warning
+ok   T-LF LF1c a move made two or more beats ahead is refused even with a verbatim trigger, motive and alternatives; an Owner decision allows it
+ok   T-LF LF1d a move into the very next beat needs a verbatim trigger, a motive and the "none" option weighed
+ok   T-LF LF1e an enabling move at the beat of its own action passes with words of that beat as evidence (no false alarm); a general reason is refused
+ok   T-LF LF6a premise check finds "X stands." with no earlier sit, and "X sits forward" with no seat; not a place ("stands on the steps") or a possessive ("in X's chair")
+ok   T-LF LF6b on the Writer file the check finds exactly EP18-S1 beat 15 and EP06-S1 beat 14; the Owner errata closes both; a wrong "from" is refused
+# error classes and Owner gate (T-EG)
+ok   T-EG-A1 class A: a technical fault (structure, compiler, lint, STALE) is the operator's to fix; only premise gaps, refused moves and open decisions go to the Owner
+ok   T-EG-A2 RC5: a passing action stored as a place is found (class A warning, never an Owner item); held poses and places are not
+ok   T-EG-B1 class B: a move the script makes certain is played at its beat with words of that beat as evidence; its segment is AUTO_FIXED, its prompt and the Owner list unchanged
+ok   T-EG-B2 class B needs evidence: a general reason, a quote of another beat, or a down move that only serves a later scripted rise is refused (CS10); the same move with its beat's words passes
+ok   T-EG-C1 class C: a script premise gap waits for the Owner; only the segment that plays it is PENDING_OWNER, the CONTINUOUS segment that inherits Hank's place is BLOCKED_DEPENDENCY, the next-day scene and the segment without Hank go on
+ok   T-EG-C2 a recommended option is not an approval; "chosen" without the Owner's words is refused; the Owner's words close it and lift exactly the blockers it held; a second run applies nothing twice
+ok   T-EG-C3 a rejected decision keeps blocking and cannot be used; an errata the Writer rejected is not applied and its gap returns
+ok   T-EG-D1 class D: "She stands." after two women are named and neither is down is not guessed: one gap whose subject is unknown; its segments are PENDING_EVIDENCE; an undecided object state (WS-) is class D
+ok   T-EG-S1 the gate is computed from data on every run: a state.json edited to PASS is overwritten; a contract cannot mark a decision chosen for the Owner
+ok   T-EG-S2 previous fixes stay: the clean fixture keeps its prompts, render blockers and continuity (same as before this gate)
+# cross-scene chain (T-CH)
+ok   T-CH CH-1 a cut to another room in the same moment: a person who is suddenly there with no exit and no cause is an ELLIPSIS to confirm; one the last segment never showed is UNSEEN too
+ok   T-CH CH-4 "CONTINUOUS", then "NIGHT" in another place: the data cannot say whether time passes; with a person in both scenes the boundary is asked, never assumed
+ok   T-CH CH-4b a door two places share: whoever stands at it when the scene ends is in the next scene or is seen leaving (LEFT)
+ok   T-CH FP-5 the script words that send them (cause.from) explain the cut: no ELLIPSIS; the person never shown stays UNSEEN
+ok   T-CH FP-1 a time gap (LATER, or time_passes true) asks nothing
+ok   T-CH S7a a confirmation with its reason, the script's words, the fingerprint and the exact scope closes ONE item
+ok   T-CH S7b a wildcard, words that are not the script's, no reason or another scope confirm nothing (RV1)
+ok   T-CH S7c when the data of an item changes its confirmation lapses; the confirmation of another item stays
+ok   T-CH CH-9a a rendered clip is immutable: its exported prompt and data stay byte-identical whatever changes after
+ok   T-CH CH-9b it stays a clip of the film with the same segments, and nothing of it goes to stale/
+ok   T-CH CH-9 the planner cuts a scene of a rendered clip only as it was rendered
+# root-cause deploy fixtures (T-RC)
+ok   T-RC RC2 a third hand is HAND_OCCUPANCY (a two-hand tear while one hand holds a parcel); a class-B bridge op at the beat (put it down, words of that beat) frees it
+ok   T-RC RC6 QC levels: certain structure BLOCKs, a compiler gap HOLDs, a heuristic is a NOTE; a check may set the level itself
+ok   T-RC RC6 bounded repair per scene: 2 rounds for contract + rhythm + shots together; no progress stops; a clean run never restarts the budget
+ok   T-RC RC5 a look that declares changes (age, build) is not told to keep them; without changes the edit text is unchanged
+ok   T-RC RC5 a prop state board is decided by need (why evidence|design|continuity), never for the default state; its prompt edits the base board
+ok   T-RC RC3/RC4 one presence source: "beyond" is a start state of the fold (validated), a lasting fixed note needs until_beat past its beat
+ok   T-RC I a decision whose option adds no event and changes no meaning is closed by policy; anything else stays the Owner's
+ok   T-SF SF-2 another time: a beat the script opens as FLASHBACK/MEMORY/DREAM is found (a lower-case "remembers" in prose is not); it must play in a place with when + look
+ok   T-SF SF-3 a display reads as "<surface> shows <content>": a surface with a clause is a warning (CS9w)
+ok   T-SF SF-4 a sound heard in the scene that is not a line (a singer): audio.source {sound, who?}; who must be in a shot
+ok   T-SF SF-5 S4 brief: the previous scene's LAST segment; when it is not planned yet, no other segment is named in its place
+ok   T-SF SF-6 STALE: every clearance is on record in inputs.lock.json (rewrite or --accept), with the fields the rewrite really changed; a rewrite that changes no field (layout, key order, spacing) does not clear STALE
+ok   T-SF SF-7 words on screen: AUDIENCE CAPTION / ON SCREEN / SUPER are found with their words (quoted, or the capitals after the marker, also mid-sentence); SUBTITLE and lower-case "on screen" are not; a caption display has no surface
+ok   T-SF SF-8 sounds the script names: a laugh by a person with no line needs audio.source with who (else that mouth is printed closed); music is heard somewhere in the plan; audio.not_heard {beat, why} declares a figure of speech
+ok   T-CUT CUT-3 one change per shot, counted by person and kind: getting up and crossing is two (BLOCK); entering to a place, moving together, an object carried in, a hand-over and two ops of one person on one thing are one
+ok   T-CUT CUT-4 a walk under way across a clip cut (state event until_beat): the clip it began in never says "No one changes place"; the next clip opens with the walk going on, from where toward where, never "stands at" the old place
+ok   T-CUT CUT-5 a shot that works on an object in its place whose change lands in a later clip says the object is still so when the shot ends (contract where, the place only); a change inside this clip, says nothing
+ok   T-CUT CUT-6 OS11: a place phrase of the location (anchor desc or a plan sentence) that already says what a later beat of the scene brings (the script quote of a prop state after beat 1) stops the contract; a phrase that shares a word or two does not
+ok   T-CUT CUT-7 segmenter (Owner unlock 2026-12-11): a cut between a line and the action beat right after it (a call and its answer) is avoided like a cut inside one speaker's lines, also after a turn line
+ok   T-CUT CUT-8 lean prompt: the binding line keeps the full name, every later sentence calls the person by their call name (spoken words untouched); an Opening place shared by several people and objects is said once
+ok   T-CUT CUT-10 voices and light: a voice-over, the far end of a call and a visible speaker on the phone are each said for what they are, in the head, the line and the last line; two contract places with one light say it once
+ok   T-CUT CUT-9 packing: budget 6,500 real characters for a segment and for a clip, lean prompt model, no turns / action beats / lines cap (speech 24 s kept); a film's own clips.max_prompt_chars still wins
+ok   T-SQ SQ-1 an unsaid posture at a desk, a crowd the script implies and nobody shows, a time shift with no cue, and posture, presence or an object that changes over a cut are found; the fixed variants pass
+ok   T-SQ SQ-2 known false alarms stay away: a seat word in an anchor name, the state word of another object, the cause of a reaction listed last, an object put out of view
+ok   T-SQ SQ-3 the steps of a turn play in order (screen, paddle, call, hammer, reaction): the bid in the hammer sentence or after it, or a bid no shot shows, is found
+ok   T-SQ SQ-4 Story Clarity Map: one entry per turn (CL1), action and result required (CL2), roles in time order (CL3), and the script beat that writes each action and result (CL4)
+ok   T-SQ SQ-5 one shot plays one thing: two story actions as main, or a chained camera, is too much for one shot
+ok   T-DIR DIR-1 a director/1 film runs to the prompt with nothing else owed
+ok   T-DIR DIR-2 the clip's, the shots' and the lines' direction are in the prompt word for word, at any length; the spoken words come from the script
+ok   T-DIR DIR-3 the brief gives the director the scene as written and the profiles of who plays
+ok   T-DIR DIR-4 each line needs a delivery
+ok   T-DIR DIR-5 spoken-word marks and shot numbers in the direction are refused; quoted words that are not in the scene are a warning
+ok   T-DIR DIR-12 in a joined clip each scene keeps its own direction whole, in its own block
+ok   T-DIR DIR-6 an object changed only in the direction is still an error (SA7); acting around it is not
+ok   T-DIR DIR-7 a film made when the direction read a genre DNA (film.json source.genre_dna, shots.json genre_dna) runs as it is, its library gone, to the same prompt
+ok   T-DIR DIR-11 the preset gives a new film director/1; an old command with --dna still works and records nothing
+ok   T-DIR DIR-13 who faces whom is kept in the ledger across shots and clips, and ends when one of the two moves or leaves
+ok   T-DIR DIR-14 the prompt says a relation once, in the Opening state or in the shot that changes it; the director's own words are not answered by a second sentence
+ok   T-DIR DIR-19 people already there get their relations at the scene start with no shot to play them; an initial event moves nobody
+ok   T-DIR DIR-15 a place phrase that is a place of its own replaces the anchor's words; one built on another person adds to them
+ok   T-DIR DIR-16 over a shoulder and eye-line angles work between people at one anchor; a real blind camera is still refused; two faces from one side is a warning
+ok   T-DIR DIR-17 an overloaded shot is reported before the rest of the scene is planned
+ok   T-DIR DIR-18 an object set upright or laid on a seat is not read as the person standing or sitting there
+ok   T-DIR DIR-20 Scene Intent is never a beat, a line or on-screen text: the beats are the same with and without them, and a script without it reads as before
+ok   T-DIR DIR-21 the director gets each line of Scene Intent once, at its place in the scene; nothing of it is printed in the prompt, and no Map is asked for
+ok   T-DIR DIR-24 a heading that gives the light and the link ("NIGHT — CONTINUOUS", "DAY — LATER") keeps both: the light is the time, CONTINUOUS carries, LATER is a gap; older headings read as before
+ok   T-DIR DIR-22 a hidden fact in the prompt is stopped, as it was for the Map
+ok   T-DIR DIR-23 one source: a script with Scene Intent refuses a Map at init, and a film that has both uses Scene Intent only
+ok   T-DIR DIR-26 staging is the director's: where people who are there stand to each other, and whom they face, is in shots.json and holds in the next segment; moving, seating or bringing someone in is still the story's
+ok   T-DIR DIR-27 the time of day is the script's: from the heading, carried while no time passes, asked after a gap with no time; a flashback or a planned change of time follows its own heading
+ok   T-DIR DIR-28 the light of a place is kept while the moment goes on, unless the contract says it changes; sunlight at night is stopped
+ok   T-DIR DIR-29 a place may have a board per time of day; a scene gets the board of its own time, and with none the render waits: the wrong one is never used
+ok   T-DIR DIR-30 an older script with its Performance Map beside it: the Map's words become the scene's intent; a Map of another script is refused, a block of another scene version is left out
+ok   T-DIR DIR-31 a page read in an earlier beat may be framed again in a later segment; a caption only in its own beats
+ok   T-30-P: the preset writes route 888api-30img by default (30 images, 4 scenes, across episodes, no prompt cap) and --route 888api-manual-ui the zip v3 setup; a null cap stops no segment or clip and gives no L10
+
+270 passed, 0 failed

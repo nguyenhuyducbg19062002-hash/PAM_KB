@@ -1,0 +1,33 @@
+--- a/knowledge/DIRECTOR.md
++++ b/knowledge/DIRECTOR.md
+@@ -10,3 +10,3 @@
+ 
+-Fixed, and not yours to change: the words of the lines and who says them, the length of the segment, the order of events, where people stand, what they hold, the state of objects, the time of day and the light of the scene. Everything about how it is told and played is yours.
++Fixed, and not yours to change: the words of the lines and who says them, the length of the segment, the order of events, what people want and why, what they do that moves the story, how the scene comes out, where people stand, what they hold, the state of objects, the time of day and the light of the scene. Everything about how it is told and played is yours.
+ 
+@@ -14,4 +14,2 @@
+ How it is played is your decision, for this scene, these people, each line and where the film now stands: attitude, tactics, what sets off a change, face, body, voice, pace, how a feeling grows, turns, breaks out or stays in, how the others in the room take part. There is no form to fill, no list of allowed words, no number of changes to reach or to stay under, and no length to keep. A quiet moment may need almost nothing; a moment that needs force may be played with full force, voice included. A profile says who a person is; it does not fix how every line of the film sounds. Where the script itself suggests an expression, a tone, a pace or a camera move, that is a hint from the page, not an order.
+-
+-The genre DNA is knowledge: what this genre makes its audience feel, and what makes that work. Use it to see what this moment has to do to the viewer. It is not an acting formula, and nothing in it has to be ticked off.
+ 
+@@ -25,6 +23,6 @@
+ 
+-### What scenes of this kind live on
+-- Pressure is a chain: each line or look does something to the other person, and the answer gives ground, refuses or strikes back. Know what each of them is trying to get at this moment, and let the next move come from how the last one landed. Someone who attacks wants something and believes they are entitled to it; that, more than volume or coldness, makes them worth hating. People who side with them have reasons of their own, so they join in their own way and at their own moment. How the person under pressure takes it belongs to them and to the scene.
+-- A public humiliation works through what is done to the person, who joins in or lets it happen, and what the person does with it. The blow is seen to land before the answer starts. When the room joins, it spreads from face to face, not as one block with one expression. A refusal is not yet a reversal: the stronger side still holds its tools and reads as beaten only if the script shows them lose something. The line that answers is held long enough to be said whole.
+-- When power passes (a tool taken away, a lie exposed with a consequence, the stronger person forced to ask), see the person losing it at the moment of loss, then what they try next. Give the moment room: the audience has waited for it. A public reversal is completed by who sees it and by who changes sides.
++### What plays between people
++- Most lines and looks are trying to do something to someone. Knowing what each person is after at this moment tells you how the next one takes it: gives way, refuses, strikes back, plays along, talks over it, lets it pass. This is a way of seeing the scene, not a step for every line: people also speak and act before the last thing has settled. How light or how hard it is played comes from this scene (its words, its Scene Intent, the people, where the film stands), and it may go all the way.
++- When a blow, a kindness, a joke or a discovery changes someone, the audience wants to be there when it reaches them; when and how it shows is yours. Who is beaten, won over or changed, and how far, is the script's.
++- A group is people, not one block with one expression. That they take part, and on which side, is the script's; how each one does it is yours.
+ - Two people in quiet: fewer, longer shots; the space between them and small looks carry it. A slow move or one camera beat often replaces a cut.
+@@ -62,3 +60,3 @@
+ ## shots.json
+-{schema "shot-plan/2", segment, intent (one sentence, printed first), performance, genre_dna, shots, assumptions? (open decisions your shots rely on: [{decision, compatible: [keys], shots: [numbers], why}]), staging?, audio {ambience: [...], music: "none", source?: [{sound, who?}], not_heard?: [{beat, why}]}}
++{schema "shot-plan/2", segment, intent (one sentence, printed first), performance, shots, assumptions? (open decisions your shots rely on: [{decision, compatible: [keys], shots: [numbers], why}]), staging?, audio {ambience: [...], music: "none", source?: [{sound, who?}], not_heard?: [{beat, why}]}}
+ 
+@@ -79,4 +77,2 @@
+ 
+-`genre_dna` [{id, ends}]: for each genre DNA the brief asks you to read whole, its last eight words (the sign that the file was read to its end).
+-
+ `audio.source`: music or a voice heard in the scene that is not a line (a singer, a radio, a laugh); "who" when a person makes it. Without it the prompt bans all music and keeps every non-speaking mouth closed. Each sound the brief lists from the script is heard somewhere, or named in `not_heard` with the reason.

@@ -1,0 +1,13 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-C",
+  "duration_s": 17,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ALMA"], "function": "Alma gives the last fact: what the open gate bought was twenty minutes for the people on the low road.", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 5 },
+    { "id": "r2", "who": ["CHAR-PIKE"], "function": "Pike turns to the people around the tailgate for support; nobody turns around.", "source_beats": [12], "est_s": 3 },
+    { "id": "r3", "who": ["CHAR-PIKE"], "function": "His phone buzzes and he takes it out of his pocket.", "source_beats": [13], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-PIKE"], "function": "On the phone, Hollis: we won't be closing Friday.", "source_beats": [14], "est_s": 3 },
+    { "id": "r5", "who": ["CHAR-PIKE"], "function": "Pike takes it in: the sale is gone with the dam.", "source_beats": [], "kind": "reaction", "est_s": 2 },
+    { "id": "r6", "who": ["CHAR-PIKE"], "function": "He looks down at the mud where his lake was.", "source_beats": [15], "est_s": 2 }
+  ]
+}

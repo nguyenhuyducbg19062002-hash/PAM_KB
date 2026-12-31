@@ -1,0 +1,17 @@
+{
+ "CAP_1": {
+  "phim": "r113",
+  "ban_1": "ctrl",
+  "ban_2": "final"
+ },
+ "CAP_2": {
+  "phim": "r118",
+  "ban_1": "ctrl",
+  "ban_2": "final"
+ },
+ "CAP_3": {
+  "phim": "r110",
+  "ban_1": "final",
+  "ban_2": "ctrl"
+ }
+}

@@ -1,0 +1,79 @@
+{
+  "id": "<MÃ>",
+  "name": "<Tên thể loại>",
+  "dna_version": "<x.y>",
+  "approved": false,
+  "approved_note": "Đổi thành true chỉ khi chủ dự án đã duyệt DNA này.",
+  "files": {
+    "dna": {
+      "path": "<FILE_DNA>.md",
+      "sha256": "<sha256>",
+      "role": "DNA thể loại đã duyệt, nạp toàn văn."
+    },
+    "qc_standard": {
+      "path": "<FILE_QC>.md",
+      "sha256": "<sha256>",
+      "first_line": "<dòng đầu nguyên văn>",
+      "role": "Chuẩn QC lớp 2 (nếu có). Xóa mục này nếu thể loại chưa có chuẩn riêng."
+    },
+    "adapter": {
+      "path": "ADAPTER.md",
+      "role": "Bảng nối bước dùng chung → mục DNA."
+    }
+  },
+  "load_at": {
+    "intake": [
+      "adapter"
+    ],
+    "design": [
+      "dna",
+      "adapter"
+    ],
+    "episode_plan": [
+      "dna",
+      "adapter"
+    ],
+    "design_check": [
+      "dna",
+      "qc_standard",
+      "adapter"
+    ],
+    "write": [
+      "dna",
+      "adapter"
+    ],
+    "script_qc": [
+      "dna",
+      "qc_standard",
+      "adapter"
+    ],
+    "fix": [
+      "dna",
+      "adapter"
+    ]
+  },
+  "qc_layer2": {
+    "score_table": "<thang điểm của chuẩn thể loại, hoặc 'không có'>",
+    "blocking": "<điều kiện chặn nguyên văn>"
+  },
+  "shared_lint_terms": [
+    "<thuật ngữ đặc thù 1>",
+    "<thuật ngữ đặc thù 2>"
+  ],
+  "sections": {
+    "_note": "Tùy chọn nhưng nên có: chỉ mục mục của DNA, mỗi dòng [mã, cấp, số dòng, dòng tiêu đề nguyên văn]. dna.py kiểm từng dòng tiêu đề khớp file đã băm. Không có thì bước viết chỉ dựa vào bản đọc toàn văn.",
+    "file": "dna",
+    "index": [
+      [
+        "<mã>",
+        1,
+        0,
+        "<dòng tiêu đề nguyên văn>"
+      ]
+    ]
+  },
+  "bind_always": {
+    "_note": "Mục DNA áp cho mọi tập ở bước viết/sửa (chỉ mục DNA tự ghi là áp mọi nơi).",
+    "write": []
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP12-S1-B",
+  "intent": "Pike tries to put the flood on the gate and Alma answers him with the county's own record, hour by hour, without looking up until she is done.",
+  "performance": "Pike comes with a story he has already told himself, warm and reasonable and a little hurt, the voice of a man who has always been believed. Alma never stops writing names: she lets the record answer him, each fact set down flat and in order, and she looks up only when there is nothing left to say.",
+  "shots": [
+    {
+      "t": [0, 3],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Pike at the tailgate, medium close over Alma's shoulder, mud on his trousers to the knees, the grey valley behind him",
+      "camera": "still",
+      "action": "Pike speaks to Alma",
+      "performance": "He starts civil and a little formal, as a man who is used to being listened to. The 'Ms.' is pressed on her like a title he is giving back.",
+      "dialogue": [{ "beat": 8, "sentences": [1, 2, 3], "delivery": "civil and formal, the title pressed on her; then 'put this in your report' as an instruction given kindly" }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-PIKE", "read": "face" }, { "who": "CHAR-ALMA", "read": "back" }],
+      "props": [{ "id": "PROP-PIKE-FLASHLIGHT", "holder": "CHAR-PIKE", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "over": "CHAR-ALMA", "toward": "CHAR-PIKE", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [3, 11],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "Pike and Alma at the tailgate, medium two-shot from behind the tailgate, Alma writing on the clipboard with Earl in the folding chair at the edge of frame",
+      "camera": "slow push in toward Pike, arriving at his last sentence",
+      "action": "Pike blames the gate",
+      "performance": "He lays the long sentence out like a thing already proved, hands open, his voice lowered and reasonable. 'Somebody opened it' comes quieter and harder, the real charge. Alma keeps writing and does not look up. Earl watches Pike without moving.",
+      "dialogue": [{ "beat": 8, "sentences": [4, 5], "delivery": "even and reasonable, the facts laid out like a case; then lower and harder on the last three words" }],
+      "sfx": ["a pen scratching on the clipboard"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-PIKE", "read": "face" }, { "who": "CHAR-ALMA", "read": "body" }, { "who": "CHAR-EARL", "read": "body" }],
+      "props": [
+        { "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" },
+        { "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }
+      ],
+      "handling": [],
+      "cam": { "from": "behind-tailgate", "toward": ["CHAR-PIKE", "CHAR-ALMA"], "height": "eye" },
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [11, 15],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Alma, medium close over Pike's shoulder, writing a name on the clipboard",
+      "camera": "still",
+      "action": "Alma answers Pike while she writes",
+      "performance": "Her eyes stay on the page and the pen does not stop. She says the time the way she says a name for the record.",
+      "dialogue": [{ "beat": 9, "sentences": [1], "delivery": "flat and precise, a time for the record" }],
+      "sfx": ["a pen on paper"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }, { "who": "CHAR-PIKE", "read": "back" }],
+      "props": [
+        { "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" },
+        { "id": "PROP-COUNTY-RADIO", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }
+      ],
+      "handling": [],
+      "cam": { "over": "CHAR-PIKE", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [15, 18],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Pike, medium close, his face turned slightly toward the clipboard",
+      "camera": "still",
+      "action": "Pike hears that he fired the operator himself",
+      "performance": "He takes it without blinking, the warmth leaving his face by degrees; his hand tightens on his flashlight.",
+      "dialogue": [{ "beat": 9, "sentences": [2], "delivery": "heard off screen, flat and level" }],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-PIKE", "read": "face" }, { "who": "CHAR-ALMA", "read": "offscreen" }],
+      "props": [{ "id": "PROP-PIKE-FLASHLIGHT", "holder": "CHAR-PIKE", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "over": "CHAR-ALMA", "toward": "CHAR-PIKE", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [18, 24],
+      "beats": [{ "id": "r5", "how": "main" }, { "id": "r6", "how": "background" }],
+      "framing": "Alma, medium close over Pike's shoulder, the clipboard held against her",
+      "camera": "slow push in on Alma, arriving on his name",
+      "action": "Alma gives the third hour, closes the record and names him",
+      "performance": "She does not change pace; the bridge is the one fact she owns, and she lets it be plain. The pen stops at the last word, and she says his name last, short, like the line under a column.",
+      "dialogue": [
+        { "beat": 9, "sentences": [3], "delivery": "plain, with a small weight on 'clear'" },
+        { "beat": 9, "sentences": [4, 5], "delivery": "level, the facts closed off; then his name alone, short and final" }
+      ],
+      "sfx": ["the pen stopping"],
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }, { "who": "CHAR-PIKE", "read": "back" }],
+      "props": [{ "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "cam": { "over": "CHAR-PIKE", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "hard"
+    },
+    {
+      "t": [24, 26],
+      "beats": [{ "id": "r7", "how": "main" }],
+      "framing": "Alma, close, lifting her eyes from the page to Pike",
+      "camera": "still",
+      "action": "Alma looks up at Pike",
+      "performance": "Her eyes come up slowly, red-rimmed, steady; there is no anger in them, only a finished count.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ALMA", "read": "face" }],
+      "props": [{ "id": "PROP-CLIPBOARD", "holder": "CHAR-ALMA", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "state_event_refs": [{ "event_id": "EVT-EP12-S1-B10-ALMA-FACING", "phase": "completes" }],
+      "cam": { "over": "CHAR-PIKE", "toward": "CHAR-ALMA", "height": "eye" },
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["dripping water and a low wind on the open ridge", "a far-off dog"],
+    "music": "none"
+  }
+}

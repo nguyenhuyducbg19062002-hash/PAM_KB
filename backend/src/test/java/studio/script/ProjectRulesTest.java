@@ -139,7 +139,7 @@ class ProjectRulesTest {
             if (!HexFormat.of().formatHex(md.digest(b)).equals(e.getValue())) v.add("file engine đã bị sửa: " + e.getKey());
         }
         // file lạ trong engine (trừ thư mục phim do engine tự tạo khi chạy)
-        Pattern runtime = Pattern.compile("^(omni-flash-b/(production-(?!template/)[^/]+|input-[^/]+|work|output|inbox)|seedance25/films/[^/]+)/.*");
+        Pattern runtime = Pattern.compile("^((omni-flash-b/(production-(?!template/)[^/]+|input-[^/]+|work|output|inbox)|seedance25(-happywan)?/films/[^/]+|micro-drama/runs/[^/]+)/.*|micro-drama/(.*/)?__pycache__/.*)");
         try (Stream<Path> s = Files.walk(engines)) {
             for (Path p : s.filter(Files::isRegularFile).toList()) {
                 String rel = engines.relativize(p).toString().replace('\\', '/');
@@ -324,28 +324,25 @@ class ProjectRulesTest {
         report("R-DIR-1 quy chế làm video ở mọi bước", v);
     }
 
-    /** R-DIR-2: người đọc QC độc lập chỉ nhận IDEA + chuẩn QC + draft-1/final script.md; brief lấy nguyên văn từ RUN_PROMPT 8.1. */
+    /**
+     * R-DIR-2 (31/12/2026, bộ viết MICRO_DRAMA): khâu viết là runner của sếp — app không tự gọi Claude để viết hay chấm kịch bản
+     * (người kiểm độc lập, người đọc mới là của runner), và chạy đúng `tools/run.py` của gói.
+     */
     @Test
-    void rDir2_independentReaderGetsOnlyThreeThings() throws Exception {
-        String w = code(javaFiles().get("WriterPipelineService.java"));
+    void rDir2_writingIsTheOwnersRunner() throws Exception {
+        Map<String, String> f = javaFiles();
         List<String> v = new ArrayList<>();
-        int i = w.indexOf("private String readerInput(");
-        String body = i < 0 ? "" : w.substring(i, w.indexOf("\n    }\n", i));
-        if (body.isEmpty()) v.add("không tìm thấy readerInput(...)");
-        for (String bad : List.of("story-plan", "characters", "rules", "ruleBlock", "qc-author", "Facts"))
-            if (body.contains(bad)) v.add("readerInput đưa thêm '" + bad + "' cho người đọc độc lập");
-        for (String need : List.of("input.md", "QC_STANDARD", "draft-1"))
-            if (!body.contains(need)) v.add("readerInput thiếu '" + need + "'");
-        if (!w.contains("Brief giao cho người đọc")) v.add("readerBrief phải lấy nguyên văn từ RUN_PROMPT mục 8.1");
-        report("R-DIR-2 người đọc QC độc lập", v);
+        for (String n : List.of("WriterPipelineService.java", "MicroDramaWriter.java"))
+            if (callsClaude(n, f.get(n))) v.add(n + ": khâu viết không gọi Claude trực tiếp — runner tools/run.py của sếp làm mọi bước");
+        if (!code(f.get("MicroDramaWriter.java")).contains("\"tools/run.py\"")) v.add("MicroDramaWriter phải chạy tools/run.py của gói");
+        report("R-DIR-2 khâu viết = runner của sếp", v);
     }
 
-    /** R-DIR-3: không thêm luật vào khâu viết (RUN_PROMPT §1; QC V1.4 §9 "không áp giây cố định") — phương pháp đọc từ RUN_PROMPT trên đĩa. */
+    /** R-DIR-3: không thêm luật nhịp cố định vào khâu viết (hook / nhịp chỉ ở lớp phát hành EpisodeMetaService). */
     @Test
     void rDir3_noExtraRulesInTheWritingStep() throws Exception {
-        String w = code(javaFiles().get("WriterPipelineService.java"));
+        String w = code(javaFiles().get("WriterPipelineService.java")) + code(javaFiles().get("MicroDramaWriter.java"));
         List<String> v = new ArrayList<>();
-        if (!w.contains("between(read(rp)")) v.add("system() phải lấy phương pháp nguyên văn từ RUN_PROMPT.md trên đĩa");
         Matcher m = Pattern.compile("(?i)(\\b3\\s*(giây|seconds?|s)\\b|hook\\s*3\\s*s|first three seconds|cliffhanger (required|bắt buộc))").matcher(w);
         while (m.find()) v.add("WriterPipelineService:" + lineOf(w, m.start()) + ": luật nhịp cố định \"" + m.group() + "\" trong khâu viết");
         report("R-DIR-3 không thêm luật vào khâu viết", v);

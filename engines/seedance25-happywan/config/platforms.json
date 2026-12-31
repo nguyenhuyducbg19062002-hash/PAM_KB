@@ -1,0 +1,17 @@
+{
+  "_note": "Reference-image token per render platform. The forms are NOT assumed equivalent: each platform is exported as its own package and checked with its own pattern. 'verified' turns true only after a render on that platform confirms the form.",
+  "platforms": {
+    "image-en": {
+      "label": "Seedance 2.5 — English token form",
+      "token": "@Image {n}",
+      "source": "Seedance 2.5 English model page examples (notes/seedance25-official.md A4: BP-MP)",
+      "verified": false
+    },
+    "tupian-cn": {
+      "label": "Seedance 2.5 — Chinese token form",
+      "token": "@图片{n}",
+      "source": "Seedance 2.5 model page rule (notes/seedance25-official.md A4: MP)",
+      "verified": false
+    }
+  }
+}

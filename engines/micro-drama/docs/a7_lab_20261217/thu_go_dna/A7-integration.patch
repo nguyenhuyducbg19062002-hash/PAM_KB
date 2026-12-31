@@ -1,0 +1,617 @@
+diff --git a/.agents/skills/chay-pipeline/SKILL.md b/.agents/skills/chay-pipeline/SKILL.md
+index 6da32d4..415913d 100644
+--- a/.agents/skills/chay-pipeline/SKILL.md
++++ b/.agents/skills/chay-pipeline/SKILL.md
+@@ -31,7 +31,7 @@ node tools/production_preset.mjs films/<slug>
+ 
+ - Nếu `overview` dừng với exit 1, không sửa file của Writer. Báo Owner đúng các dòng mà `work/INTAKE-REPORT.md` nêu, rồi dừng.
+ - Nếu `OVERVIEW.md` báo có thoại không phải tiếng Anh, đó là quyết định của Owner: hỏi Owner trước khi đi tiếp.
+-- `production_preset` đưa mọi scene vào phim, đặt route `888api-30img` (30 ảnh, clip tối đa 4 cảnh liền nhau, không trần ký tự prompt; cấu hình 10 ảnh: thêm `--route 888api-manual-ui`) và chép DNA thể loại cùng vai trò từ `run.json` của lượt Writer, kèm phiên bản. Lệnh dừng vì không có lượt Writer thì hỏi Owner phim dùng DNA nào, rồi chạy với `--dna <MÃ>[:vai trò],…` (mã trong `DNA INDEX.md` của Writer; vai trò: main, co-dominant, supporting, shell) hoặc `--dna none`.
++- `production_preset` đưa mọi scene vào phim và đặt route `888api-30img` (30 ảnh, clip tối đa 4 cảnh liền nhau, không trần ký tự prompt; cấu hình 10 ảnh: thêm `--route 888api-manual-ui`).
+ 
+ ## 3. Vòng chạy
+ 
+@@ -46,9 +46,9 @@ Thứ tự do pipeline giao:
+ 
+ 1. `references/references.json` (`briefs/references.md`).
+ 2. `contracts/<scene>.json`: **ghi lại sự thật** của cảnh (ai, ở đâu, cầm gì, điều gì thay đổi ở beat nào, ngày hay đêm, ánh sáng). Không đạo diễn ở bước này. Đọc `knowledge/CONTRACT.md` và `briefs/contract-ids.md` một lần mỗi phiên.
+-3. `segments/<seg>/rhythm.json` + `shots.json`: **một lượt đạo diễn cho cả cảnh**. Đọc một lần mỗi phiên: `knowledge/DIRECTOR.md`, cả kịch bản và các DNA thể loại mà brief nêu. Công cụ Read trả tối đa khoảng 25 nghìn token mỗi lần, nên đọc tiếp tới dòng cuối. Sau đó mỗi cảnh chỉ cần đọc `briefs/direct-<scene>.md`.
++3. `segments/<seg>/rhythm.json` + `shots.json`: **một lượt đạo diễn cho cả cảnh**. Đọc một lần mỗi phiên: `knowledge/DIRECTOR.md`, cả kịch bản và hồ sơ nhân vật. Công cụ Read trả tối đa khoảng 25 nghìn token mỗi lần, nên đọc tiếp tới dòng cuối. Sau đó mỗi cảnh chỉ cần đọc `briefs/direct-<scene>.md`.
+ 
+-Giao việc: một phiên viết nhiều cảnh liền nhau theo thứ tự phim, để chỉ đọc sổ tay, kịch bản và DNA một lần. Phim dài thì chia cho vài subagent, mỗi subagent một dải cảnh liên tục. Giao cho subagent: đường dẫn repo, dải cảnh, câu "đọc sổ tay và brief rồi viết các file được nêu", và mục 4. Không chép brief, kịch bản hay quy tắc vào lời giao việc. Trước khi trả bài, mỗi subagent tự chạy `run films/<slug> --scene <KEY>` (in lỗi của riêng cảnh đó ra màn hình, không đụng báo cáo của phim) và sửa hết. Viết xong contract của cả phim, phiên chính chạy `run` toàn phim cho sạch rồi mới giao phần đạo diễn.
++Giao việc: một phiên viết nhiều cảnh liền nhau theo thứ tự phim, để chỉ đọc sổ tay và kịch bản một lần. Phim dài thì chia cho vài subagent, mỗi subagent một dải cảnh liên tục. Giao cho subagent: đường dẫn repo, dải cảnh, câu "đọc sổ tay và brief rồi viết các file được nêu", và mục 4. Không chép brief, kịch bản hay quy tắc vào lời giao việc. Trước khi trả bài, mỗi subagent tự chạy `run films/<slug> --scene <KEY>` (in lỗi của riêng cảnh đó ra màn hình, không đụng báo cáo của phim) và sửa hết. Viết xong contract của cả phim, phiên chính chạy `run` toàn phim cho sạch rồi mới giao phần đạo diễn.
+ 
+ ## 4. Quy tắc khi viết file
+ 
+diff --git a/.claude/skills/chay-pipeline/SKILL.md b/.claude/skills/chay-pipeline/SKILL.md
+index 6da32d4..415913d 100644
+--- a/.claude/skills/chay-pipeline/SKILL.md
++++ b/.claude/skills/chay-pipeline/SKILL.md
+@@ -31,7 +31,7 @@ node tools/production_preset.mjs films/<slug>
+ 
+ - Nếu `overview` dừng với exit 1, không sửa file của Writer. Báo Owner đúng các dòng mà `work/INTAKE-REPORT.md` nêu, rồi dừng.
+ - Nếu `OVERVIEW.md` báo có thoại không phải tiếng Anh, đó là quyết định của Owner: hỏi Owner trước khi đi tiếp.
+-- `production_preset` đưa mọi scene vào phim, đặt route `888api-30img` (30 ảnh, clip tối đa 4 cảnh liền nhau, không trần ký tự prompt; cấu hình 10 ảnh: thêm `--route 888api-manual-ui`) và chép DNA thể loại cùng vai trò từ `run.json` của lượt Writer, kèm phiên bản. Lệnh dừng vì không có lượt Writer thì hỏi Owner phim dùng DNA nào, rồi chạy với `--dna <MÃ>[:vai trò],…` (mã trong `DNA INDEX.md` của Writer; vai trò: main, co-dominant, supporting, shell) hoặc `--dna none`.
++- `production_preset` đưa mọi scene vào phim và đặt route `888api-30img` (30 ảnh, clip tối đa 4 cảnh liền nhau, không trần ký tự prompt; cấu hình 10 ảnh: thêm `--route 888api-manual-ui`).
+ 
+ ## 3. Vòng chạy
+ 
+@@ -46,9 +46,9 @@ Thứ tự do pipeline giao:
+ 
+ 1. `references/references.json` (`briefs/references.md`).
+ 2. `contracts/<scene>.json`: **ghi lại sự thật** của cảnh (ai, ở đâu, cầm gì, điều gì thay đổi ở beat nào, ngày hay đêm, ánh sáng). Không đạo diễn ở bước này. Đọc `knowledge/CONTRACT.md` và `briefs/contract-ids.md` một lần mỗi phiên.
+-3. `segments/<seg>/rhythm.json` + `shots.json`: **một lượt đạo diễn cho cả cảnh**. Đọc một lần mỗi phiên: `knowledge/DIRECTOR.md`, cả kịch bản và các DNA thể loại mà brief nêu. Công cụ Read trả tối đa khoảng 25 nghìn token mỗi lần, nên đọc tiếp tới dòng cuối. Sau đó mỗi cảnh chỉ cần đọc `briefs/direct-<scene>.md`.
++3. `segments/<seg>/rhythm.json` + `shots.json`: **một lượt đạo diễn cho cả cảnh**. Đọc một lần mỗi phiên: `knowledge/DIRECTOR.md`, cả kịch bản và hồ sơ nhân vật. Công cụ Read trả tối đa khoảng 25 nghìn token mỗi lần, nên đọc tiếp tới dòng cuối. Sau đó mỗi cảnh chỉ cần đọc `briefs/direct-<scene>.md`.
+ 
+-Giao việc: một phiên viết nhiều cảnh liền nhau theo thứ tự phim, để chỉ đọc sổ tay, kịch bản và DNA một lần. Phim dài thì chia cho vài subagent, mỗi subagent một dải cảnh liên tục. Giao cho subagent: đường dẫn repo, dải cảnh, câu "đọc sổ tay và brief rồi viết các file được nêu", và mục 4. Không chép brief, kịch bản hay quy tắc vào lời giao việc. Trước khi trả bài, mỗi subagent tự chạy `run films/<slug> --scene <KEY>` (in lỗi của riêng cảnh đó ra màn hình, không đụng báo cáo của phim) và sửa hết. Viết xong contract của cả phim, phiên chính chạy `run` toàn phim cho sạch rồi mới giao phần đạo diễn.
++Giao việc: một phiên viết nhiều cảnh liền nhau theo thứ tự phim, để chỉ đọc sổ tay và kịch bản một lần. Phim dài thì chia cho vài subagent, mỗi subagent một dải cảnh liên tục. Giao cho subagent: đường dẫn repo, dải cảnh, câu "đọc sổ tay và brief rồi viết các file được nêu", và mục 4. Không chép brief, kịch bản hay quy tắc vào lời giao việc. Trước khi trả bài, mỗi subagent tự chạy `run films/<slug> --scene <KEY>` (in lỗi của riêng cảnh đó ra màn hình, không đụng báo cáo của phim) và sửa hết. Viết xong contract của cả phim, phiên chính chạy `run` toàn phim cho sạch rồi mới giao phần đạo diễn.
+ 
+ ## 4. Quy tắc khi viết file
+ 
+diff --git a/AGENTS.md b/AGENTS.md
+index 4d16bcc..67aead8 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -24,6 +24,6 @@
+ - Never delete or overwrite the Owner's `QC-REVIEW.md` or images in `export/`.
+ 
+ ## Code
+-- One architecture (`"pipeline": "director/1"`): no switch, branch or exception for an older film. Genre DNA is registered only in the Writer's `genres/DNA INDEX.md`: never list DNA here.
++- One architecture (`"pipeline": "director/1"`): no switch, branch or exception for an older film. No step reads a genre DNA: genre is the Writer's, and reaches the film through the script.
+ - No paid API calls, no render, no commits unless the Owner asks.
+ - Run `node tests/run-tests.mjs` after code changes (temporary copies only). `tests/golden/square/` holds reviewed prompts: when one changes, read the new prompt and say why before replacing it.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index a423d17..853852d 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -24,6 +24,6 @@
+ - Never delete or overwrite the Owner's `QC-REVIEW.md` or images in `export/`.
+ 
+ ## Code
+-- One architecture (`"pipeline": "director/1"`): no switch, branch or exception for an older film. Genre DNA is registered only in the Writer's `genres/DNA INDEX.md`: never list DNA here.
++- One architecture (`"pipeline": "director/1"`): no switch, branch or exception for an older film. No step reads a genre DNA: genre is the Writer's, and reaches the film through the script.
+ - No paid API calls, no render, no commits unless the Owner asks.
+ - Run `node tests/run-tests.mjs` after code changes (temporary copies only). `tests/golden/square/` holds reviewed prompts: when one changes, read the new prompt and say why before replacing it.
+diff --git a/README.md b/README.md
+index 7a8341a..16804ae 100644
+--- a/README.md
++++ b/README.md
+@@ -2,14 +2,14 @@
+ 
+ From the Writer's `final script.md` + `characters.md` to prompts for Seedance 2.5 clips of up to 30 s, with two hand-off workbooks (reference images, video prompts). No network, no API, no render. Node ≥ 18 and Python, no dependencies.
+ 
+-`src/` code · `tools/` operator tools · `knowledge/` the two handbooks a writer of files reads once · `config/` routes, platforms, where the genre DNA library is · `films/<slug>/` film data · `tests/` · `docs/` reports (`docs/history/`: audits and designs of earlier architectures; records, not instructions).
++`src/` code · `tools/` operator tools · `knowledge/` the two handbooks a writer of files reads once · `config/` routes, platforms · `films/<slug>/` film data · `tests/` · `docs/` reports (`docs/history/`: audits and designs of earlier architectures; records, not instructions).
+ 
+ ## Run
+ 
+ ```
+ node src/cli.mjs init films/<slug> --script "<final script.md>" --characters "<characters.md>" --title "<title>"
+ node src/cli.mjs overview films/<slug>          # intake check, length per scene -> OVERVIEW.md
+-node tools/production_preset.mjs films/<slug>   # scenes, route, clips, genre DNA
++node tools/production_preset.mjs films/<slug>   # scenes, route, clips
+ node src/cli.mjs run films/<slug>               # repeat until exit 0
+ python -I tools/export_reference_xlsx.py films/<slug> films/<slug>/handoff/<slug>-reference-prompts.xlsx
+ python -I tools/export_video_xlsx.py films/<slug>
+@@ -35,7 +35,7 @@ Who decides: the Writer, what is said, done and meant; the contract copies facts
+ ## Sources
+ 
+ - **Scene Intent** (`> SCENE INTENT:`, `> HIDDEN FROM VIEWER:` in the script) reaches the director at its place in the scene. It is never a beat, a line or prompt text; the words of a hidden fact in a prompt are stopped. A script finished before 2026-12-15 may come with a separate Performance Map (`init --performance-map`): its words become the scene's intent.
+-- **Genre DNA** lives in the Writer's library (`config/genre-dna.json` names the folder) and is registered only in its `DNA INDEX.md`. The preset copies the film's roles from the Writer's `run.json` (or `--dna ID[:role],…` / `--dna none`) into film.json with version, file and sha256; a later version never replaces them by itself. A new DNA needs nothing here. Only the director reads DNA: main and co-dominant whole, the others by the sections the Writer used.
++- **No genre DNA here.** Genre is the Writer's: what it gives the film is already in the script, the characters and the Scene Intent. The director reads those and the scene's brief.
+ - **Script errata** (`script-errata.json`) correct a premise error of the script after the Owner approves; `input/` is never edited.
+ 
+ ## State, time and references
+diff --git a/config/genre-dna.json a/config/genre-dna.json
+deleted file mode 100644
+index d5ef8b0..0000000
+--- a/config/genre-dna.json
++++ /dev/null
+@@ -1,4 +0,0 @@
+-{
+-  "_note": "Where the genre DNA library is. Its list of DNAs is the Writer's `genres/DNA INDEX.md` and nothing else; this repo holds no list and no copy. src/director.mjs reads a DNA through the Writer's tools/dna.py, in the version the film recorded (film.json source.genre_dna).",
+-  "library": "D:/MICRO_DRAMA_WORKFLOW_DNA_DEV/genres"
+-}
+\ No newline at end of file
+diff --git a/knowledge/DIRECTOR.md b/knowledge/DIRECTOR.md
+index 392db31..0e4b8e7 100644
+--- a/knowledge/DIRECTOR.md
++++ b/knowledge/DIRECTOR.md
+@@ -8,13 +8,11 @@ You direct the film: rhythm, cuts, frames, staging, acting, voices and reactions
+ 
+ Work on the whole scene first (what it does to the viewer, where it turns, where it lands), then write its segments in order. Write rhythm.json first and add up the seconds: when they do not fit the segment, stop there and run the pipeline, which makes the segment longer or cuts it again. Never squeeze a scene to fit. Rhythm and shots serve each other: change the rhythm when the shots show you something better.
+ 
+-Fixed, and not yours to change: the words of the lines and who says them, the length of the segment, the order of events, where people stand, what they hold, the state of objects, the time of day and the light of the scene. Everything about how it is told and played is yours.
++Fixed, and not yours to change: the words of the lines and who says them, the length of the segment, the order of events, what people want and why, what they do that moves the story, how the scene comes out, where people stand, what they hold, the state of objects, the time of day and the light of the scene. Everything about how it is told and played is yours.
+ 
+ ## Acting
+ How it is played is your decision, for this scene, these people, each line and where the film now stands: attitude, tactics, what sets off a change, face, body, voice, pace, how a feeling grows, turns, breaks out or stays in, how the others in the room take part. There is no form to fill, no list of allowed words, no number of changes to reach or to stay under, and no length to keep. A quiet moment may need almost nothing; a moment that needs force may be played with full force, voice included. A profile says who a person is; it does not fix how every line of the film sounds. Where the script itself suggests an expression, a tone, a pace or a camera move, that is a hint from the page, not an order.
+ 
+-The genre DNA is knowledge: what this genre makes its audience feel, and what makes that work. Use it to see what this moment has to do to the viewer. It is not an acting formula, and nothing in it has to be ticked off.
+-
+ Lines in [ ] in the scene are the Writer's Scene Intent, at the moment they are about: what it means, what someone wants, feels or knows. They are not action and not dialogue: nobody sees or says them, and their words do not go into the prompt. A secret the audience does not have yet (HIDDEN FROM VIEWER, what a profile says someone hides) is for you only: nothing in the prompt may tell it.
+ 
+ Write the direction in plain English, as you would tell good actors, with the reason beside what is seen when the reason helps the playing. It is printed word for word in the video prompt, and the video model knows only the prompt:
+@@ -23,10 +21,10 @@ Write the direction in plain English, as you would tell good actors, with the re
+ - each line's `delivery`: how this line is said, told in the order it happens inside the line.
+ What you direct needs its time in the shot. Nobody speaks words the script does not have; what a crowd or a person sounds like without words goes in `audio.source` or `sfx`. Name no shot by its number (clips are joined and numbered again). Eyes, heads, shoulders, a half turn, a step closer are acting: write them freely, with who they are toward. Someone who speaks to a person behind them turns first.
+ 
+-### What scenes of this kind live on
+-- Pressure is a chain: each line or look does something to the other person, and the answer gives ground, refuses or strikes back. Know what each of them is trying to get at this moment, and let the next move come from how the last one landed. Someone who attacks wants something and believes they are entitled to it; that, more than volume or coldness, makes them worth hating. People who side with them have reasons of their own, so they join in their own way and at their own moment. How the person under pressure takes it belongs to them and to the scene.
+-- A public humiliation works through what is done to the person, who joins in or lets it happen, and what the person does with it. The blow is seen to land before the answer starts. When the room joins, it spreads from face to face, not as one block with one expression. A refusal is not yet a reversal: the stronger side still holds its tools and reads as beaten only if the script shows them lose something. The line that answers is held long enough to be said whole.
+-- When power passes (a tool taken away, a lie exposed with a consequence, the stronger person forced to ask), see the person losing it at the moment of loss, then what they try next. Give the moment room: the audience has waited for it. A public reversal is completed by who sees it and by who changes sides.
++### What plays between people
++- Most lines and looks are trying to do something to someone. Knowing what each person is after at this moment tells you how the next one takes it: gives way, refuses, strikes back, plays along, talks over it, lets it pass. This is a way of seeing the scene, not a step for every line: people also speak and act before the last thing has settled. How light or how hard it is played comes from this scene (its words, its Scene Intent, the people, where the film stands), and it may go all the way.
++- When a blow, a kindness, a joke or a discovery changes someone, the audience wants to be there when it reaches them; when and how it shows is yours. Who is beaten, won over or changed, and how far, is the script's.
++- A group is people, not one block with one expression. That they take part, and on which side, is the script's; how each one does it is yours.
+ - Two people in quiet: fewer, longer shots; the space between them and small looks carry it. A slow move or one camera beat often replaces a cut.
+ - A reaction answers something. It can come while the line is still going, as it lands, or late; that timing is part of the acting. One person's look or sound gives the next person theirs. A reaction you read into the scene may change a face, never an action or a result.
+ - Eyes: describe them plainly (wet, red-rimmed, looking down); "burning" or "fiery" eyes can make eyes glow. Two people of the same age, build and clothes: name each one's place once and keep it.
+@@ -60,7 +58,7 @@ Places, postures, who faces whom, looks and the light come from the state and th
+ - `clarity`: one entry per turn: {turn (its beat), event (a few words), steps: [{role prep|action|result|reaction, see (1-6 words a frame must show: "door swings open"), beat, who? (the person, for a reaction)}], no_reaction? (why), evidence?: {see, size close|insert|display|medium|wide, ref: a display or prop id, or null when it is heard}}. An action and a result step are always there. Order: how the audience knows the cause, the action, its result, who confirms what it means. If the script skips a link the audience needs, do not invent it: it is an open decision of the contract.
+ 
+ ## shots.json
+-{schema "shot-plan/2", segment, intent (one sentence, printed first), performance, genre_dna, shots, assumptions? (open decisions your shots rely on: [{decision, compatible: [keys], shots: [numbers], why}]), staging?, audio {ambience: [...], music: "none", source?: [{sound, who?}], not_heard?: [{beat, why}]}}
++{schema "shot-plan/2", segment, intent (one sentence, printed first), performance, shots, assumptions? (open decisions your shots rely on: [{decision, compatible: [keys], shots: [numbers], why}]), staging?, audio {ambience: [...], music: "none", source?: [{sound, who?}], not_heard?: [{beat, why}]}}
+ 
+ Each shot:
+ - `t` [a, b]: whole seconds, continuous from 0 to the segment's length.
+@@ -77,8 +75,6 @@ Each shot:
+ 
+ `staging` [{who, phrase?, facing?, why}]: your change to how someone stands when this segment opens: `phrase` in plain words ("beside Damon, half a step behind"), `facing` "toward:<CHAR-id|anchor>", "away_from:..." or "none". It holds, also in the segments after this one, until an event of the contract moves that person. Another anchor, a posture, an entrance or an exit is an event of the contract, not staging.
+ 
+-`genre_dna` [{id, ends}]: for each genre DNA the brief asks you to read whole, its last eight words (the sign that the file was read to its end).
+-
+ `audio.source`: music or a voice heard in the scene that is not a line (a singer, a radio, a laugh); "who" when a person makes it. Without it the prompt bans all music and keeps every non-speaking mouth closed. Each sound the brief lists from the script is heard somewhere, or named in `not_heard` with the reason.
+ 
+ An [ai] or [director] event is not in the script's words: play its trigger first, then the move as the person's reaction to it. Write names, never image tokens. Say what is there, not what is missing; negatives only for sound or subtitles.
+diff --git a/src/director.mjs b/src/director.mjs
+index 5da01f7..526c7c4 100644
+--- a/src/director.mjs
++++ b/src/director.mjs
+@@ -1,40 +1,18 @@
+ // The director (P1 and P4, Owner 2026-12-15): one creative pass per scene decides rhythm, cuts, frames, staging, acting
+-// and voices. The brief hands over the sources as they are: the film's genre DNA from the Writer's library, the scene as
++// and voices. The brief hands over the sources as they are: the scene as
+ // written with the Writer's Scene Intent, the Writer's character profiles, and the state the code holds. The plan holds
+ // the direction in plain language: `performance` for the segment and per shot, `delivery` per line; the compiler prints
+ // these word for word.
+-// What is checked here is technical only: the fields exist, the DNA was read, and the direction does not change a prop
++// What is checked here is technical only: the fields exist and the direction does not change a prop
+ // the contract keeps. Nothing here judges the acting.
+-import { readFileSync } from 'node:fs';
+ import { dirname, join, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { exists, issue, norm, readJSON, readText, callName, sha256 } from './util.mjs';
++import { issue, norm, callName, sha256 } from './util.mjs';
+ import { propChange } from './storycheck.mjs';
+ 
+ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ export const DIRECTOR = 'director/1';
+ 
+-// ---- genre DNA: the files the film was given (film.json source.genre_dna, written by tools/production_preset.mjs) ------
+-// Which DNA and which version is the Writer's assignment; tools/genre_dna.mjs resolves it once, from the one library and
+-// its one list (the Writer's genres/DNA INDEX.md). Here the recorded file is only opened and checked: a later version of
+-// a DNA never takes its place, and a file that is gone or changed stops the film.
+-const FULL = ['main', 'co-dominant']; // read whole; a supporting or shell DNA is read by the sections the film uses
+-export const DNA_ROLES = [...FULL, 'supporting', 'shell'];
+-export const dnaLibrary = (film) => film?.source?.genre_dna?.library || readJSON(join(ROOT, 'config', 'genre-dna.json')).library;
+-export function loadGenreDna(film) {
+-  const g = film?.source?.genre_dna; const at = 'film.json source.genre_dna';
+-  if (g?.none) return { errors: [], list: [] };
+-  if (!g?.roles?.length) return { errors: [issue('DNA-ASSIGN', at, 'this film has no genre DNA assignment: run tools/production_preset.mjs on a film made from a Writer run, or name it there with --dna ID[:role],... (--dna none when the script has no genre DNA)')], list: [] };
+-  const lib = dnaLibrary(film); const errors = []; const list = [];
+-  for (const r of g.roles) {
+-    const path = r.file ? join(lib, r.file) : null; const text = path && exists(path) ? readText(path) : null;
+-    if (text === null || (r.sha256 && sha256(readFileSync(path)) !== r.sha256)) { errors.push(issue('DNA-ASSIGN', `${at} ${r.id}`, `${r.id} V${r.version}: ${text === null ? `its file ${r.file || '(not recorded)'} is not in ${lib}` : `${r.file} is no longer the file this film was written with`}. Put the recorded version back in the library; another version is used only when the Owner asks for it (tools/genre_dna.mjs)`)); continue; }
+-    const lines = text.split(/\r?\n/); while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+-    list.push({ ...r, path, full: !r.use?.length, use: r.use || [], lines: lines.length, ends: norm(lines.slice(-6).join(' ')).replace(/[*#>_`]/g, ' ').trim().split(/\s+/).slice(-8).join(' ') });
+-  }
+-  return { errors, list };
+-}
+-
+ // ---- the Writer's sources, word for word ------------------------------------------------------------------------------
+ const tok = (s) => norm(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean);
+ // The section of characters.md (## heading, or a bullet / paragraph that opens with a bold name) that belongs to a person
+@@ -98,12 +76,10 @@ const stateWords = (p) => [p.anchor ? `at ${p.anchor}${p.phrase ? ` (${p.phrase}
+ const propWords = (x) => `${x.holder === 'ground' ? `on the ground${x.at ? ` at ${x.at}` : ''}` : x.holder === 'offscreen' ? 'offscreen' : x.holder === null ? `UNDECIDED (${x.od || x.blocker || 'open'})` : `with ${x.holder}`}${x.carry ? `, ${x.carry}` : ''}${x.state ? ` (${x.state})` : ''}`;
+ const toWords = (e) => (e.kind === 'prop' ? propWords(e.to) : e.attr === 'scene_presence' ? (e.to === 'present' ? `ENTERS${e.initial_state ? ` to ${stateWords(e.initial_state)}` : ''}` : 'EXITS') : `${e.attr} -> ${e.to}${e.phrase ? ` (${e.phrase})` : ''}`);
+ 
+-export function sceneBrief({ film, filmDir, key, scene, contract, segs, dna, charMd, nameOf, locSpec, env, before = null, chainText = '', sounds = () => [] }) {
++export function sceneBrief({ film, filmDir, key, scene, contract, segs, charMd, nameOf, locSpec, env, before = null, chainText = '', sounds = () => [] }) {
+   const charPath = join(filmDir, film.source.characters); const multi = segs.length > 1;
+   const people = [...new Set([...scene.beats.filter((b) => b.kind === 'line').map((b) => b.speaker), ...segs.flatMap((s) => [...Object.entries(s.slice.start?.people || {}).filter(([, p]) => p.presence === 'present').map(([w]) => w), ...(s.slice.events || []).filter((e) => e.kind !== 'prop').map((e) => e.who)])])];
+   const who = people.map((w) => { const l = profileLines(charMd, nameOf(w), w); return `${nameOf(w)} (${w}${l ? `; profile lines ${l[0]}-${l[1]}` : '; no profile of their own'})`; });
+-  const dnaRows = dna.map((d) => `- ${d.id}, ${d.role} (V${d.version}): \`${d.path}\`, ${d.full ? `${d.lines} lines, all of it` : `at least the sections this film uses: ${d.use.map((x) => `${x.id} (lines ${x.from}-${x.to})`).join(', ')}`}`);
+-  const full = dna.filter((d) => d.full).map((d) => d.id);
+   const first = new Map(); for (const s of segs) first.set(s.seg.beats[0], s.seg.segment);
+   const text = [...intentAfter(scene, 0), ...scene.beats.flatMap((b) => [...(first.has(b.n) ? [`-- ${first.get(b.n)}`] : []), `  ${beatLine(b)}`, ...intentAfter(scene, b.n)])].join('\n');
+   const cams = Object.entries(locSpec?.ground?.cameras || {}).map(([id, c]) => `${id} (${c.words})`);
+@@ -139,10 +115,9 @@ Write, for ${multi ? 'each segment in order' : 'the segment'}: ${segs.map((s) =>
+ 
+ Read first, once per session (the same for every scene of this film: do not open them again for the next one):
+ - \`${HANDBOOK}\`: your work, the two files and their fields
+-${dnaRows.join('\n') || '- (this film has no genre DNA)'}
+ - the whole film as written: \`${join(filmDir, film.source.script)}\`
+ - the characters: \`${charPath}\`
+-${full.length ? `In each plan, \`genre_dna\` gives the last eight words of ${full.join(' and ')}.\n` : ''}${before ? beforeText(before) : ''}${chainText}
++${before ? beforeText(before) : ''}${chainText}
+ ## The scene as written (${scene.heading}${env?.tod ? `; it is ${env.tod}` : ''}; "--" marks where each segment starts)
+ ${text}
+ 
+@@ -155,14 +130,10 @@ ${segs.map(segText).join('\n')}`;
+ }
+ 
+ // ---- technical checks (no judgement of the acting) ----------------------------------------------------------------------
+-export function validateDirection(plan, { seg, dna = [], contract = null, rhythm = null, scene = null }) {
++export function validateDirection(plan, { seg, contract = null, rhythm = null, scene = null }) {
+   const E = []; const W = [];
+   const at = (w) => `segments/${seg.segment}/shots.json${w ? ' ' + w : ''}`;
+   if (typeof plan?.performance !== 'string') E.push(issue('DIR1', at('performance'), 'performance: the acting of the clip as a whole, in plain words ("" when the shots say it all)'));
+-  for (const d of dna.filter((x) => x.full)) {
+-    const got = (Array.isArray(plan?.genre_dna) ? plan.genre_dna : []).find((x) => x?.id === d.id)?.ends;
+-    if (!got || !tok(got).join(' ').endsWith(tok(d.ends).slice(-5).join(' '))) E.push(issue('DIR3', at('genre_dna'), `${d.id}: read ${d.path} to its end and give its last eight words in genre_dna [{id, ends}]`));
+-  }
+   const srcOf = new Map((rhythm?.beats || []).map((b) => [b.id, b.source_beats || []]));
+   const page = norm((scene?.beats || []).map((b) => b.text).join(' ')).toLowerCase();
+   const plain = (txt, w) => {
+diff --git a/src/run-v11.mjs b/src/run-v11.mjs
+index 0bbb35b..3ccc656 100644
+--- a/src/run-v11.mjs
++++ b/src/run-v11.mjs
+@@ -23,7 +23,7 @@ import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premis
+ import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
+ import { loadLedger, lockedPlan, chainItems, loadConfirmations, applyConfirmations, chainContext, chainReviewMarkdown } from './chain.mjs';
+ import { buildReportV11 } from './report.mjs';
+-import { loadGenreDna, validateDirection, directionInputs, sceneBrief } from './director.mjs';
++import { validateDirection, directionInputs, sceneBrief } from './director.mjs';
+ import { checkSegment, sceneChecks, qcMarkdown, validateClarity, hiddenLeaks, hiddenIntent } from './storycheck.mjs';
+ import { checkSpecObjectState, checkRhythmObjectState, checkPlanObjectState, scriptSounds, gateObjectState } from './objstate.mjs';
+ 
+@@ -94,10 +94,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+     if (rv.errors.length) { pending.errors.push(...rv.errors); specReady = false; }
+     { const sv = checkSpecObjectState(spec, POSTURES); if (sv.errors.length) { pending.errors.push(...sv.errors.map((e) => ({ ...e, where: `${film.references.spec} ${e.where}` }))); specReady = false; } }
+   }
+-  // The genre DNA the Writer assigned to the film; only the director's brief names it.
+-  const genreDna = loadGenreDna(film);
+   const charMd = readText(join(filmDir, film.source.characters));
+-  pending.errors.push(...genreDna.errors);
+   const nameOfSpec = (w) => (spec?.characters || []).find((c) => c.id === w)?.name || w;
+   // Script premise check (code, src/premise.mjs): a scripted change with no scripted start state is the Writer's gap.
+   // It is listed for the Owner and in the scene's contract brief; the Director may not fill it with a move (CS10).
+@@ -303,14 +300,12 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+         transitions: (pre.transitions || []).map((t) => `- ${t.entity} changes here${t.events?.length ? ` (${t.events.join(', ')})` : ''}: the start board is kept, the action shows the change, the next segment has the new board.`) });
+     }
+     const continuousIn = timeContinuous(world.boundaries.get(key)?.kind);
+-    if (!broken) writeText(join(filmDir, 'briefs', `direct-${key}.md`), sceneBrief({ film, filmDir, key, scene, contract, segs: sliced, dna: genreDna.list, charMd, nameOf: nameOfSpec, locSpec, env: world.env.get(key), before: continuousIn && prevLast ? { segment: prevLast.seg.segment, plan: prevLast.plan } : null, chainText: ctx, sounds: (s) => scriptSounds(scene, s) }));
++    if (!broken) writeText(join(filmDir, 'briefs', `direct-${key}.md`), sceneBrief({ film, filmDir, key, scene, contract, segs: sliced, charMd, nameOf: nameOfSpec, locSpec, env: world.env.get(key), before: continuousIn && prevLast ? { segment: prevLast.seg.segment, plan: prevLast.plan } : null, chainText: ctx, sounds: (s) => scriptSounds(scene, s) }));
+     const owe = (seg, files) => pending.owed.push({ file: files.map((f) => `segments/${seg.segment}/${f}.json`).join(' + '), brief: `briefs/direct-${key}.md`, step: `Direction of ${seg.segment}` });
+     for (const { seg, slice } of sliced) {
+       const isLocked = ledger.lockedSegs.has(seg.segment); const firstSeg = seg === segs[0];
+       const dir = join(filmDir, 'segments', seg.segment);
+       const rPath = join(dir, 'rhythm.json'); const sPath = join(dir, 'shots.json');
+-      // The director never plans without the film's DNA: an unresolved assignment stops here, not the steps before.
+-      if (genreDna.errors.length) { pending.notes.push(`${seg.segment}: the direction waits for the film's genre DNA (film.json source.genre_dna).`); continue; }
+       if (!exists(rPath)) { owe(seg, ['rhythm', ...(exists(sPath) ? [] : ['shots'])]); continue; }
+       const rhythm = readJSON(rPath);
+       const rv = validateRhythm(rhythm, seg, scene, film);
+@@ -322,7 +317,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
+       // Every cheap check of the two files runs together, so one rewrite can settle all of it.
+       const sv = validateShotsV2(plan, seg, rhythm, contract, slice.objects);
+       { const po = checkPlanObjectState(plan, { seg, slice, expected: expectedShotStates(slice, plan, world.catalog), contract, rhythm, scene }); sv.errors.push(...po.errors); sv.warnings.push(...po.warnings); }
+-      { const dv = validateDirection(plan, { seg, dna: genreDna.list, contract, rhythm, scene }); sv.errors.push(...dv.errors); sv.warnings.push(...dv.warnings); }
++      { const dv = validateDirection(plan, { seg, contract, rhythm, scene }); sv.errors.push(...dv.errors); sv.warnings.push(...dv.warnings); }
+       sv.errors.push(...checkStaging(plan.staging, { seg, slice, spec, locationId: contract.location?.id }));
+       if (sv.errors.length) { pending.errors.push(...sv.errors); continue; }
+       const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world });
+diff --git a/tests/director.mjs b/tests/director.mjs
+index 0318a97..d7f1838 100644
+--- a/tests/director.mjs
++++ b/tests/director.mjs
+@@ -1,36 +1,22 @@
+ // Director performance tests (src/director.mjs; Owner 2026-12-15): the
+-// direction reaches the prompt word for word, the director receives the Writer's sources and the film's genre DNA, the
+-// genre files come from the one library in the version the film recorded, the technical checks still stop real faults.
++// direction reaches the prompt word for word, the director receives the Writer's sources, the
++// technical checks still stop real faults.
+ //   node tests/director.mjs     prints one line per check; exit 1 if any fails
+ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync, existsSync } from 'node:fs';
+ import { join, resolve, dirname } from 'node:path';
+ import { tmpdir } from 'node:os';
+ import { spawnSync } from 'node:child_process';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+-import * as G from '../tools/genre_dna.mjs';
+ 
+ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ const CLIP = 'Rick plays to the square and Sam refuses to give him the sight of it hurting; the colder Sam gets, the harder Rick has to work, until the crowd is laughing at what it should be ashamed of and nobody on the steps will meet his eye.';
+ const LINE = 'he opens almost kindly, as if to a child, lets the pause sit until a few people laugh, then bites off the last words with open contempt, loud enough for the back row';
+-// Two small genre files and the list that registers them, as the Writer's library has them: a file and a line each.
+-const indexRows = (dir, rows) => writeFileSync(join(dir, 'DNA INDEX.md'), `# DNA INDEX\n\n| Mã | Tên thể loại | Phiên bản | File | Tên khác | Nhận diện |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`);
+-function library(dir) {
+-  mkdirSync(dir, { recursive: true }); const rows = [];
+-  for (const [id, body] of [['GEN_A', '# GEN A\n## 1. First\nwhat it is\n### 1.1. Part\ndetail\n## 2. Second\nmore\nthe very last words of genre A are here\n'], ['GEN_B', '# GEN B\n## 1. Only\nshort\n# KẾT THÚC GEN_B V1.0\n']]) {
+-    writeFileSync(join(dir, `${id}_DNA_V1.0.md`), body); rows.push(`| ${id} | ${id} | 1.0 | ${id}_DNA_V1.0.md | ${id === 'GEN_A' ? 'OLD_NAME' : ''} | |`);
+-  }
+-  indexRows(dir, rows); return dir;
+-}
+ // The invented film square, played as a director/1 film.
+ function square(edit = () => {}, also = [], runs = 1) {
+   const d = mkdtempSync(join(tmpdir(), 'sd25-dir-')); const f = join(d, 'film');
+   try {
+     cpSync(join(ROOT, 'tests', 'fixtures', 'square'), f, { recursive: true });
+     const J = (p) => JSON.parse(readFileSync(join(f, p), 'utf8')); const W = (p, o) => writeFileSync(join(f, p), JSON.stringify(o, null, 2));
+-    const film = J('film.json'); const lib = library(join(d, 'lib')); film.source.genre_dna = { library: lib, roles: G.assignDna([{ id: 'GEN_A', role: 'main' }, { id: 'GEN_B', role: 'supporting', sections: ['1'] }], lib).roles }; W('film.json', film);
+-    for (const s of ['EP01-S1-A', 'EP01-S1-B', 'EP01-S2-A', 'EP01-S3-A']) {
+-      const p = J(`segments/${s}/shots.json`); p.genre_dna = [{ id: 'GEN_A', ends: 'the very last words of genre A are here' }]; W(`segments/${s}/shots.json`, p);
+-    }
+     edit({ J, W, f, d });
+     let r; for (let i = 0; i < runs; i++) r = spawnSync(process.execPath, [join(ROOT, 'src', 'cli.mjs'), 'run', f], { encoding: 'utf8' });
+     const read = (p) => (existsSync(join(f, p)) ? readFileSync(join(f, p), 'utf8') : '');
+@@ -54,15 +40,13 @@ export async function directorChecks() {
+     must(base.prompt.includes('Rick grins at the crowd; Sam jerks') && base.prompt.includes('A mocking, sorrowful smile'), 'shots');
+     must(!/a natural reaction/.test(base.prompt), 'a listener\'s acting is never written by the compiler');
+   });
+-  await add('DIR-3 the brief gives the director the DNA paths and roles, the scene as written, the profiles of who plays; the contract step gets no DNA', () => {
+-    const b = base.brief; must(/GEN_A, main \(V1\.0\)/.test(b) && /GEN_B, supporting[^\n]*1 \(lines 2-3\)/.test(b), b.slice(0, 1500));
+-    must(b.includes('## The scene as written') && /\n  2\. RICK/.test(b) && b.includes('Who plays it'), 'sources');
++  await add('DIR-3 the brief gives the director the scene as written and the profiles of who plays', () => {
++    const b = base.brief; must(b.includes('## The scene as written') && /\n  2\. RICK/.test(b) && b.includes('Who plays it'), 'sources');
+     must(!/ undefined/.test(b), b);
+-    const c = square(({ f }) => rmSync(join(f, 'contracts', 'EP01-S1.json'))).contractBrief; must(c.length > 500 && !/GEN_A/.test(c), 'DNA outside the director step');
+   });
+-  await add('DIR-4 the DNA must have been read, each line needs a delivery', () => {
+-    const r = square(({ J, W }) => { const n = 'segments/EP01-S1-A/shots.json'; const p = J(n); delete p.genre_dna; delete p.shots[3].dialogue[0].delivery; W(n, p); });
+-    must(r.exit === 11 && /\[DIR3\]/.test(r.pending) && /\[DIR1\].*delivery/.test(r.pending), r.pending);
++  await add('DIR-4 each line needs a delivery', () => {
++    const r = square(({ J, W }) => { const n = 'segments/EP01-S1-A/shots.json'; const p = J(n); delete p.shots[3].dialogue[0].delivery; W(n, p); });
++    must(r.exit === 11 && /\[DIR1\].*delivery/.test(r.pending), r.pending);
+   });
+   await add('DIR-5 spoken-word marks and shot numbers in the direction are refused; quoted words that are not in the scene are a warning', () => {
+     const scene = { beats: [{ text: 'Say it to my face.' }] }; const v = (t) => D.validateDirection({ performance: t, shots: [] }, { seg: { segment: 'X' }, scene });
+@@ -79,53 +63,19 @@ export async function directorChecks() {
+     const props = [{ id: 'PROP-LETTER', label: 'the letter' }]; const v = (t) => D.validateDirection({ performance: '', shots: [{ beats: [], performance: t }] }, { seg: { segment: 'X' }, contract: { props } });
+     must(v('Her eyes fill. She tears the letter in half.').errors.some((e) => e.rule === 'SA7'), 'change'); must(!v('She looks at the letter and laughs.').errors.length, 'look');
+   });
+-  await add('DIR-7 genre DNA: a new DNA is a file and one line of the index, nothing else; an alias resolves, an unknown id or role stops', () => {
+-    const d = mkdtempSync(join(tmpdir(), 'sd25-lib-'));
+-    try {
+-      const lib = library(d); const go = (roles) => G.assignDna(roles, lib); const open = (roles) => D.loadGenreDna({ source: { genre_dna: { library: lib, roles } } });
+-      must(go([{ id: 'OLD_NAME', role: 'main' }]).roles[0].id === 'GEN_A', 'alias');
+-      must(go([{ id: 'MOCK_NEW', role: 'main' }]).errors.length === 1 && go([{ id: 'GEN_A', role: 'boss' }]).errors.length === 1, 'unknown');
+-      mkdirSync(join(d, 'MOCK_NEW')); writeFileSync(join(d, 'MOCK_NEW', 'any name.md'), '# Mock\n## 1. One\na\n## 2. Two\nb\n');
+-      writeFileSync(join(d, 'DNA INDEX.md'), readFileSync(join(d, 'DNA INDEX.md'), 'utf8') + '| MOCK_NEW | Mock | 1.0 | MOCK_NEW/any name.md | | |\n');
+-      const r = go([{ id: 'GEN_A', role: 'main' }, { id: 'MOCK_NEW', role: 'co-dominant' }, { id: 'GEN_B', role: 'supporting', sections: ['1'] }]); must(!r.errors.length, r.errors.join());
+-      const l = open(r.roles); must(!l.errors.length && l.list[1].full && /any name\.md$/.test(l.list[1].path) && !l.list[2].full, JSON.stringify(l));
+-    } finally { rmSync(d, { recursive: true, force: true }); }
+-  });
+-  await add('DIR-25 genre DNA: a film keeps the version it recorded when the index moves on; a recorded file that is gone or changed stops', () => {
+-    const d = mkdtempSync(join(tmpdir(), 'sd25-lib-'));
+-    try {
+-      const lib = library(d); const go = (roles) => G.assignDna(roles, lib); const open = (roles) => D.loadGenreDna({ source: { genre_dna: { library: lib, roles } } });
+-      const a = go([{ id: 'GEN_A', role: 'main' }]).roles; must(go([{ id: 'GEN_A', role: 'main', version: '0.9' }]).errors.length === 1, 'a version the library does not hold');
+-      writeFileSync(join(d, 'GEN_A_DNA_V2.0.md'), '# GEN A\n## 1. New\n'); indexRows(d, ['| GEN_A | GEN_A | 2.0 | GEN_A_DNA_V2.0.md | | |']);
+-      must(go([{ id: 'GEN_A', role: 'main' }]).roles[0].version === '2.0', 'a new film gets the new version');
+-      const again = go([{ id: 'GEN_A', role: 'main', version: '1.0', sha256: a[0].sha256 }]); must(!again.errors.length && /V1\.0\.md$/.test(again.roles[0].file), JSON.stringify(again));
+-      const kept = open(a).list[0]; must(kept.version === '1.0' && /V1\.0\.md$/.test(kept.path), JSON.stringify(kept));
+-      writeFileSync(join(d, 'GEN_A_DNA_V1.0.md'), 'shortened'); must(/no longer the file/.test(open(a).errors[0]?.msg), 'changed file');
+-      rmSync(join(d, 'GEN_A_DNA_V1.0.md')); must(open(a).errors.length === 1, 'gone file');
+-      must(D.loadGenreDna({ source: {} }).errors.length === 1 && !D.loadGenreDna({ source: { genre_dna: { none: true } } }).errors.length, 'no assignment');
+-    } finally { rmSync(d, { recursive: true, force: true }); }
+-  });
+-  await add('DIR-8 an unresolved DNA holds the direction, and says so', () => {
+-    const r = square(({ J, W, f }) => { const x = J('film.json'); x.source.genre_dna.roles[0].file = 'gone.md'; W('film.json', x); rmSync(join(f, 'segments', 'EP01-S1-A', 'rhythm.json')); });
+-    must(r.exit === 11 && /\[DNA-ASSIGN\]/.test(r.pending) && /the direction waits for the film's genre DNA/.test(r.pending), r.pending);
+-  });
+-  await add('DIR-9 the Writer\'s assignment is read as it is: main, then the other roles; sections only for a supporting DNA', () => {
+-    const d = mkdtempSync(join(tmpdir(), 'sd25-run-'));
+-    try {
+-      writeFileSync(join(d, 'run.json'), JSON.stringify({ genre: 'GEN_A', dna_version: '1.0', dna_roles: [{ id: 'GEN_B', role: 'supporting', dna_version: '1.0' }] }));
+-      writeFileSync(join(d, '01-story-design.md'), '- DNA-USE: GEN_A 1 2\n- DNA-USE: GEN_B 1 1.1\nDNA-USE: GEN_B 2\n'); mkdirSync(join(d, 'export'));
+-      const r = G.readDnaRoles(d); must(JSON.stringify(r) === JSON.stringify([{ id: 'GEN_A', role: 'main', version: '1.0' }, { id: 'GEN_B', role: 'supporting', version: '1.0', sections: ['1', '1.1', '2'] }]), JSON.stringify(r));
+-      must(G.writerRun({ source: { copied_from: { script: join(d, 'export', 's.md') } } }) === d, 'run found from the script');
+-    } finally { rmSync(d, { recursive: true, force: true }); }
++  await add('DIR-7 a film made when the direction read a genre DNA (film.json source.genre_dna, shots.json genre_dna) runs as it is, its library gone, to the same prompt', () => {
++    const r = square(({ J, W }) => { const x = J('film.json'); x.source.genre_dna = { library: 'gone', roles: [{ id: 'GEN_A', role: 'main', version: '1.0', file: 'gone.md', sha256: '0' }] }; W('film.json', x);
++      for (const s of ['EP01-S1-A', 'EP01-S1-B', 'EP01-S2-A', 'EP01-S3-A']) { const p = J(`segments/${s}/shots.json`); p.genre_dna = [{ id: 'GEN_A', ends: 'the last words' }]; W(`segments/${s}/shots.json`, p); } });
++    must(r.exit === 0 && r.prompt === base.prompt && !/DNA/.test(r.brief + r.pending), r.pending);
+   });
+-  await add('DIR-11 the preset gives a new film director/1 with its genre DNA, and refuses a film whose DNA nobody named', () => {
++  await add('DIR-11 the preset gives a new film director/1; an old command with --dna still works and records nothing', () => {
+     const d = mkdtempSync(join(tmpdir(), 'sd25-dp-'));
+     try {
+       mkdirSync(join(d, 'work')); const fj = join(d, 'film.json'); writeFileSync(fj, JSON.stringify({ slug: 'a', segment: { max_s: 30 } })); writeFileSync(join(d, 'work', 'script.json'), JSON.stringify({ scenes: [{ key: 'EP01-S1' }] }));
+-      const run = (...a) => spawnSync(process.execPath, [join(ROOT, 'tools', 'production_preset.mjs'), ...a], { encoding: 'utf8' }); const before = readFileSync(fj, 'utf8');
+-      must(run(d).status === 1 && readFileSync(fj, 'utf8') === before, 'refused, nothing written');
+-      must(run('--dna', 'none', d).status === 0, 'none'); const j = JSON.parse(readFileSync(fj, 'utf8'));
+-      must(j.pipeline === 'director/1' && j.source.genre_dna.none, JSON.stringify(j));
++      const run = (...a) => spawnSync(process.execPath, [join(ROOT, 'tools', 'production_preset.mjs'), ...a], { encoding: 'utf8' });
++      must(run(d).status === 0, 'plain'); const plain = readFileSync(fj, 'utf8'); writeFileSync(fj, JSON.stringify({ slug: 'a', segment: { max_s: 30 } }));
++      const old = run('--dna', 'none', d); must(old.status === 0 && /not used/.test(old.stdout) && readFileSync(fj, 'utf8') === plain, 'old command'); const j = JSON.parse(readFileSync(fj, 'utf8'));
++      must(j.pipeline === 'director/1' && !j.source?.genre_dna, JSON.stringify(j));
+     } finally { rmSync(d, { recursive: true, force: true }); }
+   });
+   // ---- P2 (Owner 2026-12-15): positions and relations between people ----
+diff --git a/tests/run-tests.mjs b/tests/run-tests.mjs
+index e8344ae..1470140 100644
+--- a/tests/run-tests.mjs
++++ b/tests/run-tests.mjs
+@@ -349,7 +349,7 @@ t('new film run: the reference spec comes first, contracts wait for it and then
+   writeText(join(d, 'in', 'script.md'), GOOD_MD); writeText(join(d, 'in', 'chars.md'), CHARS_MD);
+   const fd = join(d, 'films', 'newfilm');
+   initFilm({ filmDir: fd, script: join(d, 'in', 'script.md'), characters: join(d, 'in', 'chars.md') });
+-  const fj = readJSON(join(fd, 'film.json')); Object.assign(fj, { scenes: ['EP01-S1'], pipeline: 'director/1', render: { ...fj.render, route: '888api-30img' }, source: { ...fj.source, genre_dna: { none: true } } }); writeJSON(join(fd, 'film.json'), fj);
++  const fj = readJSON(join(fd, 'film.json')); Object.assign(fj, { scenes: ['EP01-S1'], pipeline: 'director/1', render: { ...fj.render, route: '888api-30img' } }); writeJSON(join(fd, 'film.json'), fj);
+   let r = run(fd, { quiet: true });
+   eq(r.code, 10); eq(r.pending.owed.map((o) => o.file), ['references/references.json']);
+   ok(r.pending.notes.some((n) => /Scene Contract waits/.test(n)), 'contract waits');
+@@ -2244,13 +2244,12 @@ console.log('# clips (episode packing and joined clips, Owner unlock 2026-11-29)
+ }
+ 
+ console.log('# offline (T-G0)');
+-t('T-G0: src and tools read files only: no network, no eval, no package; the one process tools start is the Writer\'s DNA reader', () => {
+-  const allowed = new Set(['node:fs', 'node:path', 'node:crypto', 'node:url', 'node:child_process']);
++t('T-G0: src and tools read files only: no network, no eval, no package, no process', () => {
++  const allowed = new Set(['node:fs', 'node:path', 'node:crypto', 'node:url']);
+   for (const dir of ['src', 'tools']) for (const f of readdirSync(join(ROOT, dir)).filter((x) => x.endsWith('.mjs'))) {
+     const s = readText(join(ROOT, dir, f));
+     for (const m of s.matchAll(/^import [^;]* from '([^']+)'/gm)) ok(m[1].startsWith('.') || allowed.has(m[1]), `${dir}/${f} imports ${m[1]}`);
+     ok(!/\bfetch\(|\beval\(|new Function\(|https?\.request/.test(s), `${dir}/${f}: network or eval`);
+-    ok(!/node:child_process/.test(s) || `${dir}/${f}` === 'tools/genre_dna.mjs', `${dir}/${f} starts a process`);
+   }
+ });
+ 
+@@ -2269,14 +2268,14 @@ console.log('# root-cause deploy fixtures (T-RC)');
+ for (const r of (await import('./rootcause.mjs')).rootCauseChecks()) t(`T-RC ${r.name}`, () => { if (!r.pass) throw new Error(r.detail); });
+ for (const r of await (await import('./shared-faults.mjs')).sharedFaultChecks()) t(`T-SF ${r.name}`, () => { if (!r.pass) throw new Error(r.detail); });
+ for (const r of await (await import('./cut.mjs')).cutChecks()) t(`T-CUT ${r.name}`, () => { if (!r.pass) throw new Error(r.detail); });
+-// Director performance (P1, Owner 2026-12-15): free direction printed word for word, genre DNA from the Writer's library.
++// Director performance (P1, Owner 2026-12-15): free direction printed word for word.
+ for (const r of await (await import('./storyqc.mjs')).storyQcChecks()) t(`T-SQ ${r.name}`, () => { if (!r.pass) throw new Error(r.detail); });
+ for (const r of await (await import('./director.mjs')).directorChecks()) t(`T-DIR ${r.name}`, () => { if (!r.pass) throw new Error(r.detail); });
+ t('T-30-P: the preset writes route 888api-30img by default (30 images, 4 scenes, across episodes, no prompt cap) and --route 888api-manual-ui the zip v3 setup; a null cap stops no segment or clip and gives no L10', () => {
+   const d = mkdtempSync(join(tmpdir(), 'sd25-30p-'));
+   try {
+     const mk = (n) => { const f = join(d, n); mkdirSync(join(f, 'work'), { recursive: true }); writeFileSync(join(f, 'film.json'), JSON.stringify({ slug: n, segment: { max_s: 30, min_s: 8, fill: 0.75 } })); writeFileSync(join(f, 'work', 'script.json'), JSON.stringify({ scenes: [{ key: 'EP01-S1' }] })); return f; };
+-    const run = (f, ...a) => spawnSync(process.execPath, [join(ROOT, 'tools', 'production_preset.mjs'), f, '--dna', 'none', ...a], { encoding: 'utf8' });
++    const run = (f, ...a) => spawnSync(process.execPath, [join(ROOT, 'tools', 'production_preset.mjs'), f, ...a], { encoding: 'utf8' });
+     const a = mk('a'); eq(run(a).status, 0); const fa = readJSON(join(a, 'film.json'));
+     eq([fa.render.route, fa.clips.max_images, fa.clips.max_segments, fa.clips.cross_episode, fa.segment.packing.limits.prompt_chars, fa.segment.max_s], ['888api-30img', 30, 4, true, null, 30]);
+     const pc = packingConfig(fa); const cc = clipConfig(fa);
+diff --git a/tools/genre_dna.mjs a/tools/genre_dna.mjs
+deleted file mode 100644
+index 411213d..0000000
+--- a/tools/genre_dna.mjs
++++ /dev/null
+@@ -1,72 +0,0 @@
+-#!/usr/bin/env node
+-// Operator tool: the genre DNA of a film. The library and its one list, `genres/DNA INDEX.md`, belong to the Writer repo,
+-// and so does their only reader, tools/dna.py: this asks it for a DNA by id and by the version the script was written
+-// with, and records in film.json which file that is (path in the library, version, sha256, sections of a supporting DNA).
+-// Nothing here knows a genre: a DNA added to the index is found by its id.
+-//   node tools/genre_dna.mjs films/<slug> [--dna <ID[:role],...|none>]   re-read the assignment of an existing film
+-import { execFileSync } from 'node:child_process';
+-import { dirname, join, relative, resolve, sep } from 'node:path';
+-import { fileURLToPath } from 'node:url';
+-import { exists, readJSON, readText, writeJSON } from '../src/util.mjs';
+-import { DNA_ROLES, dnaLibrary } from '../src/director.mjs';
+-
+-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+-const WHOLE = ['main', 'co-dominant'];
+-// The Writer's run folder of a film's script: the nearest parent of the copied file that holds run.json.
+-export function writerRun(film) {
+-  let d = film?.source?.copied_from?.script ? dirname(film.source.copied_from.script) : null;
+-  for (let i = 0; d && i < 4; i++) { if (exists(join(d, 'run.json'))) return d; const up = dirname(d); if (up === d) break; d = up; }
+-  return null;
+-}
+-// The Writer's own assignment, unchanged: main first, then dna_roles in their order, with the sections each one is used for.
+-export function readDnaRoles(runDir) {
+-  const j = readJSON(join(runDir, 'run.json'));
+-  if (!j.genre) return [];
+-  const design = join(runDir, '01-story-design.md'); const use = {};
+-  if (exists(design)) for (const m of readText(design).matchAll(/^\s*(?:[-*]\s*)?`?DNA-USE:\s*([A-Za-z0-9_]+)\s*`?\s*(.*?)`?\s*$/gm)) use[m[1]] = [...new Set([...(use[m[1]] || []), ...m[2].split(/[\s,]+/).filter(Boolean)])];
+-  const sha = (files) => (files?.dna?.sha256 ? { sha256: files.dna.sha256 } : {});
+-  return [{ id: j.genre, role: 'main', version: j.dna_version, ...sha(j.dna_files) }, ...(j.dna_roles || []).map((r) => ({ id: r.id, role: r.role, version: r.dna_version, ...sha(r.files) }))]
+-    .map((r) => ({ ...r, ...(!WHOLE.includes(r.role) && use[r.id] ? { sections: use[r.id] } : {}) }));
+-}
+-// id (+ the version and sha256 a film recorded) -> that file. With none recorded: the version the index names today.
+-export function resolveDna(id, library, pin = {}) {
+-  const cfg = readJSON(join(ROOT, 'config', 'genre-dna.json')).library;
+-  const args = ['-X', 'utf8', '-B', '-I', join(dirname(cfg), 'tools', 'dna.py'), 'pack', String(id), '--library', library, ...(pin.version ? ['--version', String(pin.version)] : []), ...(pin.sha256 ? ['--sha', pin.sha256] : [])];
+-  try { return JSON.parse(execFileSync('python', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (e) { return { error: `${id}: ${String(e.stdout || e.stderr || e.message).trim()}` }; }
+-}
+-// Section ids -> line ranges (a section runs to the next heading of its level or above).
+-const rangesOf = (d, ids, lines) => ids.map((id) => {
+-  const k = d.index.findIndex((x) => x[0] === id); if (k < 0) return null;
+-  const next = d.index.slice(k + 1).find((x) => x[1] <= d.index[k][1]);
+-  return { id, from: d.index[k][2], to: next ? next[2] - 1 : lines };
+-}).filter(Boolean);
+-// [{id, role, version?, sha256?, sections?}] -> the same with the file each one is.
+-export function assignDna(roles, library) {
+-  const errors = []; const out = [];
+-  for (const r of roles) {
+-    if (!DNA_ROLES.includes(r.role)) { errors.push(`${r.id}: role must be ${DNA_ROLES.join('|')}`); continue; }
+-    const d = resolveDna(r.id, library, r);
+-    if (d.error) { errors.push(d.error); continue; }
+-    const use = WHOLE.includes(r.role) ? [] : rangesOf(d, r.sections || [], readText(d.path).split(/\r?\n/).length);
+-    out.push({ id: d.id, role: r.role, version: d.version, sha256: d.sha256, file: relative(library, d.path).split(sep).join('/'), ...(use.length ? { use } : {}) });
+-  }
+-  return { errors, roles: out };
+-}
+-// film.json source.genre_dna from the Writer's run, or from the --dna argument.
+-export function genreDnaOf(film, dnaArg = null) {
+-  if (dnaArg === 'none') return { errors: [], value: { none: true } };
+-  const run = dnaArg ? null : writerRun(film);
+-  const asked = dnaArg ? dnaArg.split(',').map((x, i) => { const [id, role] = x.trim().split(':'); return { id, role: role || (i ? 'co-dominant' : 'main') }; }) : run ? readDnaRoles(run) : [];
+-  if (!asked.length) return { errors: ['this film has no genre DNA assignment: make it from a Writer run, or name its DNA with --dna ID[:role],... (--dna none when the script has no genre DNA)'], value: null };
+-  const { errors, roles } = assignDna(asked, dnaLibrary(film));
+-  return { errors, value: { ...(run ? { from: run } : {}), ...(film?.source?.genre_dna?.library ? { library: film.source.genre_dna.library } : {}), roles } };
+-}
+-
+-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+-  const args = process.argv.slice(2); const di = args.indexOf('--dna'); const dir = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--dna');
+-  if (!dir) { console.error('usage: node tools/genre_dna.mjs films/<slug> [--dna <ID[:role],...|none>]'); process.exit(1); }
+-  const p = join(dir, 'film.json'); const film = readJSON(p); const r = genreDnaOf(film, di >= 0 ? args[di + 1] : null);
+-  if (r.errors.length) { console.error(r.errors.join('\n')); process.exit(1); }
+-  film.source = { ...film.source, genre_dna: r.value }; writeJSON(p, film);
+-  console.log(`${p}: ${r.value.none ? 'no genre DNA' : r.value.roles.map((x) => `${x.id} V${x.version} (${x.role}) ${x.file}`).join(', ')}`);
+-}
+diff --git a/tools/production_preset.mjs b/tools/production_preset.mjs
+index 3d38cb6..187f808 100644
+--- a/tools/production_preset.mjs
++++ b/tools/production_preset.mjs
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env node
+ // Operator tool (not a pipeline step): set a NEW film (made by `init`, checked by `overview`) to the production
+ // setup: every scene of the script, episode-packing segmenter with clips (render units packed toward 30 s across
+-// scene cuts, Owner 2026-11-29), the render route, the film's genre DNA, and "pipeline": "director/1" (the one
++// scene cuts, Owner 2026-11-29), the render route, and "pipeline": "director/1" (the one
+ // architecture src/cli.mjs runs).
+ // Changes only these film.json fields; refuses once any contract exists, so a locked film is never touched.
+ //
+@@ -14,24 +14,19 @@
+ // up to 4 scenes per clip, clips across episodes. --route 888api-manual-ui gives the setup of zip v3 (10 images,
+ // 2 scenes, prompt 6 500).
+ //
+-// Genre DNA: the roles the Writer gave the film (run.json beside the script `init` copied: main, co-dominant, supporting)
+-// are recorded in film.json source.genre_dna with the exact file, version and sha256 of each; the files stay in the Writer's
+-// library, whose one register is genres/DNA INDEX.md there. A script
+-// with no Writer run names its DNA: --dna BATCONG_QUABAO[:main],TRUNG_SINH:co-dominant, or --dna none.
+-//
+-//   node tools/production_preset.mjs films/<slug> [--route <id>] [--dna <ID[:role],...|none>]
++//   node tools/production_preset.mjs films/<slug> [--route <id>]     (an old command's --dna <value> is accepted and not used)
+ import { dirname, join, resolve } from 'node:path';
+ import { readdirSync } from 'node:fs';
+ import { fileURLToPath } from 'node:url';
+ import { exists, readJSON, writeJSON } from '../src/util.mjs';
+-import { genreDnaOf } from './genre_dna.mjs';
+ import { PACKING_DEFAULTS } from '../src/segment.mjs';
+ 
+ const args = process.argv.slice(2);
+ const ri = args.indexOf('--route');
+ const ROUTE = ri >= 0 ? args[ri + 1] : '888api-30img';
+ const filmDir = args.find((a, i) => !a.startsWith('--') && !['--route', '--dna'].includes(args[i - 1]));
+-if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>] [--dna <ID[:role],...|none>]'); process.exit(1); }
++if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>]'); process.exit(1); }
++if (args.includes('--dna')) console.log('--dna is not used any more: the direction reads the script, the characters and the scene, not a genre DNA');
+ const filmPath = join(filmDir, 'film.json'); const scriptPath = join(filmDir, 'work', 'script.json');
+ if (!exists(filmPath)) { console.error(`${filmPath} not found: run init first`); process.exit(1); }
+ if (!exists(scriptPath)) { console.error(`${scriptPath} not found: run overview first`); process.exit(1); }
+@@ -43,10 +38,6 @@ if (!routes[ROUTE]) { console.error(`route ${ROUTE} not in config/routes.json`);
+ const film = readJSON(filmPath);
+ const scenes = readJSON(scriptPath).scenes.map((s) => s.key);
+ if (!scenes.length) { console.error('the script has no scene'); process.exit(1); }
+-// The film's genre DNA: the Writer's own assignment, or the one named with --dna; every id is resolved before anything is written.
+-const di = args.indexOf('--dna'); const got = genreDnaOf(film, di >= 0 ? args[di + 1] : null);
+-if (got.errors.length) { console.error(got.errors.join('\n')); process.exit(1); }
+-const genreDna = got.value;
+ film.scenes = scenes;
+ film.segment = { ...film.segment, algorithm: 'episode-packing' };
+ // The clip prompt budget is the segmenter's (PACKING_DEFAULTS in src/segment.mjs), not written here (2026-12-11).
+@@ -63,6 +54,5 @@ if (route.max_render_s && route.max_render_s !== BASE_S) {
+ if (pk.prompt_chars !== undefined) film.segment.packing = { ...(film.segment.packing || {}), limits: { ...(film.segment.packing?.limits || {}), prompt_chars: pk.prompt_chars } };
+ film.render = { ...film.render, route: ROUTE };
+ film.pipeline = 'director/1';
+-film.source = { ...film.source, genre_dna: genreDna };
+ writeJSON(filmPath, film);
+-console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), pipeline director/1, genre DNA: ${genreDna.none ? 'none' : genreDna.roles.map((r) => `${r.id} ${r.role}`).join(', ')}, route ${ROUTE}`);
++console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), pipeline director/1, route ${ROUTE}`);

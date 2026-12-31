@@ -1,0 +1,140 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-B",
+  "intent": "Ethan lays out what the money is and what he is offering, and the men, who have every reason to refuse, refuse him to his face.",
+  "performance": "Ethan is careful and plain; he does not defend himself and does not plead. He says the figures like facts because facts are all he has to put on the table. Lou is angry and quiet, and will not give Ethan the satisfaction of reaching for the money. Walt speaks for the room: sharp, practical, the voice of a man who has been told yes before. The more he lists, the more his own list sounds like a reason to say yes, and he does not hear it.",
+  "shots": [
+    {
+      "t": [0, 5],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Ethan, medium close, standing beside Lou at the long table, looking down at Lou with the pile of bills at the lower edge of the frame",
+      "camera": "still",
+      "action": "Ethan names the money.",
+      "performance": "He says it to Lou alone, steadily, not to the room. The hands are still shaking; he puts them flat on the table's edge beside the money so that they stop.",
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "face" }],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-CASH-BILLS", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "dialogue": [{ "beat": 10, "sentences": [1, 2], "delivery": "A plain figure, set down and left there; then the second sentence slower, each word placed, the name of the shop said without apology." }],
+      "sfx": [],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [5, 7],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "Lou, close, sitting at the end of the table, looking up at Ethan with his jaw set",
+      "camera": "still",
+      "action": "Lou answers Ethan.",
+      "performance": "He does not look at the money. He holds Ethan's eyes and gives him the line he has been saving since April, flat and cold.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-LOU", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 11, "sentences": [1], "delivery": "Low and bitter, hard on the last word, a man who expects the answer to be a lie." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [7, 10],
+      "beats": [
+        { "id": "r3", "how": "main" },
+        { "id": "r4", "how": "background" }
+      ],
+      "framing": "Ethan beside Lou at the end of the table, medium two-shot from the side, the pile of bills on the table between them",
+      "camera": "still",
+      "action": "Ethan answers; Lou does not touch the money.",
+      "performance": "Ethan does not look away or soften; the answer costs him something, because it puts Sarah's name where he has none. After the line the silence stays. Lou's hands lie flat on the table either side of the pile, the fingers curling a little against the wood, and his eyes stay on Ethan's face.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-LOU", "read": "face" }
+      ],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-CASH-BILLS", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "dialogue": [{ "beat": 12, "sentences": [1], "delivery": "Quiet and direct, no excuse in it." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [10, 15],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Walt, medium close, at the long table with his arms folded, looking up at Ethan; Pete soft beside him",
+      "camera": "still",
+      "action": "Walt asks what Ethan is building on.",
+      "performance": "He counts the closed doors off as if he is reading out an obituary, and the last question is the real one: he wants to know if Ethan has thought it through.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-WALT", "read": "face" },
+        { "who": "CHAR-PETE", "read": "blurred" }
+      ],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 14, "sentences": [1, 2, 3], "delivery": "Two flat facts, one after the other, then the question slower and harder, aimed straight at him." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [15, 21],
+      "beats": [{ "id": "r6", "how": "main" }],
+      "framing": "Ethan, medium, turning from Lou to face the whole long table, the men's heads turned up to him on both sides of the frame",
+      "camera": "still",
+      "action": "Ethan makes his offer to the whole table.",
+      "performance": "He lifts his head and turns from Lou to the room; the voice comes up to reach the last man at the table, not loud, but clear. He lists the things he has as if they were assets on a ledger, because to him they are.",
+      "shot_type": "group",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-PETE", "read": "body" },
+        { "who": "CHAR-WALT", "read": "body" },
+        { "who": "CHAR-LOU", "read": "body" }
+      ],
+      "visible_entities": [{ "who": "CHAR-DOT", "read": "present" }],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 15, "sentences": [1, 2], "delivery": "Level and unhurried, the three things he has named one at a time; the wage and the day said as a promise." }],
+      "sfx": [],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [21, 25],
+      "beats": [{ "id": "r6", "how": "continued" }],
+      "framing": "Ethan, close, facing the table, his eyes moving from one man to the next",
+      "camera": "still",
+      "action": "Ethan finishes his offer.",
+      "performance": "He lowers his voice on the last words; the last sentence is not a promise but a hope, and he lets it hang.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 15, "sentences": [3, 4], "delivery": "Steady on the date, then quieter on the last four words, as if saying them aloud were the risk." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [25, 28],
+      "beats": [{ "id": "r7", "how": "main" }],
+      "framing": "Walt, close, shaking his head slowly, his eyes on Ethan",
+      "camera": "still",
+      "action": "Walt refuses.",
+      "performance": "He says it without anger; it is a settled answer. His eyes stay on Ethan a beat after he finishes, daring him to argue.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-WALT", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 16, "sentences": [1], "delivery": "Firm and final, the surname dropped on the end like a door shutting." }],
+      "sfx": [],
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["a diner at morning, fluorescent tubes buzzing, a cup set down"],
+    "music": "none"
+  }
+}

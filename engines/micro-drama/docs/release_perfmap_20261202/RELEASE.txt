@@ -1,0 +1,2 @@
+Performance Map release, 02/12/2026. Tests: 154 OK (PYTHONUTF8=1); lint-shared OK; 18 legacy runs byte-identical old vs new tools.
+DNA sha256 (unchanged): see genres/BATCONG_QUABAO/manifest.json.

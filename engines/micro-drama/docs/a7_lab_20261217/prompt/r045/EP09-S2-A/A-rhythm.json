@@ -1,0 +1,43 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP09-S2-A",
+  "duration_s": 27,
+  "beats": [
+    { "id": "r1", "who": "CHAR-WALT", "function": "The empty job board and the yellowed notice say the plant is closed; under it sit the men it closed on.", "source_beats": [1], "est_s": 2 },
+    { "id": "r2", "who": "CHAR-ETHAN", "function": "Ethan comes in at the front door.", "source_beats": [1], "est_s": 2 },
+    { "id": "r3", "who": "CHAR-WALT", "function": "Walt sees him and mocks him in front of the room: look who's buying. Nobody.", "source_beats": [1, 2], "lines": [{ "beat": 2, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r4", "who": "CHAR-WALT", "function": "The table laughs.", "source_beats": [3], "est_s": 2 },
+    { "id": "r5", "who": "CHAR-ETHAN", "function": "Ethan walks to the counter in front of Dot's register.", "source_beats": [4], "est_s": 2 },
+    { "id": "r6", "who": "CHAR-ETHAN", "function": "Ethan orders a coffee as if nothing was said.", "source_beats": [4], "lines": [{ "beat": 4, "sentences": [1] }], "est_s": 2 },
+    { "id": "r7", "who": "CHAR-DOT", "function": "Dot taps the card taped to her register, E. MILLER — $46.50, and demands cash first.", "source_beats": [5, 6], "lines": [{ "beat": 6, "sentences": [1] }], "est_s": 3 },
+    { "id": "r8", "who": "CHAR-ETHAN", "function": "Ethan's hand goes to the fold of bills in his pocket and stays there.", "source_beats": [7], "est_s": 2 },
+    { "id": "r9", "who": "CHAR-ETHAN", "function": "Ethan gives up the coffee: never mind.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1] }], "est_s": 2 },
+    { "id": "r10", "who": "CHAR-ETHAN", "function": "Ethan leaves the counter and goes to Lou's table.", "source_beats": [9], "est_s": 2 },
+    { "id": "r11", "who": "CHAR-ETHAN", "function": "Ethan counts the money onto the table, bill by bill, with shaking hands.", "source_beats": [9], "est_s": 3 },
+    { "id": "r12", "who": "CHAR-LOU", "function": "The table goes quiet.", "source_beats": [9], "kind": "reaction", "est_s": 2 }
+  ],
+  "clarity": [
+    {
+      "turn": 2,
+      "event": "Walt mocks Ethan as he comes in",
+      "steps": [
+        { "role": "prep", "see": "Ethan comes in the door", "beat": 1 },
+        { "role": "action", "see": "Walt: look who's buying, nobody", "beat": 2 },
+        { "role": "result", "see": "the table laughs", "beat": 3 },
+        { "role": "reaction", "see": "Ethan takes it, says nothing", "beat": 4, "who": "CHAR-ETHAN" }
+      ],
+      "evidence": { "see": "Walt's mocking line and the laughter", "size": "medium", "ref": null }
+    },
+    {
+      "turn": 9,
+      "event": "Ethan counts the money onto Lou's table",
+      "steps": [
+        { "role": "prep", "see": "Ethan says never mind", "beat": 8 },
+        { "role": "action", "see": "bills laid down one by one", "beat": 9 },
+        { "role": "result", "see": "pile of bills at Lou's place", "beat": 9 },
+        { "role": "reaction", "see": "table goes silent, Lou stares", "beat": 9, "who": "CHAR-LOU" }
+      ],
+      "evidence": { "see": "bills laid on the table", "size": "close", "ref": "PROP-CASH-BILLS" }
+    }
+  ]
+}

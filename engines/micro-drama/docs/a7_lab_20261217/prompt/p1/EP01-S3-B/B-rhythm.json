@@ -1,0 +1,15 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-B",
+  "duration_s": 20,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ALMA"], "function": "Alma sends Maggie back to procedure: the operator calls it, you report to the operator.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r2", "who": ["CHAR-MAGGIE"], "function": "Maggie has already done it, and the operator is sitting on it until Pike wakes.", "source_beats": [7], "lines": [{ "beat": 7, "sentences": [1, 2] }], "est_s": 4 },
+    { "id": "r3", "who": ["CHAR-EARL"], "function": "Behind his daughter, Earl's hand closes on the cane.", "source_beats": [8], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-EARL"], "function": "Earl pushes himself up out of the chair, the right side dragging.", "source_beats": [8], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-EARL"], "function": "Earl takes two steps toward the door.", "source_beats": [8], "est_s": 2 },
+    { "id": "r6", "who": ["CHAR-EARL"], "function": "His left hand reaches past Alma toward the coat hook.", "source_beats": [8], "est_s": 2 },
+    { "id": "r7", "who": ["CHAR-EARL"], "function": "Earl forces out one word, with the effort it costs him.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [1] }], "est_s": 1 },
+    { "id": "r8", "who": ["CHAR-ALMA", "CHAR-EARL"], "function": "Alma turns from the door to her father and puts her hand on his chest, holding him where he stands.", "source_beats": [10], "est_s": 3 }
+  ]
+}

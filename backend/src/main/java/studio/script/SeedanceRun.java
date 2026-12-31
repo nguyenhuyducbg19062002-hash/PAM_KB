@@ -23,14 +23,67 @@ final class SeedanceRun {
     /** dòng OVERVIEW.md khi kịch bản có thoại không phải tiếng Anh (src/intake.mjs của engine) */
     static final String NON_ENGLISH = "Dialogue that is not English was found";
 
+    /** khóa bước của lượt đọc lại prompt (SKILL mục 4b, gói 30/12/2026) */
+    static final String READ_STEP = "READ";
+
+    /** SKILL 4b bước 4: hai lệnh lưu bản đã đọc (đúng chữ của SKILL; Claude chỉ được chạy đúng hai lệnh cp này) */
+    static List<String> readSnapshotCommands(String film) {
+        return List.of("cp " + film + "/export/image-en/FINAL_VIDEO_PROMPTS.txt " + film + "/work/READ-video.txt",
+                "cp " + film + "/reference-prompts/BOARD-PROMPTS.txt " + film + "/work/READ-images.txt");
+    }
+
+    /**
+     * SKILL 4b: prompt hiện tại đã được đọc chưa — work/READ-video.txt và work/READ-images.txt khớp bản hiện tại,
+     * bỏ qua dòng "===" và "UPLOAD ORDER" (SKILL: chúng đổi khi có ảnh mới). File nguồn chưa có thì không có gì để đọc.
+     */
+    static boolean promptsRead(Path fd) {
+        return sameRead(fd.resolve("export/image-en/FINAL_VIDEO_PROMPTS.txt"), fd.resolve("work/READ-video.txt"))
+                && sameRead(fd.resolve("reference-prompts/BOARD-PROMPTS.txt"), fd.resolve("work/READ-images.txt"));
+    }
+
+    private static boolean sameRead(Path current, Path read) {
+        try {
+            if (!Files.isRegularFile(current)) return true;
+            if (!Files.isRegularFile(read)) return false;
+            return readable(Files.readString(current, StandardCharsets.UTF_8)).equals(readable(Files.readString(read, StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static String readable(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String l : s.split("\\R")) {
+            String t = l.strip();
+            if (t.startsWith("===") || t.toUpperCase(java.util.Locale.ROOT).startsWith("UPLOAD ORDER")) continue;
+            b.append(l.stripTrailing()).append('\n');
+        }
+        return b.toString().strip();
+    }
+
+    /**
+     * Từ 30/12/2026 nhánh Happywan có engine riêng (engines/seedance25-happywan). Phim Happywan làm dở ở engines/seedance25/films
+     * được chuyển sang engine mới một lần (cùng kiến trúc director/1), để bấm Tiếp tục vẫn chạy được.
+     */
+    static void moveOldHappywanFilm(Project p, Path root, Job job) throws Exception {
+        if (!Seedance.HAPPYWAN.equals(p.videoEngine) || p.film == null || p.film.isBlank()) return;
+        Path now = Seedance.filmDir(root, p.film);
+        Path old = Seedance.filmDir(Engines.seedance(Seedance.S888), p.film);
+        if (Files.exists(now) || !Files.isDirectory(old) || old.equals(now)) return;
+        Files.createDirectories(now.getParent());
+        Files.move(old, now);
+        job.log("info", "Đã chuyển phim " + p.film + " từ engines/seedance25 sang engine Happywan riêng (engines/seedance25-happywan).");
+    }
+
     static String seedanceSystem(String skill, String claudeMd, boolean cli, String slug, String route) {
         return (cli ? "You are operating Seedance25-Pipeline for \"PAM Studio\", a desktop app that launches you through Claude Code (print mode). "
                 : "You are operating Seedance25-Pipeline from inside \"PAM Studio\". ")
                 + "The Owner has typed \"chạy pipeline\": follow the project skill chay-pipeline below exactly.\n"
                 + "How the app splits the skill: the app has already done section 2 (init, overview, `node tools/production_preset.mjs films/" + slug
-                + " --route " + route + "`) for films/" + slug + ", and does section 5 (the two Excel exports) itself after `run` exits 0. "
+                + " --route " + route + "`) for films/" + slug + ", and does section 5 (the two Excel exports) itself after `run` exits 0 and the prompts are read. "
                 + "You do sections 3 and 4: the run loop and the files it owes, until `node src/cli.mjs run films/" + slug + "` exits 0, "
-                + "or exits 1, or only open decisions for the Owner remain. Then stop and give the section 6 report in Vietnamese. "
+                + "or exits 1, or only open decisions for the Owner remain. When the app asks for section 4b (reading the prompts again), you do 4b. "
+                + "Then stop and give the section 6 report in Vietnamese. "
                 + "The Owner is not at the keyboard during the run: a question for the Owner is an open decision in the contract, as CLAUDE.md says.\n\n"
                 + "===== .claude/skills/chay-pipeline/SKILL.md =====\n" + skill
                 + "\n\n===== CLAUDE.md (Seedance25-Pipeline) =====\n" + claudeMd;
@@ -39,14 +92,17 @@ final class SeedanceRun {
     /** Một phim Seedance theo SKILL của sếp: mục 2 (code) → mục 3+4 (Claude) → mục 5 xuất 2 Excel (code) → giao. */
     void run(Job job, Project p, boolean fresh) throws Exception {
         Settings s = ps.settings.get();
-        Path root = Engines.seedance(s);
+        Path root = Engines.seedance(p);
         if (!Seedance.engineOk(root)) throw new IllegalStateException("Không thấy engine Seedance ở " + root + " (src/cli.mjs).");
+        if (!fresh) moveOldHappywanFilm(p, root, job);
         String node = PipelineService.findNode();
         String python = Env.python();
         if (fresh) { p.film = ""; p.deliveredTo = ""; p.omniStage = ""; ps.store.save(p); }
         Path script = ps.store.inputDir(p.id).resolve(ProjectStore.SCRIPT);
         Path chars = ps.store.inputDir(p.id).resolve(ProjectStore.CHARACTERS);
-        if (p.film.isBlank() && (!Files.exists(script) || !Files.exists(chars) || Files.size(script) < 50 || Files.size(chars) < 20))
+        // kịch bản MICRO_DRAMA đã duyệt: Seedance đọc thẳng hai file giao cho khâu video của gói (runs/<slug>/), không qua bản Omni
+        Path[] dna = "SCRIPT".equals(p.mode) ? null : MicroDramaWriter.approvedForSeedance(ps.store.dir(p.id));
+        if (p.film.isBlank() && dna == null && (!Files.exists(script) || !Files.exists(chars) || Files.size(script) < 50 || Files.size(chars) < 20))
             throw new IllegalStateException("Chưa có kịch bản hoặc danh sách nhân vật trong input/ của dự án. Duyệt kịch bản Writer (cầu nối) hoặc dán kịch bản có sẵn trước.");
         String route = Seedance.route(p);
         int sec = Seedance.clipSeconds(p);
@@ -56,8 +112,14 @@ final class SeedanceRun {
         if (p.film.isBlank()) {
             // SKILL mục 2: Intake
             job.stage = "Seedance: intake";
-            Seedance.Prepared pr = Seedance.prepare(ps.store.dir(p.id), script, chars);
-            for (String w : pr.conv().warnings()) job.log("error", "⚠ Chuyển định dạng: " + w);
+            Seedance.Prepared pr;
+            if (dna != null) {
+                pr = new Seedance.Prepared(dna[0], dna[1], null);
+                job.log("info", "Kịch bản MICRO_DRAMA đã duyệt: Seedance đọc thẳng " + dna[0].getParent() + " (final script.md + characters.md, có Scene Intent).");
+            } else {
+                pr = Seedance.prepare(ps.store.dir(p.id), script, chars);
+                for (String w : pr.conv().warnings()) job.log("error", "⚠ Chuyển định dạng: " + w);
+            }
             String slug = Seedance.slug(p, root);
             String film = "films/" + slug;
             AgentTools.ProcResult r = AgentTools.exec(List.of(node, "src/cli.mjs", "init", film, "--script", pr.script().toString(),
@@ -109,7 +171,7 @@ final class SeedanceRun {
             if (n > 0) job.log("info", "🖼 Đã đưa " + n + " ảnh tham chiếu mới vào phim (references/<ID>.png).");
         }
         String lastPending = null;
-        int same = 0, exportFixes = 0;
+        int same = 0, exportFixes = 0, reads = 0;
         for (int round = 1; round <= PipelineService.MAX_ROUNDS; round++) {
             ps.checkCancel(job);
             ps.checkBudget(job, s);
@@ -124,6 +186,28 @@ final class SeedanceRun {
             ps.store.save(p);
             ps.appendStat(p.id, p.omniStage, r.code(), pending.equals(lastPending), job.cost);
             if (r.code() == 0) {
+                // SKILL mục 4b (Owner 30/12/2026): đọc lại prompt trước khi xuất — lần đầu đọc hết, lần sau chỉ phần đã đổi
+                if (!promptsRead(fd)) {
+                    if (++reads > 2) {
+                        job.status = Job.Status.PAUSED;
+                        job.message = "Seedance: đã giao bước đọc lại prompt (SKILL 4b) 2 lần mà work/READ-video.txt / READ-images.txt vẫn chưa khớp prompt hiện tại. "
+                                + "Xem films/" + slug + "/work/ rồi bấm Tiếp tục.";
+                        job.log("error", job.message);
+                        return;
+                    }
+                    boolean first = !Files.isRegularFile(fd.resolve("work/READ-video.txt"));
+                    job.stage = "Seedance: đọc lại prompt (SKILL 4b" + (first ? ", lần đầu: đọc hết" : ", chỉ phần đã đổi") + ")";
+                    job.log("stage", "▶ " + job.stage);
+                    List<String> cp = readSnapshotCommands(film);
+                    String task = "SKILL section 4b: `run` exited 0. Read the prompts again before the Excel export, as section 4b says"
+                            + (first ? " (first export of this film: read every video prompt and image prompt, with subagents by clip range)."
+                                     : " (a rerun: work/READ-video.txt and work/READ-images.txt exist; read only the sentences that changed).")
+                            + " Then also do the first paragraph of section 5 (\"Read each before the export\" in PENDING.md). "
+                            + "Run the pipeline until it exits 0 again, then save what was read with exactly these two commands:\n" + String.join("\n", cp)
+                            + "\nThen stop and report in Vietnamese: faults found, fixed, left and why. The app exports the two workbooks itself.\n\nFilm: " + film;
+                    ps.runAgent(job, root, node, system, task, s, "đọc lại prompt", film, slug, READ_STEP);
+                    continue;
+                }
                 // SKILL mục 5: xuất Excel
                 job.stage = "Seedance: xuất 2 file Excel";
                 if (python.isBlank()) throw new IllegalStateException("Không tìm thấy Python (cần openpyxl + Pillow) để xuất Excel.");

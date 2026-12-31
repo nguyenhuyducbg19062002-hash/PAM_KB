@@ -90,7 +90,7 @@
     <ProgressBar :id="id" @tab="(t) => (tab = t)" @changed="onProgress" />
 
     <el-tabs :key="panelKey" v-model="tab" @tab-change="onTab">
-      <el-tab-pane v-if="p.mode !== 'SCRIPT'" label="① Kịch bản (Writer Pipeline)" name="writer">
+      <el-tab-pane v-if="p.mode !== 'SCRIPT'" label="① Kịch bản (MICRO_DRAMA)" name="writer">
         <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" @approved="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" :label="p.mode === 'SCRIPT' ? '② Kịch bản có sẵn' : '② Đầu vào Omni'" name="input">

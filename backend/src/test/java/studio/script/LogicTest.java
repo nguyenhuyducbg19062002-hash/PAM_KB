@@ -12,28 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class LogicTest {
 
     @Test
-    void researchSectionsKeepsOnlyTheSectionsRunPromptNames() throws Exception {
-        Path doc = Path.of("..", "engines", "writer-pipeline", "nghien-cuu-phuong-phap-20261030", "bao-cao.md");
-        String full = Files.readString(doc, StandardCharsets.UTF_8).replace("\r\n", "\n");
-        String cut = WriterPipelineService.researchSections(full);
-        assertTrue(cut.startsWith("### A.2."), cut.substring(0, 40));
-        assertTrue(cut.contains("### A.3."));
-        assertTrue(cut.contains("### B.3."));
-        assertTrue(cut.contains("### B.4."));
-        assertTrue(cut.contains("## D."));
-        assertTrue(cut.contains("### D.8."), "mục D gồm cả các mục con");
-        assertFalse(cut.contains("### A.4."), "A.4 không được chỉ định");
-        assertFalse(cut.contains("## C."), "phần C không được chỉ định");
-        assertFalse(cut.contains("Ghi chú về các kết quả cũ"), "mục sau D không lọt vào");
-        assertTrue(cut.length() < full.length() * 0.8, "phải gọn hơn rõ: " + cut.length() + " / " + full.length());
-    }
-
-    @Test
-    void researchSectionsFallsBackToWholeDocWhenHeadingsMissing() {
-        assertEquals("no headings here", WriterPipelineService.researchSections("no headings here"));
-    }
-
-    @Test
     void rateLimitMessagesAreRecognised() {
         assertTrue(ClaudeCli.rateLimited("You've hit your 5-hour limit · resets 6:30pm (Asia/Ho_Chi_Minh)"));
         assertTrue(ClaudeCli.rateLimited("API Error: 429 rate_limit_error"));

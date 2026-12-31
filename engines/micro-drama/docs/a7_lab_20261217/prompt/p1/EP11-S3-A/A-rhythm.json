@@ -1,0 +1,16 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP11-S3-A",
+  "duration_s": 28,
+  "beats": [
+    { "id": "r1", "who": "CHAR-MAGGIE", "function": "The caption gives the hour, 3:22, with Maggie already at the wheel.", "source_beats": [1], "est_s": 3 },
+    { "id": "r2", "who": "CHAR-MAGGIE", "function": "Maggie cranks with both arms; blood is on the rim where her palms have opened.", "source_beats": [2], "est_s": 4, "may_share_shot_with": "r1" },
+    { "id": "r3", "who": "CHAR-BEN", "function": "Ben reports on the radio that the lake is dropping and the crest is holding past the time it should have gone.", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2, 3] }], "est_s": 6.5 },
+    { "id": "r4", "who": "CHAR-PIKE", "function": "Pike plays his flashlight along the sagging crest.", "source_beats": [4], "est_s": 2 },
+    { "id": "r5", "who": "CHAR-PIKE", "function": "Pike takes it as proof: it held.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2] }], "est_s": 2.3 },
+    { "id": "r6", "who": "CHAR-MAGGIE", "function": "Maggie tells him the year he built on was luck.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1, 2] }], "est_s": 3.8 },
+    { "id": "r7", "kind": "reaction", "who": "CHAR-PIKE", "function": "Pike hears it and says nothing; his light stays on the crest.", "source_beats": [], "est_s": 2 },
+    { "id": "r8", "who": "CHAR-MAGGIE", "function": "The wheel hits its stop: full open.", "source_beats": [7], "est_s": 3 },
+    { "id": "r9", "who": "CHAR-MAGGIE", "function": "She lets go, and her hands will not close all the way.", "source_beats": [7], "est_s": 2 }
+  ]
+}

@@ -3,13 +3,16 @@
     <!-- ================= QUY TRÌNH ================= -->
     <div class="card">
       <p class="muted" style="margin-top: 0">
-        Quy trình viết của sếp — <code>Writer Pipeline v0.1</code> (RUN_PROMPT) + chuẩn QC V1.4 bản sửa 06/11/2026:
-        <b>hiểu IDEA → thiết kế cụm sự kiện → chia tập → viết từng đợt → ước tính thời lượng → đóng băng draft-1 → người đọc QC độc lập →
-        QC-REPORT</b> → (tùy chọn, đúng 1 vòng) sửa → <b>bạn đọc quyết định QC rồi bấm Duyệt</b>. Không quota số tập/từ thoại;
-        điểm QC chỉ tham khảo, app không tự tuyên bố ĐẠT.
+        Bộ viết của sếp — <code>MICRO_DRAMA v2.0-dev</code> (DNA thể loại) (<code>{{ info.dnaRoot }}</code>): app chạy đúng runner của gói
+        <code>tools/run.py</code>, mỗi bước là một phiên Claude Code riêng.
+        <b>Lần bấm đầu: bước 0–4 (nạp IDEA + DNA → thiết kế → chia tập → kiểm thiết kế độc lập → sửa + kiểm lại) rồi dừng ở cổng thiết kế</b>;
+        bạn đọc thiết kế rồi bấm <b>Chạy tiếp</b> để viết các tập (bước 5–9: viết → QC độc lập + 2 người đọc mới → sửa → xuất).
+        Bật Tự duyệt / Tự động hoàn toàn thì chạy một mạch 0–9. Muốn chỉ định thể loại: thêm dòng <code>GENRE: &lt;MÃ&gt;</code> (hoặc <code>GENRE: NONE</code>) vào IDEA.
+        Runner tự chờ khi hết hạn mức 5 giờ; bấm Dừng rồi chạy lại thì làm tiếp từ bước đang dở. Cổng mở không có nghĩa kịch bản hay — vẫn phải đọc kịch bản cuối.
       </p>
-      <div v-if="!info.found" class="warn-box">❌ Không thấy bộ Writer Pipeline (RUN_PROMPT.md + chuẩn QC). Kiểm tra “Thư mục Writer Pipeline” trong Cài đặt.</div>
-      <div v-if="!(project.ruleIds || []).length" class="warn-box">⚠ Chưa chọn bộ quy chuẩn nội dung nào (nút “🛡 Quy chuẩn” ở đầu dự án) — app sẽ không chạy.</div>
+      <div v-if="!info.found" class="warn-box">❌ Không thấy bộ viết MICRO_DRAMA ở <code>{{ info.dnaRoot }}</code>.</div>
+      <div v-if="st && st.dnaStatus" class="muted">Runner: {{ st.dnaStatus }}<span v-if="st.dnaDesignAt"> · tới cổng thiết kế lúc {{ st.dnaDesignAt }}</span> · lượt chạy <code>{{ st.dnaSlug }}</code></div>
+      <div v-if="st && !st.dnaSlug" class="warn-box">Kịch bản này viết bằng Writer Pipeline v0.1 (bộ cũ, đã gỡ khỏi app): đã có QC thì vẫn duyệt / dùng được; viết lại bằng MICRO_DRAMA: “Làm lại từ đầu”.</div>
       <div v-if="st" class="steps">
         <span v-for="s in steps" :key="s.label" :class="{ done: s.done }">{{ s.done ? '✔' : '○' }} {{ s.label }}</span>
       </div>
@@ -83,10 +86,6 @@
         <el-form-item label="Thời lượng đích (TARGET_DURATION)">
           <el-input v-model="project.writerTarget" :disabled="locked" style="max-width: 360px" placeholder="Trống = lấy từ IDEA; IDEA không ghi = 30–40 phút" />
         </el-form-item>
-        <el-form-item label="Số cảnh mong muốn cho cả phim (TARGET_SCENES) — 0 = để AI tự chia theo thời lượng">
-          <el-input-number v-model="project.writerScenes" :min="0" :max="400" :step="5" :disabled="locked || !!st" />
-          <span class="muted" style="margin-left: 10px">Ít cảnh hơn → bước làm prompt nhanh và rẻ hơn (mỗi cảnh = 1–3 segment 15s). Gợi ý: phim 35 phút ≈ 40–70 cảnh. {{ st ? 'Đã chạy rồi: muốn đổi thì bấm “Làm lại từ đầu”.' : '' }}</span>
-        </el-form-item>
       </el-form>
 
       <div class="row">
@@ -96,8 +95,8 @@
           <template #reference><el-button :disabled="running">Làm lại từ đầu</el-button></template>
         </el-popconfirm>
         <el-button v-if="!st || !st.qcDone" type="primary" :loading="running"
-          :disabled="!project.writerIdea || !info.found || !(project.ruleIds || []).length" @click="run">
-          {{ st ? '▶ Chạy tiếp' : '▶ Chạy Writer Pipeline' }}
+          :disabled="!project.writerIdea || !info.found || (st && !st.dnaSlug)" @click="run">
+          {{ st && st.dnaDesignAt ? '▶ Chạy tiếp: viết các tập (bước 5–9)' : st ? '▶ Chạy tiếp' : '▶ Chạy MICRO_DRAMA (tới cổng thiết kế)' }}
         </el-button>
       </div>
     </div>
@@ -145,10 +144,7 @@
         <span v-else class="muted">Đọc QC-REPORT (quyết định, điều kiện chặn, dòng “Đủ dữ liệu chuyển sang storyboard”) rồi mới duyệt. App không tự duyệt theo điểm.</span>
       </div>
       <div v-if="!st.approvedAt" class="row" style="margin-top: 8px">
-        <el-button type="warning" :disabled="st.fixDone || running" :loading="running && fixing" @click="fix">
-          {{ st.fixDone ? 'Đã chạy vòng sửa (draft-2)' : '🔧 Chạy vòng sửa (đúng 1 vòng)' }}
-        </el-button>
-        <el-input v-model="approveNote" class="grow" placeholder="Lý do duyệt — VD: Người đọc: Sửa cục bộ, đã sửa ở draft-2; đủ dữ liệu chuyển storyboard" />
+        <el-input v-model="approveNote" class="grow" placeholder="Lý do duyệt — VD: đã đọc REPORT + kịch bản cuối; đủ dữ liệu chuyển storyboard" />
         <el-button type="success" :disabled="!approveNote.trim() || running || (st.fixPlanned && !st.fixDone)" @click="approve">
           ✔ Duyệt {{ st.fixDone ? 'draft-2' : 'draft-1' }}
         </el-button>
@@ -159,7 +155,7 @@
     <div v-if="st" class="card">
       <div class="row">
         <b>✋ Can thiệp của chủ dự án</b>
-        <span class="muted">Ghi mọi lần bạn (a) nhắc lại yêu cầu, (b) thêm chỉ dẫn, (c) tự quyết thay, (d) sửa hướng — RUN_PROMPT 8.4. Lần bấm Dừng / chạm giới hạn chi phí / gói Claude chạm hạn mức được app tự ghi.</span>
+        <span class="muted">Ghi mọi lần bạn (a) nhắc lại yêu cầu, (b) thêm chỉ dẫn, (c) tự quyết thay, (d) sửa hướng. Lần bấm Dừng / chạm giới hạn chi phí / gói Claude chạm hạn mức được app tự ghi.</span>
       </div>
       <div v-if="st.interventions.length" class="interv">
         <div v-for="(x, i) in st.interventions" :key="i">• {{ x }}</div>
@@ -196,12 +192,15 @@
         <el-tab-pane label="Nhân vật" name="characters">
           <el-input :model-value="info.files.characters" class="mono" type="textarea" :rows="24" readonly />
         </el-tab-pane>
-        <el-tab-pane label="Story plan (cụm, nối, nợ, chuỗi lượt, Facts, Progress)" name="plan">
+        <el-tab-pane label="Thiết kế (00-intake, 01-story-design, 02-episode-plan)" name="plan">
           <el-input :model-value="info.files.plan" class="mono" type="textarea" :rows="24" readonly />
+        </el-tab-pane>
+        <el-tab-pane v-if="info.files.designQc" label="Kiểm thiết kế độc lập (qc/design-*)" name="designQc">
+          <div class="report">{{ info.files.designQc }}</div>
         </el-tab-pane>
       </el-tabs>
       <div class="row" style="margin-top: 12px">
-        <span class="muted">Chỉ đọc: draft-1 là bản đóng băng để đánh giá khả năng viết. Sửa thì dùng “Chạy vòng sửa”.</span>
+        <span class="muted">Chỉ đọc: draft-1 là bản đóng băng. Viết lại một tập: mở Claude Code ở engines/micro-drama và nói “viết lại tập N”.</span>
         <span class="grow"></span>
         <el-button @click="openFolder">📂 Mở thư mục</el-button>
       </div>
@@ -259,15 +258,10 @@ const steps = computed(() => {
   if (!s) return []
   const n = s.episodes.length
   return [
-    { label: 'Thiết kế', done: s.designed },
-    { label: n ? `Chia tập (${n})` : 'Chia tập', done: s.split },
-    { label: `Viết tập ${s.written.length}/${n || '?'}`, done: s.split && s.written.length === n },
-    { label: 'Thời lượng', done: s.runtimeDone },
-    { label: 'Nhân vật', done: s.charsFinal },
+    { label: 'Bước 0–4: thiết kế + kiểm thiết kế', done: !!s.dnaDesignAt || s.qcDone },
+    { label: n ? `Bước 5–8: viết ${n} tập + QC + sửa` : 'Bước 5–8: viết tập + QC + sửa', done: s.qcDone },
+    { label: 'Bước 9: xuất + REPORT', done: s.qcDone },
     { label: 'Đóng băng draft-1', done: !!s.frozenAt },
-    { label: 'Người đọc QC', done: s.readerDone },
-    { label: 'QC-REPORT', done: s.qcDone },
-    ...(s.fixPlanned || s.fixDone ? [{ label: 'Vòng sửa → draft-2', done: s.fixDone }] : []),
     { label: 'Duyệt', done: !!s.approvedAt },
   ]
 })
@@ -291,7 +285,7 @@ async function start(path) {
   running.value = true
 }
 const run = () => { fixing.value = false; return start('run') }
-const fix = () => { fixing.value = true; return start('fix') }
+
 
 async function reset() {
   await api.post(`/projects/${props.id}/writer/reset`)
@@ -345,7 +339,7 @@ async function useIdea(text) {
   props.project.writerIdea = text
   src.value = 'manual'
   await props.save()
-  ElMessage.success('Đã đưa IDEA vào ô — đọc lại, sửa nếu cần rồi bấm ▶ Chạy Writer Pipeline')
+  ElMessage.success('Đã đưa IDEA vào ô — đọc lại, sửa nếu cần rồi bấm ▶ Chạy MICRO_DRAMA')
 }
 
 async function onFinished() {

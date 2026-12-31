@@ -259,9 +259,11 @@ export function checkObjectState(c, scene, { spec, chars, props, at, E, W }) {
   for (const t of screenTextBeats(scene)) {
     // The same words in the same order; how they are broken into lines (" — ", "/", one quote per line) is the layout.
     const wordsOnly = (s) => ` ${screenNorm(s).replace(/[^a-z0-9:&.,!?]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+    const bare = (s) => ` ${wordsOnly(s).replace(/[.,!?]+(?=\s)/g, '').trim()} `;
     const ok = (Array.isArray(c.displays) ? c.displays : []).some((d) => Number.isInteger(d?.beat) && d.beat <= t.n && (d.until_beat ?? d.beat) >= t.n && (screenNorm(d.shows).includes(screenNorm(t.text)) || wordsOnly(d.shows).includes(wordsOnly(t.text))));
+    // Whole words: the text "V." is not in every word that holds a v (the-daughter-on-the-payroll EP09-S3, 2026-12-24).
     // The display is their one source: words on screen written again in a fixed note would be printed twice.
-    for (const [i, x] of (Array.isArray(c.fixed) ? c.fixed : []).entries()) if (screenNorm(typeof x === 'string' ? x : `${x?.text || ''} ${x?.state || ''}`).includes(screenNorm(t.text))) E.push(issue('OS10', at(`fixed[${i}]`), `the words on screen "${t.text}" (beat ${t.n}) are a display, printed from there: take them out of fixed`));
+    for (const [i, x] of (Array.isArray(c.fixed) ? c.fixed : []).entries()) if (bare(typeof x === 'string' ? x : `${x?.text || ''} ${x?.state || ''}`).includes(bare(t.text))) E.push(issue('OS10', at(`fixed[${i}]`), `the words on screen "${t.text}" (beat ${t.n}) are a display, printed from there: take them out of fixed`));
     if (!ok) E.push(issue('OS10', at('displays'), `beat ${t.n} puts words on screen (${t.kind}: "${t.text}"): a display at beat ${t.n} whose shows has these words exactly: a caption laid over the picture ({id, caption: true, beat, shows, quote}) for words told to the audience, or the surface the script names for words in the story's world`));
   }
   // OS8 seen: a person seen only from far away, with the decision that no identity reference is needed.
@@ -537,6 +539,8 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
   // hands over at the same moment (`with`) are held in one hand until then, so they count as one hand, not one each.
   const palms = palmSets(contract);
   const handLoad = (who, H) => { let t = [...H.values()].reduce((s2, c) => s2 + HANDS_OF[c], 0); for (const set of palms.get(who) || []) { const inHand = set.filter((q) => H.get(q) === 'hand').length; if (inHand > 1) t -= inHand - 1; } return t; };
+  // How the taker holds it: an object taken and handed on in one beat ends in the receiver's hands, not in the taker's way.
+  const takenAs = (o) => { const cs = chainState(contract, spec, o.obj, o.beat); return (cs?.steps?.find(([, y]) => y.holder === o.who)?.[1] ?? cs?.after)?.carry; };
   shots.forEach((s, k) => {
     const x = p.expected?.shots?.[k];
     const ops = (s.handling || []).map((id) => opById.get(id)).filter(Boolean);
@@ -548,7 +552,7 @@ export function gateObjectState(p, { contract, spec, scene, prevCut = null, sha 
       const byWho = new Map(); for (const o of g) if (o.who && OPS[o.op]?.hands) byWho.set(o.who, [...(byWho.get(o.who) || []), o]);
       for (const [who, list] of byWho) {
         const H = held.get(who) || new Map(); const load = handLoad(who, H);
-        const extra = list.reduce((t, o) => { const after = chainState(contract, spec, o.obj, o.beat)?.after; const need = o.op === 'take' ? (HANDS_OF[after?.carry] || 1) : 1; const inH = H.has(o.obj); const oc = opCost(o, contract, spec); const base = oc.hands ?? OPS[o.op].hands(inH, need, o, H.get(o.obj)); return t + (o.op === 'use' && o.both && inH && H.get(o.obj) === 'hand' ? 1 : base); }, 0);
+        const extra = list.reduce((t, o) => { const need = o.op === 'take' ? (HANDS_OF[takenAs(o)] || 1) : 1; const inH = H.has(o.obj); const oc = opCost(o, contract, spec); const base = oc.hands ?? OPS[o.op].hands(inH, need, o, H.get(o.obj)); return t + (o.op === 'use' && o.both && inH && H.get(o.obj) === 'hand' ? 1 : base); }, 0);
         if (load + extra > 2) add('HAND_OCCUPANCY', `S${k + 1}-${who.replace(/^CHAR-/, '')}`, `shot ${k + 1}: ${who} holds ${[...H].map(([q, c]) => `${q} (${c})`).join(', ') || 'nothing'} (${load} hand${load === 1 ? '' : 's'}) and ${list.map((o) => `${o.id} ${o.op} ${o.obj || `(${o.note || "unnamed"})`}`).join(' + ')} needs ${extra} more: more than two hands. Add the bridge op that frees a hand before it at this beat (put, give, shift to a pocket or bag; cause {origin "director", forced_by {quote}}), or move the op to its own shot`, [], { who, load, extra, ids: list.map((o) => o.id), held: [...H.keys()] });
         // RC3: the receiver of a give takes it into a hand: their load is checked too.
         for (const o of list.filter((q) => q.op === 'give' && isChar(q.to))) {

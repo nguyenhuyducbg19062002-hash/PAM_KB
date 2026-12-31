@@ -7,7 +7,9 @@ import { isAbsolute, resolve, relative, sep } from 'node:path';
 import { rmSync, readFileSync } from 'node:fs';
 import { boardGate } from './resolver.mjs';
 import { groundShape } from './camera.mjs';
+import { characterSection } from './director.mjs';
 import { TIMES } from './contract.mjs';
+import { sketchPrompt } from './sketch.mjs';
 import { join, exists, writeText, listDir, sha256 } from './util.mjs';
 
 export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
@@ -37,9 +39,86 @@ export function writeReferencePrompts(args) {
 
 const CHAR_DESIGN = ['role', 'temperament', 'age', 'build', 'posture', 'face', 'hair', 'wardrobe', 'silhouette'];
 const DESIGN_LABEL = { role: 'ROLE IN THE STORY', status: 'SOCIAL STATUS (seen in the clothes and grooming, not in the face or body)', temperament: 'TEMPERAMENT', age: 'AGE', build: 'BUILD AND PROPORTIONS', posture: 'POSTURE AND BEARING', face: 'FACE', hair: 'HAIR AND GROOMING', wardrobe: 'WARDROBE', silhouette: 'SILHOUETTE' };
+// A design (2026-12-26): {idea, parts, at_rest, profile}. `parts` are named by the designer, after the body this character
+// really has: nothing here knows what a face is. `idea` and `profile` are control data and never reach a prompt. The nine
+// fields of CHAR_DESIGN are the form of the films made before it; their designs and prompts stay as they are.
+const DESIGN_KEYS = ['idea', 'casting', 'form', 'parts', 'at_rest', 'profile'];
+// casting (2026-12-27): who a screen drama would cast; printed first, and the board is then lit and groomed as for a screen test. A design
+// without it (the films before) keeps its prompt.
+const castingOf = (c) => (isParts(c) && typeof c.design.casting === 'string' && c.design.casting.trim()) || null;
+const CAST_OPEN = 'real photographs of one screen actor in costume, cast for this part in a commercial film drama and camera-ready, with an original face that does not resemble any real actor or public figure. Healthy, well-cared-for real skin with fine natural texture, shaped brows, groomed hair, natural screen make-up that does not show; true-to-life colours, real fabrics.';
+const isParts = (c) => !!c?.design && typeof c.design === 'object' && 'parts' in c.design;
+const filled = (v) => typeof v === 'string' && !!v.trim();
 const ID_RE = { characters: /^CHAR-[A-Z0-9]+(-[A-Z0-9]+)*$/, locations: /^LOC-[A-Z0-9]+(-[A-Z0-9]+)*$/, props: /^PROP-[A-Z0-9]+(-[A-Z0-9]+)*$/ };
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const nrm = (s) => String(s ?? '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+// The fingerprint of a character's profile: the words of their section, whatever its markup or spacing. The design carries
+// the one it was made from, so a profile that changed, in this film or since the film a design was taken from, shows.
+export const profilePrint = (section) => (section ? sha256(nrm(section)).slice(0, 12) : 'none');
+export const profileOf = (md, c) => profilePrint(characterSection(md, c.name, c.id));
+function profileList(md) {
+  const heads = String(md || '').split(/\r?\n/).map((x) => /^##\s+(.+)$/.exec(x)?.[1] ?? /^(?:[-*]\s+)?\*\*([^*]+)\*\*/.exec(x)?.[1]).filter(Boolean);
+  return [...new Set(heads.map((h) => h.trim().replace(/:$/, '')))].filter((h) => !/\.$/.test(h)).map((h) => { const s = characterSection(md, h.split(/\s[—–-]\s/)[0], ''); return s ? `- ${h}: ${profilePrint(s)}` : null; }).filter(Boolean);
+}
+
+// ---- The film's own look and laws (Owner 2026-12-26): both optional, both from the script or the Owner's words -------
+// style {look, quote | owner_quote}: one visual style for every image and clip; without it a film is photoreal.
+// world [{seen, quote, places?}]: a law of nature that is not ours, as a camera sees it. A film with neither keeps its
+// prompts to the letter.
+const styleOf = (spec) => (filled(spec?.style?.look) ? noDot(spec.style.look) : null);
+export const filmInStyle = (film, spec) => (styleOf(spec) ? { ...film, style_line: styleOf(spec), texture_line: null } : film);
+export const worldLaws = (spec, places = null) => (Array.isArray(spec?.world) ? spec.world : []).filter((x) => !places || !x.places?.length || x.places.some((p) => places.includes(p))).map((x) => noDot(x.seen));
+function styleAndWorldFaults(spec, src) {
+  const E = []; const err = (w, msg) => E.push({ rule: 'RF18', where: `references/references.json ${w}`, msg });
+  const quoted = (x, w) => { if (!filled(x?.quote) || !src.includes(nrm(x.quote))) err(`${w}.quote`, 'the words of the script or the characters file this comes from, verbatim'); };
+  if ('style' in spec) {
+    if (!filled(spec.style?.look)) err('style.look', 'one sentence: medium, line or surface, colour, light, how it moves; or leave `style` out (photoreal live action)');
+    if (!filled(spec.style?.owner_quote)) quoted(spec.style, 'style');
+  }
+  if ('world' in spec && !Array.isArray(spec.world)) err('world', 'a list of {seen, quote, places?}');
+  else for (const [i, x] of (spec.world || []).entries()) {
+    if (!filled(x?.seen)) err(`world[${i}].seen`, 'what a camera sees because of this law, in one sentence');
+    quoted(x, `world[${i}]`);
+    if (x?.places !== undefined && (!Array.isArray(x.places) || !x.places.length || x.places.some((p) => !(spec.locations || []).some((l) => l.id === p)))) err(`world[${i}].places`, 'ids of locations of this file; leave it out when the law holds everywhere');
+  }
+  return E;
+}
+// The templates below are written for photographs. A film with its own style has the same boards, layouts and checks in
+// that style: only the template's words for the medium change, never a word that comes from the spec (a prop may BE a photograph).
+const leaves = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(leaves) : []);
+function inFilmStyle(prompt, spec) {
+  const look = styleOf(spec); if (!look) return prompt;
+  const own = [...new Set(leaves(spec).map(noDot))].filter((t) => /photo|live-action|pencil sketch/i.test(t)).sort((a, b) => b.length - a.length);
+  let p = prompt; own.forEach((t, k) => { p = p.split(t).join(`\u0001${k}\u0002`); });
+  for (const w of ['sheet', 'photograph', 'board']) p = p.replace(LOC_HEAD.replace('location reference sheet', `location reference ${w}`), `Location reference ${w} of one place, seen with a normal lens at eye level.`);
+  p = p.replace(PROP_BOARD_HEAD, 'Reference pictures of one object: accurate shape, proportions, colour and material; any marking or printed text the subject states is shown legibly, exactly as written. Clean, even light on a plain seamless light-grey background.')
+    .replace(V2_STYLE, `${look}. The same style in both panels; architecture, light, depth and materials consistent within it.`)
+    .replace(CAST_OPEN, 'one person, an original character who does not resemble any real actor, public figure or known character.')
+    .replace('real photographs of one real-looking person, an original character who does not resemble any real actor or public figure. Natural skin texture, true-to-life colours, real fabrics.', 'one person, an original character who does not resemble any real actor, public figure or known character.')
+    .replace('real photographs of one character that physically stands in front of the camera, an original design', 'one character, an original design').replace(' True-to-life materials, surfaces and colours.', '')
+    .replace('Photorealistic live-action character reference board', 'Character reference board').replace('ONE photorealistic cinematic environment', 'ONE environment')
+    .replace(/pencil sketch, [^.]*?(?:cinematic colour grade|heavy colou?r grade)/g, 'any other visual style or medium than the one named')
+    .replace(/PHOTOGRAPH/g, 'PICTURE').replace(/Photograph/g, 'Picture').replace(/photograph/g, 'picture');
+  own.forEach((t, k) => { p = p.split(`\u0001${k}\u0002`).join(t); });
+  return p.includes(look) ? p : `VISUAL STYLE of the whole film, kept exactly in this image: ${look}. ${p}`;
+}
+function underItsLaws(prompt, spec, image) {
+  const laws = worldLaws(spec, [String(image).split(/[@.]/)[0]]); if (!laws.length) return prompt;
+  const p = prompt.replace('Physically believable architecture', 'Believable architecture').replace(/Keep the floor (?:of the zones )?where people will stand clear\./, 'Keep the places where the characters will be clear.');
+  const text = `LAWS OF THIS PLACE (they replace ordinary physics; everything in every view obeys them): ${laws.join('; ')}. `;
+  const at = p.indexOf('CURRENT ENVIRONMENT STATE:'); return at < 0 ? `${text}${p}` : p.slice(0, at) + text + p.slice(at);
+}
+// For the contract and the direction of a scene: what this film has that the handbooks cannot know.
+export function filmNature(spec, { who = null, places = null } = {}) {
+  const laws = worldLaws(spec, places); const others = (spec?.characters || []).filter((c) => isViews(c) && isParts(c) && (!who || who.includes(c.id)));
+  const rows = [
+    styleOf(spec) ? `Visual style of the film: ${styleOf(spec)}. Acting, light and camera work in this style.` : '',
+    laws.length ? `Laws of this world, instead of ordinary physics (every action, object and pose obeys them; the code prints them in the prompt):\n${laws.map((x) => `- ${x}`).join('\n')}` : '',
+    others.length ? `Not built like a person. Each acts only with the body it has: never a face, eyes, hands, breath or a human gesture that is not listed. Leave \`posture\` out where none of its words is true of this body, and say in \`phrase\` how it is there.\n${others.map((c) => `- ${c.name} (${c.id}), ${noDot(c.subject)}. ${Object.entries(c.design.parts).map(([k, t]) => `${humanAttr(k)}: ${noDot(t)}`).join('. ')}. At rest: ${end(c.design.at_rest)} How it shows what it feels: ${end(c.design.idea)}`).join('\n')}` : '',
+  ].filter(Boolean);
+  return rows.length ? `\n## This film\n${rows.join('\n')}\n` : '';
+}
 
 export function specIds(spec) {
   const ids = [];
@@ -51,10 +130,11 @@ export function specIds(spec) {
 
 // references/2: boards per look and per location state, anchors with zones, two camera views, reference classes. Old
 // character images can stay as they are ("legacy-sheet").
-export function validateReferenceSpecV2(spec, { sourceText, speakers = [] }) {
+export function validateReferenceSpecV2(spec, { sourceText, speakers = [], charMd = null }) {
   const E = []; const W = []; const at = (w) => `references/references.json ${w}`;
   const src = nrm(sourceText);
   if (spec.schema !== 'references/2') E.push({ rule: 'RF0', where: at('schema'), msg: 'schema must be "references/2"' });
+  E.push(...styleAndWorldFaults(spec, src));
   const seen = new Set();
   for (const kind of ['characters', 'locations', 'props']) {
     if (!Array.isArray(spec[kind]) || !spec[kind].length) { E.push({ rule: 'RF0', where: at(kind), msg: `${kind}: at least one entry` }); continue; }
@@ -71,7 +151,15 @@ export function validateReferenceSpecV2(spec, { sourceText, speakers = [] }) {
   for (const [i, c] of (spec.characters || []).entries()) {
     if (c.colours !== undefined && !Array.isArray(c.colours)) E.push({ rule: 'RF3', where: at(`characters[${i}].colours`), msg: 'colours: a list of {part, hex, desc}' });
     if (!c.name || !c.subject) E.push({ rule: 'RF4', where: at(`characters[${i}]`), msg: 'name and subject ("one adult woman, age 30") are required' });
-    for (const k of CHAR_DESIGN) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` });
+    if (!isParts(c)) { for (const k of CHAR_DESIGN) if (!c.design?.[k]) E.push({ rule: 'RF4', where: at(`characters[${i}].design.${k}`), msg: `${k} is required` }); continue; }
+    const d = c.design; const dw = (k) => at(`characters[${i}].design.${k}`);
+    for (const k of Object.keys(d)) if (!DESIGN_KEYS.includes(k)) E.push({ rule: 'RF4', where: dw(k), msg: `"${k}" is not a design field (${DESIGN_KEYS.join(', ')}); what the body has is a part` });
+    for (const k of ['idea', 'at_rest']) if (!filled(d[k])) E.push({ rule: 'RF4', where: dw(k), msg: `${k} is required` });
+    if (!d.parts || typeof d.parts !== 'object' || Array.isArray(d.parts) || !Object.keys(d.parts).length || Object.values(d.parts).some((v) => !filled(v))) E.push({ rule: 'RF4', where: dw('parts'), msg: 'parts: {<a part this character has>: "what a camera sees of it"}, at least one' });
+    if (charMd !== null) {
+      const now = profileOf(charMd, c);
+      if (d.profile !== now) E.push({ rule: 'RF17', where: dw('profile'), msg: filled(d.profile) && d.profile !== 'none' ? `the profile of ${c.name} is not the one this design was made from (${d.profile}): read it again, redo what no longer fits the character, then write "${now}"; a design that changed needs its images made again` : `profile: the fingerprint of the profile this design was made from, "${now}"` });
+    }
   }
   for (const [i, l] of (spec.locations || []).entries()) {
     for (const k of ['place', 'plan', 'light', 'zones']) if (!l[k]) E.push({ rule: 'RF5', where: at(`locations[${i}].${k}`), msg: `${k} is required` });
@@ -94,6 +182,11 @@ export function validateReferenceSpecV2(spec, { sourceText, speakers = [] }) {
         if (!String(b?.phrase || '').trim()) E.push({ rule: 'RF8', where: bw, msg: 'phrase: what the object looks like in this state (visible, one sentence)' });
       }
     }
+  }
+  // A picture on an object: the boards of who and what it shows are its inputs, so each must be made by an earlier row.
+  for (const [i, p] of (spec.props || []).entries()) if ('picture_of' in p) {
+    const made = new Set([...(spec.characters || []).flatMap((c) => [c.id, ...(c.looks || []).filter((k) => k.key !== 'base').map((k) => lookImageId(c.id, k.key))]), ...(spec.props || []).slice(0, i).filter((o) => (o.reference_class ?? 'reference_required') === 'reference_required').map((o) => o.id)]);
+    if (!Array.isArray(p.picture_of) || !p.picture_of.length || p.picture_of.some((id) => !made.has(id))) E.push({ rule: 'RF6', where: at(`props[${i}].picture_of`), msg: 'picture_of: ids of character boards (CHAR-X or CHAR-X@look) or of reference_required props listed before this one, whose images this picture shows' });
   }
   const locIds = new Set((spec.locations || []).map((l) => l.id));
   for (const [i, l] of (spec.locations || []).entries()) for (const o of l.adjoins || []) if (!locIds.has(o) || o === l.id) E.push({ rule: 'RF8', where: at(`locations[${i}].adjoins`), msg: `${o} is not another location of this spec` });
@@ -121,7 +214,9 @@ export function validateReferenceSpecV2(spec, { sourceText, speakers = [] }) {
       }
     });
   }
-  checkSpecV2(spec, at, propIds, E);
+  const old = (spec.characters || []).filter((c) => c.design && !isParts(c)).map((c) => c.id);
+  if (old.length && charMd !== null) W.push({ rule: 'RF17', where: at('characters'), msg: `designs in the form of the films before 2026-12-26, not checked against the profiles: ${old.join(', ')}` });
+  checkSpecV2(spec, at, propIds, E, W);
   const charIds = new Set((spec.characters || []).map((c) => c.id));
   const missing = speakers.filter((s) => !charIds.has(s));
   if (missing.length) W.push({ rule: 'RF7', where: at('characters'), msg: `speakers with no character entry: ${missing.join(', ')} (no image: a contract that lists them in its characters places them in a shot, said in words)` });
@@ -129,7 +224,11 @@ export function validateReferenceSpecV2(spec, { sourceText, speakers = [] }) {
 }
 
 // ---- references/2  ----------------------------------------------------------------
-export const CHAR_LAYOUTS = ['char-board-5/v1', 'legacy-sheet'];
+// char-board-5/v1: the five views of a body built like a person's. views-board/v1: any other body, in the views it needs.
+// group-board/v1 (Owner 2026-12-29): one image of a few unnamed people who are always seen together (the men at a table), so
+// that they are the same people in every clip. Each part of the design is one of them.
+export const CHAR_LAYOUTS = ['char-board-5/v1', 'views-board/v1', 'group-board/v1', 'legacy-sheet'];
+export const isGroup = (c) => c?.board?.layout === 'group-board/v1';
 export const LOC_LAYOUTS = ['env-board-2/v1'];
 export const REFERENCE_CLASSES = ['reference_required', 'text_eligible', 'optional'];
 export const TRAIT_CLASSES = ['permanent_identity', 'stable_design', 'removable_attachment', 'held_prop'];
@@ -139,12 +238,15 @@ const RESERVED_ATTRS = ['scene_presence', 'anchor', 'posture', 'facing', 'look']
 
 export const lookImageId = (id, key) => (key === 'base' ? id : `${id}@${key}`);
 
-function checkSpecV2(spec, at, propIds, E) {
+function checkSpecV2(spec, at, propIds, E, W) {
   const err = (rule, where, msg) => E.push({ rule, where: at(where), msg });
   for (const [i, c] of (spec.characters || []).entries()) {
     const w = (f) => `characters[${i}]${f ? '.' + f : ''}`;
     const layout = c.board?.layout;
     if (!CHAR_LAYOUTS.includes(layout)) err('RF9', w('board.layout'), `board.layout must be ${CHAR_LAYOUTS.map((x) => `"${x}"`).join(' or ')} (an old character image kept as it is)`);
+    if (layout === 'views-board/v1' && (!isParts(c) || !Array.isArray(c.board.views) || c.board.views.length < 2 || c.board.views.length > 5 || c.board.views.some((v) => !filled(v)))) err('RF9', w('board.views'), 'views-board/v1: a design with parts, and views: 2-5 texts, the first the whole body, each what that photograph shows and from where');
+    if (isGroup(c) && (!isParts(c) || Object.keys(c.design.parts || {}).length < 2 || Object.keys(c.design.parts || {}).length > 6 || (c.looks || []).some((l) => l?.key !== 'base') || c.evolves_from || c.board.source_sheet || c.design.form)) err('RF9', w('board'), 'group-board/v1: a design with 2-6 parts, each part one person of the group (age, face, build, hair, clothes); no look other than base, no form, evolves_from or source_sheet: somebody the script changes or singles out is a character of their own');
+    if (layout !== 'views-board/v1' && c.board?.views !== undefined) err('RF9', w('board.views'), 'views are for "views-board/v1"; the other layouts have their own');
     if ('outfits' in c) err('RF10', w('outfits'), 'outfits are looks in references/2');
     for (const [k, t] of (c.traits || []).entries()) if (!t || !t.text || !TRAIT_CLASSES.includes(t.class)) err('RF10', w(`traits[${k}]`), `trait {text, class: ${TRAIT_CLASSES.join(' | ')}}`);
     const tracked = c.tracked ?? {};
@@ -161,11 +263,11 @@ function checkSpecV2(spec, at, propIds, E) {
     c.looks.forEach((lk, k) => {
       const lw = (f) => w(`looks[${k}]${f ? '.' + f : ''}`);
       for (const f of Object.keys(lk || {})) if (!['key', 'depicts', 'occludes', 'phrase', 'look_note', 'changes'].includes(f)) err('RF10', lw(f), `"${f}" is not a look field (key, depicts, occludes, phrase, look_note, changes)`);
-      if (lk?.changes !== undefined && (!Array.isArray(lk.changes) || !lk.changes.length || lk.changes.some((x) => !IDENTITY.includes(x)) || (lk.key === 'base' && !samePersonAs(c, spec)))) err('RF10', lw('changes'), `changes: a non-empty list of ${IDENTITY.join('|')} (what this look changes in the person, e.g. a flashback: age, build); on base only with board.source_sheet = another character's board`);
+      if (lk?.changes !== undefined && (!Array.isArray(lk.changes) || !lk.changes.length || lk.changes.some((x) => !IDENTITY.includes(x) && !(isParts(c) && x in (c.design.parts || {}))) || (lk.key === 'base' && !samePersonAs(c, spec)))) err('RF10', lw('changes'), `changes: a non-empty list of ${IDENTITY.join('|')} or of the design's own parts (what this look changes in the person, e.g. a flashback: age, build); on base only with board.source_sheet = another character's board`);
       if (!KEY_RE.test(lk?.key || '')) err('RF10', lw('key'), 'key: lower-case words joined by "-"');
       if (keys.has(lk?.key)) err('RF10', lw('key'), `duplicate look ${lk?.key}`);
       keys.add(lk?.key);
-      if (lk?.key !== 'base' && layout === 'legacy-sheet') err('RF9', lw('key'), 'a legacy-sheet character keeps its one existing image (look "base"); a new look is a char-board-5/v1 board edited from an approved base board');
+      if (lk?.key !== 'base' && layout === 'legacy-sheet') err('RF9', lw('key'), 'a legacy-sheet character keeps its one existing image (look "base"); a new look is a board edited from an approved base board');
       if (lk?.key !== 'base' && (typeof lk?.phrase !== 'string' || !lk.phrase.trim())) err('RF10', lw('phrase'), 'a look other than base needs phrase (the short clause the binding line adds)');
       const dep = lk?.depicts;
       if (!dep || typeof dep !== 'object' || Array.isArray(dep)) { err('RF10', lw('depicts'), 'depicts: {tracked attr: value, PROP-ID: "worn" | "absent"}'); return; }
@@ -188,6 +290,37 @@ function checkSpecV2(spec, at, propIds, E) {
       }
     });
     if (!keys.has('base')) err('RF10', w('looks'), 'looks must include "base" (the character\'s own image)');
+  }
+  // RF19: forms of one body. The link, what changes and how far are said; everything else is the same text as in the form
+  // before, so the prompt can never describe the body twice in two ways.
+  const people = spec.characters || []; const viewed = (c) => isParts(c) && isViews(c) && c.design.parts && typeof c.design.parts === 'object';
+  for (const [i, c] of people.entries()) {
+    const w = (f) => `characters[${i}]${f ? '.' + f : ''}`; const e = c.evolves_from;
+    if (e === undefined) {
+      const twin = viewed(c) && people.slice(0, i).find((x) => viewed(x) && Object.entries(c.design.parts).filter(([k, v]) => x.design.parts[k] === v).length * 2 >= Object.keys(c.design.parts).length);
+      if (twin) err('RF19', w('evolves_from'), `${c.id} has the body of ${twin.id} in the same words but no link to it, so it would be drawn a second time from text alone: evolves_from {id: "${twin.id}", changes, degree}, or a body of its own`);
+      continue;
+    }
+    if (!e || typeof e !== 'object' || Array.isArray(e) || Object.keys(e).some((k) => !['id', 'changes', 'degree', 'with'].includes(k))) { err('RF19', w('evolves_from'), 'evolves_from: {id, changes: [parts], degree, with?: {id, takes}}'); continue; }
+    const [pid, look] = String(e.id || '').split('@'); const from = people.slice(0, i).find((x) => x.id === pid);
+    if (!from) { err('RF19', w('evolves_from.id'), `"${e.id}" must be a character listed before ${c.id} (the form before this one, its image is made first)`); continue; }
+    if (look !== undefined && !(from.looks || []).some((l) => l.key === look && l.key !== 'base')) err('RF19', w('evolves_from.id'), `${pid} has no look "${look}"`);
+    if (!isParts(c) || !isParts(from) || c.board?.source_sheet || c.board?.layout === 'legacy-sheet') { err('RF19', w('evolves_from'), 'both forms need a design with parts, and the later one a new board without source_sheet (its source is the form before it)'); continue; }
+    if (e.with !== undefined) {
+      const [who, wl] = String(e.with?.id || '').split('@'); const other = people.slice(0, i).find((x) => x.id === who);
+      if (!other || who === pid || (wl !== undefined && !(other.looks || []).some((l) => l.key === wl && l.key !== 'base'))) err('RF19', w('evolves_from.with.id'), `"${e.with?.id}" must be a character (or a look of one) listed before ${c.id}, other than ${pid}`);
+      if (!filled(e.with?.takes)) err('RF19', w('evolves_from.with.takes'), 'takes: the few elements of that body this form has, as a camera sees them');
+    }
+    // A person who takes elements of another body (Owner 2026-12-28). A remark, never a stop: a change of one arm only is a design too.
+    if (e.with !== undefined && castingOf(from)) {
+      const same = ['face', 'wardrobe'].filter((k) => from.design.parts?.[k] && c.design.parts?.[k] === from.design.parts[k]);
+      const none = [castingOf(c) ? null : 'casting', formOf(c) ? null : 'form'].filter(Boolean);
+      if (formOf(c) ? same.length || none.length : !same.length) W.push({ rule: 'RF19', where: at(w('design')), msg: `${c.id}: a whole body that changed${none.length ? `, without ${none.join(' and ')}` : ''}${same.length ? `, with the ${same.join(' and ')} of ${pid} untouched` : ''}: this is what made such images look like a costume. Right as it is only when the script wants it` });
+    }
+    if (!filled(e.degree)) err('RF19', w('evolves_from.degree'), 'degree: how far this form is from the one before, in one sentence a camera can check');
+    const now = c.design.parts || {}; const old = from.design.parts || {}; const ch = Array.isArray(e.changes) ? e.changes : [];
+    if (!ch.length || ch.some((k) => !(k in now) && !(k in old))) err('RF19', w('evolves_from.changes'), 'changes: the names of the parts that are new, different or gone, at least one');
+    for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) if (!ch.includes(k) && old[k] !== now[k]) err('RF19', w(`design.parts.${k}`), `not in changes, so its text must be that of ${pid} to the letter (or name it in changes)`);
   }
   if ('setting' in spec && (typeof spec.setting !== 'string' || !spec.setting.trim())) err('RF9', 'setting', 'setting: one short phrase for the era and region of the film (e.g. "a Colorado mining town in 1887"), used by the env-master/v2 board prompt; or leave it out');
   for (const [i, l] of (spec.locations || []).entries()) {
@@ -222,6 +355,7 @@ function checkSpecV2(spec, at, propIds, E) {
       anchors.add(a?.id);
       if (!KEY_RE.test(a?.zone || '')) err('RF12', w(`anchors[${k}].zone`), 'zone: the rough area this anchor belongs to (lower-case words joined by "-")');
       if ('level' in (a || {}) && typeof a.level !== 'number') err('RF12', w(`anchors[${k}].level`), 'level must be a number');
+      if ('room' in (a || {}) && !KEY_RE.test(a.room || '')) err('RF12', w(`anchors[${k}].room`), 'room: lower-case words joined by "-"');
     }
     for (const v of ['primary', 'secondary']) {
       const view = l.views?.[v];
@@ -271,26 +405,33 @@ const LOC_HEAD = 'Photorealistic location reference sheet of a real place in use
 // Prop board (Owner, 2026-11-29): two photographs that fill a 16:9 frame, with no text but the object's own markings;
 // the real size is said in words (the subject), never drawn.
 const PROP_BOARD_HEAD = 'Photorealistic product reference photographs of one real physical object for a live-action film: accurate shape and proportions, true-to-material color, clear surface texture and material detail; any marking or printed text the subject states is shown legibly, exactly as written. Clean, even studio light with soft natural shadows on a plain seamless light-grey background.';
+const imageNoun = (id) => (id.startsWith('CHAR-') ? `the person ${id.slice(5).replace(/@.*/, '').replace(/-/g, ' ').toLowerCase().replace(/\b[a-z]/g, (x) => x.toUpperCase())}` : `the ${id.replace(/^[A-Z]+-/, '').replace(/@.*/, '').replace(/-/g, ' ').toLowerCase()}`);
 const PROP_BOARD_AVOID = 'pencil sketch, drawing, line art, illustration, painting, monochrome, grayscale, cartoon, anime, 3D render look, heavy color grade, any text that is not on the object (labels, captions, panel or view titles, letters or numbers naming the panels, a scale note, a ruler or scale bar), empty or blank panels, wide margins or unused background, a third panel, color swatches, a palette strip, hands, fingers, people, scene background, watermark, signature';
 export const STATE_BOARD_WHY = ['evidence', 'design', 'continuity'];
 // A prop state board: an edit of the approved prop board; the same object, changed only as the state says.
 export function propStatePrompt(p, b) {
   return `Edit the supplied approved prop board ${p.id} (image 1). Image 1 is the only source of this object's design: shape, materials, colours, printed text and proportions. Keep exactly as in the input: the board layout, every view, camera, light and background. Change only this, the same way in every view: the object is now ${b.state}: ${end(b.phrase)} Same single object, not a copy; no hands, no people, no scene. AVOID: a different object, a changed layout, any change not named here.`;
 }
+// picture_of (a photograph, a portrait): the people and things printed on it come from their own boards (image 1..n), and
+// the rule "no people" is about the space around the object.
 export function propBoardPrompt(p) {
-  return `${PROP_BOARD_HEAD} SUBJECT: ${end(p.subject)} TRUE COLORS (on the object only): ${end(p.colours)} The object is alone: no hands, no fingers, no people, no scene, and nothing beside it for scale (no ruler, scale bar or comparison object). BOARD LAYOUT: one 16:9 landscape image (1920x1080) filled edge to edge by photographs of this same object, separated by one thin white vertical gutter, no outer margin. LEFT PHOTOGRAPH (about 60 % of the width, full height): ${end(p.views.main)} The object fills about 80 % of this photograph's height, centered. RIGHT COLUMN (about 40 % of the width, full height): ${end(p.views.details)} Each close-up is its own photograph filled by the object; two close-ups are stacked with one thin white gutter, each filling half of the column; one close-up fills the whole column. Every photograph is filled by the object: no empty area, no third panel. NO TEXT on the board other than the markings on the object itself: no labels, captions, panel letters, view titles or scale notes. AVOID: ${PROP_BOARD_AVOID}.`;
+  const pic = p.picture_of || []; const who = pic.map((id, k) => `image ${k + 1} = ${imageNoun(id)}`).join('; ');
+  const only = pic.length ? ` WHO AND WHAT IS PRINTED ON IT: ${who}. The picture printed on the object shows them with the same faces, features and design as in those images; the clothes, age, pose and place in it are those of the SUBJECT. Take nothing else from the images: no board layout, no studio background.` : '';
+  return `${PROP_BOARD_HEAD} SUBJECT: ${end(p.subject)}${only} TRUE COLORS (on the object only): ${end(p.colours)} The object is alone${pic.length ? ' (people appear only inside the picture printed on it)' : ''}: no hands, no fingers, no people${pic.length ? ' around it' : ''}, no scene, and nothing beside it for scale (no ruler, scale bar or comparison object). BOARD LAYOUT: one 16:9 landscape image (1920x1080) filled edge to edge by photographs of this same object, separated by one thin white vertical gutter, no outer margin. LEFT PHOTOGRAPH (about 60 % of the width, full height): ${end(p.views.main)} The object fills about 80 % of this photograph's height, centered. RIGHT COLUMN (about 40 % of the width, full height): ${end(p.views.details)} Each close-up is its own photograph filled by the object; two close-ups are stacked with one thin white gutter, each filling half of the column; one close-up fills the whole column. Every photograph is filled by the object: no empty area, no third panel. NO TEXT on the board other than the markings on the object itself: no labels, captions, panel letters, view titles or scale notes. AVOID: ${pic.length ? PROP_BOARD_AVOID.replace('fingers, people,', 'fingers, people outside the printed picture,') : PROP_BOARD_AVOID}.`;
 }
 
 // films read references/2 (validateReferenceSpecV2): boards
 // per look and per location state, anchors, two board views, reference classes. Text only (F1).
-export function referenceSpecBriefV11({ film, script, specRel }) {
+export function referenceSpecBriefV11({ film, script, specRel, charMd = null }) {
   const speakers = [...new Set(script.scenes.flatMap((s) => s.beats.filter((b) => b.kind === 'line').map((b) => `${b.speakerLabel} → ${b.speaker}${b.channel ? ` (${b.channel})` : ''}`)))];
   const scenes = script.scenes.map((s) => `- ${s.key}: ${s.heading}${s.listed?.length ? ` — listed: ${s.listed.join(', ')}` : ''}`);
-  return `# Brief: Reference spec (photoreal, references/2)
+  return `# Brief: Reference spec (references/2)
 
 Write \`${specRel}\` (one JSON file, \`"schema": "references/2"\`). It is the only place where people, places and props get their look and their board: the pipeline turns it into board prompts (\`reference-prompts/\`), the Owner makes the boards, and every Scene Contract uses these IDs, anchors and looks. First read in full the characters file \`${film.source.characters}\` and the script \`${film.source.script}\`.
 
-Style: **photoreal live-action** for every character, location and prop; never a sketch, drawing or illustration. Every character is an original person who does not resemble any real actor or public figure.
+Style: **photoreal live-action** for every character, location and prop, never a sketch, drawing or illustration, unless the script, the characters file or the Owner names another look for the film (drawn animation, stop motion, ink ...). Then write \`style\` {look, quote}: \`look\` one sentence that holds for every image and every clip (medium, line or surface, colour, light, how it moves; no lens, no artist, studio or film title), \`quote\` the words that say so, or \`owner_quote\` the Owner's. Where this brief says photographed, read: made in that style. Never choose a style yourself. Every character is original and does not resemble any real actor, public figure or known film character. Photoreal is how it is photographed, not what may exist: a being, a place or a law of nature the script invents is shown as if it stood in front of the camera, by the script's rules and not by ours.
+
+World: when the script gives the film or a place a law of nature that is not ours (things fall upward, sound can be seen, water keeps a shape), write \`world\` [{seen, quote, places?}], one entry per law: \`seen\` what a camera sees because of it, by the things it happens to and which way they go ("every loose thing falls up: ropes, hair and chains stand straight up from where they are tied"), \`quote\` the words that say so, \`places\` the LOC ids it holds in (left out: everywhere). The code prints it for every image of those places and every clip there; \`place\` and \`plan\` are written by the same law, each object the way the law leaves it. Ordinary physics, magic that happens once and a feeling are not laws: no entry.
 
 ## Scenes (from the script)
 ${scenes.join('\n')}
@@ -298,22 +439,49 @@ ${scenes.join('\n')}
 ## Speakers (label -> character id)
 ${speakers.join('\n') || '- none'}
 
+## Profiles (section of the characters file -> fingerprint)
+${profileList(charMd).join('\n') || '- none'}
+
 ## Characters
-- One entry for every person seen on screen (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"), \`source_quotes\` (verbatim lines that state age, look, clothes, build or role, not an action or a passing state; the validator checks each), \`design\` {role, status?, temperament, age, build, posture, face, hair, wardrobe, silhouette} (one or two visible sentences each), \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
-- Cast each person as a film would. \`role\` opens with their weight in the story (lead, main antagonist, supporting, background); that weight, never social status alone, decides how much presence the face and figure have. A lead is attractive and holds the screen: features of their own that stay in the mind, eyes and a mouth that carry feeling. A main antagonist has presence and weight on screen; bad is not ugly. Poverty, hard work, drink or a hard past are told mainly by wardrobe, grooming and passing state, not by plainer looks. Leads are easy to tell apart; people who share scenes are told apart at a glance, also from behind and in poor light, by silhouette and by the main colour of what they wear. Everyone stays a real, photographed person: skin with texture, lines of their age, uneven features; no beauty-advert, generic or plastic face. This is a direction, not a measure: what the sources say or the plot needs (age, build, a scar, an injury, plainness) always stands.
-- \`face\`, \`build\` and \`hair\` are the lasting identity, the same in every scene. A passing state (bloodshot eyes, a hangover, a fresh cut, sweat, dirt, grief) is played in the video; only when the script keeps it across scenes or changes it is it \`tracked\` with its looks.
-- \`wardrobe\` is what is worn. A thing carried in the hand (a phone, a cane, a bag) is never in it: the board shows empty hands, and the thing is a prop. When a source line you quote names it, add it to \`traits\` as \`held_prop\` and the board leaves it out.
+- One entry for every character seen on screen: a person, a machine, a creature, or anything else that acts in the story (a voice only heard needs none). id = \`CHAR-<NAME>\`, stable. \`name\`, \`subject\` ("one adult woman, age 30"; "one salvage robot the height of a child"), \`source_quotes\` (verbatim lines that state age, look, clothes, build, nature or role, not an action or a passing state; the validator checks each), \`design\` {idea, casting | form, parts, at_rest, profile}, \`evolves_from\`?, \`colours\` [{part, hex "#RRGGBB", desc}], \`back_view_because\`?.
+- \`idea\` comes first and is never printed: this character's weight in the story (lead, main opponent, supporting, background); what the audience should feel at first sight, and what it finds out later; the two states furthest apart it has to play, and by what in its body each will show. Every part below serves it. Name its instrument, the part that will carry most of the acting: it is large and clear enough to read from across a room, it can visibly move, and \`board.detail\` or a view shows it from close by (a garment or a prop only when the story turns on it). A being without a face needs one that turns, bows, opens, lifts, dims or sinks. A lead or a friend is somebody the audience wants to be near at first sight; a lead the audience has to trust must not look like a threat at rest.
+- \`parts\` {name: one or two sentences}: the lasting body and what is worn, in the parts this character really has, named by you. A person has an age, a face, a build, hair, a wardrobe; another being has what the script and its world give it, and never a face, eyes, a mouth, bones or limbs only because people do. Say its real size, and an age as the source gives it, not older. Each text is what a camera sees: shape, proportion, spacing, material, colour, wear. Not the story, a trait, a comparison or a feeling: "watchful eyes" or "holds a joke back" locks one mood in or draws nothing; the set of the lids, the width and corners of the mouth, the weight of a plate can be drawn.
+- \`casting\` (every adult; left out for a child, who is simply a natural, likeable child of that age, and for a being without a human body): one sentence, printed first on the board. The whole film is cast as a commercial screen drama casts it: every part, small ones too, is played by an actor the audience enjoys looking at, at the age the source gives. Say in visible words what makes this one good to look at (the line of the face, the eyes, the mouth, the bearing), and use a plain word for it: beautiful, handsome, striking, elegant, distinguished, charming. A lead is the most compelling face of the film; a love rival or an opponent is attractive in another way; an older person is a handsome older person; a comic or a rough part has a face with charm. Do not make them models, younger than their age, or alike: each has a face, a build and a beauty of their own, and two parts of one film are never described with the same words.
+- \`form\` (every being without a human body; left out for a person): one or two sentences, printed first on the board: the single shape its whole body makes. Find it before any part, in this order. (1) What the script lets it do, how it moves, what it does to people: which body would have to grow for that? Push that one organ or proportion far past any animal, and let the rest of the body shrink, bend or serve. (2) Fill the outline in black, a thumb high: it is known at once, it is no animal, golem, dragon or lizard we have seen, and no other being of this film has it. (3) Its material behaves: how it opens, slides, folds, lights or sounds, and why the body needs that. (4) One mark is known from across a street and also in the dark. Strange comes from proportion, joints and structure, never from a count: no extra horns, eyes, teeth, spikes or patterns the script does not have, and nothing set on a body it does not grow from. Everything the script says of it stays true, and so does what the audience should feel: a gentle one is strange and still wanted near.
+- \`parts\` of such a being carry that form out and are countable: how many limbs, joints, fingers, plates or bones, how long each is against another, where each begins and ends, and what it does not have (no tail, no ears). What is left open is drawn differently in every image.
+- \`face\`, \`build\` and \`hair\` carry that casting out: features that sit well together, clear living eyes, shaped brows, healthy skin, hair that is cared for and frames the face. Work, poverty, grief or a hard past are told by clothes, wear and hands, never by a plainer, wider, tired or older face. Pores, wrinkles, dark circles, blemishes, crooked teeth, a heavy or uneven feature: only when a source line names it. A build the source names (sturdy, big, thin) stays, and is attractive as it is. What the sources say always stands.
+- Before you finish, read the adults side by side: a lead is not outshone by another part; if one is, make the lead stronger, never the other plainer. Characters who share scenes are told apart at a glance, also from behind and in poor light, by outline and main colour.
+- \`at_rest\`: one sentence, in terms of its own body: how strangers first meet this character, awake and with nothing asked of it (a person: gaze, lids, brow, corners of the mouth, how the head sits; another being: what is still, what moves or glows, how it leans). Its own nature shows already: a warm one is warm, a sly one a little amused, a hard one hard. It is the middle the acting starts from, so never the peak of a feeling, and never a phrase that would fit another character of the film.
+- \`profile\`: the fingerprint listed above for the section this character comes from ("none" when they have no section). When the profile changes, the pipeline asks for the design to be read again; so it does for a design taken over from another film.
+- \`parts\` are the same in every scene. A passing state (bloodshot eyes, a hangover, a fresh cut, sweat, dirt, grief) is played in the video; only when the script keeps it across scenes or changes it is it \`tracked\` with its looks.
+- A thing carried in the hand (a phone, a cane, a bag) is never in a part: the board shows empty hands, and the thing is a prop. When a source line you quote names it, add it to \`traits\` as \`held_prop\` and the board leaves it out.
 - One person seen at two ages is one identity. Under one id: a look with \`changes\`. Under two ids (the script gives the older self its own name): the second entry comes after the first, has \`board.source_sheet\`: "references/<first id>.png", describes the same bone structure and eye colour, and its \`base\` look lists in \`changes\` what the years changed.
-- \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`). A board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
+- A being seen in more than one lasting body (it evolves, grows, transforms; a person takes the body of a creature; one individual of a kind carries its own mark) has one id per body, and every later body has \`evolves_from\` {id, changes, degree}: \`id\` the form it comes from ("CHAR-X", or "CHAR-X@look"), listed before it: in a chain the form just before, in a branch the one that branch leaves; a person who turns into a creature comes from that person's own board (the look that shows the marks which stay), never from the creature's, and has \`with\` {id, takes}: \`id\` the creature's board, \`takes\` the few elements of it that grow out of the person (its material, one weapon or limb, its light). How a body that changes is designed: the two lists below. Only when the script itself says that nothing of the person can be seen does the form come from the creature. \`changes\` the names of its parts that are new, different or gone; every other part has the same text as there, to the letter, so put a new mark in a part of its own. \`degree\` one sentence: how far it is from that form and what stays recognisable. Leave \`form\` out unless the outline itself changes; when it does, write the new one. Its image is an edit of those images, made only after the Owner approved them; choose the views of the first form so that the later marks have a place in them.
+- **Every body that changes** (\`evolves_from\`). The script decides the kind; these are examples, not a list to choose from, and one film may mix them: the same one grown stage by stage (a person, a machine, an animal), a person joined with another body, one part changed and all the rest untouched (then no \`form\`: the contrast is the design), a body wholly replaced, a decline. What holds for all of them:
+  1. The thread. One to three things that never change, by which it is known at every stage: a person's face, the front, the lamps, the colour or an old dent of a machine. Each has a part of its own, with the same text throughout.
+  2. The reason. What can it do now that it could not before, or what did it lose? The organ or the piece that does it leads the new design; nothing changes that has no such reason.
+  3. The whole row before any single stage. In black outline, side by side: each stage has an outline of its own, the steps are clear and grow towards the last one, and the first leaves room for them. A stage also drops things: the last is the first idea carried to its end, not the first one with the most parts, lights or muscles added.
+  4. Each stage is one finished body with one line, in proportion, and has a bearing of its own: \`form\`, \`at_rest\` and, for a person, \`casting\` change with it. A person who grows by himself stays the same actor: what the change did shows in build, stance, skin, hair, eyes and clothes. A machine stays a machine that works: how it stands, what drives, turns, opens and cools it, and its materials, not decoration.
+  5. Look for the joke, unless the script wants one: name the everyday thing each part could be taken for (a T-shirt, a skirt, a toy, a costume, an instrument, a small head on a big body), and draw anew whatever has such a name.
+- **A person whose whole body joins with another one** (\`with\` and \`form\`; not for the other kinds), on top of that list; what the script says, and the feeling it wants there (a comic or a pitiful change too), stands above it:
+  1. The person first. In black outline, from behind and in a wide shot one still sees a person's upright build and bearing, and in the face this very person, bone for bone. It is this person with a few elements of the creature, never the creature with this person's head or eyes.
+  2. One image before any part. \`casting\`: what the audience feels at the sight of it, in this person's character (a wall nobody passes, a hunter, an old god). \`form\`: the one line that whole body makes for it. A part that does not serve that line is left out.
+  3. Two to four elements of the creature, no more: its material, its strongest limb or organ, its light. Each keeps its use in the story and is redrawn on a person's anatomy, large and simple, following the muscles, in the direction of the line; not many small pieces, not a copy of the creature's part set on.
+  4. Head and body are one being. The material climbs the neck and runs out over jaw, cheekbones and temples in shapes of its own; the middle of the face may stay skin, but it takes the tone of the body. Hair and eyes change too. Each border is a gradient or long points, never a rim, a collar line or a cuff.
+  5. The proportions of a statue: say how many heads high, the head in proportion to the shoulders, plain joints, hands and feet that belong to that body.
+  6. No everyday clothes unless the script shows them: say what covers hips and loins as part of the body.
+  7. \`at_rest\`: a stance and a look that belong to this body. The smile and the pose of the other board are never copied. First view: the whole of it, a little from below; second: the face with neck and shoulders, where the join would show.
+  8. The marks that stay (a scar, the eyes) are the same in every form, at the same place, stronger than on the person, and readable in a wide shot; of a mark on one side, say that the other side has none.
+- \`board.layout\`: \`"char-board-5/v1"\` (a new five-view board of one look, for a body built like a person's: full front, face, profile, back, one detail), \`"views-board/v1"\` with \`views\` (2-5 texts: the photographs that together show any other body, the first the whole of it from where it reads best; each says what is seen, from where, and which way the body points in the picture; every side that has something of its own, or that a later look changes, is seen in one of them) or \`"legacy-sheet"\` (an existing image kept as it is; only look \`base\`), or \`"group-board/v1"\`: a few unnamed people who are always seen together and come back in more than one clip (the men at a table, a crew), one entry and one image for all of them, so that they are the same people every time: \`design.parts\` has one part for each person (2-6: age, build, face, hair, clothes, each plainly unlike the others and unlike the named cast), \`at_rest\` holds for all; no other look. A crowd that passes once needs none. Any other board may add \`detail\` (what the identity-detail view shows) and \`profile_side\` ("left" | "right", default right). \`board.source_sheet\`? (char-board-5/v1 only, film-relative path): the old character image this new base board is made from (its identity source, image 1; never bound as a board).
 - \`traits\`? [{text, class: permanent_identity | stable_design | removable_attachment | held_prop}].
 - \`tracked\` {attr: {initial, values?}}: only an appearance the script changes and the audience would notice (e.g. coat worn → off). lower_snake_case; never scene_presence, anchor, posture, facing or look. \`initial\` is the value at the film start.
-- \`looks\` [{key, depicts, phrase?, occludes?, look_note?, changes?}]: \`base\` shows the film-start values only (with a person who has other looks, give base a \`phrase\` too: a clip that binds another look and returns to base says it in words); a later state is its own look, with \`phrase\` (the short clause the binding line adds, e.g. "coatless, his shirt ripped open down his back") and \`depicts\` {tracked attr: value, PROP-ID: "worn" | "absent"}. A wet, dirty or torn look's \`phrase\` keeps the garment's colour ("her teal scrubs soaked dark teal"), never only "dark" or "black". \`occludes\` {by: a tracked garment this look shows worn, attrs: [tracked attrs it covers completely]}. No \`outfits\` (they are looks in references/2). Add a look only when a scene needs it. \`changes\` [age|build|face|hair|facial_hair|skin]: only for a look that changes the person (a flashback years earlier, a weight change, a shaved head), or for the \`base\` of a person made from another id's board; those change and the rest is kept.
+- \`looks\` [{key, depicts, phrase?, occludes?, look_note?, changes?}]: \`base\` shows the film-start values only (with a person who has other looks, give base a \`phrase\` too: a clip that binds another look and returns to base says it in words); a later state is its own look, with \`phrase\` (the short clause the binding line adds, e.g. "coatless, his shirt ripped open down his back") and \`depicts\` {tracked attr: value, PROP-ID: "worn" | "absent"}. A wet, dirty or torn look's \`phrase\` keeps the garment's colour ("her teal scrubs soaked dark teal"), never only "dark" or "black". \`occludes\` {by: a tracked garment this look shows worn, attrs: [tracked attrs it covers completely]}. A garment worn through a scene that the person's other images do not show (an overcoat over the suit) is a tracked attribute with its own look, not only a prop: said in words alone it is lost from shot to shot. No \`outfits\` (they are looks in references/2). A look that changes one side of a body has a \`look_note\` that says, view by view, where in the picture the change is and which views do not show it. Add a look only when a scene needs it. \`changes\` [age|build|face|hair|facial_hair|skin, or a name of \`parts\`]: only for a look that changes the person (a flashback years earlier, a weight change, a shaved head), or for the \`base\` of a person made from another id's board; those change and the rest is kept.
 
 ## Locations
 - One per place the headings name (id \`LOC-<PLACE>\`): \`name\`, \`source_quotes\`, \`place\`, \`plan\` (size and what is on each side; every door, window and fixed object in one place; a door, window or opening people go through or act at stands in one of the two views, from the side they use it, because the video draws the one it sees), \`light\`, \`zones\` (where people stand), all as the place is when the script plays there (a yard the story has emptied is empty), \`time\`: the time of day the board shows (day | evening | night, a list when one image serves both, or "any" for a place with no window whose light never changes).
 - A place the script plays at another time of day too gets one more state for it, only if the script does: {key "night", time "night", light (the same place at that hour: its lamps, what the windows show)}. Its image \`LOC-<PLACE>@night\` is made by changing only the light of the approved board. A scene whose hour no image shows waits for one; the wrong hour is never used.
 - \`board.layout\`: \`"env-board-2/v1"\` (two views of one place, joined top/bottom). \`board.generation\`? \`"chain"\` (default: views, state edits, then joined) or \`"one-pass"\` (the whole board of one state in one prompt, only when the Owner asks for it). \`board.source_sheet\`? (film-relative path): an existing location image of another layout that the new board is made from (its design source, never bound as a board); with \`"one-pass"\` it is image 1 of the one board prompt (no views to join). A state's \`edit_of\`? (one-pass only): the key of an approved state whose board this state edits.
-- \`anchors\` [{id, zone, level?, desc?}]: the places people and objects stand (lower-case ids; \`desc\` the prompt words, e.g. "on the bottom step"); 1-3 rough areas for a simple place. Positions in contracts use these ids. A seat or a work place that faces one way says what is in front and what is behind ("in the driver's seat, facing the windshield, the bus and its passengers behind"): nothing else tells the video model.
+- \`anchors\` [{id, zone, level?, desc?, room?}]: the places people and objects stand (\`room\`: a word for another room behind a wall of this place, so it is never named as what is seen behind someone; lower-case ids; \`desc\` the prompt words, e.g. "on the bottom step"); 1-3 rough areas for a simple place. Positions in contracts use these ids. A seat or a work place that faces one way says what is in front and what is behind ("in the driver's seat, facing the windshield, the bus and its passengers behind"): nothing else tells the video model. A side is named by something seen there ("on the sideboard side of the table"), never by the compass: north and west mean nothing in a picture (they stay in \`plan\`, \`layout\` and \`at\`). The same for the words of \`ground.cameras\`.
 - \`ground\`? {rise, cameras: {<id>: {at: [x, y], level?, words}}, fixtures?: {<PROP-id>: [x, y]}} with \`at\`: [x, y] on every anchor (metres, x east, y north): the ground plan shots place their camera on (\`cam\`). \`rise\` = metres of height per anchor \`level\` (0 for a flat place); \`cameras\` = the usual camera places, each with the prompt words for where it stands; \`fixtures\` = where fixed objects stand (a statue). Give it to every place with levels, several rooms or zones, or people facing different ways: without it no camera of a shot there is checked or said.
 - \`views\` {primary, secondary}: each {\`camera\` (for the board prompt: where the camera stands, which way it looks, what is left and right), \`label\` (at most 10 words for the video prompt, e.g. "from the square toward the steps"), \`visible_anchors\` [anchor ids]}. The secondary is a real second camera, never a mirrored copy. Every place people play at is seen in one of the two with what surrounds it; a camera standing at a place does not show it. With \`layout\`, \`camera\` says only where it stands and looks, and \`visible_anchors\` lists the places that view is for: every place the film plays at is listed in at least one of the two. The code turns the camera to hold them.
 - \`states\`? [{key, depicts {PROP-ID: "absent" | "present" | {present?, at?, state?}}, delta? (what differs from base, for the board prompt: only place, size, facing and state; never the look of a \`reference_required\` prop, whose own image is its design), phrase? (short clause for the binding line)}], with \`base\` = what the location's own board shows. What the script changes about a place and the audience must see (water, power, fire, wreckage, a main door, what is outside the windows of a vehicle) is a \`fixture\` prop with \`states\`; a look of the place that lasts beyond the segment that changes it gets a state whose \`depicts\` names that prop state, and \`base\` then names the starting one. The code chooses the image by these claims alone: a state without them is refused. \`adjoins\`? [other LOC ids of one physical place].
@@ -321,6 +489,7 @@ ${speakers.join('\n') || '- none'}
 ## Props
 - Every object the script makes matter (handled, passed, read, torn), id \`PROP-<THING>\`: \`subject\` (shape, material, size, any printed text verbatim), \`colours\` (text), \`views\` {main, details}. All three describe one object in one state, its \`default_state\`: one image cannot show before and after. What a later state looks like is written only in that state's \`phrase\`.
 - \`reference_class\`: \`reference_required\` only for an object the audience must recognise as this very one in two or more scenes (or whose marking they read there); every other object, one seen in a single scene included, is \`text_eligible\` (only the kind of object matters: it gets no image and the video prompt says it in words) or \`optional\`. Each image is one the Owner makes by hand (Owner 2026-12-13).
+- \`picture_of\`? [ids]: only on a \`reference_required\` photograph or portrait: the boards (CHAR-X, CHAR-X@look, an earlier reference_required PROP-X) of who and what the picture shows; the Owner uploads them with its prompt.
 - \`persistence\`? fixture | personal | loose; \`default_state\`? one lower-case word (e.g. standing).
 - \`state_boards\`? [{state (of \`states\`, not the default), why evidence|design|continuity, phrase}]: an image of the object in a later state, decided by need, not by how often it appears: \`evidence\` the audience must read the changed object (a torn or mended document), \`design\` the change is too large for words to keep the same object (burnt, rebuilt), \`continuity\` it must match across cuts and the model would redraw it differently. A small change words can carry (open, folded once, a cup now empty) gets none. One appearance can be enough.
 
@@ -330,7 +499,7 @@ ${speakers.join('\n') || '- none'}
 Facts come from the source; everything else is a design decision, listed for the Owner in \`_notes\`. Do not add events, people or objects the script does not have.${''}
 
 ## Shape
-{ "schema": "references/2", "characters": [{ "id", "name", "subject", "source_quotes": [], "design": {...}, "colours": [], "board": { "layout" }, "traits"?, "tracked"?, "looks"? }], "locations": [{ "id", "name", "source_quotes": [], "place", "plan", "light", "time", "zones", "board": { "layout": "env-board-2/v1" }, "anchors": [], "views": { "primary": { "camera", "label", "visible_anchors" }, "secondary": {...} }, "states"? }], "props": [{ "id", "source_quotes": [], "subject", "colours", "views": { "main", "details" }, "reference_class", "persistence"?, "default_state"? }] }
+{ "schema": "references/2", "style"?, "world"?, "characters": [{ "id", "name", "subject", "source_quotes": [], "design": {...}, "colours": [], "board": { "layout" }, "traits"?, "tracked"?, "looks"? }], "locations": [{ "id", "name", "source_quotes": [], "place", "plan", "light", "time", "zones", "board": { "layout": "env-board-2/v1" }, "anchors": [], "views": { "primary": { "camera", "label", "visible_anchors" }, "secondary": {...} }, "states"? }], "props": [{ "id", "source_quotes": [], "subject", "colours", "views": { "main", "details" }, "reference_class", "persistence"?, "default_state"? }] }
 `;
 }
 
@@ -366,7 +535,7 @@ const BOARD_SKIP = new Set(['posture', 'silhouette']);
 const withoutHeld = (s, held) => held.reduce((t, h) => t.split(`, and ${h}`).join('').split(`, ${h}`).join('').split(` and ${h}`).join(''), String(s));
 // The head noun of a phrase: "a plain hickory walking cane with a worn crook handle" -> "cane".
 // The head noun ends before a size ("bench about 1.2 m wide", "case 70 cm square"): its last word is not the thing.
-const headNoun = (s) => noDot(s).split(/\s+(?:with|of|holding|that|which|on|in|about)\s+|\s+(?=\d)|[,;:]/)[0].trim().split(/\s+/).pop().toLowerCase();
+const headNoun = (s) => noDot(s).split(/\s+(?:(?:completely|fully|partly|half)\s+)?(?:wrapped|covered|filled|lettered|printed)\b|\s+(?:with|of|holding|that|which|on|in|about)\s+|\s+(?=\d)|[,;:]/)[0].trim().split(/\s+/).pop().toLowerCase();
 // Board only: cut the clauses that put a held prop in his hands ("walks with a cane and", "on a cane", ", a cane")
 // from the subject and source lines; the spec and the video prompts keep them. The prop is then named once.
 const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -375,37 +544,87 @@ function withoutHeldMentions(s, nouns) {
     .replace(new RegExp(`,\\s*(?:and\\s+)?(?:(?:a|an|the|his|her|their) (?:[\\w-]+ ){0,3})?${reEsc(n)}s?\\b`, 'gi'), '')
     .replace(new RegExp(`\\s*\\b(?:(?:walks|walking|leans|leaning|limps|limping)\\s+)?(?:with|on) (?:a|an|the|his|her|their) (?:[\\w-]+ ){0,3}${reEsc(n)}s?\\b(?: and)?`, 'gi'), ''), String(s));
 }
-function identityText(c) {
+function identityText(c, spec) {
   const held = heldOf(c); const nouns = held.map(headNoun);
-  const brief = ['role', 'status', ...CHAR_DESIGN.slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
-  const quotes = (c.source_quotes || []).length ? ` FROM THE CHARACTER SOURCE (identity facts to preserve; any action or walk in these lines is acted in the video, not posed on this board): ${end(c.source_quotes.map((q) => withoutHeldMentions(q, nouns)).join('; '))}` : '';
+  if (evolved(c)) return evolutionText(c, spec);
+  const own = isParts(c) ? Object.entries(c.design.parts).map(([k, v]) => `${k.replace(/_/g, ' ').toUpperCase()}: ${end(withoutHeld(v, held))}`).join(' ') : null;
+  const brief = own ?? ['role', 'status', ...CHAR_DESIGN.slice(1)].filter((k) => c.design?.[k] && !BOARD_SKIP.has(k)).map((k) => `${DESIGN_LABEL[k]}: ${end(k === 'wardrobe' ? withoutHeld(c.design[k], held) : c.design[k])}`).join(' ');
+  // A design made of parts already holds what the sources say; quoted, a line about a later look would be drawn on the base.
+  const quotes = !isParts(c) && (c.source_quotes || []).length ? ` FROM THE CHARACTER SOURCE (identity facts to preserve; any action or walk in these lines is acted in the video, not posed on this board): ${end(c.source_quotes.map((q) => withoutHeldMentions(q, nouns)).join('; '))}` : '';
   const cols = (c.colours || []).filter((x) => !held.some((h) => new RegExp(`\\b${reEsc(x.part)}\\b`, 'i').test(h)));
   const colours = cols.length ? ` COLOUR FIDELITY (the photographs carry the colours, no swatch panel): ${colourList(cols)}.` : '';
-  return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
+  return `SUBJECT: ${end(withoutHeldMentions(c.subject || c.name || c.id, nouns))}${castingOf(c) ? ` CASTING: ${end(castingOf(c))}` : ''}${formOf(c) ? ` FORM, the one shape the whole body makes and the first thing seen: ${end(formOf(c))}` : ''}${quotes}${brief ? ` DESIGN BRIEF: ${brief}` : ''}${colours}`;
+}
+
+// A later form of a body (evolves_from {id, changes, degree}, src/forms.mjs): image 1 is the approved image of the form
+// before it. Kept parts are its own words (RF19 holds both texts equal); only the parts in `changes` are described anew.
+const evolved = (c) => (c?.evolves_from?.id ? c.evolves_from : null);
+const formOf = (c) => (isParts(c) && typeof c.design.form === 'string' && c.design.form.trim()) || null;
+const formBefore = (c, spec) => (spec?.characters || []).find((x) => x.id === String(evolved(c)?.id).split('@')[0]) || null;
+function evolutionText(c, spec) {
+  const e = evolved(c); const was = formBefore(c, spec); const old = was?.design?.parts || {}; const now = c.design.parts;
+  const part = (k, v) => `${humanAttr(k).toUpperCase()}: ${end(v)}`;
+  const kept = Object.keys(now).filter((k) => !e.changes.includes(k));
+  const cols = (c.colours || []).filter((x) => !(was?.colours || []).some((y) => y.part === x.part && y.hex.toUpperCase() === x.hex.toUpperCase()));
+  return [
+    `SUBJECT: ${end(c.subject || c.name || c.id)} LATER FORM OF AN EXISTING BODY: image 1 is the approved board of the form before it. ${formOf(c) && !e.with ? 'This is that same one after a change that reshapes it: a new outline, and still known at once as the same one by all that is kept.' : 'This is that same body after a change, not a new design and not another body of the same kind.'}`,
+    `DEGREE OF CHANGE: ${end(e.degree)}`,
+    `KEEP exactly as image 1 shows it, with the same shape, number, arrangement, proportions, surface and colour: ${[e.with && castingOf(was) ? `LOOKS: ${end(castingOf(c) || castingOf(was))}` : null, formOf(c) ? null : formOf(was) ? `OUTLINE: ${end(formOf(was))}` : null, ...kept.map((k) => part(k, now[k]))].filter(Boolean).join(' ')} Where these words and image 1 differ, image 1 wins.`,
+    `CHANGE only this: ${[!e.with && castingOf(c) && castingOf(c) !== castingOf(was) ? `LOOKS: ${end(castingOf(c))}` : null, formOf(c) ? `OUTLINE: ${end(formOf(c))}` : null, ...e.changes.map((k) => (k in now ? part(k, now[k]) : `${humanAttr(k).toUpperCase()}: gone, the surface around it closed over its place.`))].filter(Boolean).join(' ')}${cols.length ? ` Colours that are new: ${colourList(cols)}.` : ''} Every colour not named here is the one of image 1.`,
+    `From image 1 take the body only: not its panels, camera positions${(e.with || castingOf(c) !== castingOf(was)) && formOf(c) ? ', pose or expression' : ' or pose'}.`,
+    e.with ? `ELEMENTS OF ANOTHER BODY: image 2 is the approved board of ${noDot((spec?.characters || []).find((x) => x.id === String(e.with.id).split('@')[0])?.name || e.with.id)}. Take from it only these, in its material, surface and colour, grown out of the body of image 1 and not worn: ${end(e.with.takes)} Nothing else of image 2 is seen: not its head, its outline or its stance. The result is first of all the one of image 1, known at once by face, hair and build, and only then the other.${formOf(c) ? ' Both are one being, head and body alike: nowhere a line at which the one stops and the other is put on.' : ' All the rest of image 1 stays untouched; where the new part begins it grows out of the body.'}` : '',
+  ].filter(Boolean).join(' ');
 }
 
 // A board made from another character's board (board.source_sheet = "references/CHAR-X.png"): the same person at another
 // age under another id (r045: Hale at 35 and Victor at 53 came out as two men).
 const samePersonAs = (c, spec) => { const id = /(?:^|\/)(CHAR-[A-Z0-9-]+)\.\w+$/.exec(c.board?.source_sheet || '')?.[1]; return id && id !== c.id && (spec?.characters || []).some((x) => x.id === id) ? id : null; };
+// Any body that is not built like a person's: the views the designer chose, and no word that expects a face or hands.
+const VIEWS_AVOID = 'pencil sketch, drawing, illustration, painting, monochrome, cartoon, anime, comic style, toy or video-game look, cinematic colour grade, coloured or dramatic light, scenery, any printed text (names, labels, captions, view titles, numbers, colour swatches), watermark, signature, a second character, any human feature the text does not give it';
+const isViews = (c) => c.board?.layout === 'views-board/v1';
+function viewsBoardPrompt(c, spec) {
+  const base = lookOf(c, 'base') || { key: 'base', depicts: {} }; const v = c.board.views; const shaped = formOf(c) || evolved(c);
+  return [
+    `Photorealistic live-action character reference board: real photographs of one character that physically stands in front of the camera, an original design that does not resemble any known film character. True-to-life materials, surfaces and colours. ${identityText(c, spec)}`,
+    c.board.source_sheet ? 'IDENTITY SOURCE: image 1 is the existing image of this very character. Keep its body, proportions, surfaces, colours and details; where the text above differs from image 1 in these, image 1 wins. Take nothing of its layout, background or pose.' : '',
+    `ONE LOOK, ONE MOMENT: every view shows the same single character with the same parts, the same number of them and the same proportions, in this one state; its left and right are its own: what is on its right side is on the left of the picture seen from the front, on the right of the picture seen from behind, and hidden or behind it seen from its left side. State: ${lookStateLines(c, base, spec).join('; ') || 'as described above'}.`,
+    `BOARD LAYOUT views-board/v1: one 16:9 image (1920x1080), a plain white outer margin and thin white gutters, exactly ${v.length} photographs, each in its own panel, the same plain seamless background in all of them, ${shaped ? 'of the one neutral tone, light for a dark body, dark for a pale, glowing or translucent one, that shows the outline best' : 'of the light tone that shows the outline best'}:`,
+    ...v.map((t, k) => `P${k + 1}${k === 0 ? ', the largest panel, the whole body with margin' : ''}: ${end(t)}`),
+    `At rest in every view: ${end(c.design.at_rest)}`,
+    `Light: soft, even and neutral, the same in every panel; a glow of its own stays as described. No action, nothing carried, no other character. No printed text anywhere on the board. AVOID: ${evolved(c)?.with ? VIEWS_AVOID.replace(', any human feature the text does not give it', '') : VIEWS_AVOID}${formOf(c) ? ', a known animal with another skin, a stock fantasy creature, a person in a suit, ornaments set on a body they do not grow from' : ''}${evolved(c)?.with ? `, the creature of image 2 with a human head, a different person${formOf(c) ? ', an ordinary head set on a changed body' : ''}, a mask, a costume, any change not named above` : evolved(c) && formOf(c) ? ', a kept part that looks different from image 1, the old body with new parts stuck on, any change not named above' : evolved(c) ? ', a redesigned body, another number or arrangement of any part than image 1 shows, any change not named above' : ''}.`,
+  ].filter(Boolean).join(' ');
+}
+function groupBoardPrompt(c, spec) {
+  const people = Object.values(c.design.parts); const n = people.length;
+  return [
+    `Photorealistic live-action character reference board of ${n} different people: real photographs of ${n} screen actors in costume, cast for one group in a commercial film drama, each with an original face that does not resemble any real actor or public figure. Healthy real skin with fine natural texture, groomed hair, true-to-life colours, real fabrics. GROUP: ${end(c.subject)}${castingOf(c) ? ` CASTING: ${end(castingOf(c))}` : ''}`,
+    `BOARD LAYOUT group-board/v1: one 16:9 image (1920x1080), a plain white outer margin and thin white gutters, exactly ${n} panels of equal width side by side in one row, each the full height of the image, the same plain light-grey seamless background in all of them. One person in each panel, seen from the front from the crown of the head to the middle of the thigh, the head about a quarter of the panel height, eyes open to the lens:`,
+    ...people.map((t, k) => `P${k + 1}: ${end(t)}`),
+    `Told apart at a glance by face, hair and build; no two alike, nobody twice. At rest: ${end(c.design.at_rest)}${(c.colours || []).length ? ` COLOUR FIDELITY (the photographs carry the colours, no swatch panel): ${colourList(c.colours)}.` : ''}`,
+    `Light: soft, even and neutral (about 5600 K), the same in every panel. Standing, arms relaxed, hands empty, no action. No other people. No printed text anywhere on the board. AVOID: ${BOARD_AVOID.replace('a second person, a duplicate figure of the same size beside the first', 'the same person twice, look-alikes, twins')}.`,
+  ].join(' ');
+}
 export function charBoardPrompt(c, spec) {
+  if (isGroup(c)) return groupBoardPrompt(c, spec);
+  if (isViews(c)) return viewsBoardPrompt(c, spec);
   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
   const side = c.board?.profile_side || 'right';
   const held = heldOf(c);
   return [
-    `Photorealistic live-action character reference board: real photographs of one real-looking person, an original character who does not resemble any real actor or public figure. Natural skin texture, true-to-life colours, real fabrics. ${identityText(c)}`,
+    `Photorealistic live-action character reference board: ${castingOf(c) ? CAST_OPEN : 'real photographs of one real-looking person, an original character who does not resemble any real actor or public figure. Natural skin texture, true-to-life colours, real fabrics.'} ${identityText(c, spec)}`,
     // A base board rebuilt from an old character image (board.source_sheet, D1 2026-11-27): image 1 is the identity source.
     samePersonAs(c, spec) ? `IDENTITY SOURCE: image 1 is the approved board of this same person at another age. It is the same human being, recognisable at once: keep the bone structure, the eyes and their colour, the nose, mouth, jaw and ears${(base.changes || []).length ? `; only the ${changeWords(base.changes)} ${base.changes.length > 1 ? 'have' : 'has'} changed with the years, as the text above says` : ''}. Take nothing of its clothes, layout, poses or background.`
       : c.board?.source_sheet ? 'IDENTITY SOURCE: image 1 is the existing character sheet of this very person. Keep from it the same face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin, and every garment, colour and detail of the outfit; where the text above differs from image 1 in these, image 1 wins. Take nothing of its layout, panel borders, captions, labels, background, poses or held objects; the board below is made new.' : '',
     `ONE LOOK, ONE MOMENT: all five views show the same person in this one state and nothing from any other time: ${lookStateLines(c, base, spec).join('; ') || 'the outfit described above'}.`,
     'BOARD LAYOUT char-board-5/v1: one 16:9 image (1920x1080), a plain white outer margin and gutters of about 2.5 % of the width, the same plain light-grey seamless background inside every panel, five photographs:',
     'P1, left column, full height, about 34 % of the width: main full-body view from the front, head to feet with margin, the figure about 85-90 % of the panel height.',
-    'P2, middle column top, about 58 % of the height: front face close-up of head, neck and top of the shoulders, chin to crown about 70 % of the panel height, eyes open to the lens.',
+    `P2, middle column top, about 58 % of the height: front face close-up of head, neck and top of the shoulders, chin to crown about 70 % of the panel height, eyes open to the lens.${isParts(c) ? ` Caught between two takes, the attention alive, brow and mouth loose; looking the age given, no older. ${end(c.design.at_rest)}` : ''}`,
     `P3, right column top, about 42 % of the height: side-profile view of head and shoulders, turned 90 degrees to the ${side}.`,
     'P4, right column bottom, about 58 % of the height: rear view, full body from behind, the figure about 0.55-0.6 times the size of P1.',
     `P5, middle column bottom, about 42 % of the height: identity-detail inset, a macro of ${detailOf(c)}, filling at least half the panel.`,
     'Only two full-body figures (P1 and P4), in columns that do not touch and clearly different in size, so the board reads as one person.',
-    'Light: soft, even and neutral (about 5600 K), key from the front with fill, the same in every panel. Pose: P1 and P4 stand straight and neutral, arms hanging slightly away from the body, hands open and empty, both feet visible, no action; neutral expression, mouth closed, nothing over the face.',
-    `Holds nothing: both hands open and empty${held.length ? `; his ${[...new Set(held.map(headNoun))].join(' and ')} is a held prop added only in the video, never on this board` : ''}; no small removable jewellery the brief does not name. No other people. No printed text anywhere on the board. AVOID: ${BOARD_AVOID}.`,
+    `Light: ${castingOf(c) ? 'soft, neutral (about 5600 K) and flattering, a large key a little above the eyes and slightly to one side with gentle fill, so the bones of the face are shaped and both eyes hold a light' : 'soft, even and neutral (about 5600 K), key from the front with fill'}, the same in every panel. Pose: P1 and P4 stand straight and neutral, arms hanging slightly away from the body, hands open and empty, both feet visible, no action; ${isParts(c) ? 'the same resting face in P1, P2 and P3, nothing put on for the camera' : 'neutral expression, mouth closed'}, nothing over the face.`,
+    `Holds nothing: both hands open and empty${held.length ? `; his ${[...new Set(held.map(headNoun))].join(' and ')} is a held prop added only in the video, never on this board` : ''}; no small removable jewellery the brief does not name. No other people. No printed text anywhere on the board. AVOID: ${castingOf(c) ? `${BOARD_AVOID}, a passport or police photograph, a tired or worn face, a face older than the age given, lines or blemishes the brief does not name` : BOARD_AVOID}.`,
   ].filter(Boolean).join(' ');
 }
 
@@ -415,13 +634,26 @@ export function charBoardPrompt(c, spec) {
 export const IDENTITY = ['age', 'build', 'face', 'hair', 'facial_hair', 'skin'];
 const ID_WORDS = { face: 'the face, eyes, nose, mouth, jaw', hair: 'hair and hairline', age: 'apparent age', build: 'build', skin: 'skin' };
 const keepIdentity = (ch) => Object.entries(ID_WORDS).filter(([k]) => !ch.includes(k)).map(([, v]) => v);
+const keepOf = (c, ch) => (isViews(c) ? Object.keys(c.design.parts).filter((k) => !ch.includes(k)).map((k) => `the ${humanAttr(k)}`) : keepIdentity(ch));
 const changeWords = (ch) => ch.map((k) => (k === 'facial_hair' ? 'facial hair' : k === 'age' ? 'apparent age' : k)).join(', ');
+// A look's phrase says the whole look and its note adds to it: one alone lost the clothes (jeans under a painted shirt) or the side of a haircut (2026-12-30).
+const lookWords = (look) => { const [a, b] = [look.phrase, look.look_note].map((x) => noDot(String(x || '').trim())); return a && b && !a.includes(b) && !b.includes(a) ? `${a}. ${b}` : b && b.includes(a) ? b : a; };
 export function lookEditPrompt(c, look, spec, note = null) {
   const ch = Array.isArray(look.changes) ? look.changes : [];
+  if (isViews(c)) {
+    const was = lookStateLines(c, lookOf(c, 'base') || { key: 'base', depicts: {} }, spec); const now = lookStateLines(c, look, spec);
+    const changed = now.filter((x) => !was.includes(x));
+    return [
+      `Edit the supplied approved base board ${c.id} (image 1, layout views-board/v1). Image 1 is the only source of this character's body and of the board layout; this text describes only what changes. The output is the same board of the same character in another look.`,
+      `Keep exactly as in the input: the ${c.board.views.length} views, panel sizes, camera angles, crops and sizes, ${keepOf(c, ch).join(', ')}, the light and the background.`,
+      `Change only this, on the same place of the body in every view that shows that place: ${end(note || look.look_note || look.phrase || changed.join('; '))} A view that does not show that place stays as it is. New state: ${(changed.length ? changed : now).join('; ')}. Every other part, surface and detail stays exactly as in the base board.`,
+      `Same single character, not a look-alike; nothing carried; no printed text. AVOID: ${VIEWS_AVOID}, a changed layout or number of views, any change not named above.`,
+    ].join(' ');
+  }
   if (ch.length) {
     const was = lookStateLines(c, lookOf(c, 'base') || { key: 'base', depicts: {} }, spec); const now = lookStateLines(c, look, spec);
     const changed = now.filter((x) => !was.includes(x));
-    const what = note || look.phrase || look.look_note || changed.join('; ');
+    const what = note || lookWords(look) || changed.join('; ');
     const keep = keepIdentity(ch);
     return [
       `Edit the supplied approved base board ${c.id} (image 1, layout char-board-5/v1). Image 1 is the source of this person's identity and of the board layout; this text describes only what changes. The output is the same board of the same person in another look.`,
@@ -434,7 +666,7 @@ export function lookEditPrompt(c, look, spec, note = null) {
   const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
   const was = lookStateLines(c, base, spec); const now = lookStateLines(c, look, spec);
   const changed = now.filter((x) => !was.includes(x));
-  const what = note || look.look_note || look.phrase || changed.join('; ');
+  const what = note || lookWords(look) || changed.join('; ');
   return [
     `Edit the supplied approved base board ${c.id} (image 1, layout char-board-5/v1). Image 1 is the only source of this person's identity and of the board layout; this text describes only what changes. The output is the same board of the same person in a later look.`,
     'Keep exactly as in the input: the five-view layout, panel sizes and gutters, every camera angle, crop and figure size, the face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build and skin, the light and the light-grey background.',
@@ -778,6 +1010,13 @@ export function layoutWarnings(l) {
   for (const v of ['primary', 'secondary']) if (!layoutView(l.layout, v)) w.push(`references.json ${l.id} layout.cameras.${v}: {at: [x, y], look: [x, y], fov?} is missing`);
   if (w.length) return w;
   const lock = aimed(l);
+  // The camera's words are written by hand and the panel list is computed: a thing the camera "looks at" that the list puts out of frame (2026-12-30).
+  for (const v of ['primary', 'secondary']) {
+    const words = /\blook(?:s|ing)?\b(.*)$/i.exec(cameraWords(l.views?.[v] || {}, lock))?.[1]; // before that word it is where the camera stands ("From the door looking north")
+    if (!words) continue;
+    const miss = layoutView(lock, v).out.map((x) => noDot(x.what).split(/\s+(?:with|under|to|of|for|in|on|over|beside|right|above)\s+|,/)[0].trim().split(/\s+/).slice(-2).join(' ')).filter((n) => n && new RegExp(`\\b${reEsc(n)}\\b`, 'i').test(words) || new RegExp(`\\b${reEsc(n.split(' ').pop())}\\b`, 'i').test(words) && !/wall|window|door/i.test(n));
+    if (miss.length) w.push(`references.json ${l.id} views.${v}.camera looks at ${miss.join(', ')}, but layout.cameras.${v} leaves it out of the frame: turn, widen (fov) or move that camera, or take it out of the camera's words`);
+  }
   if (!layoutShared(lock).length) w.push(`references.json ${l.id} layout: the two cameras share no landmark; choose cameras that both see at least one fixed landmark`);
   const views = ['primary', 'secondary'];
   const lost = [...new Set(views.flatMap((v) => l.views?.[v]?.visible_anchors || []))].filter((id) => { const s = spotsOf(l, id); return s.length && !views.some((v) => inView(lock, v, s)); });
@@ -934,9 +1173,10 @@ const METHOD = (inputs, edit) => (!inputs.length ? 'Text-to-image (no input imag
 
 // Status of every job in batch order: an input is ready when its file exists, or when an EARLIER job of the list makes
 // it (the tool runs the rows in order). Otherwise the job is BLOCKED; nothing is dropped and nothing becomes text.
-function settle(jobs) {
+function settle(jobs, forms = null) {
   const made = new Map();
   for (const j of jobs) {
+
     for (const i of j.inputs) i.made_by = i.found === true ? null : made.get(i.id) ?? null;
     const missing = j.inputs.filter((i) => i.found === false && !i.made_by);
     j.blocked_by = missing.map((i) => i.id);
@@ -945,6 +1185,7 @@ function settle(jobs) {
     j.status = missing.length ? `BLOCKED: missing reference image ${missing.map((i) => i.id).join(', ')}; no earlier row makes it`
       : j.inputs.some((i) => i.found === null && !i.made_by) ? 'NOT CHECKED (no reference sources given)'
         : waits.length ? `READY after ${waits.join(', ')}` : 'READY';
+    const old = forms?.outdated(j.reference_id); if (old) { j.remake = old; j.status = `${j.status}; MAKE AGAIN: ${old}`; }
     j.refs = j.inputs.map((i) => i.id);
     j.input = j.inputs.length ? j.inputs.map((i) => `${i.n}. ${i.id}${i.required ? '' : ' (optional)'}${i.found === true ? '' : i.made_by ? ` (row ${i.made_by})` : i.found === false ? ' MISSING' : ''}`).join('; ') : null;
     made.set(j.reference_id, j.stt);
@@ -961,17 +1202,19 @@ const sheetInput = (ctx, l) => (l.board?.source_sheet ? { id: l.id, rel: l.board
   keep: 'architecture, materials, colours, every door, window and fixed object and where each one is', notFrom: 'its grid, panel borders, captions, labels and sheet layout; its cameras other than the panel the prompt names' } : null);
 // (Owner 2026-12-13) A prop whose reference_class is not reference_required (only its
 // kind matters) gets no board; the Resolver describes it in words.
-export function boardPrompts(spec, { looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null } = {}) {
+export function boardPrompts(spec, { looksNeeded = [], sources = null, filmDir = null, saveDir = 'references', visualStyle = null, forms = null, sketches = [] } = {}) {
   const ctx = { sources, filmDir, saveDir, spec }; const out = [];
   const job = (o) => ({ ...o, reference_id: o.reference_id ?? o.image });
   for (const c of spec.characters || []) {
     if (c.board?.layout === 'legacy-sheet') { out.push({ id: c.id, image: c.id, kind: 'legacy-sheet', input: null, prompt: null, note: 'old character image kept as it is (legacy-sheet); no board prompt' }); continue; }
-    const kin = samePersonAs(c, spec);
-    const sheet = kin ? [{ n: 1, id: kin, ...locate(ctx, kin), required: true, role: `identity: the approved board of ${kin}, the same person at another age`, keep: 'bone structure, eyes and eye colour, nose, mouth, jaw, ears', notFrom: 'its clothes, layout, poses and background' }]
+    const kin = samePersonAs(c, spec); const evo = evolved(c);
+    const sheet = evo ? [{ n: 1, id: evo.id, ...locate(ctx, evo.id), required: true, role: `the body: the approved board of ${evo.id}, the form before this one`, keep: `every part this form does not change (${Object.keys(c.design.parts).filter((k) => !evo.changes.includes(k)).map(humanAttr).join(', ') || 'none'})`, notFrom: `its panels, cameras and pose; its ${evo.changes.map(humanAttr).join(', ')}` },
+      ...(evo.with ? [{ n: 2, id: evo.with.id, ...locate(ctx, evo.with.id), required: true, role: `elements only: the approved board of ${evo.with.id}`, keep: noDot(evo.with.takes), notFrom: 'its head, outline and stance; its panels and background' }] : [])]
+      : kin ? [{ n: 1, id: kin, ...locate(ctx, kin), required: true, role: `identity: the approved board of ${kin}, the same person at another age`, keep: 'bone structure, eyes and eye colour, nose, mouth, jaw, ears', notFrom: 'its clothes, layout, poses and background' }]
       : c.board?.source_sheet ? [{ n: 1, id: c.id, rel: c.board.source_sheet, found: ctx.filmDir ? exists(join(ctx.filmDir, c.board.source_sheet)) : null, required: true,
       role: `identity source: the existing character sheet of ${c.id} (old layout, not a board); it sets the face, hair, age, build, skin and the whole outfit`,
       keep: 'face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build, skin, every garment, colour and detail', notFrom: 'its layout, panel borders, captions, labels, background, poses and held objects' }] : [];
-    out.push(job({ id: c.id, image: c.id, kind: 'character board', output: `${saveDir}/${c.id}.png`, method: METHOD(sheet), inputs: sheet, prompt: charBoardPrompt(c, spec) }));
+    out.push(job({ id: c.id, image: c.id, kind: 'character board', output: `${saveDir}/${c.id}.png`, method: METHOD(sheet, !!evo), inputs: sheet, prompt: charBoardPrompt(c, spec) }));
     const base = lookOf(c, 'base') || { key: 'base', depicts: {} };
     for (const lk of (c.looks || []).filter((x) => x.key !== 'base')) {
       const need = looksNeeded.find((n) => n.image === `${c.id}@${lk.key}` && n.look_note);
@@ -980,12 +1223,14 @@ export function boardPrompts(spec, { looksNeeded = [], sources = null, filmDir =
       const b = { n: 1, id: c.id, ...locate(ctx, c.id), required: true, role: lk.changes?.length ? `identity and layout: the approved base board of ${c.id}, the source of who this person is and of the board layout (this look changes their ${changeWords(lk.changes)})` : `identity and layout: the approved base board of ${c.id}, the only source of this person's face, hair, age, build and skin and of the board layout`,
         keep: lk.changes?.length ? `the same person (${keepIdentity(lk.changes).join(', ')}), the five-view layout, panel sizes, cameras, crops, figure sizes, light and background, and every garment and detail this look does not change` : 'the same person (face, eyes, nose, mouth, jaw, hair and hairline, apparent age, build, skin), the five-view layout, panel sizes, cameras, crops, figure sizes, light and background, and every garment and detail this look does not change',
         notFrom: lk.changes?.length ? `its ${changeWords(lk.changes)}${from.length ? `; ${from.join('; ')}` : ''} (this look changes them)` : from.length ? `${from.join('; ')} (this look changes ${from.length > 1 ? 'them' : 'it'} to ${to.join('; ')})` : 'nothing: this look changes only what the prompt names' };
+      if (isViews(c)) { b.role = `identity and layout: the approved base board of ${c.id}, the only source of this character's body and of the board layout`; b.keep = `the same character (${keepOf(c, lk.changes || []).join(', ')}), the views, panel sizes, cameras, light and background, and every part and detail this look does not change`; }
       const id = `${c.id}@${lk.key}`;
       out.push(job({ id, image: id, kind: 'look edit', output: `${saveDir}/${id}.png`, method: METHOD([b], true), inputs: [b], prompt: lookEditPrompt(c, lk, spec, need?.look_note || null) }));
     }
   }
   for (const p of spec.props || []) if (p.subject && p.colours && p.views?.main && p.views?.details && propImageClass(spec, p.id) === 'reference_required') {
-    out.push(job({ id: p.id, image: p.id, kind: 'prop', output: `${saveDir}/${p.id}.png`, method: METHOD([]), inputs: [], prompt: propBoardPrompt(p) }));
+    const pics = (p.picture_of || []).map((id, k) => ({ n: k + 1, id, ...locate(ctx, id), required: true, role: `what the picture printed on ${p.id} shows: ${id}`, keep: 'the face and features of the person, the design of the thing', notFrom: 'its layout and background' }));
+    out.push(job({ id: p.id, image: p.id, kind: 'prop', output: `${saveDir}/${p.id}.png`, method: METHOD(pics), inputs: pics, prompt: propBoardPrompt(p) }));
     for (const b of p.state_boards || []) {
       const id = `${p.id}@${b.state}`;
       const base = { n: 1, id: p.id, ...locate(ctx, p.id), required: true, role: `design: the approved board of ${p.id}, the only source of this object's design`, keep: 'shape, materials, colours, printed text, proportions, layout, views, light and background', notFrom: `its state: this image shows it ${b.state}` };
@@ -1055,10 +1300,17 @@ export function boardPrompts(spec, { looksNeeded = [], sources = null, filmDir =
       out.push(job({ id: `${l.id}@${st.key} (secondary view)`, image: null, kind: 'state edit', ...work(`${l.id}@${st.key}.secondary`), method: METHOD(sInputs, true), inputs: sInputs, prompt: p.secondary, warnings }));
     }
   }
+  // Seating sketches (src/sketch.mjs) last: they are drawn from the finished place and character boards.
+  for (const sk of sketches) {
+    const inputs = [{ n: 1, id: sk.location.id, ...locate(ctx, sk.location.id), required: true, role: 'the place: its approved board; it sets the camera, the framing and the furniture', keep: 'camera position, framing, furniture, doors and windows', notFrom: 'its colours and photographic look; the lower view of a two-view board' },
+      ...sk.people.map((p, k) => ({ n: k + 2, id: p.image, ...locate(ctx, p.image), required: true, role: `who ${p.name} is`, keep: 'hair, build and clothes, as outlines', notFrom: 'its layout, poses, background and colours' }))];
+    out.push(job({ id: sk.id, image: sk.id, kind: 'seating sketch', output: `${saveDir}/${sk.id}.png`, method: METHOD(inputs), inputs, prompt: sketchPrompt(sk) }));
+  }
   for (const n of looksNeeded.filter((x) => !x.image)) out.push({ id: n.entity, image: null, kind: 'look needed', input: null, prompt: null, note: `no look/state in references.json shows ${Object.entries(n.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')} (${n.for}); add it to references.json${n.look_note ? `; look_note: ${n.look_note}` : ''}` });
   const jobs = out.filter((r) => r.prompt);
   jobs.forEach((j, k) => { j.stt = k + 1; j.warnings = j.warnings || []; });
-  settle(jobs);
+  for (const j of jobs) { if (j.kind !== 'seating sketch') j.prompt = inFilmStyle(j.prompt, spec); if (/^LOC-/.test(j.image || j.reference_id || '')) j.prompt = underItsLaws(j.prompt, spec, j.image || j.reference_id); }
+  settle(jobs, forms);
   return out;
 }
 
@@ -1070,10 +1322,10 @@ export function boardManifest(rows, { film = null, spec = null } = {}) {
 }
 
 const jobFile = (r) => `${String(r.stt).padStart(2, '0')}_${String(r.reference_id).replace(/[^A-Za-z0-9@.-]+/g, '_')}.txt`;
-function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [] }) {
-  const notes = []; const style = characterStyle(film);
+function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeeded = [], forms = null, sketches = [] }) {
+  const notes = []; const style = styleOf(spec) || characterStyle(film);
   const saveDir = film.references.sources?.[0]?.dir || 'references';
-  const rows = boardPrompts(spec, { looksNeeded, sources, filmDir, saveDir, visualStyle: typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null });
+  const rows = boardPrompts(spec, { looksNeeded, sources, filmDir, saveDir, visualStyle: !styleOf(spec) && typeof film.style_line === 'string' && film.style_line.trim() ? film.style_line : null, forms, sketches });
   const dir = join(filmDir, 'reference-prompts'); const jobsDir = join(dir, 'boards');
   const jobs = rows.filter((r) => r.prompt);
   // Prompt files hold the prompt only, numbered "N. " with the row's STT (Owner practice, 2026-11-29; the same number
@@ -1087,14 +1339,14 @@ function writeBoardPrompts({ film, filmDir, sources, neededIds, spec, looksNeede
   jobs.forEach((r, k) => writeText(join(jobsDir, names[k]), numbered(r) + '\n'));
   for (const r of jobs) {
     const ref = r.image ? findReference(sources, r.image) : null;
-    const needed = r.image && neededIds?.has?.(r.image.split('@')[0]);
+    const needed = r.image && (r.kind === 'seating sketch' || neededIds?.has?.(r.image.split('@')[0]));
     if (needed && !ref) notes.push(`references: ${r.image} has no image yet; prompt in reference-prompts/boards/${jobFile(r)}`);
     if (r.status.startsWith('BLOCKED')) notes.push(`references: ${r.reference_id} ${r.status}`);
     for (const w of r.warnings) if (!notes.includes(`references: ${w}`)) notes.push(`references: ${w}`);
   }
   const table = rows.map((r) => {
     const ref = r.image ? findReference(sources, r.image) : null;
-    return `| ${r.stt ?? ''} | ${r.reference_id ?? r.id} | ${r.kind} | ${r.prompt ? `boards/${jobFile(r)}` : ''} | ${r.method || ''} | ${r.prompt ? (r.refs.join('; ') || '(none)') : ''} | ${r.status || ''} | ${r.image ? (ref ? relPath(filmDir, ref.path) : 'none') : r.prompt ? '(step)' : ''} | ${r.note || (r.status?.startsWith('BLOCKED') ? 'blocked' : !r.image || ref ? 'ok' : 'generate')} |`;
+    return `| ${r.stt ?? ''} | ${r.reference_id ?? r.id} | ${r.kind} | ${r.prompt ? `boards/${jobFile(r)}` : ''} | ${r.method || ''} | ${r.prompt ? (r.refs.join('; ') || '(none)') : ''} | ${r.status || ''} | ${r.image ? (ref ? relPath(filmDir, ref.path) : 'none') : r.prompt ? '(step)' : ''} | ${r.note || (r.remake ? 'make again' : r.status?.startsWith('BLOCKED') ? 'blocked' : !r.image || ref ? 'ok' : 'generate')} |`;
   });
   writeText(join(dir, 'README.md'), `# Board prompts (${style})
 

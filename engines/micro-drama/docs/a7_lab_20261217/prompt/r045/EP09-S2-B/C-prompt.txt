@@ -1,0 +1,32 @@
+{{slot:1}} is Ethan Miller, {{slot:2}} is Lou Prentice, {{slot:3}} is Walt Kowalski and {{slot:4}} is Pete Dombrowski (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:5}} is Dot's Diner on Main Street, one place in two views (upper: from the door to the long table; lower: from the long table back to the door) (location only; take no people from it). The cash bills (no image): a fold of bills, twenty-one hundred dollars.
+
+Audio: spoken dialogue and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.
+
+Ethan puts the money in front of Lou, is called a thief, and offers the idle men work without a mill, and Walt refuses for the whole table. Grounded live-action drama, seven shots joined by hard cuts. The camera is still unless a shot says it moves.
+
+Performance: Ethan gives plain facts and no pleading: the sum, the truth about where it came from, the offer. Lou's contempt is real and earned and he lets it show by not touching the money. Walt turns from mocking to arithmetic, which is harder to answer. When Ethan addresses the whole table the men listen against their will; the offer lands on Pete first.
+
+This clip goes straight on from the previous clip, which ends on: The table goes quiet. Opening state: Along the long table: Ethan stands beside Lou at the long table; Walt sits there; Pete sits there. At the end of the long table: Lou sits there; the bills is there. the card on Dot's register is at the end of the counter. No one changes place in this clip.
+
+[0-5s] Shot 1: Ethan standing beside Lou's seat at the end of the long table, medium shot from across the table, the pile of bills on the table between them, Lou in his chair at the frame edge. The men stay seated along the long table. Ethan tells Lou what the money is. He speaks down to Lou without leaning on him, steady, his shaking hand pressed against his thigh. He gives no excuse for the shop and no apology for the man.
+Ethan's line (level and exact; the sum said like a figure in a ledger, then the debt said straight): {Twenty-one hundred. Two weeks' wages Miller Woodworks owed you since April.}
+
+[5-7s] Shot 2: Lou, close-up seated at the end of the table, looking up at Ethan. Lou asks it. He looks at the money, then up at Ethan; his lip curls slightly, a man who has been lied to by this face before.
+Lou's line (low and dry, flat contempt, no heat): {Where'd you steal it?}
+
+[7-9s] Shot 3: Ethan, close-up beside the table, looking down at Lou. Ethan answers. He does not flinch and does not look away; the true answer is the one that sounds worst, and he gives it.
+Ethan's line (plain, no excuse, no softening): {Sarah's cash box.}
+
+[9-11s] Shot 4: Lou's face and flat hand, medium close-up, the bills at the lower frame. Lou's hand lies flat on the table beside the bills and stays there. His eyes stay on Ethan; his jaw works; he does not reach for the money.
+
+[11-16s] Shot 5: Walt, medium close-up seated along the long table, turned toward Ethan. Walt lays out the facts. He drops the grin: arms folded at first, then forward on his elbows on the last question, tapping the table once with a finger.
+Walt's line (hard and level, the facts set down one at a time like a man closing doors; the last question pushed straight at Ethan): {Ray Cole called Brandt. Gus turned Sarah down. What're you building on?}
+
+[16-25s] Shot 6: Ethan at the side of the long table in profile at the left of frame, group shot from across the table, the men in their work jackets in rows beyond him, Pete nearest. Also in frame: Walt and Lou. Ethan turns to the whole table and makes the offer. He speaks to all of them, not to Walt. Pete lifts his head first at the pay; a heavy man glances at Walt to see what he will do; Walt's jaw stays set. Ethan's trembling hand is pressed flat to his leg; his voice does not rise.
+Ethan's line (steady and plain, a list of facts for men who have heard promises; no pitch, a small pause before "Then a lot more."): {Then we use your garages, your tools, Frank's planer. Eighteen an hour, cash every Friday. Twelve tables by November. Then a lot more.}
+Camera: slow push in toward Ethan, arriving close on his face on the last sentence.
+
+[25-28s] Shot 7: Walt, close-up, looking at Ethan. Walt refuses. He sits back and says it to the table as much as to Ethan, a door shut.
+Walt's line (hard and final, loud enough for the whole table; "Miller" said as a surname, not a name): {We're not working for you, Miller.}
+
+Throughout: Day; grey morning daylight through the front window, the diner's fluorescent tubes on; screens, pages and photos show only what a shot says they show; only Ethan, Lou and Walt speak. Ambience: <fluorescent tubes humming, a coffee machine, the men at the table shifting in their seats>. Real skin texture, natural real-time movement.

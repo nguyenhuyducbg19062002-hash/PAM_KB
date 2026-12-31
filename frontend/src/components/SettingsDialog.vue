@@ -57,14 +57,14 @@
         </div>
       </el-form-item>
 
-      <el-form-item label="Bộ viết kịch bản (Writer Pipeline v0.1 + chuẩn QC V1.4)">
-        <el-input v-model="s.writerDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
-        <div class="muted">{{ s.writerFound ? '✅' : '❌' }} {{ s.writerBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.writerUsed }}</div>
+      <el-form-item label="Bộ viết kịch bản (MICRO_DRAMA v2.0-dev của sếp, tích hợp sẵn)">
+        <div class="muted">{{ s.writerFound ? '✅' : '❌' }} {{ s.writerUsed }}</div>
       </el-form-item>
       <el-form-item label="Bộ làm prompt video (Omni-Flash-Pipeline Nhánh B 15s)">
         <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
         <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}</div>
-        <div class="muted">{{ s.seedanceFound ? '✅' : '❌' }} Seedance25-Pipeline (nhánh 888API / Happywan): {{ s.seedanceUsed }}</div>
+        <div class="muted">{{ s.seedanceFound ? '✅' : '❌' }} Seedance25-Pipeline (nhánh 888API): {{ s.seedanceUsed }}</div>
+        <div class="muted">{{ s.seedanceHappywanFound ? '✅' : '❌' }} Seedance25-Pipeline-Happywan (nhánh Happywan): {{ s.seedanceHappywanUsed }}</div>
         <div class="muted">Node: {{ s.nodePath || '❌ không thấy' }} · Python: {{ s.pythonPath || '❌ không thấy' }}</div>
       </el-form-item>
       <el-form-item label="Nơi giao 6 file (mỗi dự án một thư mục “KB <tên dự án>”)">
@@ -123,8 +123,7 @@ const MODELS = [
 ]
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 const STEPS = [
-  { key: 'writer', label: 'Writer — người viết (thiết kế, chia tập, viết tập)' },
-  { key: 'reader', label: 'Writer — người đọc QC độc lập' },
+  { key: 'writer', label: 'Bộ viết MICRO_DRAMA — model / effort truyền cho runner (--model / --effort; người đọc mới ở bước 7a do runner tự chọn)' },
   { key: 'bridge', label: 'Cầu nối — characters.md định dạng Omni' },
   { key: 'idea', label: 'Gợi ý / cải biên IDEA' },
   { key: 'meta', label: 'Phát hành — gợi ý tiêu đề A/B + hook' },
@@ -139,6 +138,10 @@ const STEPS = [
   { key: 'CONFLICTS', label: 'Omni CONFLICTS — mâu thuẫn trong kịch bản' },
   { key: 'TRANSLATE', label: 'Omni TRANSLATE — dịch kịch bản sang tiếng Anh' },
   { key: 'INPUT', label: 'Omni INPUT — sửa đầu vào bộ đọc báo lỗi' },
+  { key: 'REFS', label: 'Seedance REFS — hồ sơ ảnh tham chiếu' },
+  { key: 'CONTRACTS', label: 'Seedance CONTRACTS — scene contract từng cảnh' },
+  { key: 'DIRECT', label: 'Seedance DIRECT — đạo diễn (rhythm + shots)' },
+  { key: 'READ', label: 'Seedance READ — đọc lại prompt trước khi xuất (SKILL 4b)' },
   { key: 'flow', label: 'Chuyển Seedance → Flow Omni ≤15s (viết lại từng clip)' },
   { key: 'fidelity', label: 'Kiểm độ phủ kịch bản — chấm prompt so với kịch bản (Sonnet là đủ)' },
 ]
@@ -158,7 +161,7 @@ function suggest() {
     VOICETAGS: 'claude-haiku-5-5', SUMMARIES: 'claude-haiku-5-5', fidelity: 'claude-sonnet-5-5',
   })
   Object.assign(s.value.stageEffort, { PLANS: 'medium', FIX: 'medium' })
-  ElMessage.info('Đã điền gợi ý. Writer, người đọc QC, SPEAKERS, SPECS, BRIEF, STAGING vẫn dùng model chính. Thử trên 1 phim trước rồi so chi phí ở tab Chi phí. Bấm Lưu để áp dụng.')
+  ElMessage.info('Đã điền gợi ý. Bộ viết, SPEAKERS, SPECS, BRIEF, STAGING vẫn dùng model chính. Thử trên 1 phim trước rồi so chi phí ở tab Chi phí. Bấm Lưu để áp dụng.')
 }
 
 function clearSteps() { s.value.stageModels = {}; s.value.stageEffort = {} }

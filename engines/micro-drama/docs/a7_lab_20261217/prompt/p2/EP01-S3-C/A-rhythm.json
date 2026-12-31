@@ -1,0 +1,16 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP01-S3-C",
+  "duration_s": 27,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ED"], "function": "Ed, wary, asks whether he knows her", "source_beats": [18], "lines": [{ "beat": 18, "sentences": [1] }], "est_s": 2 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora says no and asks his name", "source_beats": [19], "lines": [{ "beat": 19, "sentences": [1, 2] }], "est_s": 2 },
+    { "id": "r3", "who": ["CHAR-ED"], "function": "Ed bristles at being asked", "source_beats": [20], "lines": [{ "beat": 20, "sentences": [1] }], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-NORA"], "function": "Nora asks again, gently, for nothing but his name", "source_beats": [21], "lines": [{ "beat": 21, "sentences": [1] }], "est_s": 2 },
+    { "id": "r5", "who": ["CHAR-ED"], "function": "Ed gives his name, the first time anyone has asked", "source_beats": [22], "lines": [{ "beat": 22, "sentences": [1, 2] }], "est_s": 2 },
+    { "id": "r6", "who": ["CHAR-ED"], "function": "Ed goes to the gangway and jerks his chin at Arne", "source_beats": [23], "est_s": 5 },
+    { "id": "r7", "who": ["CHAR-ED"], "function": "Ed mutters his old correction of the captain's speech", "source_beats": [24], "lines": [{ "beat": 24, "sentences": [1, 2] }], "est_s": 3 },
+    { "id": "r8", "who": ["CHAR-NORA"], "function": "Nora's inner voice: she sold this man a ticket every day and never asked who he was", "source_beats": [25], "lines": [{ "beat": 25, "sentences": [1, 2] }], "est_s": 6 },
+    { "id": "r9", "who": ["CHAR-ED", "CHAR-ARNE", "CHAR-YELLOW-HAT", "CHAR-HONEYMOON-WOMAN", "CHAR-HONEYMOON-MAN", "CHAR-MAN-WITH-COOLER"], "function": "At 3:00 the horn sounds, the passengers are aboard and the boat leaves with Ed alone at the starboard rail", "source_beats": [26], "est_s": 5, "may_share_shot_with": "r8" }
+  ]
+}

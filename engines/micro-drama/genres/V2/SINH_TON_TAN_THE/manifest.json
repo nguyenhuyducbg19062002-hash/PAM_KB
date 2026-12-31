@@ -1,0 +1,131 @@
+{
+  "id": "SINH_TON_TAN_THE",
+  "name": "Sinh tồn – Tận thế",
+  "dna_version": "2.0",
+  "status": "APPROVED",
+  "approved": true,
+  "approved_note": "Owner duyệt bật trên nhánh phát triển refactor/story-dna-v2 ngày 18/12/2026 (A9). Nội dung DNA giữ nguyên byte của bản khóa A4 (36d93ed). Chưa push, chưa thay bản production V1 (tag checkpoint-post-p4-20261215).",
+  "derived_from": {
+    "dna_version": "1.2",
+    "path": "genres/SINH_TON_TAN_THE/SINH_TON_TAN_THE_DNA_V1.2.md",
+    "sha256": "e64445aedd5d68c0727ee5623b1fa6c66f7a76da521027b80b285f85689a0bf8"
+  },
+  "files": {
+    "dna": {
+      "path": "DNA_V2.0.md",
+      "sha256": "8958857365e999c513cca22fca970a25ef2c291b1a42ab998ab2d41e11f073b5"
+    },
+    "optional": {
+      "path": "OPTIONAL_EXPRESSIONS.md",
+      "sha256": "21e73d0e17e64a303da5e54a781eb3baf4f942a44cdf0810fcf3307674c91a2a",
+      "load_by_default": false,
+      "may_open": "Chỉ STORY_DESIGN, chỉ khi DNA này là chính, sau khi đã có bản nháp."
+    }
+  },
+  "shared_lint_terms": ["tận thế", "sinh tồn", "điều kiện sống", "tích trữ", "hầm trú", "zombie", "apocalyp", "survival", "doomsday", "bunker", "stockpil", "hoard"],
+  "sections": {
+    "file": "dna",
+    "_note": "[mã, dòng đầu, dòng cuối, dòng tiêu đề nguyên văn]",
+    "index": [
+      ["1", 3, 5, "## 1. AUTHORITY"],
+      ["2", 7, 24, "## 2. IDENTITY TEST"],
+      ["3", 26, 56, "## 3. CORE"],
+      ["3.1", 28, 30, "### 3.1 Lời hứa cảm xúc"],
+      ["3.2", 32, 38, "### 3.2 Quy luật nhân quả"],
+      ["3.3", 40, 42, "### 3.3 Biến đổi của nhân vật"],
+      ["3.4", 44, 50, "### 3.4 Ý nghĩa của khoản trả"],
+      ["3.5", 52, 56, "### 3.5 Ranh giới tone"],
+      ["4", 58, 67, "## 4. ANTI-DEFAULTS"],
+      ["5", 69, 88, "## 5. STAGE VIEW CONTENT"],
+      ["5.1", 82, 84, "### 5.1 Khi là đồng chi phối: một áp lực phụ"],
+      ["5.2", 86, 88, "### 5.2 Khi là bổ trợ: tone và góc nhìn"]
+    ]
+  },
+  "stage_views": {
+    "INTAKE": {
+      "sections": [
+        "2"
+      ],
+      "pipeline_stages": [
+        "intake"
+      ],
+      "use": "Nhận diện thể loại và chọn vai trò."
+    },
+    "STORY_DESIGN": {
+      "sections": [
+        "1",
+        "3",
+        "4"
+      ],
+      "pipeline_stages": [
+        "design"
+      ],
+      "use": "CORE bắt buộc về chức năng. Mục 4 đọc sau khi đã nháp."
+    },
+    "DESIGN_QC": {
+      "sections": [
+        "1",
+        "3",
+        "4"
+      ],
+      "pipeline_stages": [
+        "design_check"
+      ],
+      "use": "Chỉ mục 3 làm căn cứ ghi lỗi. Mục 4 chỉ để đặt câu hỏi."
+    },
+    "WRITER": {
+      "sections": [
+        "3.4",
+        "3.5"
+      ],
+      "pipeline_stages": [
+        "write"
+      ],
+      "use": "Ý nghĩa khoản trả và ranh giới tone."
+    },
+    "SCRIPT_QC": {
+      "sections": [
+        "1",
+        "3"
+      ],
+      "pipeline_stages": [
+        "script_qc"
+      ],
+      "use": "Chấm tác dụng, không chấm hình thức."
+    },
+    "DIRECTOR": {
+      "sections": [
+        "3.1",
+        "3.3",
+        "3.5"
+      ],
+      "pipeline_stages": [],
+      "use": "Lời hứa cảm xúc, biến đổi nhân vật, ranh giới tone. Nối phía Seedance thuộc bước sau."
+    },
+    "COMPILER": {
+      "sections": [],
+      "pipeline_stages": [],
+      "use": "Không đọc DNA."
+    }
+  },
+  "role_views": {
+    "main": {
+      "use": "stage_views"
+    },
+    "co-dominant": {
+      "sections": [
+        "5.1"
+      ],
+      "stage": "STORY_DESIGN",
+      "use": "Đúng một áp lực phụ. Không mang cao trào hay khoản trả riêng."
+    },
+    "supporting": {
+      "sections": [
+        "5.2"
+      ],
+      "stage": "STORY_DESIGN",
+      "max_chars": 600,
+      "use": "Tone hoặc góc nhìn."
+    }
+  }
+}

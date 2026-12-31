@@ -1,0 +1,11 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-A",
+  "duration_s": 15,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ARNE", "CHAR-CAL"], "function": "Night on the dock at 9:45: Arne counting the day's cash at the booth, Cal coiling a line at the bow, the lantern hooks in the dock rail empty", "source_beats": [1], "est_s": 3 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora comes up to the counter and lays her list on it, Ed's side up", "source_beats": [2], "est_s": 4 },
+    { "id": "r3", "who": ["CHAR-NORA"], "function": "Nora asks for one thing: Ed's numbers instead of 'under a minute'", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2, 3, 4] }], "est_s": 6.2 },
+    { "id": "r4", "who": ["CHAR-ARNE"], "function": "Arne does not look at the list and keeps counting", "source_beats": [4], "est_s": 2, "may_share_shot_with": "r3" }
+  ]
+}

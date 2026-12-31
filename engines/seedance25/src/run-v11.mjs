@@ -5,30 +5,32 @@
 // Exit codes: 0 done · 10 files owed · 11 a file has to be fixed · 1 input or code error.
 // Render blockers (a missing board, an open decision) never stop the export: the prompt is written and the render waits.
 import { readFileSync } from 'node:fs';
-import { join, join as join_, exists, readJSON, readText, writeJSON, writeText, sha256, listDir } from './util.mjs';
+import { join, join as join_, exists, readJSON, addEntry, readText, writeJSON, writeText, sha256, listDir } from './util.mjs';
 import { ingest, readPerformanceMap } from './ingest.mjs';
 import { POSTURES, timeContinuous, withEnvironment, checkStaging, validateContractV2, buildWorld, sliceSegment, expectedShotStates, worldDigestV11, contractBriefV11, contractIds, inheritedBriefV11 } from './contract.mjs';
-import { segmentScene, beatSeconds, planEpisodes } from './segment.mjs';
+import { segmentScene, planEpisodes } from './segment.mjs';
 import { joinClip, planClips, clipId } from './clips.mjs';
-import { validateRhythm, proposeSplit } from './rhythm.mjs';
+import { validateRhythm } from './rhythm.mjs';
 import { validateShotsV2 } from './shots.mjs';
 import { compileV11, checkIR, traceMarkdownV11 } from './compile.mjs';
 import { lint, lintContinuityContract, lintContinuityShots, lintHandoff } from './lint.mjs';
 import { exportSegmentV11, writeFinalPromptsV11, selectRoute, exportClipV11, writeFinalClipPrompts } from './export.mjs';
 import { loadRoutes } from './routes.mjs';
 import { resolveSegment, validateOverrides, overridesFor, boardGate } from './resolver.mjs';
-import { referenceSources, findReference, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds } from './references.mjs';
+import { formBook, readForms, writeForms } from './forms.mjs';
+import { referenceSources, findReference, writeReferencePrompts, validateReferenceSpecV2, referenceSpecBriefV11, specIds, filmInStyle, filmNature } from './references.mjs';
 import { checkScript, intakeReport } from './intake.mjs';
 import { applyErrata, premiseGaps, namesFromSpec, premiseReport } from './premise.mjs';
 import { collectDecisions, premiseStatus, sceneGateBlockers, blockerClass, segmentGate, repairsIn, worstGate, decisionsMarkdown, classOf, NOT_READY, qcLevel, qcFile, repairStep, REPAIR_ROUNDS } from './gate.mjs';
-import { loadLedger, lockedPlan, chainItems, loadConfirmations, applyConfirmations, chainContext, chainReviewMarkdown } from './chain.mjs';
+import { sameSpot, loadLedger, lockedPlan, chainItems, loadConfirmations, applyConfirmations, chainContext, chainReviewMarkdown } from './chain.mjs';
 import { buildReportV11 } from './report.mjs';
+import { againstSketch, checkSketch, compassWords, COMPASS, declareSketch, sketchNow } from './sketch.mjs';
 import { validateDirection, directionInputs, sceneBrief } from './director.mjs';
 import { checkSegment, sceneChecks, qcMarkdown, validateClarity, hiddenLeaks, hiddenIntent } from './storycheck.mjs';
 import { checkSpecObjectState, checkRhythmObjectState, checkPlanObjectState, scriptSounds, gateObjectState } from './objstate.mjs';
 
 
-const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8|SP11)$/;
+const V11_WARN = /^(W[1-9]|EVT-POS|OV2|WS[12]|SP8|SP11|SKT)$/;
 const directorMoves = (contracts) => {
   const rows = [];
   for (const [k, c] of contracts) for (const e of c.state_events || []) {
@@ -53,7 +55,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   const platforms = readJSON(join(ROOT, 'config', 'platforms.json')).platforms;
   const routes = loadRoutes(ROOT);
   const route = selectRoute(film, routes);
-  const pending = { owed: [], errors: [], notes: [], warnings: [] };
+  const pending = { owed: [], errors: [], notes: [], warnings: [], review: [] };
   const log = (m) => { if (!opts.quiet) console.log(m); };
   // Ingest + intake check (code).
   const md = readText(join(filmDir, film.source.script));
@@ -82,14 +84,14 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   const specPath = join(filmDir, film.references.spec);
   let spec = null; let specReady = true;
   if (!exists(specPath)) {
-    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec }) + SPEC_OBJECT_STATE_BRIEF);
+    writeText(join(filmDir, 'briefs', 'references.md'), referenceSpecBriefV11({ film, script, specRel: film.references.spec, charMd: readText(join(filmDir, film.source.characters)) }) + SPEC_OBJECT_STATE_BRIEF);
     pending.owed.push({ file: film.references.spec, brief: 'briefs/references.md', step: 'Reference spec (LLM; schema "references/2")' });
     specReady = false;
   } else {
-    spec = readJSON(specPath);
+    spec = readJSON(specPath); film = filmInStyle(film, spec);
     const srcText = readText(join(filmDir, film.source.characters)) + '\n' + md;
     const speakers = [...new Set(script.scenes.flatMap((sc) => sc.beats.filter((b) => b.kind === 'line' && !b.channel).map((b) => b.speaker)))];
-    const rv = validateReferenceSpecV2(spec, { sourceText: srcText, speakers });
+    const rv = validateReferenceSpecV2(spec, { sourceText: srcText, speakers, charMd: readText(join(filmDir, film.source.characters)) });
     pending.notes.push(...rv.warnings.map((w) => `[${w.rule}] ${w.msg}`));
     if (rv.errors.length) { pending.errors.push(...rv.errors); specReady = false; }
     { const sv = checkSpecObjectState(spec, POSTURES); if (sv.errors.length) { pending.errors.push(...sv.errors.map((e) => ({ ...e, where: `${film.references.spec} ${e.where}` }))); specReady = false; } }
@@ -105,9 +107,13 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   // for one, no PASS record leaves the file unbound (spatial repair 2026-11-27). Hashes are cached per run.
   const shaCache = new Map();
   const fileSha = (p) => { if (!shaCache.has(p)) shaCache.set(p, sha256(readFileSync(p))); return shaCache.get(p); };
+  // Forms of one body (src/forms.mjs): only a film whose references.json has evolves_from.
+  const forms = specReady && (spec.characters || []).some((c) => c.evolves_from) ? formBook(spec, (id) => { const f = findReference(sources, id); return f ? fileSha(f.path) : null; }, readForms(filmDir)) : null;
+  if (forms && !opts.scene) { if (forms.note()) writeForms(filmDir, forms.data); pending.notes.push(...forms.notes()); }
   const findImage = (id) => {
     const f = findReference(sources, id);
     if (!f || !spec) return f;
+    const form = forms?.rejected(id); if (form) return { ...f, rejected: form };
     const g = boardGate(spec, id, () => fileSha(f.path));
     return g?.rejected ? { ...f, rejected: g.rejected } : g?.record ? { ...f, board_check: g.record } : f;
   };
@@ -137,6 +143,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     const s = readJSON(sp); let list; try { list = readJSON(pp).staging; } catch { continue; }
     if (Array.isArray(list) && list.length) staging.set(s.scene, [...(staging.get(s.scene) || []), ...list.filter((x) => x?.who).map((x) => ({ ...x, beat: s.beats[0], segment: d }))]);
   }
+  // The name a thing has in the film, first contract first: for the scenes that only inherit it. Not part of the file.
+  const filmLabels = new Map(); for (const c of contracts.values()) for (const p of c.props || []) if (p?.label && !filmLabels.has(p.id)) filmLabels.set(p.id, p.label);
   const world = specReady ? buildWorld({ film, script, contracts, spec, staging }) : null;
   for (const f of (world?.findings || []).filter((x) => /^(time|light)-/.test(x.kind))) pending.errors.push({ rule: 'ENV', where: `contracts/${f.scenes[0]}.json`, msg: f.msg });
   // Owner decisions and premise gaps (src/gate.mjs): a gap is closed only by an errata (it is gone from the script)
@@ -154,7 +162,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   // spots are named. A truck backed in at the doors is seen from the lobby and from the curb; a handle "left on the
   // pump" names no spot (the-million-dollar-junk EP12-S1, six-minutes-under EP13-S2: one thing seen from two places).
   const carried = new Set([...contracts.values()].flatMap((c) => (c.prop_states || []).filter((s) => (s.holder && !['ground', 'offscreen'].includes(s.holder)) || (s.to && !['ground', 'offscreen'].includes(s.to))).map((s) => s.prop)));
-  for (const f of (world?.findings || []).filter((x) => x.kind === 'assumed-moved' && (carried.has(x.prop) || x.from?.loc === contracts.get(x.scenes[1])?.location?.id) && (x.from?.holder !== 'ground' || x.from?.at) && (x.to?.holder !== 'ground' || x.to?.at))) pending.warnings.push({ rule: 'WS3', where: `contracts/${f.scenes[1]}.json`, msg: `${f.msg} Show who moves it: a take at the end of ${f.scenes[0]} or a put at the start of ${f.scenes[1]}, a bridge op with its transfer_quote, so the state before the cut already says where it goes.` });
+  for (const f of (world?.findings || []).filter((x) => x.kind === 'assumed-moved' && !(x.to?.holder === 'offscreen' && x.from?.loc !== contracts.get(x.scenes[1])?.location?.id) && !sameSpot(spec, x.from, { loc: contracts.get(x.scenes[1])?.location?.id, at: x.to?.at }) && (carried.has(x.prop) || x.from?.loc === contracts.get(x.scenes[1])?.location?.id) && (x.from?.holder !== 'ground' || x.from?.at) && (x.to?.holder !== 'ground' || x.to?.at))) pending.warnings.push({ rule: 'WS3', where: `contracts/${f.scenes[1]}.json`, msg: `${f.msg} Show who moves it: a take at the end of ${f.scenes[0]} or a put at the start of ${f.scenes[1]}, a bridge op with its transfer_quote, so the state before the cut already says where it goes.` });
   if (open.length) pending.notes.push(`world state: ${open.length} undecided object state(s) for the Owner (see continuity/*.json and REPORT.md); the segments that depend on them are not render-ready.`);
 
   // Episode packing (film.json segment.algorithm "episode-packing", Owner unlock 2026-11-29): the cuts of every scene
@@ -201,6 +209,12 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   const allReview = [];
   // Results of the story and object checks of every compiled segment.
   const qcResults = []; const allQc = [];
+  // One length per range of beats: a new entry takes the place of the old one. A length the director gave stays the director's.
+  const setLength = (seg, scene, entry) => {
+    const old = Object.keys(resegment).find((k) => { const e = resegment[k]; return e.scene === scene && ['extend', 'fit'].includes(e.kind) && e.beats?.[0] === seg.beats[0] && e.beats?.[1] === seg.beats[1]; });
+    const k = old ?? `${seg.segment}@${entry.kind}`; const e = { scene, ...entry, kind: old && resegment[old].kind === 'fit' ? 'fit' : entry.kind, beats: seg.beats, at: new Date().toISOString() };
+    Object.assign(resegment, addEntry(resegPath, k, e));
+  };
   const planNow = () => planEpisodes({ film, script, contracts, scenes: film.scenes || [], resegment, keep: new Set(onDisk.keys()), maxImages: route.max_images, disk: (k) => diskByScene.get(k) || [], locked });
   let episodePlan = episodeMode ? planNow() : null;
 
@@ -208,6 +222,10 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   const sceneResults = []; const looksNeeded = [];
   let prevSlice = null; // the last slice of the previous scene in this run (B8 hand-off across scenes)
   let gateCarry = []; // Owner-gate items unsettled at the end of the previous scene (src/gate.mjs)
+  // The seating sketch in force: a later scene of the same place goes on using it. A run of one scene takes the last one
+  // declared before it from disk.
+  let sketch = opts.scene ? sketchBefore(filmDir, film, opts.scene) : null;
+  if (specReady) pending.warnings.push(...compassWords(spec, new Set([...contracts.values()].flatMap((c) => [c?.location?.id, ...(c?.places || []).map((p) => p.location)]))));
   for (const key of scenes) {
     const scene = script.scenes.find((s) => s.key === key);
     if (!scene) throw new Error(`scene ${key} not in script`);
@@ -216,7 +234,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     if (!exists(cPath)) {
       prevSlice = null;
       if (!specReady) { pending.notes.push(`${key}: Scene Contract waits for ${film.references.spec} (contracts use its IDs).`); continue; }
-      writeText(join(filmDir, 'briefs', `contract-${key}.md`), contractBriefV11(scene, film, spec, inheritedBriefV11(world, key) + premiseBrief(premise, key), { handbook: join(ROOT, 'knowledge', 'CONTRACT.md'), env: world.env.get(key) }));
+      writeText(join(filmDir, 'briefs', `contract-${key}.md`), contractBriefV11(scene, film, spec, inheritedBriefV11(world, key) + premiseBrief(premise, key) + filmNature(spec), { handbook: join(ROOT, 'knowledge', 'CONTRACT.md'), env: world.env.get(key) }));
       writeText(join(filmDir, 'briefs', 'contract-ids.md'), contractIds(spec));
       pending.owed.push({ file: `contracts/${key}.json`, brief: `briefs/contract-${key}.md`, step: 'Scene Contract (LLM, scene-contract/2)' });
       continue;
@@ -234,48 +252,30 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     pending.warnings.push(...cl.warnings);
     if (cl.errors.length) { pending.errors.push(...cl.errors); prevSlice = null; continue; }
     contract = withEnvironment(contract, world.env.get(key));
+    Object.defineProperty(contract, 'film_labels', { value: filmLabels, enumerable: false });
 
-    // Segment (code, src/segment.mjs unchanged), with RM5 feedback applied inside the same run.
-    let segs; let guard = 0;
-    for (;;) {
-      segs = segmentScene(scene, contract, film, resegment, episodePlan?.ranges.get(key) ?? null);
-      let recut = false;
-      for (const seg of segs) {
-        const dir = join(filmDir, 'segments', seg.segment);
-        const segPath = join(dir, 'segment.json');
-        const old = exists(segPath) ? readJSON(segPath) : null;
-        if (old && (old.beats[0] !== seg.beats[0] || old.beats[1] !== seg.beats[1] || old.duration_s !== seg.duration_s)) {
-          if (ledger.lockedSegs.has(seg.segment) || ledger.lockedSegs.has(old.segment)) throw new Error(`LOCKED: ${seg.segment} belongs to a rendered clip (render ledger) and its cut would change (${JSON.stringify(old.beats)} ${old.duration_s} s -> ${JSON.stringify(seg.beats)} ${seg.duration_s} s). Stop: the Owner decides.`);
-          staleSegment(filmDir, seg.segment, 'segment boundaries changed');
-        }
-        writeJSON(segPath, seg);
-        const rPath = join(dir, 'rhythm.json');
-        if (!exists(rPath)) continue;
-        const rv = validateRhythm(readJSON(rPath), seg, scene, film);
-        if (rv.resegment && ledger.lockedSegs.has(seg.segment)) { pending.errors.push({ rule: 'LOCKED', where: `segments/${seg.segment}/rhythm.json`, msg: `RM5: the rhythm needs ${rv.total} s, but ${seg.segment} belongs to a rendered clip: its cut is not changed. Fix the rhythm map or ask the Owner to unlock the clip.` }); continue; }
-        if (rv.resegment && rv.total <= (film.segment.max_s || 30)) {
-          const want = Math.ceil(rv.total);
-          resegment[`${seg.segment}@extend`] = { scene: key, kind: 'extend', beats: seg.beats, duration_s: want, reason: `RM5: rhythm needs ${rv.total} s in ${seg.duration_s} s`, at: new Date().toISOString() };
-          writeJSON(resegPath, resegment);
-          if (episodeMode) episodePlan = planNow(); // the longer segment may no longer share its clip
-          const grown = segmentScene(scene, contract, film, resegment, episodePlan?.ranges.get(key) ?? null).find((s) => s.beats[0] === seg.beats[0] && s.beats[1] === seg.beats[1]);
-          if (grown) writeJSON(segPath, grown);
-          pending.notes.push(`${seg.segment}: rhythm needs ${rv.total} s > ${seg.duration_s} s; segment extended to ${want} s (need-packing). Set duration_s ${want} in its rhythm.json.`);
-          recut = true; break;
-        }
-        if (rv.resegment) {
-          const split = proposeSplit(seg, scene, beatSeconds(scene, contract, film.speech_wps));
-          if (split) {
-            resegment[`${seg.segment}@${split}`] = { scene: key, split_after_beat: split, reason: `RM5: rhythm needs ${rv.total} s in ${seg.duration_s} s`, at: new Date().toISOString() };
-            writeJSON(resegPath, resegment);
-            if (episodeMode) episodePlan = planNow();
-            staleSegment(filmDir, seg.segment, `re-cut after beat ${split} (RM5)`);
-            pending.notes.push(`${seg.segment}: rhythm needs ${rv.total} s > ${seg.duration_s} s; re-cut after beat ${split}. Old files moved to stale/.`);
-            recut = true; break;
-          }
-        }
+    // Segment (code, src/segment.mjs). The director may give a segment less time than its length, never more (RM5).
+    let segs = segmentScene(scene, contract, film, resegment, episodePlan?.ranges.get(key) ?? null);
+    for (const seg of segs) {
+      const dir = join(filmDir, 'segments', seg.segment);
+      const segPath = join(dir, 'segment.json');
+      const old = exists(segPath) ? readJSON(segPath) : null;
+      if (old && (old.beats[0] !== seg.beats[0] || old.beats[1] !== seg.beats[1] || old.duration_s !== seg.duration_s)) {
+        if (ledger.lockedSegs.has(seg.segment) || ledger.lockedSegs.has(old.segment)) throw new Error(`LOCKED: ${seg.segment} belongs to a rendered clip (render ledger) and its cut would change (${JSON.stringify(old.beats)} ${old.duration_s} s -> ${JSON.stringify(seg.beats)} ${seg.duration_s} s). Stop: the Owner decides.`);
+        staleSegment(filmDir, seg.segment, 'segment boundaries changed');
       }
-      if (!recut || ++guard > 3) break;
+      writeJSON(segPath, seg);
+      const rPath = join(dir, 'rhythm.json');
+      if (!exists(rPath)) continue;
+      const rv = validateRhythm(readJSON(rPath), seg, scene, film);
+      if (rv.resegment && ledger.lockedSegs.has(seg.segment)) { pending.errors.push({ rule: 'LOCKED', where: `segments/${seg.segment}/rhythm.json`, msg: `RM5: the rhythm asks for ${rv.resegment.fit} s, but ${seg.segment} belongs to a rendered clip: its cut is not changed. Fix the rhythm map or ask the Owner to unlock the clip.` }); continue; }
+      if (rv.resegment?.fit) {
+        setLength(seg, key, { kind: 'fit', duration_s: rv.resegment.fit, reason: `the director's rhythm takes ${rv.total} s of ${seg.duration_s} s` });
+        pending.notes.push(`${seg.segment}: rhythm takes ${rv.total} s of ${seg.duration_s} s; segment set to ${rv.resegment.fit} s, the length its rhythm.json gives.`);
+        const k = segs.indexOf(seg); segs = segs.slice(); segs[k] = segmentScene(scene, contract, film, resegment, episodePlan?.ranges.get(key) ?? null)[k];
+        writeJSON(segPath, segs[k]);
+        continue;
+      }
     }
     for (const d of listDir(join(filmDir, 'segments'))) if (d.startsWith(key + '-') && !segs.some((s) => s.segment === d)) {
       staleSegment(filmDir, d, 'segment no longer produced');
@@ -298,7 +298,8 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
     for (const seg of segs) {
       const slice = sliceSegment(world, key, contract, seg, spec);
       // B8: start(N+1) takes over end(N), segment to segment and scene to scene.
-      const ho = lintHandoff(prevSlice, slice); prevSlice = slice; handoffs.push(...ho.errors);
+      const before = prevSlice && prevSlice.scene !== key ? contracts.get(prevSlice.scene) : null;
+      const ho = lintHandoff(prevSlice, slice, { left: before && before.location?.id !== contract.location?.id ? { props: (before.props || []).map((p) => p.id) } : null }); prevSlice = slice; handoffs.push(...ho.errors);
       if (ho.errors.length) { pending.errors.push(...ho.errors); broken = true; continue; }
       const people = [...new Set([...Object.entries(slice.start?.people || {}).filter(([, p]) => p.presence === 'present').map(([w]) => w), ...(slice.events || []).filter((e) => e.attr === 'scene_presence' && e.to === 'present').map((e) => e.who)])];
       const pre = resolveSegment({ spec, slice, plan: { shots: (contract.places?.length ? contract.places.filter((p) => p.beats[0] <= seg.beats[1] && p.beats[1] >= seg.beats[0]) : [{}]).map((p) => ({ ...(p.id ? { place: p.id } : {}), cast: people.map((w) => ({ who: w, read: 'body' })) })) }, contract, route, routeId: route.id, findImage, overrides, world });
@@ -308,7 +309,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
         transitions: (pre.transitions || []).map((t) => `- ${t.entity} changes here${t.events?.length ? ` (${t.events.join(', ')})` : ''}: the start board is kept, the action shows the change, the next segment has the new board.`) });
     }
     const continuousIn = timeContinuous(world.boundaries.get(key)?.kind);
-    if (!broken) writeText(join(filmDir, 'briefs', `direct-${key}.md`), sceneBrief({ film, filmDir, key, scene, contract, segs: sliced, charMd, nameOf: nameOfSpec, locSpec, env: world.env.get(key), before: continuousIn && prevLast ? { segment: prevLast.seg.segment, plan: prevLast.plan } : null, chainText: ctx, sounds: (s) => scriptSounds(scene, s) }));
+    if (!broken) writeText(join(filmDir, 'briefs', `direct-${key}.md`), sceneBrief({ film, filmDir, key, scene, contract, segs: sliced, charMd, nameOf: nameOfSpec, locSpec, env: world.env.get(key), before: continuousIn && prevLast ? { segment: prevLast.seg.segment, plan: prevLast.plan } : null, chainText: ctx + filmNature(spec, { who: (contract.characters || []).map((c) => c.id), places: [contract.location?.id, ...(contract.places || []).map((p) => p.location)] }), sounds: (s) => scriptSounds(scene, s) }));
     const owe = (seg, files) => pending.owed.push({ file: files.map((f) => `segments/${seg.segment}/${f}.json`).join(' + '), brief: `briefs/direct-${key}.md`, step: `Direction of ${seg.segment}` });
     for (const { seg, slice } of sliced) {
       const isLocked = ledger.lockedSegs.has(seg.segment); const firstSeg = seg === segs[0];
@@ -326,9 +327,13 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       const sv = validateShotsV2(plan, seg, rhythm, contract, slice.objects);
       { const po = checkPlanObjectState(plan, { seg, slice, expected: expectedShotStates(slice, plan, world.catalog), contract, rhythm, scene }); sv.errors.push(...po.errors); sv.warnings.push(...po.warnings); }
       { const dv = validateDirection(plan, { seg, contract, rhythm, scene }); sv.errors.push(...dv.errors); sv.warnings.push(...dv.warnings); }
-      sv.errors.push(...checkStaging(plan.staging, { seg, slice, spec, locationId: contract.location?.id }));
+      sv.errors.push(...checkStaging(plan.staging, { seg, slice, spec, locationId: contract.location?.id }), ...checkSketch(plan.sketch, { seg, slice, plan, contract, spec, have: sketch }));
       if (sv.errors.length) { pending.errors.push(...sv.errors); continue; }
-      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world });
+      const sketchPlace = new Set((contract.places || []).map((p) => p.location)).size > 1 ? null : contract.location?.id;
+      if (plan.sketch) sketch = declareSketch(plan.sketch, { seg, slice, scene: key, location: sketchPlace });
+      const drawn = sketchPlace ? sketchNow(sketch, slice, sketchPlace) : null;
+      sv.warnings.push(...againstSketch(plan, { sketch: drawn, slice, loc: (spec.locations || []).find((l) => l.id === sketchPlace) }), ...(plan.staging || []).filter((x) => COMPASS.test(x?.phrase || '')).map((x) => ({ rule: 'SKT', where: 'staging', msg: `${x.who}: "${x.phrase}" has a compass word; name the side by something seen in the room` })));
+      const resolution = resolveSegment({ spec, slice, plan, contract, route, routeId: route.id, findImage, overrides, world, sketch: drawn });
       // STALE: the direction is tied to what it was decided from (director.mjs directionInputs), not to whole files.
       const inputs = directionInputs({ seg, scene, contract, slice, worldDigest: worldDigestV11(slice), charMd, nameOf: nameOfSpec });
       const stale = checkInputs(dir, 'rhythm', readText(rPath), inputs, opts, seg.segment, pending) || checkInputs(dir, 'shots', readText(sPath), inputs, opts, seg.segment, pending);
@@ -348,6 +353,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
       const info = [...lc.info, ...resolution.info];
       writeJSON(join(dir, 'lint.json'), { schema: 'lint/2', errors, warnings, info, render_blockers: resolution.blockers, resolver_findings: resolution.errors.filter((e) => e.rule !== 'B4'), open_decision_dependencies: lc.open_decision_dependencies });
       pending.warnings.push(...warnings.filter((w) => V11_WARN.test(w.rule)).map((w) => ({ ...w, where: w.where.startsWith('segments/') || w.where.startsWith(seg.segment) ? w.where : `${seg.segment} ${w.where}` })));
+      pending.review.push(...warnings.filter((w) => w.rule === 'GROUP-NAMED'));
       looksNeeded.push(...resolution.looks_needed.map((l) => ({ ...l, segment: seg.segment })));
       if (errors.length) { pending.errors.push(...errors.map((e) => ({ ...e, where: /^(segments\/|contracts\/)/.test(e.where) || e.where.startsWith(seg.segment) ? e.where : `${seg.segment} ${e.where}` }))); continue; }
       plans.push({ seg, rhythm, plan, ir, text, slice, expected, resolution, lint: { warnings, info, deps: lc.open_decision_dependencies } });
@@ -394,6 +400,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
           r.objects = g.items;
 
         }
+        pending.review.push(...r.codes.SHOT_OVERLOAD.items.filter((it) => /-acts$/.test(it.id)).map((it) => ({ rule: 'SHOT_OVERLOAD', where: `segments/${it.segments[0]}/shots.json`, msg: it.reason })));
         qcResults.push(r);
       }
       // The bounded repair loop (src/gate.mjs repairStep): every BLOCK of one author file goes back together, in one
@@ -448,7 +455,7 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
 
   // Board prompts (references/2) for the looks and states the segments need; no image is made.
   const needed = new Set(sceneResults.flatMap((r) => [...r.contract.characters.map((c) => c.id), r.contract.location?.id, ...(r.contract.props || []).map((x) => x.id)].filter(Boolean)));
-  if (specReady) pending.notes.push(...writeReferencePrompts({ film, filmDir, sources, neededIds: needed, spec, looksNeeded }));
+  if (specReady) pending.notes.push(...writeReferencePrompts({ film, filmDir, sources, neededIds: needed, spec, looksNeeded, forms, sketches: sketchesOnDisk(filmDir, film) }));
   for (const l of looksNeeded) pending.notes.push(`${l.segment}: ${l.image ? `${l.image} has no image yet` : `no look/state of ${l.entity} shows ${Object.entries(l.needed || {}).map(([a, v]) => `${a}=${v}`).join(', ')}`} (${l.for}); render stays blocked (${l.image ? 'LOOK-STATE-NEEDED / REFERENCE_MISSING' : 'LOOK-STATE-NEEDED'}). Never put an older board in its place.`);
   // The image of a state no segment binds is work for the Owner that reaches no clip: said before it is made.
   if (specReady && !opts.scene && sceneResults.length === (film.scenes || []).length && sceneResults.every((r) => r.plans.length === r.segs.length)) {
@@ -525,6 +532,21 @@ export function runV11(filmDir, film, opts, { ROOT, checkInputs, markNotCurrent,
   if (clipRows) log(`clips: ${clipRows.length} clip(s) from ${state.segments.length} segment(s), ${clipRows.filter((c) => c.segments.length > 1).length} joined; render-ready ${clipRows.filter((c) => c.render_ready).length}`);
   log(`run: ${state.segments.length} segment(s); exported ${state.segments.filter((s) => s.stage === 'exported').length}; render-ready ${state.segments.filter((s) => s.render_ready).length}; owed ${pending.owed.length}; errors ${pending.errors.length} -> exit ${code}`);
   return { code, pending, state };
+}
+
+function sketchBefore(filmDir, film, key) {
+  const order = film.scenes || []; const sk = sketchesOnDisk(filmDir, film).filter((s) => s.seats && order.indexOf(s.scene) < order.indexOf(key)).pop();
+  return sk ? { id: sk.id, scene: sk.scene, segment: sk.segment, location: sk.place, who: sk.who, seats: sk.seats } : null;
+}
+
+// The seating sketches of the film, from the compiled segments on disk (a run of one scene keeps the rows of the others).
+function sketchesOnDisk(filmDir, film) {
+  const out = new Map();
+  for (const d of listDir(join(filmDir, 'segments')).sort()) {
+    const p = join(filmDir, 'segments', d, 'prompt.ir.json'); const sk = exists(p) ? readJSON(p).sketch : null;
+    if (sk && (film.scenes || []).includes(sk.scene) && !out.has(sk.id)) out.set(sk.id, sk);
+  }
+  return [...out.values()].sort((a, b) => film.scenes.indexOf(a.scene) - film.scenes.indexOf(b.scene));
 }
 
 // Clips (film.json "clips"): group the run's compiled segments into render clips (src/clips.mjs planClips), join

@@ -1,0 +1,102 @@
+diff --git a/tests/test_tools.py b/tests/test_tools.py
+index b35691a..0c6e5e6 100644
+--- a/tests/test_tools.py
++++ b/tests/test_tools.py
+@@ -1446,6 +1446,17 @@ class DeletionHunk(unittest.TestCase):
+         self.assertTrue(gate.quote_in_hunk(gate.norm("twelve birthday letters"), h))
+         self.assertFalse(gate.quote_in_hunk(gate.norm("letters in the drawer"), h))   # no changed word: not the change
+ 
++    def test_number_alone_in_a_table_cell_quoted_across_pipes(self):
++        """r042: '| 26 | Duke walks |' → '| 27 | Duke walks |'; a report cell cannot hold '|', so the quote drops them."""
++        sys.path.insert(0, str(REAL_ROOT / "tools"))
++        import gate
++        [h] = gate.hunks("mechanics.md", "| 26 | Duke has walked past Julian to Ruth | Gala |\n",
++                         "| 27 | Duke has walked past Julian to Ruth | Gala |\n")
++        self.assertEqual(h["changed_new"], {"27"})
++        self.assertTrue(gate.quote_in_hunk(gate.norm("27 Duke has walked past Julian"), h))
++        self.assertFalse(gate.quote_in_hunk(gate.norm("26 Duke has walked past Julian"), h))   # old number: not the new text
++        self.assertFalse(gate.quote_in_hunk(gate.norm("Duke has walked past Julian"), h))      # no changed word
++
+ 
+ class R023Decisions(R023Base):
+     """S5: an owner decision needs the owner's own typed words, a question, a scope; a target change updates run.json."""
+diff --git a/tools/gate.py b/tools/gate.py
+index 6de48bc..28ae9c5 100644
+--- a/tools/gate.py
++++ b/tools/gate.py
+@@ -188,9 +188,12 @@ def quotes(text: str):
+ 
+ def quote_in_hunk(q: str, h):
+     """A quote shows the change itself: it is found in the new text and contains a changed word. For a deletion — whole
+-    lines, or words cut from a surviving line, so no new word changed — it is found in the old text instead."""
++    lines, or words cut from a surviving line, so no new word changed — it is found in the old text instead.
++    Table pipes are ignored on both sides (r042): a quote in a report's table cell cannot carry '|', so a change that is only
++    a number alone in a cell ('| 26 |' → '| 27 |') is quoted across its cells without them."""
+     side, changed = (h["new"], h["changed_new"]) if h["new"].strip() and h["changed_new"] else (h["old"], h["changed_old"])
+-    return q in norm(side) and bool(set(WORD.findall(q)) & changed)
++    unpipe = lambda t: norm(t.replace("|", " "))
++    return unpipe(q) in unpipe(side) and bool(set(WORD.findall(q)) & changed)
+ 
+ 
+ def load_decisions(run: Path):
+diff --git a/workflow/PERFORMANCE_MAP.md b/workflow/PERFORMANCE_MAP.md
+index 4eafa49..d21f8e2 100644
+--- a/workflow/PERFORMANCE_MAP.md
++++ b/workflow/PERFORMANCE_MAP.md
+@@ -61,7 +61,7 @@ EXIT:
+ | `WHY` | có | Các số 1–7 ở §2 |
+ | `POWER` | khi đổi | `<ai kiểm soát đầu cảnh> → <ai kiểm soát cuối cảnh>`, trong một quan hệ cụ thể, chỉ khi quyền lực, vị thế hay kiểm soát trong quan hệ đó **thực sự đổi** trong cảnh; không đổi thì bỏ dòng. Không biến mọi tương tác thành cuộc đấu quyền lực. `POWER` đầu cảnh khớp với điều trang và `EXIT` gần nhất của cùng quan hệ cho thấy |
+ | `ENTRY` | khi cần | Chỉ khi trạng thái vào cảnh khác trạng thái đã mang ra từ trước mà trang không cho thấy vì sao (ví dụ khoảng thời gian đã qua): ghi trạng thái và nguyên nhân |
+-| `BEATS` | có, 1–4 | `N. <nhân vật> ← <tác nhân trên trang>` (tác nhân trỏ ngắn vài chữ, không chép câu thoại) rồi `Meaning:`, `Basis:`, `Don't play:` (chỉ khi có nguy cơ diễn sai đáng kể) |
++| `BEATS` | có | `N. <nhân vật> ← <tác nhân trên trang>` (tác nhân trỏ ngắn vài chữ, không chép câu thoại) rồi `Meaning:`, `Basis:`, `Don't play:` (chỉ khi có nguy cơ diễn sai đáng kể) |
+ | `EXIT` | khi cần | Chỉ khi có trạng thái phải mang sang mà trang chưa cho thấy rõ. Mỗi dòng `- <Nhân vật>: …` hoặc `- <A> ↔ <B>: …`. Chỉ trạng thái **cần duy trì** sang cảnh sau: tâm lý có ý nghĩa, quan hệ, mục tiêu hay quyết định đang giữ, quyền lực trong quan hệ, điều nhân vật đã biết. Không tóm tắt lại cảnh, không nhắc lại `Meaning`, không chép trạng thái đồ vật hay cơ chế mà trang và bảng `State` của `mechanics.md` đã giữ (trừ khi đó là điều nhân vật biết hay che mà lần sau cần). **Không bao giờ gán cho nhân vật điều họ chưa biết** tại cuối cảnh đó (chỉ điều trang đã cho họ biết) |
+ 
+ Không có trường mục đích cảnh: chức năng cảnh đã có trên trang và trong bảng tập; ý nào người diễn cần thì đưa vào `Meaning` của beat đầu. Không phân tích từng câu thoại. Không chép lại hồ sơ nhân vật: trỏ tới nó bằng `Basis`. `Basis` ở lại trong `performance/` để người kiểm chống động cơ tự bịa; file xuất (bước 9) không mang `Basis` và không có phụ lục nguồn.
+@@ -105,7 +105,7 @@ Không so máy móc `POWER` cuối cảnh trước với `POWER` đầu cảnh s
+ Thông thường 1–4 beat và khoảng ≤120 từ nội dung mỗi cảnh có Map (không tính dòng `Basis`); toàn phim khoảng ≤35% số từ trong các tập. Đây là ngưỡng cảnh báo cho người kiểm, không phải giới hạn cứng: cảnh cao trào được vượt nếu thông tin thực sự cần. Tỷ lệ toàn phim chỉ là chỉ báo: phim nhiều cảnh ngắn có tỷ lệ cao dù từng khối gọn; khi đó xét từng khối (mỗi beat có thêm điều trang chưa nói không) và gộp cảnh ngắn cùng đơn vị (§2).
+ 
+ Cách giữ ngắn (thử nghiệm 02/12/2026: Map tự sinh dài gấp đôi khi không có các luật này):
+-- Phần lớn cảnh chỉ cần 1–2 beat. **Không tạo beat cho một thông tin khi cả ba điều sau đúng:** ý nghĩa của hành động đã rõ trên trang; không có nguy cơ diễn sai đáng kể; không có trạng thái quan trọng cần truyền tiếp. Cảnh mà mọi thông tin đều như vậy thì miễn (`No map:`).
++- Một beat cho mỗi lần một nhân vật đổi chiến thuật hoặc thái độ với người khác mà trang không tự nói rõ ý nghĩa, kể cả người gây áp lực, người đứng về phe họ và một nhóm (như Guests). **Không tạo beat cho một thông tin khi cả ba điều sau đúng:** ý nghĩa của hành động đã rõ trên trang; không có nguy cơ diễn sai đáng kể; không có trạng thái quan trọng cần truyền tiếp. Cảnh mà mọi thông tin đều như vậy thì miễn (`No map:`).
+ - `Meaning` một hai câu ngắn. `EXIT` chỉ những trạng thái thật sự phải mang sang mà trang chưa cho thấy, mỗi dòng một mệnh đề.
+ - `Don't play` chỉ khi có một cách diễn sai cụ thể, có khả năng xảy ra; không dùng để nói lại `Meaning` dưới dạng phủ định, và không phủ định cảm xúc DNA hứa ở điểm trả (§1).
+ - Viết xong một cảnh, đếm lại; quá ~120 từ nội dung thì cắt beat yếu nhất trước, rồi mới giữ phần vượt nếu thật sự cần.
+diff --git a/workflow/qc/GENERAL_QC.md b/workflow/qc/GENERAL_QC.md
+index a050fce..f476f56 100644
+--- a/workflow/qc/GENERAL_QC.md
++++ b/workflow/qc/GENERAL_QC.md
+@@ -51,7 +51,7 @@ Mỗi tiêu chí: nhận xét có bằng chứng (tập/cảnh + hành động h
+ 
+ **G5. Nhịp tập và toàn truyện.** Mỗi tập mở tiếp nối mong chờ, giữa có thay đổi, cuối trả một phần hoặc tạo câu hỏi rõ. Không áp giây cố định cho từng tập (mở phim chấm ở G1); tập nghỉ phải làm quan hệ, lựa chọn hoặc mong chờ thay đổi. Đạo cụ hay ánh mắt cuối cảnh không tự là móc. Tập cuối có trả kết quả và dư âm không, hay chỉ tuyên bố?
+ 
+-**G6. Thể hiện bằng hình và tiếng.** Ở các điểm đổi trạng thái: hành động quan sát được (ai làm gì với ai/đồ vật/không gian); mục đích trong đối đầu; phản ứng có đối tượng và hậu quả; kết quả đọc được trên màn ảnh. **Phép người xem lần đầu** (`WORKFLOW.md` §4): mỗi điều thiết kế §6 định cho người xem biết ở một tập đã **tới** chưa? Phán theo `## Người xem lần đầu`, không theo việc trang có kênh như §6 ghi: ở tập ấy mục đó còn hai cách hiểu hay "phải tự ghép" → chưa tới. Bỏ phần chỉ người đọc thấy (cả văn tả nội tâm, lời bình "cô hiểu ra"), phần còn lại phải giữ thông tin cảm xúc quyết định. Chưa tới, thiếu điều người xem cần → phát hiện; có thể hiểu sai tiền đề, động cơ hay lựa chọn của nhân vật trung tâm, một bước ngoặt hay khoản trả quyết định → `phải sửa`. Điều §6 ghi giữ lại có tập trả: hợp lệ. Nhiều hay ít thoại, giọng nội tâm không tự là điểm mạnh hay lỗi (câu lặp: G7). Ở thiết kế: §6 có kênh cho từng điều người xem cần, và kênh ấy loại được cách hiểu khác dễ có không. **Lệch cường độ** (một lỗi, hai chiều): ở điểm trả và bước ngoặt, cảm xúc trên trang (và trong Performance Map, §1c) thấp hơn điều tình huống, nhân vật và DNA đòi (nén, tiết chế, "nói nhẹ, nhìn xuống, im, đáp sắc" lặp khắp phim; đọc tác dụng cộng dồn trên cả phim, không chỉ từng cảnh; một chỉ dẫn DNA về phong thái chỉ áp trong tình huống chính DNA ghi), hoặc cao hơn mà không có căn cứ trong tình huống và hồ sơ → phát hiện; ở khoản trả thuộc lời hứa IDEA hay cốt lõi DNA → `phải sửa`. **Tác nhân của thay đổi:** mỗi lần cảm xúc, mục tiêu hay chiến thuật của một nhân vật đổi trong cảnh, có tác nhân trên trang (một câu, một hành động, một thông tin) không? Đổi không có tác nhân → phát hiện. Ghi chú trong ngoặc kiểu `(quietly)`, `(low)` mô tả biểu hiện, không chứng minh ý nghĩa. **Hình ảnh của khoản trả:** khi `DNA-USE` có mục Visual Storytelling của một DNA, đối chiếu các khoản trả, cơ chế và thành quả mà mục đó được chọn để phục vụ với chức năng hình ảnh nguyên văn của mục (ở thiết kế: sự kiện đã định; ở kịch bản: cảnh đã viết); người xem không nhận ra được chức năng mà mục đã chọn đòi (ví dụ thành quả chỉ được báo bằng một con số hay lời kể lại, khi mục đòi thấy thay đổi nơi con người và thế giới) → `Hụt: <mã mục Visual>`. Phương tiện là việc của người viết: hình ảnh, hành động, lời thoại, chữ, âm thanh đều hợp lệ khi chức năng tới được người xem. Không đòi mục Visual mà phim không chọn, không đòi đủ mọi chức năng hình ảnh, và không chấm bằng bảng riêng.
++**G6. Thể hiện bằng hình và tiếng.** Ở các điểm đổi trạng thái: hành động quan sát được (ai làm gì với ai/đồ vật/không gian); mục đích trong đối đầu; phản ứng có đối tượng và hậu quả; kết quả đọc được trên màn ảnh. **Phép người xem lần đầu** (`WORKFLOW.md` §4): mỗi điều thiết kế §6 định cho người xem biết ở một tập đã **tới** chưa? Phán theo `## Người xem lần đầu`, không theo việc trang có kênh như §6 ghi: ở tập ấy mục đó còn hai cách hiểu hay "phải tự ghép" → chưa tới. Bỏ phần chỉ người đọc thấy (cả văn tả nội tâm, lời bình "cô hiểu ra"), phần còn lại phải giữ thông tin cảm xúc quyết định. Chưa tới, thiếu điều người xem cần → phát hiện; có thể hiểu sai tiền đề, động cơ hay lựa chọn của nhân vật trung tâm, một bước ngoặt hay khoản trả quyết định → `phải sửa`. Điều §6 ghi giữ lại có tập trả: hợp lệ. Nhiều hay ít thoại, giọng nội tâm không tự là điểm mạnh hay lỗi (câu lặp: G7). Ở thiết kế: §6 có kênh cho từng điều người xem cần, và kênh ấy loại được cách hiểu khác dễ có không. **Lệch cường độ** (một lỗi, hai chiều): ở điểm trả và bước ngoặt, cảm xúc trên trang (và trong Performance Map, §1c) thấp hơn điều tình huống, nhân vật và DNA đòi (nén, tiết chế, "nói nhẹ, nhìn xuống, im, đáp sắc" lặp khắp phim; đọc tác dụng cộng dồn trên cả phim, không chỉ từng cảnh; một chỉ dẫn DNA về phong thái chỉ áp trong tình huống chính DNA ghi), hoặc cao hơn mà không có căn cứ trong tình huống và hồ sơ → phát hiện; ở khoản trả thuộc lời hứa IDEA hay cốt lõi DNA → `phải sửa`. **Tác nhân của thay đổi:** mỗi lần cảm xúc, mục tiêu hay chiến thuật của một nhân vật đổi trong cảnh, có tác nhân trên trang (một câu, một hành động, một thông tin) không? Đổi không có tác nhân → phát hiện. Với mỗi cảnh một người gây áp lực lên người khác: người gây áp lực có ít nhất một chỗ trên trang để đổi chiến thuật hoặc lộ thái độ không, và người đứng về phe họ hay đám đông có mặt có góp sức ép trong chính cảnh đó không (bỏ họ ra, cảnh có mất gì không); không có → phát hiện. Ghi chú trong ngoặc kiểu `(quietly)`, `(low)` mô tả biểu hiện, không chứng minh ý nghĩa. **Hình ảnh của khoản trả:** khi `DNA-USE` có mục Visual Storytelling của một DNA, đối chiếu các khoản trả, cơ chế và thành quả mà mục đó được chọn để phục vụ với chức năng hình ảnh nguyên văn của mục (ở thiết kế: sự kiện đã định; ở kịch bản: cảnh đã viết); người xem không nhận ra được chức năng mà mục đã chọn đòi (ví dụ thành quả chỉ được báo bằng một con số hay lời kể lại, khi mục đòi thấy thay đổi nơi con người và thế giới) → `Hụt: <mã mục Visual>`. Phương tiện là việc của người viết: hình ảnh, hành động, lời thoại, chữ, âm thanh đều hợp lệ khi chức năng tới được người xem. Không đòi mục Visual mà phim không chọn, không đòi đủ mọi chức năng hình ảnh, và không chấm bằng bảng riêng.
+ 
+ **G7. Thoại.** Mỗi câu làm ít nhất một việc: đặt/nâng cái giá, đổi thế, phán, lộ nhân vật. Câu (kể cả giọng nội tâm) chỉ lặp lại điều người xem đã nhận mà không thêm nhận thức, cảm xúc, suy luận hay sức nặng; câu nói trước điều cảnh sau sẽ lật hay trả; câu nhãn ("I'm doing this because…") đọc như điền hồ sơ; thoại thủ tục/thuật ngữ quyết định thắng thua thay cho hành vi của người: ghi lại. Câu đưa tới người xem điều họ cần mà hình chưa cho không phải lỗi giải thích. Tiếng Anh Mỹ tự nhiên.
+ 
+diff --git a/workflow/stages/01-design.md b/workflow/stages/01-design.md
+index c827739..a66700b 100644
+--- a/workflow/stages/01-design.md
++++ b/workflow/stages/01-design.md
+@@ -34,7 +34,7 @@ Chỉ ghi bốn loại có ràng buộc: `moment` (khoảnh khắc IDEA bắt bu
+ 
+ ## `characters.md`
+ 
+-Mỗi nhân vật quan trọng: tuổi, vai; muốn gì, sợ gì, dựa vào đâu; hành xử thế nào với từng người/nhóm; dưới áp lực làm gì và trả giá gì; khi bị cản thì phản ứng ra sao, kể cả ngay trong cảnh: bị chống thì ép lại bằng gì (không chỉ một kiểu); khi mất thế thì làm gì; giọng nói (nhịp, từ, cách mở câu — xu hướng, không viết sẵn thoại). Biên độ cảm xúc do tình huống, quan hệ và DNA quyết: không mặc định nhân vật trung tâm ít lời, lạnh, hay đáp mọi đòn bằng một sự thật hoặc một vật chứng; một chỉ dẫn DNA về phong thái chỉ áp trong tình huống chính DNA ghi, không thành tính cách cho cả phim. Định tính cách bằng hành vi, không bằng tính từ. Nhân vật phụ chỉ ghi khi họ làm đổi thế trong ít nhất một cụm. Nhóm xã hội (nếu truyện có): mỗi người một kiểu phản ứng lặp lại và điều kiện để họ đổi lập trường.
++Mỗi nhân vật quan trọng: tuổi, vai; muốn gì, sợ gì, dựa vào đâu; hành xử thế nào với từng người/nhóm; dưới áp lực làm gì và trả giá gì; khi bị cản thì phản ứng ra sao, kể cả ngay trong cảnh: bị chống thì ép lại bằng gì (không chỉ một kiểu); khi mất thế thì làm gì; giọng nói: chất giọng và cách nói riêng (cao hay trầm, nhịp, từ, cách mở câu), và cách người đó dùng giọng khác đi theo người nghe, vị thế, chiến thuật (xu hướng, không viết sẵn thoại); một giới hạn "không bao giờ…" ghi kèm lúc nó hết hiệu lực. Biên độ cảm xúc do tình huống, quan hệ và DNA quyết: không mặc định bất kỳ nhân vật nào (kể cả người gây áp lực và người đứng về phe họ) chỉ có một trạng thái, và không mặc định nhân vật trung tâm ít lời, lạnh, hay đáp mọi đòn bằng một sự thật hoặc một vật chứng; một chỉ dẫn DNA về phong thái chỉ áp trong tình huống chính DNA ghi, không thành tính cách cho cả phim. Định tính cách bằng hành vi, không bằng tính từ. Nhân vật phụ chỉ ghi khi họ làm đổi thế trong ít nhất một cụm. Nhóm xã hội (nếu truyện có): mỗi người một cách góp sức ép hay phản ứng lặp lại (lời, hành động, tiếng cười…) và điều kiện để họ đổi lập trường.
+ 
+ Với nhân vật quan trọng, thêm khi có nội dung thật (đây là chỗ Performance Map ở bước 5 trỏ về; không bắt nhân vật nào cũng có):
+ - **Khi bị xúc phạm / tổn thương** — chỉ khi khác "dưới áp lực" và "khi mất thế".
+diff --git a/workflow/stages/05-write.md b/workflow/stages/05-write.md
+index f840cb3..13f7fd2 100644
+--- a/workflow/stages/05-write.md
++++ b/workflow/stages/05-write.md
+@@ -47,7 +47,7 @@ Dòng thoại luôn có dạng `**NAME** (ghi chú) "lời"`; giọng nội tâm
+ 
+ ## Performance Map (lượt chạy có Map)
+ 
+-Ngay sau khi viết xong mỗi tập, viết `performance/epNN.md` cho chính tập đó, đúng `workflow/PERFORMANCE_MAP.md`: mỗi cảnh hoặc một khối Map (khi cảnh thuộc một trong bảy trường hợp của spec §2) hoặc một mục `No map:`; 1–4 beat quan trọng, không phân tích từng câu; ý nghĩa, không biểu hiện. `Basis` chỉ trỏ tới điều đã có lúc viết: IDEA, hồ sơ, thiết kế (kể cả điều thiết kế đã định cho tương lai), tập này và các tập trước. Viết Map xong mà thấy một cảnh chỉ hiểu được nhờ Map: sửa cảnh. Thiết kế để mở một quyết định của nhân vật: quyết trong phạm vi được giao và ghi vào Map; chỉ dừng hỏi khi quyết định đổi thiết kế đã khóa, một twist, động cơ cốt lõi hay logic toàn phim.
++Ngay sau khi viết xong mỗi tập, viết `performance/epNN.md` cho chính tập đó, đúng `workflow/PERFORMANCE_MAP.md`: mỗi cảnh hoặc một khối Map (khi cảnh thuộc một trong bảy trường hợp của spec §2) hoặc một mục `No map:`; beat theo spec (§3, §7), không phân tích từng câu; ý nghĩa, không biểu hiện. `Basis` chỉ trỏ tới điều đã có lúc viết: IDEA, hồ sơ, thiết kế (kể cả điều thiết kế đã định cho tương lai), tập này và các tập trước. Viết Map xong mà thấy một cảnh chỉ hiểu được nhờ Map: sửa cảnh. Thiết kế để mở một quyết định của nhân vật: quyết trong phạm vi được giao và ghi vào Map; chỉ dừng hỏi khi quyết định đổi thiết kế đã khóa, một twist, động cơ cốt lõi hay logic toàn phim.
+ 
+ Sau lô: `python -B -I tools/perfmap.py lint <run> --eps <đầu>-<cuối>` phải sạch (chế độ tự động: runner chạy và giao lại đúng các lỗi cấu trúc nếu có).
+ 

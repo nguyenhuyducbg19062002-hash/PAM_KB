@@ -1,0 +1,253 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP07-S2-B",
+  "intent": "A birdhouse mended by three pairs of hands makes a boy and his father laugh, and the grandfather who came to watch the man fail stays, and lets him ask for help.",
+  "performance": "Oliver is the foreman and the happiest he has been in the scene; Ethan is clumsy and does not mind being so. Sarah works quietly and keeps one eye on the two of them. Frank starts out arms folded and watching for the failure; the laugh gets to him before he admits it, and the joint he cannot stand is his way in. By the end he answers Ethan's question the way he answers anything, grudging and short, and does not leave the table.",
+  "shots": [
+    {
+      "t": [0, 2],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Ethan's hands, close, setting the clamp on the glued joint of the birdhouse on the table, the glue bottle in his other hand",
+      "camera": "still",
+      "action": "Ethan clamps the birdhouse.",
+      "performance": "He works slowly and carefully, tongue between his teeth, the hands still shaking a little but steadier than before.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "body" }],
+      "visible_entities": [],
+      "props": [
+        { "id": "PROP-OLIVER-GLUE", "holder": "CHAR-ETHAN", "carry": "hand", "read": "present" },
+        { "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "detail" }
+      ],
+      "handling": ["b8-1"],
+      "dialogue": [],
+      "sfx": ["a clamp tightening on wood"],
+      "cut_out": "hard"
+    },
+    {
+      "t": [2, 5],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "Oliver, medium close across the table, taking the little star roof from Ethan's hand and setting it on top of the birdhouse; Ethan's hand at the edge of the frame",
+      "camera": "still",
+      "action": "Oliver takes the roof and sets it on the birdhouse.",
+      "performance": "He frowns like a foreman checking a job, squares the roof with both hands and presses it down with the flat of his palm.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-OLIVER", "read": "face" },
+        { "who": "CHAR-ETHAN", "read": "body" }
+      ],
+      "visible_entities": [],
+      "props": [
+        { "id": "PROP-BIRDHOUSE-ROOF", "holder": "CHAR-ETHAN", "carry": "hand", "to": "ground", "read": "present" },
+        { "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "present" }
+      ],
+      "handling": ["b8-2", "b8-3"],
+      "state_event_refs": [
+        { "event_id": "EVT-EP07-S2-B08-1-BIRDHOUSE-ROOF-AT", "phase": "completes" },
+        { "event_id": "EVT-EP07-S2-B08-2-BIRDHOUSE-ROOF-AT", "phase": "completes" }
+      ],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [5, 7],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Sarah, medium, leaving the sink and coming to the table, wiping her hands on her clothes; the table with the birdhouse and the two others ahead of her",
+      "camera": "still",
+      "action": "Sarah comes from the sink to the table.",
+      "performance": "She comes without a word, drawn by the sound of a small, good thing happening at her table, and her face softens before she knows it.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-SARAH", "read": "face" },
+        { "who": "CHAR-OLIVER", "read": "blurred" }
+      ],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [{ "event_id": "EVT-EP07-S2-B08-3-SARAH-ANCHOR", "phase": "completes" }],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [7, 9],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Sarah's hands, close, fitting a tiny walnut bowtie into the crack of the roof on the birdhouse",
+      "camera": "still",
+      "action": "Sarah fits the bowtie into the crack of the roof.",
+      "performance": "She does it with the ease of someone who has done a thousand, and with a small private pleasure at making something so small for her son.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-SARAH", "read": "body" }],
+      "visible_entities": [],
+      "props": [
+        { "id": "PROP-BIRDHOUSE-BOWTIE", "holder": "ground", "read": "detail" },
+        { "id": "PROP-BIRDHOUSE-ROOF", "holder": "ground", "read": "present" }
+      ],
+      "handling": ["b8-4"],
+      "state_event_refs": [
+        { "event_id": "EVT-EP07-S2-B08-4-BIRDHOUSE-BOWTIE-AT", "phase": "completes" },
+        { "event_id": "EVT-EP07-S2-B08-5-BIRDHOUSE-BOWTIE-AT", "phase": "completes" }
+      ],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [9, 11],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "Oliver, close, looking at his father's hand with a straight face",
+      "camera": "still",
+      "action": "Oliver points out the glued finger.",
+      "performance": "He says it like a foreman reporting a fault, flat and exact, and the corner of his mouth is already giving him away.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-OLIVER", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 9, "sentences": [1, 2], "delivery": "A flat, formal 'Dad,' then the accusation dry, with the first crack of a grin at the end." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [11, 13],
+      "beats": [
+        { "id": "r6", "how": "main" },
+        { "id": "r7", "how": "background" }
+      ],
+      "framing": "Ethan, medium close, his forefinger stuck to the gable of the birdhouse, looking at it and then laughing; Oliver beside him laughing too",
+      "camera": "still",
+      "action": "Ethan looks at his finger stuck to the gable and laughs; Oliver laughs too.",
+      "performance": "Ethan stares at the finger, tugs once, and the laugh comes out of him before he can decide anything, startled and a little helpless. Oliver's laugh is high and open, the first time his face is a child's.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-OLIVER", "read": "face" }
+      ],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "detail" }],
+      "handling": ["b10-1"],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [13, 15],
+      "beats": [{ "id": "r8", "how": "main" }],
+      "framing": "Frank at the head of the table, medium close, his eyes on the roof joint of the birdhouse",
+      "camera": "still",
+      "action": "Frank eyes the joint.",
+      "performance": "He starts out watching the laughter with a hard face; his eyes drop to the joint, narrow, and the jaw tightens. He cannot let a crooked line stand.",
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-FRANK", "read": "face" }],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [15, 16],
+      "beats": [{ "id": "r9", "how": "main" }],
+      "framing": "Frank, close, his hand held out toward the birdhouse",
+      "camera": "still",
+      "action": "Frank asks for the birdhouse.",
+      "performance": "",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-FRANK", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 12, "sentences": [1], "delivery": "Gruff and short, a man who cannot help himself; not a kindness, an itch." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [16, 18],
+      "beats": [{ "id": "r10", "how": "main" }],
+      "framing": "The birdhouse on the table, close from above, Frank's hands squaring the joint while Oliver's and Ethan's hands steady the sides",
+      "camera": "still",
+      "action": "Frank squares the joint; three pairs of hands are on the birdhouse.",
+      "performance": "Frank's hands are quick and sure, the careful hands of a master; the other two hold still and let him.",
+      "shot_type": "close",
+      "cast": [
+        { "who": "CHAR-FRANK", "read": "body" },
+        { "who": "CHAR-OLIVER", "read": "body" },
+        { "who": "CHAR-ETHAN", "read": "body" }
+      ],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-BIRDHOUSE", "holder": "ground", "read": "detail" }],
+      "handling": ["b13-1"],
+      "state_event_refs": [{ "event_id": "EVT-EP07-S2-B13-BIRDHOUSE-STATE", "phase": "completes" }],
+      "dialogue": [],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [18, 22],
+      "beats": [{ "id": "r11", "how": "main" }],
+      "framing": "Ethan, medium close, his eyes on the birdhouse in front of him; Frank soft in the frame edge beside him",
+      "camera": "still",
+      "action": "Ethan asks Frank the question.",
+      "performance": "He keeps his eyes on the work and his voice light, as if it were nothing, to give Frank room to answer without being asked.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-FRANK", "read": "blurred" }
+      ],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 14, "sentences": [1], "delivery": "Quiet and even, almost offhand, the question of someone who has already made up his mind." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [22, 26],
+      "beats": [{ "id": "r12", "how": "main" }],
+      "framing": "Frank, medium close, his eyes still on the birdhouse in his hands",
+      "camera": "still",
+      "action": "Frank answers.",
+      "performance": "He answers the wood, not the man: the place first, short, and then the verdict, the same one he has given for years, though it comes out with less weight than before.",
+      "shot_type": "medium",
+      "cast": [{ "who": "CHAR-FRANK", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 15, "sentences": [1, 2], "delivery": "A flat 'Dot's,' then a pause, then the second sentence slow and heavy, with the old verdict in it." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [26, 29],
+      "beats": [
+        { "id": "r13", "how": "main" },
+        { "id": "r14", "how": "continued" }
+      ],
+      "framing": "Ethan, medium close, lifting his eyes to Frank, who sits beside him at the table with his eyes on the birdhouse",
+      "camera": "still",
+      "action": "Ethan answers; Frank grunts.",
+      "performance": "Ethan takes the verdict without flinching and looks up for the first time, level and steady. Frank does not look up; a low grunt through the nose, and he does not leave the table.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "face" },
+        { "who": "CHAR-FRANK", "read": "face" }
+      ],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 16, "sentences": [1], "delivery": "Quiet and plain, agreeing, with no heat in it." }],
+      "sfx": ["Frank's low grunt"],
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["a quiet night kitchen", "a small lamp humming"],
+    "music": "none",
+    "source": [
+      { "sound": "Ethan's surprised laugh", "who": "CHAR-ETHAN" },
+      { "sound": "Oliver's high open laugh", "who": "CHAR-OLIVER" },
+      { "sound": "Frank's low grunt", "who": "CHAR-FRANK" }
+    ]
+  }
+}

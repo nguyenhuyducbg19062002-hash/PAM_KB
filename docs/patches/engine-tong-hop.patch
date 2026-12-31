@@ -1,6 +1,40 @@
 # PAM Studio — tổng hợp MỌI sửa đổi engine so với bản gốc của sếp (engines/MANIFEST.sha256).
-# 59 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
+# 62 file sửa/thêm, 22 file xóa. Sinh bằng docs/patches/make-engine-patch.mjs — không sửa tay.
 # Áp vào engine mới (trong thư mục gốc repo): patch -p1 < docs/patches/engine-tong-hop.patch
+diff --git a/engines/micro-drama/tools/cost_report.py b/engines/micro-drama/tools/cost_report.py
+index 81568c37a1fb18b553d7c07cc9036bccbce9bf56..fe5fc3d628af399e89d9187dbbf1ec081d73d2c4 100644
+--- a/engines/micro-drama/tools/cost_report.py
++++ b/engines/micro-drama/tools/cost_report.py
+@@ -21,12 +21,14 @@ interactive Claude session that launched or watched the run: its transcript, ~/.
+ given with --outer; priced at the same list prices). The runner itself (Python) uses no model.
+ """
+ import json
++import os
+ import re
+ import sys
+ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+-LOG_ROOT = Path(r"D:\MICRO_DRAMA_DNA_TEST_LOGS")      # same folder as tools/run.py LOG_ROOT
++# PAM Studio (31/12/2026): MICRO_DRAMA_LOG_ROOT chọn thư mục log (app đặt vào data/ của app, máy không có ổ D: vẫn chạy); trống = như bản gốc
++LOG_ROOT = Path(os.environ.get("MICRO_DRAMA_LOG_ROOT") or r"D:\MICRO_DRAMA_DNA_TEST_LOGS")      # same folder as tools/run.py LOG_ROOT
+ BIND_HEAD = "## Đoạn DNA gắn với các tập này"
+ TOK = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+ # $ per million tokens, fitted to claude-opus-5-5 runner logs (r037/r038 and the 07/12/2026 probes: error $0.00 per call;
+diff --git a/engines/micro-drama/tools/run.py b/engines/micro-drama/tools/run.py
+index 30f83fe2e09d6f8727882666c5e021bb5d758a0d..65031efa7460788b99e6cbeb9d3f503cd7a02ddb 100644
+--- a/engines/micro-drama/tools/run.py
++++ b/engines/micro-drama/tools/run.py
+@@ -23,7 +23,8 @@ from pathlib import Path
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(0, str(ROOT / "tools"))
+ import readcheck  # noqa: E402
+-LOG_ROOT = Path(r"D:\MICRO_DRAMA_DNA_TEST_LOGS")
++# PAM Studio (31/12/2026): MICRO_DRAMA_LOG_ROOT chọn thư mục log (app đặt vào data/ của app, máy không có ổ D: vẫn chạy); trống = như bản gốc
++LOG_ROOT = Path(os.environ.get("MICRO_DRAMA_LOG_ROOT") or r"D:\MICRO_DRAMA_DNA_TEST_LOGS")
+ STAGES = ROOT / "workflow" / "stages"
+ PY = [sys.executable, "-B", "-I"]
+ CLAUDE = shutil.which("claude") or r"C:\Users\Grrr\.local\bin\claude.exe"
 diff --git a/engines/omni-flash-b/CLAUDE.md b/engines/omni-flash-b/CLAUDE.md
 index 617eac4249814c72b3c7b6e7c1f74615f7ca795a..17634d0a8730b6c015a6bcb2214c05abdf814ba1 100644
 --- a/engines/omni-flash-b/CLAUDE.md
@@ -8994,6 +9028,54 @@ diff --git a/engines/seedance25/tools/production_preset.mjs b/engines/seedance25
 index 187f808590a8c8fc37072df8dfdc54b48bcc4693..a401d8b6eeaece46325a9120a1ff720f0718dc85 100644
 --- a/engines/seedance25/tools/production_preset.mjs
 +++ b/engines/seedance25/tools/production_preset.mjs
+@@ -14,7 +14,10 @@
+ // up to 4 scenes per clip, clips across episodes. --route 888api-manual-ui gives the setup of zip v3 (10 images,
+ // 2 scenes, prompt 6 500).
+ //
+-//   node tools/production_preset.mjs films/<slug> [--route <id>]     (an old command's --dna <value> is accepted and not used)
++// PAM Studio (2026-12-24, v6): --max-s N (10..route max_render_s) makes the film's clips shorter than the route's longest
++// render (segment and clip length N s; speech and prompt limits scaled the same way). Only this option is PAM's.
++//
++//   node tools/production_preset.mjs films/<slug> [--route <id>] [--max-s N]     (an old command's --dna <value> is accepted and not used)
+ import { dirname, join, resolve } from 'node:path';
+ import { readdirSync } from 'node:fs';
+ import { fileURLToPath } from 'node:url';
+@@ -24,7 +27,9 @@ import { PACKING_DEFAULTS } from '../src/segment.mjs';
+ const args = process.argv.slice(2);
+ const ri = args.indexOf('--route');
+ const ROUTE = ri >= 0 ? args[ri + 1] : '888api-30img';
+-const filmDir = args.find((a, i) => !a.startsWith('--') && !['--route', '--dna'].includes(args[i - 1]));
++const mi = args.indexOf('--max-s');
++const MAX_S = mi >= 0 ? Number(args[mi + 1]) : null;
++const filmDir = args.find((a, i) => !a.startsWith('--') && !['--route', '--dna', '--max-s'].includes(args[i - 1]));
+ if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>]'); process.exit(1); }
+ if (args.includes('--dna')) console.log('--dna is not used any more: the direction reads the script, the characters and the scene, not a genre DNA');
+ const filmPath = join(filmDir, 'film.json'); const scriptPath = join(filmDir, 'work', 'script.json');
+@@ -45,14 +50,16 @@ const route = routes[ROUTE];
+ const pk = route.packing || {};
+ film.clips = { max_segments: pk.max_segments ?? 2, max_images: route.max_images, ...(pk.cross_episode ? { cross_episode: true } : {}), ...(film.clips || {}) };
+ const BASE_S = 30; // the render length PACKING_DEFAULTS's limits were set for
+-if (route.max_render_s && route.max_render_s !== BASE_S) {
+-  const k = route.max_render_s / BASE_S; const L = PACKING_DEFAULTS.limits; const base = PACKING_DEFAULTS.prompt_model.base;
+-  film.segment.max_s = route.max_render_s;
++if (MAX_S !== null && !(Number.isInteger(MAX_S) && MAX_S >= 10 && MAX_S <= (route.max_render_s || BASE_S))) { console.error(`--max-s must be a whole number from 10 to ${route.max_render_s || BASE_S}`); process.exit(1); }
++const maxS = MAX_S ?? route.max_render_s;
++if (maxS && maxS !== BASE_S) {
++  const k = maxS / BASE_S; const L = PACKING_DEFAULTS.limits; const base = PACKING_DEFAULTS.prompt_model.base;
++  film.segment.max_s = maxS;
+   film.segment.packing = { ...(film.segment.packing || {}), limits: { speech_s: Math.round(L.speech_s * k), prompt_chars: Math.round((base + (L.prompt_chars - base) * k) / 100) * 100, ...(film.segment.packing?.limits || {}) } };
+ }
+ // A route's own prompt budget (route.packing.prompt_chars, an Owner decision; null = no cap) wins over the scaled one.
+ if (pk.prompt_chars !== undefined) film.segment.packing = { ...(film.segment.packing || {}), limits: { ...(film.segment.packing?.limits || {}), prompt_chars: pk.prompt_chars } };
+-film.render = { ...film.render, route: ROUTE };
++film.render = { ...film.render, route: ROUTE, ...(MAX_S !== null ? { max_s: maxS } : {}) };
+ film.pipeline = 'director/1';
+ writeJSON(filmPath, film);
+ console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), pipeline director/1, route ${ROUTE}`);
+diff --git a/engines/seedance25-happywan/tools/production_preset.mjs b/engines/seedance25-happywan/tools/production_preset.mjs
+index 187f808590a8c8fc37072df8dfdc54b48bcc4693..a401d8b6eeaece46325a9120a1ff720f0718dc85 100644
+--- a/engines/seedance25-happywan/tools/production_preset.mjs
++++ b/engines/seedance25-happywan/tools/production_preset.mjs
 @@ -14,7 +14,10 @@
  // up to 4 scenes per clip, clips across episodes. --route 888api-manual-ui gives the setup of zip v3 (10 images,
  // 2 scenes, prompt 6 500).

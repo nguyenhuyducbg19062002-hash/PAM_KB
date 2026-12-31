@@ -1,0 +1,41 @@
+{{slot:1}} is Walt Kowalski, {{slot:2}} is Pete Dombrowski, {{slot:3}} is Lou Prentice, {{slot:4}} is Ethan Miller and {{slot:5}} is Dot Kessler (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:6}} is Dot's Diner on Main Street, one place in two views (upper: from the door to the long table; lower: from the long table back to the door) (location only; take no people from it). The dot card (no image): a card taped to Dot's register with a handwritten tab. Ethan's cash bills (no image): a fold of bills, twenty-one hundred dollars.
+
+Audio: spoken dialogue, natural ambience and, heard in the scene, the men at the long table laugh together; no background score, BGM or ambient pad. No subtitles or captions.
+
+The Lakeshore men laugh the town drunk out of Dot's diner, and he answers by counting two weeks' wages onto Lou's table. Grounded live-action drama, twelve shots joined by hard cuts. The camera is still unless a shot says it moves.
+
+Performance: Walt plays to the room and the room gives him what he wants; Pete laughs small and late; Lou, who is owed the money and holds Ethan in contempt, does not laugh at all. Dot only enforces the house rule. Ethan takes every hit without a flicker and without a reply: the shaking of his hand is all he cannot control, and the refusal to spend a cent on himself is what he does instead of defending himself.
+
+Opening state: Along the long table: Walt sits there; Pete sits there. Lou sits at the end of the long table; Dot is behind the register at the end of the counter; the card on Dot's register is at the end of the counter.
+
+[0-2s] Shot 1: The yellowed notice and the empty job board by the front door, close, the long table of men soft behind them. Eight men in work jackets sit along the long table. The notice hangs over the empty job board, and the idle men sit behind it. The yellowed notice by the job board shows the printed words "LAKESHORE FURNITURE — PLANT CLOSED.".
+
+[2-4s] Shot 2: Ethan in the open front door, medium shot from the long table back to the door, Walt's shoulder and turning head in the foreground. Ethan steps in through the door and stops; Walt turns in his seat to look at him. Ethan comes in with his eyes on the counter, not on the men, hands low; Walt turns slowly, already enjoying himself.
+
+[4-6s] Shot 3: Walt, close-up from the side of the long table, turned toward the door. Walt calls it down the table. He leans back with his arm along the chair back and speaks to the room, grinning, his eyes on Ethan.
+Walt's line (loud and easy, thrown to the whole table; a half beat of pause before "Nobody."): {Look who's buying. Nobody.}
+
+[6-9s] Shot 4: The long table of men in work jackets, group shot from the front door end, Lou at the far end. Also in frame: Walt, Pete and Dot. The table laughs. The table laughs. The laugh starts at Walt and runs down the table from face to face; Pete laughs short and looks away; Lou at the far end does not laugh and keeps his eyes on the door. <the men at the long table laugh together>
+
+[9-12s] Shot 5: Ethan crossing the diner floor to the counter, medium shot tracking from the door side, Dot behind her register at the end of the counter. Ethan walks to the counter and stops in front of Dot, and orders. He does not look back at the table; the laughter behind him thins out as he goes. He speaks plainly, as to anyone at a counter. Ethan ends the shot at the counter in front of Dot's register.
+Ethan's line (plain and quiet, an ordinary order given with the whole room listening): {Coffee, Dot.}
+Camera: follows Ethan across the floor and settles when he stops at the counter at the last second.
+
+[12-14s] Shot 6: The card taped to Dot's register, tight insert, Dot's fingertip over it. Dot taps the card taped to her register. Her fingertip taps twice, unhurried. The card taped to Dot's register shows the handwritten words "E. MILLER — $46.50".
+
+[14-16s] Shot 7: Dot, close-up behind her register, looking across the counter at Ethan. Dot gives him the rule. She is tired, not unkind; she says it the way she has said it to others, and holds his eye.
+Dot's line (flat and tired, the house rule and not a verdict on him): {Cash first.}
+
+[16-18s] Shot 8: Ethan's hand sinking into his jacket pocket, close insert at the counter. Ethan's hand goes into his pocket and closes on the fold of bills, and stays there. His knuckles whiten on the money inside the cloth and the hand trembles; it does not come out.
+
+[18-20s] Shot 9: Ethan, close-up at the counter, Dot's shoulder soft in the foreground. Ethan takes his eyes from the card and gives up the coffee. He looks at the card, then at the men behind her, and swallows; he is not pleading, he has decided.
+Ethan's line (quiet and even, letting it go without asking for anything): {Never mind.}
+
+[20-22s] Shot 10: Ethan crossing from the counter to the end of the long table, medium shot following him, the men's eyes following too. The table goes quiet. Ethan walks to Lou's end of the table and stops beside him. The men watch him come; Lou looks up at him from his seat, hard-faced. Ethan ends the shot beside Lou at the long table.
+Camera: follows Ethan and settles beside Lou as he stops.
+
+[22-25s] Shot 11: Ethan's shaking hand and the table in front of Lou, tight insert, Lou's folded hands at the edge. Ethan counts the bills out onto the table one at a time. Each bill lands with a small tremor; he does not hurry and does not drop one.
+
+[25-27s] Shot 12: Lou and the men around him, group shot across the table from the counter side, the pile of bills in the foreground. Also in frame: Walt, Pete and Ethan. The table goes quiet. The grins go out one by one; Walt stops smiling; Lou looks at the money and then at Ethan, and says nothing. <the laughter cuts out; only the fluorescent hum and the coffee machine remain>
+
+Throughout: Day; grey morning daylight through the front window, the diner's fluorescent tubes on; screens, pages and photos show only what a shot says they show; only Walt, Ethan and Dot speak. Ambience: <fluorescent tubes humming, low talk of idle men, a coffee machine and cups on the counter>. Real skin texture, natural real-time movement.

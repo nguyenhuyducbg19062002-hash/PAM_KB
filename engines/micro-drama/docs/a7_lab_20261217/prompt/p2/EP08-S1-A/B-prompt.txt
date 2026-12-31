@@ -1,0 +1,31 @@
+{{slot:1}} is Captain Arne Halvorsen, {{slot:2}} is Cal Halvorsen and {{slot:3}} is Nora Lindgren (characters: each image is one person in five views of one look; take face, hair, body and clothes from it; show each person once; ignore the backgrounds). {{slot:4}} is the Lake Queen's dock at night, with the ticket booth, the dock rail and the boat, one place in two views (upper: from the street end along the dock to the gangway; lower: from the boat deck back to the booth) (location only; take no people from it). The cash box (no image): the gray cash box. Cal's dock line (no image): a mooring line. The nora list (no image): Nora's list.
+
+Audio: spoken dialogue and natural ambience only; no background music, score, BGM, melody or ambient pad. No subtitles or captions.
+
+Nora brings the Captain one small, careful request, and he answers it by not looking at it. Grounded live-action drama, six shots. The camera is still unless a shot says it moves.
+
+Performance: Nora comes in prepared and polite, a Range girl asking a boss for a favor, with the bus-driver calm of someone who has rehearsed this and is not going to fuss. Arne is shut up in his counting; the closed face is already his answer.
+
+Opening state: At the booth counter outside the sales window: Arne stands there; the gray cash box is there. Cal stands at the bow of the Lake Queen, with the line in hand.
+
+[0-2s] Shot 1: The dock at night, wide: Captain Arne at the booth counter under the dock light with the open gray cash box; the boat white behind; Cal small at the bow; the dock rail with its empty lantern hooks in the foreground. Arne is standing. Arne counts the money in the open gray cash box. At the bow Cal coils a line. Arne counts with his lips moving, not hurried, licking a thumb for each bill. Cal at the bow throws a loop and starts again, without much interest. The booth clock shows 9:45. <bills being counted, the soft slap of paper, a line dragged over the deck> The gray cash box still is at the booth counter outside the sales window when the shot ends.
+Camera: at eye level on the dock near the street end, looking east along the dock toward the booth, the gangway and the boat, looking up; Cal at frame left, Arne at frame right.
+
+[2-4s] Shot 2: Arne at the counter, medium, with Nora stepping into the frame beside him from the street end of the dock. Nora walks up to the booth counter beside Arne. She stops at his elbow, not close, and waits to be noticed; he does not look up. She does not hurry.
+Camera: at eye level on the dock between the booth and the gangway.
+
+[4-6s] Shot 3: The counter, insert from above: Nora's hand laying the list beside the open cash box, Ed's side up. Nora lays the list on the counter, Ed's side up. She smooths it flat with two fingers and slides it a little toward him.
+Camera: high on the dock near the street end, looking east along the dock toward the booth, the gangway and the boat, looking down.
+
+[6-10s] Shot 4: Nora's face, close, the dock lights behind her. Nora asks the Captain for one thing. She begins with his title to get his ear, then gives her request in short, level pieces, as if talking a driver out of a bad route. Her eyes stay on his face and not on the paper.
+Nora's line (Polite, plain, and unhurried; a short pause after 'Captain.'; 'Just the ore dock' said smaller, to show how little she is asking): {Captain. One thing, Labor Day. Just the ore dock.}
+Camera: at Arne's eye line.
+
+[10-13s] Shot 5 (dialogue cut): Nora's face, close, the dock lights behind her. Nora names what she wants him to say instead. She lays the numbers down gently and does not push; a tiny lift of the chin on 'under a minute' because she has heard it said a few hundred times.
+Nora's line (Gentle and exact, the quoted words said as if lifted between two fingers): {Ed's numbers instead of 'under a minute.'}
+Camera: same spot as shot 4.
+
+[13-15s] Shot 6: Captain Arne's face, close, eyes down on the money, the list at the edge of the frame. Arne keeps his eyes on the money and does not look at the list. He thumbs the next bill and squares the stack; a muscle in the jaw moves once. His eyes pass over the list as if it were a stain on the counter. He says nothing.
+Camera: at Nora's eye line.
+
+Throughout: Night, the dock lit by its dock lights and the boat white under them; The Lake Queen lies white under the dock lights; The sunset run's passengers are gone up the dock; the dock is empty of them; In the dock rail, the empty lantern hooks Nora screwed in last month; screens, pages and photos show only what a shot says they show; only Nora speaks. Ambience: <night stillness over the canal, water lapping at the pilings, a distant lift-bridge hum>. Real skin texture, natural real-time movement.

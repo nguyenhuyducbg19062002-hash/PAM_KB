@@ -1,0 +1,8 @@
+--- a/src/director.mjs
++++ b/src/director.mjs
+@@ -141,4 +141,3 @@
+ - \`${HANDBOOK}\`: your work, the two files and their fields
+-${dnaRows.join('\n') || '- (this film has no genre DNA)'}
+-- the whole film as written: \`${join(filmDir, film.source.script)}\`
++${film.source.director_view ? `- \`${film.source.director_view}\`: what this film's genre promises its audience, how its people change, where its tone may go (knowledge, not a formula; nothing in it has to be ticked off)\n` : ''}- the whole film as written: \`${join(filmDir, film.source.script)}\`
+ - the characters: \`${charPath}\`

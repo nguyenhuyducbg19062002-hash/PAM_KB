@@ -1,0 +1,137 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-D",
+  "intent": "The room that laughed Ethan out now stands behind him, and the first thing he gets for it is a cup of coffee and a date he cannot say aloud.",
+  "performance": "There is no triumph in the room. The men stand because they have decided, not because they like Ethan, and Ethan knows the difference. Dot gives him the coffee she refused him, without a word; that is her whole answer. When his eyes go to the calendar the relief goes out of his face and something heavier comes in: he knows what Monday is, and nobody else in the room does.",
+  "shots": [
+    {
+      "t": [0, 2],
+      "beats": [{ "id": "r1", "how": "main" }],
+      "framing": "Ethan, close, looking at Walt across the long table",
+      "camera": "still",
+      "action": "Ethan answers Walt with one word.",
+      "performance": "He nods once and says it as a man closing a contract he has been afraid to lose, quietly, without smiling.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "face" }],
+      "visible_entities": [],
+      "props": [],
+      "handling": [],
+      "dialogue": [{ "beat": 26, "sentences": [1], "delivery": "Quiet and even, the word simply put down; the relief is only in the breath that goes with it." }],
+      "sfx": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [2, 4],
+      "beats": [{ "id": "r2", "how": "main" }],
+      "framing": "The long table, wide, the men standing along both sides in their work jackets, Lou at the end with the bills in his hand, Pete and Walt on their feet, Ethan small among them and Frank on his stool at the counter",
+      "camera": "still",
+      "action": "Nine men are on their feet.",
+      "performance": "Nobody cheers. The men stand still and square, looking at Ethan as at a foreman on the first day, and a chair is pushed in somewhere in the quiet.",
+      "shot_type": "wide",
+      "cast": [
+        { "who": "CHAR-LOU", "read": "body" },
+        { "who": "CHAR-PETE", "read": "body" },
+        { "who": "CHAR-WALT", "read": "body" },
+        { "who": "CHAR-ETHAN", "read": "body" }
+      ],
+      "visible_entities": [
+        { "who": "CHAR-FRANK", "read": "present" },
+        { "who": "CHAR-DOT", "read": "present" }
+      ],
+      "props": [{ "id": "PROP-CASH-BILLS", "holder": "CHAR-LOU", "carry": "hand", "read": "present" }],
+      "handling": [],
+      "dialogue": [],
+      "sfx": ["a chair pushed in"],
+      "environment_view": "primary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [4, 6],
+      "beats": [{ "id": "r3", "how": "main" }],
+      "framing": "Ethan, medium, turning from the table and walking back to the counter in front of Dot's register, Frank on his stool beside the place he is heading for",
+      "camera": "still",
+      "action": "Ethan goes back to the counter.",
+      "performance": "He walks slowly past the standing men; the hands that shook now hang loose at his sides. He sits as if his legs had decided it.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "body" },
+        { "who": "CHAR-FRANK", "read": "body" }
+      ],
+      "visible_entities": [{ "who": "CHAR-DOT", "read": "present" }],
+      "props": [],
+      "handling": [],
+      "state_event_refs": [{ "event_id": "EVT-EP09-S2-B28-1-ETHAN-ANCHOR", "phase": "completes" }],
+      "dialogue": [],
+      "sfx": ["footsteps on a diner floor"],
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [6, 9],
+      "beats": [{ "id": "r4", "how": "main" }],
+      "framing": "Dot, medium, behind the register, setting a cup of coffee on the counter in front of Ethan; the handwritten card still taped to the register beside her, sharp in the frame",
+      "camera": "still",
+      "action": "Dot sets a cup of coffee in front of Ethan.",
+      "performance": "She puts the cup down in front of him and does not speak; her eyes meet his for the length of one breath and go back to her work. The card stays where it is.",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-DOT", "read": "face" },
+        { "who": "CHAR-ETHAN", "read": "blurred" }
+      ],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-COFFEE-CUP", "holder": "ground", "read": "detail" }],
+      "handling": ["b28-1"],
+      "display": [{ "id": "dot-card", "side": "face", "focus": "sharp" }],
+      "state_event_refs": [
+        { "event_id": "EVT-EP09-S2-B28-2-COFFEE-CUP-AT", "phase": "completes" },
+        { "event_id": "EVT-EP09-S2-B28-3-COFFEE-CUP-AT", "phase": "completes" }
+      ],
+      "dialogue": [],
+      "sfx": ["a cup set down on a counter"],
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [9, 11],
+      "beats": [{ "id": "r5", "how": "main" }],
+      "framing": "From just behind Ethan's shoulder at the counter, the wall calendar behind Dot, the square for MON 20 sharp and readable; Dot soft in front of it",
+      "camera": "still",
+      "action": "Ethan's eyes go to MON 20 on the calendar.",
+      "performance": "",
+      "shot_type": "medium",
+      "cast": [
+        { "who": "CHAR-ETHAN", "read": "back" },
+        { "who": "CHAR-DOT", "read": "blurred" }
+      ],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-COFFEE-CUP", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "display": [{ "id": "diner-calendar", "side": "face", "focus": "sharp" }],
+      "dialogue": [],
+      "sfx": [],
+      "environment_view": "secondary",
+      "cut_out": "hard"
+    },
+    {
+      "t": [11, 13],
+      "beats": [{ "id": "r6", "how": "main" }],
+      "framing": "Ethan, close, his eyes on the calendar, the cup untouched in front of him",
+      "camera": "still, a slow push in on his face",
+      "action": "Ethan looks at the date; Victor's inner voice speaks over him.",
+      "performance": "His mouth stays closed. The eyes do not move from the date, and all the warmth of the room drains out of his face; he is somewhere else, years ahead.",
+      "shot_type": "close",
+      "cast": [{ "who": "CHAR-ETHAN", "read": "face" }],
+      "visible_entities": [],
+      "props": [{ "id": "PROP-COFFEE-CUP", "holder": "ground", "read": "present" }],
+      "handling": [],
+      "dialogue": [{ "beat": 30, "sentences": [1], "delivery": "An older man's inner voice, low and exact; one word set down like a deadline." }],
+      "sfx": [],
+      "cut_out": "end"
+    }
+  ],
+  "audio": {
+    "ambience": ["a diner at morning, fluorescent tubes buzzing"],
+    "music": "none",
+    "not_heard": [{ "beat": 28, "why": "Dot sets the cup down without a word" }]
+  }
+}

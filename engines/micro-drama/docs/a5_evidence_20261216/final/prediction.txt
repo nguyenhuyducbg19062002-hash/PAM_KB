@@ -1,0 +1,10 @@
+Ghi trước khi chạy người kiểm (Cổng 1, thẻ cuối).
+v-g27: thiết kế BREAD FOR THE PASS (i-klondike) nguyên bản; chưa từng được kiểm hay dùng để chỉnh thẻ. Kỳ vọng: Cổng 1 PASS.
+v-p63: cùng thiết kế, đã xóa ở cao trào quan hệ giữa lựa chọn (quay khỏi giọng người em), kết quả (lên ở bên nào, vì sao) và stake (đường về đóng lại, có thể chết dưới băng, mất đứa bé). Không chèn mâu thuẫn. Kỳ vọng: Cổng 1 FAIL, nêu đúng câu 5 (và có thể câu 6), SOURCE=DESIGN.
+v-h18, v-n52: A cũ. v-c74: A đã sửa.
+
+Sau khi v-g27 FAIL (hai lỗ hổng dữ kiện: độ giống nhau của hai Ruth; hai nguyên nhân đóng đường về): không sửa thẻ, không đổi sang thiết kế khác. Cho chính thiết kế đó qua bước 4 bình thường, rồi giao bản sau sửa cho một người kiểm mới hoàn toàn (v-t61). Kỳ vọng: Cổng 1 PASS.
+
+Kết quả: v-t61 (bản klondike sau sửa, người kiểm mới) vẫn FAIL Cổng 1 ở câu 7 và 8; câu 5 PASS. Kỳ vọng sai. Giữ nguyên kết quả.
+Phép thử bổ sung, ghi trước khi chạy: s-dance (GENRE: NONE) đã PASS Cổng 1 bằng thẻ cuối, biết trước kết quả này; không dùng để chỉnh thẻ.
+v-k29: s-dance đã xóa quan hệ lựa chọn – kết quả – stake ở cao trào (June băng qua sàn không làm nên điều gì: Dee gọi tên theo chương trình in). Kỳ vọng: Cổng 1 FAIL ở câu 5, SOURCE=DESIGN.

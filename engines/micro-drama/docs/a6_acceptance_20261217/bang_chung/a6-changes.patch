@@ -1,0 +1,1031 @@
+diff --git a/tests/test_dna_v2.py b/tests/test_dna_v2.py
+index fe379f2..ff4ab8b 100644
+--- a/tests/test_dna_v2.py
++++ b/tests/test_dna_v2.py
+@@ -1,5 +1,5 @@
+ """DNA V2 on the design side: versioned manifests, stage and role views, ANTI-DEFAULTS after the draft, the three gates and
+-the fingerprint portfolio (A5, 16/12/2026).
++the fingerprint portfolio (A5), and the script side (A6), 16/12/2026.
+ 
+ Run: python -B -I -X utf8 -m unittest discover -s tests -v   (from the workflow root)
+ Structure only. The V2 drafts are approved and indexed only inside the temporary copy; the library itself keeps V1.
+@@ -81,7 +81,7 @@ class V2Case(unittest.TestCase):
+         mod = importlib.util.module_from_spec(spec)
+         spec.loader.exec_module(mod)
+         fake = types.SimpleNamespace(rel="runs/r900-film", run=self.runp, state=state, ROOT=self.root)
+-        for name in ("stage_files", "roles", "design_side", "source_idea", "fingerprint_lines"):
++        for name in ("stage_files", "roles", "dna_lines", "source_idea", "source_owner", "fingerprint_lines"):
+             setattr(fake, name, types.MethodType(getattr(mod.Runner, name), fake))
+         return mod, fake
+ 
+@@ -133,8 +133,20 @@ class Loader(V2Case):
+         self.assertIn(anti.strip(), fs[1].read_text(encoding="utf-8"))
+         fs = self.files("intake")
+         self.assertIn(self.text("TRUNG_SINH", "2")[0].strip(), fs[0].read_text(encoding="utf-8"))
+-        for stage in ("write", "script_qc", "fix"):
+-            self.assertIn("A6", self.files(stage, rc=5))
++
++    def test_from_step_five_only_the_main_dna_and_only_its_view(self):
++        self.film("TRUNG_SINH", ("HE_THONG", "co-dominant"), ("DI_NANG", "supporting"))
++        want = {"write": ("3.4", "3.5"), "fix": ("3.4", "3.5"), "script_qc": ("1", "3")}
++        for stage, ids in want.items():
++            fs = self.files(stage)
++            self.assertEqual([f.name for f in fs], [f"TRUNG_SINH.{'write' if stage == 'fix' else stage}.core.md"])
++            got = fs[0].read_text(encoding="utf-8")
++            for part in self.text("TRUNG_SINH", *ids):
++                self.assertIn(part.strip(), got)
++            self.assertNotIn(self.text("TRUNG_SINH", "4")[0].splitlines()[0], got)      # never ANTI-DEFAULTS
++        self.film("NONE", ("DI_NANG", "supporting"))
++        for stage in want:
++            self.assertEqual(self.files(stage), [])
+ 
+     def test_optional_never_loads_by_default(self):
+         self.film("HE_THONG", ("DI_NANG", "co-dominant"), ("XUYEN_KHONG", "supporting"))
+@@ -367,6 +379,103 @@ class Gates(V2Case):
+         self.assertNotIn("không tính)", row)
+ 
+ 
++BP = "# Design\n\n## STORY BLUEPRINT\n- **Victory Mechanism:** {win}\n- **Story Fingerprint:**\n\n## Clusters\nC1 {c}\n"
++
++
++class ScriptSide(V2Case):
++    """A6: the Blueprint is locked to the version Design QC passed, and an open script finding says where it was made."""
++    def setUp(self):
++        super().setUp()
++        sys.path.insert(0, str(self.root / "tools"))
++        before = set(sys.modules)
++        spec = importlib.util.spec_from_file_location("gate_a6", self.root / "tools/gate.py")
++        self.g = importlib.util.module_from_spec(spec)
++        spec.loader.exec_module(self.g)
++        sys.path.pop(0)
++        for name in set(sys.modules) - before:
++            del sys.modules[name]
++        self.film("TRUNG_SINH")
++        self.put("input.md", "Maya wins when the judge reads the deed aloud.\n")
++        self.put("01-story-design.md", BP.format(win="she reads the deed", c="a"))
++        self.seal("design", "design-check", rows=[])
++        self.put("episodes/ep01.md", "# Ep 1\n")
++
++    def put(self, rel, text):
++        p = self.runp / rel
++        p.parent.mkdir(parents=True, exist_ok=True)
++        p.write_text(text, encoding="utf-8", newline="\n")
++
++    def seal(self, fam, stage, rows):
++        """What cmd_seal stores, without a full report: every current input approved, with its snapshot."""
++        seals = self.g.load_seals(self.runp)
++        cur = self.g.tracked(self.runp, fam)
++        self.g.snap_store(self.runp, str(len(seals)), cur)
++        seals.append({"stage": stage, "family": fam, "report": f"qc/{stage}.md", "tracked": cur, "approved": cur,
++                      "verdict": "Đạt", "rows": rows})
++        (self.runp / ".gate/seals.json").write_text(json.dumps(seals, ensure_ascii=False), encoding="utf-8")
++
++    def lock(self):
++        return self.g.blueprint_reasons(self.runp)
++
++    def test_only_the_blueprint_block_is_locked(self):
++        self.assertEqual(self.lock(), [])
++        self.put("01-story-design.md", BP.format(win="she reads  the deed", c="another turn of the cluster"))
++        self.assertEqual(self.lock(), [])
++        self.put("01-story-design.md", BP.format(win="a helper reads the deed", c="a"))
++        self.assertIn("khác bản kiểm thiết kế đã duyệt", self.lock()[0])
++
++    def test_the_script_checker_cannot_approve_a_new_blueprint(self):
++        self.put("01-story-design.md", BP.format(win="a helper reads the deed", c="a"))
++        self.seal("script", "script-recheck", rows=[{"code": "R1", "finding": "SOURCE=DESIGN · Blueprint: Victory", "fix": "", "status": "đã sửa"}])
++        self.assertTrue(self.lock())
++        (self.runp / ".gate/decisions.json").write_text(json.dumps([{"id": "D1", "codes": ["R1"], "quote": "x", "transcript": "nowhere"}]), encoding="utf-8")
++        self.assertTrue(self.lock())                              # a decision nobody typed does not count
++        self.g.decision_problem = lambda run, d: None
++        self.assertEqual(self.lock(), [])
++
++    def test_removing_the_blueprint_or_never_having_one(self):
++        self.put("01-story-design.md", "# Design\n\n## Clusters\nC1 a\n")
++        self.assertTrue(self.lock())
++        (self.runp / ".gate/seals.json").unlink()
++        self.seal("design", "design-check", rows=[])              # a film made before Blueprints: nothing to lock
++        self.put("01-story-design.md", "# Design\n\n## Clusters\nC1 b\n")
++        self.assertEqual(self.lock(), [])
++
++    def script(self, finding, status, fp=seven("mine"), stage="script-qc"):
++        text = "## Đánh giá\nx\n\n## Dấu vân tay từ kịch bản\n" + fp + "\n\n## So với Blueprint\n" + seven("design")
++        rows = [{"code": "R1", "finding": finding, "status": status}] if finding else []
++        return " ".join(self.g.script_source_problems(self.runp, stage, text, rows))
++
++    def test_open_script_findings_name_their_source(self):
++        self.assertEqual(self.script("SOURCE=WRITER · Hụt: G1", "phải sửa"), "")
++        self.assertEqual(self.script("SOURCE=DESIGN · Hụt: G8", "phải sửa"), "")
++        self.assertIn("phải ghi `SOURCE", self.script("Hụt: G1", "phải sửa"))
++        self.assertIn("cần xác minh", self.script("SOURCE=DESIGN · Blueprint: Climax", "phải sửa"))
++        self.assertIn("không trích", self.script("SOURCE=IDEA · \"the clerk burns the will\"", "cần xác minh"))
++        self.assertEqual(self.script("SOURCE=IDEA · \"the judge reads the deed\"", "cần xác minh"), "")
++        self.assertEqual(self.script("no label needed", "ghi nhận"), "")
++
++    def test_fingerprint_of_the_script_is_the_checkers_own_and_the_last(self):
++        self.assertIn("vân tay", self.script("", "", fp="x"))            # the design's lines quoted below do not count
++        self.assertIn("vân tay", self.script("", "", fp="Không đổi sau khi sửa."))
++        self.assertEqual(self.script("", "", fp="Không đổi sau khi sửa.", stage="script-recheck"), "")
++        head = "## Dấu vân tay từ kịch bản\n"
++        self.put("qc/script-qc.md", head + seven("first") + "\n## So với Blueprint\n" + seven("design"))
++        self.put("qc/script-recheck-1.md", head + seven("fixed"))
++        self.put("qc/script-recheck-2.md", head + "Không đổi sau khi sửa.\n")
++        rc, out = run(self.root, "portfolio.py", "script", str(self.runp))
++        self.assertEqual(rc, 0, out)
++        self.assertIn("script-recheck-1.md", out)
++        self.assertIn("fixed story engine", out)
++        self.assertNotIn("design story engine", out)
++
++    def test_co_dominant_is_not_asked_of_the_script_checker(self):
++        (self.runp / "run.json").write_text(json.dumps({"genre": "TRUNG_SINH", "dna_files": {"dna": {"first_line": "MAIN"}}, "dna_roles": [
++            {"id": "HE_THONG", "role": "co-dominant", "files": {"dna": {"first_line": "SECOND"}}}]}), encoding="utf-8")
++        self.assertIn("SECOND", self.g.required_first_lines(self.runp, "design-check"))
++        self.assertNotIn("SECOND", self.g.required_first_lines(self.runp, "script-qc"))
++
++
+ class RunnerSide(V2Case):
+     def test_headers(self):
+         self.film("TRUNG_SINH", ("HE_THONG", "co-dominant"))
+@@ -384,15 +493,31 @@ class RunnerSide(V2Case):
+         mod, fake = self.runner(genre="NONE")
+         self.assertIn("NO MAIN DNA", mod.Runner.header(fake, "1", "designer", "design"))
+ 
+-    def test_the_runner_stops_before_the_first_episode(self):
+-        """Episodes and the script check take V2 in A6: no writer is called with a V2 film, whatever --until says."""
+-        for main in ("BATCONG_QUABAO", "NONE"):
+-            self.film(main)
+-            mod, fake = self.runner(genre=main)
+-            for stage in ("write", "script_qc", "fix"):
+-                with self.assertRaises(mod.Stop) as e:
+-                    mod.Runner.header(fake, "5", "writer", stage)
+-                self.assertIn("A6", str(e.exception))
++    def test_writer_checker_and_fixer_headers(self):
++        self.film("TRUNG_SINH", ("HE_THONG", "co-dominant"))
++        mod, fake = self.runner(genre="TRUNG_SINH")
++        for stage, f in (("write", "write"), ("script_qc", "script_qc"), ("fix", "write")):
++            h = mod.Runner.header(fake, "x", "writer", stage)
++            self.assertIn(f"TRUNG_SINH.{f}.core.md", h)
++            self.assertIn("workflow/RETENTION.md", h)
++            self.assertNotIn(".runner/dna/HE_THONG", h)
++            self.assertNotIn("ADAPTER", h)
++        self.film("NONE")
++        mod, fake = self.runner(genre="NONE")
++        for stage in ("write", "script_qc", "fix"):
++            h = mod.Runner.header(fake, "x", "writer", stage)
++            self.assertIn("NO MAIN DNA", h)
++            self.assertNotIn(".runner/dna/", h.split("phải đọc toàn văn", 1)[1].split("\n", 1)[1])
++
++    def test_rows_only_the_owner_may_settle(self):
++        mod, fake = self.runner()
++        (self.runp / "qc").mkdir(exist_ok=True)
++        (self.runp / "qc/script-qc.md").write_text(
++            "| R1 | 1 | Ep1 | SOURCE=WRITER · Hụt: G1 | phải sửa | x | — |\n"
++            "| R2 | 1 | Ep2 | SOURCE=DESIGN · Hụt: G4 | phải sửa | x | — |\n"
++            "| R3 | 1 | Ep3 | SOURCE=DESIGN · Blueprint: Victory Mechanism | cần xác minh | x | — |\n"
++            "| R4 | 1 | Ep4 | SOURCE=IDEA · \"a b c\" | cần xác minh | x | — |\n", encoding="utf-8")
++        self.assertEqual(fake.source_owner("qc/script-qc.md"), {"R3", "R4"})
+ 
+     def test_fingerprints_are_out_of_reach_of_the_designer(self):
+         mod, fake = self.runner()
+diff --git a/tests/test_multidna.py b/tests/test_multidna.py
+index a0f9a50..0963cdd 100644
+--- a/tests/test_multidna.py
++++ b/tests/test_multidna.py
+@@ -266,26 +266,8 @@ class MultiDna(unittest.TestCase):
+         fake = types.SimpleNamespace(rel="runs/t-multi", run=self.runp, state={"genre": "HE_THONG"})
+         fake.stage_files = lambda s: mod.Runner.stage_files(fake, s)
+         self.assertEqual(mod.Runner.fix_files(fake, "design"), "design")
+-        self.assertEqual(mod.Runner.fix_files(fake, "script"), "fix")       # script fix: adapter + bind, as designed
++        self.assertEqual(mod.Runner.fix_files(fake, "script"), "fix")       # script fix: what the writer read
+ 
+-    def test_runner_header_one_dna_unchanged_shape(self):
+-        """One DNA: the header keeps the one-DNA wording; several: roles and namespaced ids are announced."""
+-        spec = importlib.util.spec_from_file_location("run_mdna", self.root / "tools/run.py")
+-        mod = importlib.util.module_from_spec(spec)
+-        spec.loader.exec_module(mod)
+-        import types
+-        fake = types.SimpleNamespace(rel="runs/t-multi", run=self.runp, state={"genre": "HE_THONG"})
+-        fake.stage_files = lambda s: mod.Runner.stage_files(fake, s)
+-        fake.roles = lambda: mod.Runner.roles(fake)
+-        h = mod.Runner.header(fake, "7", "checker", "script_qc")
+-        self.assertIn("SINH_TON_TAN_THE: co-dominant", h)
+-        self.assertIn(".runner/dna/TRUNG_SINH.script_qc.md", h)
+-        self.assertNotIn("genres/BATCONG", h)                    # shell: named, never loaded
+-        self.set_json({"genre": "BATCONG_QUABAO"})
+-        fake.state["genre"] = "BATCONG_QUABAO"
+-        h = mod.Runner.header(fake, "7", "checker", "script_qc")
+-        self.assertIn("Thể loại: BATCONG_QUABAO. File thể loại phải đọc TOÀN VĂN", h)
+-        self.assertNotIn("vai trò", h)
+ 
+ 
+ MECH = """# Mechanics — test
+diff --git a/tests/test_tools.py b/tests/test_tools.py
+index ad56aba..d478af4 100644
+--- a/tests/test_tools.py
++++ b/tests/test_tools.py
+@@ -356,23 +356,6 @@ class DnaBinding(unittest.TestCase):
+         self.assertEqual(rc, 0, out)
+         self.assertIn("chưa có chỉ mục", out)
+ 
+-    def test_script_checker_gets_section_index(self):
+-        """Step 7 prompt carries the section index (line ranges) so the checker can quote each clause verbatim."""
+-        import importlib.util
+-        import types
+-        spec = importlib.util.spec_from_file_location("run_under_test", self.root / "tools/run.py")
+-        mod = importlib.util.module_from_spec(spec)
+-        spec.loader.exec_module(mod)
+-        fake = types.SimpleNamespace(rel="runs/t-bind", run=self.runp, state={"genre": "BATCONG_QUABAO"})
+-        fake.stage_files = lambda s: mod.Runner.stage_files(fake, s)
+-        fake.roles = lambda: mod.Runner.roles(fake)
+-        h7 = mod.Runner.header(fake, "7", "checker", "script_qc")
+-        self.assertIn("DNA-02.2", h7)
+-        self.assertIn("5.0", h7)
+-        self.assertIn("cảnh đã viết", h7)
+-        for stage in ("write", "fix"):
+-            self.assertNotIn("DNA-02.2", mod.Runner.header(fake, "x", "writer", stage))
+-
+     def test_only_the_design_checker_works_from_card_03(self):
+         """P3: the DNA comparison tables are made once, at step 3 (in its own card); step 7 judges the written scenes."""
+         import importlib.util
+@@ -1746,7 +1729,6 @@ class R023RunnerFlow(unittest.TestCase):
+         self.calls, self.handlers = [], {}
+         self.r.call = self.fake_call
+         self.r.run_call = lambda name, role, prompt, resume=None, fork=False: self.calls.append(name) or resume  # P3 lint turn
+-        self.r.bound_dna = lambda *a, **k: ""
+ 
+     def tearDown(self):
+         sys.path.remove(str(self.root / "tools"))
+diff --git a/tools/dna.py b/tools/dna.py
+index 77001c0..4b77337 100644
+--- a/tools/dna.py
++++ b/tools/dna.py
+@@ -80,6 +80,7 @@ DEFAULT_ROLE_LOAD = {
+ 
+ V1_TAG = "checkpoint-post-p4-20261215"          # the last version whose cards and tools are the V1 pipeline
+ DESIGN_SIDE = ("intake", "design", "episode_plan", "design_check")
++SCRIPT_SIDE = {"write": "write", "fix": "write", "script_qc": "script_qc"}     # stage -> the pipeline stage its view is declared for
+ NO_MAIN = "NONE"                                # `GENRE: NONE`: no DNA carries the film; IDEA and RETENTION.md do
+ V1_STOP = ("Các bước nạp, thiết kế và kiểm thiết kế của bản này chỉ dùng DNA V2. {why} Không nạp DNA V1 theo luật V2. "
+            f"Phim V1 (mới hoặc đang làm dở): chạy bằng tag {V1_TAG}.")
+@@ -729,9 +730,12 @@ def v2_view(manifest, stage):
+ 
+ def v2_stage_files(run: Path, stage, roles, packs):
+     """Main: the stage view (design: CORE only, ANTI-DEFAULTS waits for `after-draft`; design_check: both, two files).
+-    Co-dominant: its one secondary pressure. Supporting: its tone note, at design only. Episode plan: no DNA."""
+-    if stage not in DESIGN_SIDE:
+-        die(5, f"DNA V2 chưa có bước {stage}: viết và kiểm kịch bản theo V2 thuộc A6, chưa làm.")
++    Co-dominant: its one secondary pressure. Supporting: its tone note, at design only. Episode plan: no DNA.
++    From step 5 the Blueprint carries what the other roles gave: only the main DNA loads, and the fixer reads what the writer read."""
++    if stage in SCRIPT_SIDE:
++        view = SCRIPT_SIDE[stage]
++        return [(g, r, v2_file(run, g, *packs[g], v2_view(packs[g][0], view)[0], f"{view}.core", "CORE"))
++                for g, r in roles if r == "main" and g in packs]
+     out = []
+     for gid, role in roles:
+         if gid not in packs or stage == "episode_plan":
+diff --git a/tools/gate.py b/tools/gate.py
+index 9d50366..c4e0833 100644
+--- a/tools/gate.py
++++ b/tools/gate.py
+@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "tools"))
+ import estimate_runtime as er  # noqa: E402  (short-drama/scripts/estimate_runtime.py + split_intent)
+ import mechanics  # noqa: E402
+ import dna  # noqa: E402
++import portfolio  # noqa: E402
+ 
+ OPEN = {"phải sửa", "cần xác minh"}
+ ALLOWED_FIRST = {"phải sửa", "cần xác minh", "kiểm ở bước sau", "lựa chọn sáng tạo"}
+@@ -292,12 +293,49 @@ def review_rows(text: str, table, all_hunks):
+     return covered, problems
+ 
+ 
+-def required_first_lines(run: Path):
++def blueprint(text):
++    """The `## STORY BLUEPRINT` block of a design (DNA V2 films), whitespace aside; None for every film made without one."""
++    m = re.search(r"(?ims)^##\s*STORY BLUEPRINT\b.*?(?=^## |^---\s*$|\Z)", text or "")
++    return re.sub(r"\s+", " ", m.group(0)).strip() if m else None
++
++
++def has_blueprint(run: Path):
++    p = run / DESIGN_FILES[0]
++    return p.exists() and blueprint(p.read_text(encoding="utf-8")) is not None
++
++
++def blueprint_reasons(run: Path):
++    """A6: the film is judged against the Blueprint that Design QC passed. Once episodes exist, a block that differs from that
++    version closes the gates, whoever approved the edit, until an owner decision on a finding that named the Blueprint."""
++    key = DESIGN_FILES[0]
++    if not any((run / "episodes").glob("ep*.md")):
++        return []
++    passed = [s["approved"][key] for s in load_seals(run)
++              if s["family"] == "design" and s.get("verdict") == "Đạt" and key in s.get("approved", {})]
++    if not passed:
++        return []
++    old = find_text(run, key, passed[-1])
++    if old is None:
++        return [f"Blueprint: không còn bản {key} mà kiểm thiết kế đã duyệt để đối chiếu"]
++    want = blueprint(old)
++    now = blueprint((current_bytes(run, key) or b"").decode("utf-8", errors="replace"))
++    if want is None or want == now:
++        return []
++    named = {r["code"] for s in load_seals(run) for r in s["rows"] if re.search(r"Blueprint\s*:", r["finding"] + " " + r["fix"])}
++    if any(named & set(d["codes"]) and decision_problem(run, d) is None for d in load_decisions(run)):
++        return []
++    return ["Blueprint: khối `## STORY BLUEPRINT` khác bản kiểm thiết kế đã duyệt mà không có quyết định của chủ dự án; "
++            "trả lại bản đã duyệt, hoặc hỏi chủ dự án (STATUS_AND_GATES §6)"]
++
++
++def required_first_lines(run: Path, stage="design-check"):
+     lines = [(ROOT / "workflow/qc/GENERAL_QC.md").read_text(encoding="utf-8").splitlines()[0].strip()]
+     rj = run_json(run)
+     for key, f in rj.get("dna_files", {}).items():
+         if key in ("dna", "qc_standard"):
+             lines.append(f["first_line"])
++    if stage.startswith("script") and has_blueprint(run):      # DNA V2: from step 5 only the main DNA is loaded
++        return lines
+     for r in rj.get("dna_roles", []):          # a co-dominant DNA is read in full by both checkers (tools/dna.py)
+         if r.get("role") == "co-dominant":
+             lines += [f["first_line"] for key, f in r.get("files", {}).items()
+@@ -680,7 +718,7 @@ def validate(run: Path, stage: str, report: Path):
+     if err:
+         problems.append(err)
+         return problems, gate, table
+-    for fl in required_first_lines(run):
++    for fl in required_first_lines(run, stage):
+         if fl not in text:
+             problems.append(f"report does not quote standard first line: '{fl[:70]}…'")
+     for k in ("STANDARD-FILES", "READ-COVERAGE", "VERDICT", "REQUIRED-OPEN", "BLOCKING"):
+@@ -752,6 +790,8 @@ def validate(run: Path, stage: str, report: Path):
+         problems.append("recheck has 'đã sửa' rows but no '## Kiểm làm mềm' section (STATUS_AND_GATES §4)")
+     if design and heading_pos(text, "Ba cổng") is not None:
+         problems += routing_problems(run, text, table)
++    if not design and has_blueprint(run):
++        problems += script_source_problems(run, stage, text, table)
+     prefix = "O" if stage.startswith("design") else "R"
+     mentioned = set(re.findall(rf"\b{prefix}\d+\b", text))
+     in_table = {r["code"] for r in table}
+@@ -792,6 +832,27 @@ def routing_problems(run: Path, text: str, table):
+     return problems
+ 
+ 
++def script_source_problems(run: Path, stage, text: str, table):
++    """Card 07: an open finding says where it was made; what only the owner may change is never handed to the script writer.
++    The report carries the fingerprint of the script it judged (a recheck may say it did not change)."""
++    problems = []
++    idea = norm((run / "input.md").read_text(encoding="utf-8")) if (run / "input.md").exists() else ""
++    for row in (r for r in table if r["status"] in OPEN):
++        m = re.search(r"SOURCE\s*=\s*(WRITER|DESIGN|IDEA)\b", row["finding"])
++        if not m:
++            problems.append(f"{row['code']}: mục mở phải ghi `SOURCE=WRITER|DESIGN|IDEA` ở ô phát hiện (thẻ 07)")
++            continue
++        owners = m.group(1) == "IDEA" or (m.group(1) == "DESIGN" and re.search(r"Blueprint\s*:", row["finding"]))
++        if owners and row["status"] != "cần xác minh":
++            problems.append(f"{row['code']}: lỗi ở điều IDEA khóa hay khối Blueprint phải là 'cần xác minh' (chủ dự án quyết)")
++        if m.group(1) == "IDEA" and not any(q in idea for q in quotes(row["finding"])):
++            problems.append(f"{row['code']}: SOURCE=IDEA không trích nguyên văn câu nào của input.md (≥ 3 từ, ngoặc kép)")
++    mine, same = portfolio.script_dims(text)
++    if len(mine) < len(portfolio.DIMS) and not (same and stage.endswith("recheck")):
++        problems.append("`## Dấu vân tay từ kịch bản` thiếu hoặc không đủ bảy dòng (kiểm lại: hoặc `Không đổi sau khi sửa.`)")
++    return problems
++
++
+ def new_script_qc(run: Path):
+     """Runs frozen with draft-1/viewer/ (P3): their script QC starts with the viewer pass."""
+     return (run / "draft-1" / "viewer").is_dir()
+@@ -1118,7 +1179,7 @@ def check_state(run: Path, fam: str):
+     # which does not hold closes it.
+     for b in criteria(run, fam).values():
+         st["blocking"] += b["bad"]
+-    st["blocking"] += mechanics_reasons(run)
++    st["blocking"] += mechanics_reasons(run) + blueprint_reasons(run)
+     if fam == "script":
+         st["blocking"] += carry_reasons(run, seals)
+     return st
+diff --git a/tools/portfolio.py b/tools/portfolio.py
+index f0649bf..6ce6b26 100644
+--- a/tools/portfolio.py
++++ b/tools/portfolio.py
+@@ -3,6 +3,8 @@
+   python -B -I tools/portfolio.py recent <run> [--n 10]     # what the checker compares with; only after its own fingerprint
+                                                             #   is in <run>/qc/design-check.md (or a later design report)
+   python -B -I tools/portfolio.py upsert <film_id> --from <file> [--status S] [--owner "<the owner's words>"]
++  python -B -I tools/portfolio.py script <run>              # the final script's fingerprint, from the newest script QC report
++                                                            #   that holds one (step 9 copies it; nothing is recorded here)
+   python -B -I tools/portfolio.py list
+ 
+ The records are `runs/FINGERPRINTS.md`, newest first, one per film_id: a run's slug without its `rNNN-` prefix, so a rerun
+@@ -45,6 +47,23 @@ def dims(text):
+     return out
+ 
+ 
++def script_dims(report_text):
++    """(the seven lines the script checker wrote from the scenes, "unchanged" said instead); card 07. A design fingerprint
++    quoted elsewhere in the report is not read."""
++    m = re.search(r"(?ms)^##\s*Dấu vân tay từ kịch bản\b(.*?)(?=^## |\Z)", report_text)
++    return (dims(m.group(1)), "Không đổi" in m.group(1)) if m else ({}, False)
++
++
++def cmd_script(run):
++    run = Path(run) if Path(run).is_absolute() else ROOT / run
++    order = lambda p: int((re.findall(r"recheck-(\d+)", p.name) or [0])[0])
++    for p in sorted((run / "qc").glob("script-*.md"), key=order, reverse=True):
++        d, _ = script_dims(p.read_text(encoding="utf-8"))
++        if len(d) == len(DIMS):
++            return print(f"(nguồn: qc/{p.name})\n" + render(d))
++    die("chưa có báo cáo QC kịch bản nào ghi đủ bảy dòng")
++
++
+ def load():
+     """[(film_id, {STATUS, Note, dims…})] in file order."""
+     if not BOOK.exists():
+@@ -111,6 +130,8 @@ def main(argv):
+     elif argv[1:2] == ["upsert"] and "--from" in opt:
+         upsert(argv[2], Path(opt["--from"]).read_text(encoding="utf-8"), opt.get("--status"), opt.get("--owner"))
+         print(f"{film_id(argv[2])}: đã ghi")
++    elif argv[1:2] == ["script"] and len(argv) == 3:
++        cmd_script(argv[2])
+     elif argv[1:2] == ["list"]:
+         for f, r in load():
+             print(f"{r.get('STATUS', '?'):<24} {f}")
+diff --git a/tools/run.py b/tools/run.py
+index f10119a..384eb44 100644
+--- a/tools/run.py
++++ b/tools/run.py
+@@ -132,7 +132,7 @@ def fixlog_part(run: Path, fam: str):
+ 
+ 
+ RETENTION = "workflow/RETENTION.md"
+-RETENTION_STAGES = ("design", "episode_plan", "design_check")      # the writer and the script QC read it from A6
++RETENTION_STAGES = ("design", "episode_plan", "design_check", "write", "script_qc", "fix")
+ 
+ 
+ def tool(*args):
+@@ -478,45 +478,21 @@ class Runner:
+              f"{self.rel}/STOP-REQUEST.md rồi kết thúc lượt.",
+              "Đọc workflow/WORKFLOW.md trước (luật chung), rồi thẻ bước bên dưới."]
+         g = self.state.get("genre")
+-        if g and files_stage in RETENTION_STAGES:
+-            h.append(self.design_side(files_stage))
+-        elif g and files_stage:
+-            files = self.stage_files(files_stage)
+-            roles = self.roles()
+-            use = "đối chiếu nguyên văn từng vế với cảnh đã viết, ADAPTER mục F"
+-            if len(roles) <= 1:      # one DNA: exactly the header of the one-DNA pipeline
+-                h.append(f"Thể loại: {g}. File thể loại phải đọc TOÀN VĂN ở bước này (đọc tiếp bằng offset nếu bị cắt):")
+-                h += [f"- {f}" for f in files]
+-                if files_stage == "script_qc":
+-                    rc, out = tool("dna.py", "sections", g, "--run", str(self.run))
+-                    if rc == 0:
+-                        h.append(f"Mã mục của DNA ({use}; nguyên văn từng mục nằm ở đúng các dòng này trong file DNA ở trên):\n```\n"
+-                                 + out.strip() + "\n```")
+-            else:
+-                h.append("DNA của lượt chạy theo vai trò (run.json `dna_roles`; WORKFLOW §1b). DNA chính: " + g + ". "
+-                         + "; ".join(f"{i}: {r}" for i, r in roles[1:]) + ". Mã mục của DNA khác DNA chính viết có tiền tố `MÃ:`.")
+-                h.append("File thể loại phải đọc TOÀN VĂN ở bước này (file trong .runner/dna/ là trích NGUYÊN VĂN theo vai trò "
+-                         "và hồ sơ DNA-USE của phim; đọc tiếp bằng offset nếu bị cắt):")
+-                h += [f"- {f}" for f in files]
+-                if files_stage == "script_qc":
+-                    for i, r in roles:
+-                        if r == "shell":
+-                            continue
+-                        rc, out = tool("dna.py", "sections", i, "--run", str(self.run))
+-                        if rc == 0:
+-                            h.append(f"Mã mục của {i} ({r}; {use}). Mục không có trong file đã nạp: đọc đúng dòng của file DNA "
+-                                     "ghi ở dòng đầu, theo chỉ mục này, khi cần:\n```\n" + out.strip() + "\n```")
++        if g and files_stage:
++            h.append(self.dna_lines(files_stage))
+         return "\n".join(h) + "\n\n"
+ 
+-    def design_side(self, files_stage):
+-        """The DNA lines of the header for design, episode plan and design check (DNA V2, A5 16/12/2026)."""
++    def dna_lines(self, files_stage):
++        """The DNA lines of the header (DNA V2). From step 5 only the main DNA is loaded; the Blueprint carries the rest."""
+         roles = [f"{i}: {r}" for i, r in self.roles() if i != "NONE"]
+         files = self.stage_files(files_stage)
+         note = {"design": "ANTI-DEFAULTS chưa nằm ở đây: thẻ 01 nói khi nào mở.",
+                 "episode_plan": "Bước này không đọc DNA; làm theo `## STORY BLUEPRINT` và các cụm.",
+-                "design_check": "File `.anti.md` chỉ để đặt câu hỏi, không làm căn cứ ghi lỗi."}[files_stage]
++                "design_check": "File `.anti.md` chỉ để đặt câu hỏi, không làm căn cứ ghi lỗi.",
++                "script_qc": "CORE nói loại cảm xúc và khoản trả phải tới, không nói cảnh phải có."}.get(
++                    files_stage, "Bám `## STORY BLUEPRINT`; phần DNA nói tác dụng, không chọn cảnh.")
+         return ("DNA của phim: " + ("; ".join(roles) if self.state["genre"] != "NONE" else
+-                                    "NO MAIN DNA. Thiết kế dựa vào IDEA và RETENTION.md" + (f"; {'; '.join(roles)}" if roles else ""))
++                                    "NO MAIN DNA. Dựa vào IDEA, Blueprint và RETENTION.md, không tự thêm công thức thể loại" + (f"; {'; '.join(roles)}" if roles else ""))
+                 + f". {note}\nFile phải đọc toàn văn ở bước này (trong .runner/dna/ là trích nguyên văn theo vai trò):\n"
+                 + "\n".join(f"- {f}" for f in files))
+ 
+@@ -524,6 +500,12 @@ class Runner:
+         """Codes the design checker sent back to the IDEA (card 03, SOURCE=IDEA): the owner's, never the designer's."""
+         return set(re.findall(r"^\|\s*(O\d+)\s*\|.*SOURCE\s*=\s*IDEA", (self.run / report).read_text(encoding="utf-8"), re.M))
+ 
++    def source_owner(self, report):
++        """Codes of a script report that only the owner may settle (card 07): SOURCE=IDEA, or SOURCE=DESIGN naming the Blueprint."""
++        return {m.group(1) for l in (self.run / report).read_text(encoding="utf-8").splitlines()
++                if (m := re.match(r"\|\s*([OR]\d+)\s*\|", l))
++                and re.search(r"SOURCE\s*=\s*(IDEA|DESIGN\b.*Blueprint\s*:)", l)}
++
+     def fingerprint_lines(self):
+         """Where the designer's own fingerprint stands, so the checker reads around it until it has written its own."""
+         lines = (self.run / "01-story-design.md").read_text(encoding="utf-8").splitlines()
+@@ -551,33 +533,6 @@ class Runner:
+                 shutil.copyfile(self.run / f, dst / f)
+         self.log(f"  sao lưu thiết kế trước khi sửa → {dst.name}/")
+ 
+-    def bound_dna(self, args, name, files_stage):
+-        """Verbatim DNA sections bound to these episodes (tools/dna.py bind). Unknown ids in the plan stop the run.
+-        A DNA whose whole text is already in this call's load gets line pointers instead of a second copy (E 06/12/2026)."""
+-        rc, out = tool("dna.py", "bind", str(self.run), *args, "--at", files_stage)
+-        if rc == 7:
+-            raise Stop(f"{name}: {out.strip()}")
+-        if rc != 0:
+-            raise Stop(f"{name}: dna.py bind failed rc={rc}: {out[:300]}")
+-        return ("\n\n## Đoạn DNA gắn với các tập này (nguyên văn, runner trích bằng tools/dna.py bind)\n"
+-                "Đọc lại đoạn của từng tập ngay trước khi viết/sửa tập đó. Khi luật chung của thẻ bước và đoạn DNA nói khác nhau "
+-                "về cùng một việc, đoạn DNA thắng (WORKFLOW §1).\n\n" + out.strip() + "\n")
+-
+-    def must_fix_eps(self, report):
+-        """Episodes in the `Tập/cảnh` cell of `phải sửa` rows of the findings table (for the fix stage's DNA excerpts)."""
+-        p = self.run / report
+-        eps, col = set(), None
+-        if p.exists():
+-            for line in p.read_text(encoding="utf-8").splitlines():
+-                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+-                if line.startswith("| Mã |"):
+-                    col = next((i for i, c in enumerate(cells) if c.lower().startswith("tập")), None)
+-                    status = next((i for i, c in enumerate(cells) if c.lower().startswith("trạng thái")), None)
+-                elif col is not None and re.match(r"^[RO]\d+$", cells[0]) and status is not None and len(cells) > max(col, status) \
+-                        and cells[status].startswith("phải sửa"):
+-                    eps.update(int(n) for n in re.findall(r"\bEp\s?(\d{1,3})\b", cells[col]))
+-        return sorted(eps)
+-
+     def card(self, name):
+         return (STAGES / name).read_text(encoding="utf-8")
+ 
+@@ -728,6 +683,14 @@ class Runner:
+                            f"(tools/gate.py decide); xem {self.rel}/{report}")
+             if st["open_rows"] and set(st["open_rows"]) <= idea:
+                 return False        # only decided items are open: reconcile sends the decision to the checker
++        if fam == "script" and not self.done("script-fix"):      # nothing for the script writer to do: ask before paying for a fix call
++            st, theirs = self.gate_state(fam), self.source_owner(report)
++            wait = [c for c in st["open_rows"] if c not in st["decided"]]
++            if st["open_rows"] and set(st["open_rows"]) <= theirs:
++                if wait:
++                    raise Stop(f"{', '.join(wait)}: lỗi nằm ở Blueprint đã duyệt hoặc điều IDEA khóa — cần quyết định của chủ dự án "
++                               f"(tools/gate.py decide); xem {self.rel}/{report}")
++                return False
+         if not self.done(f"{fam}-fix"):
+             self.state[f"{fam}_fixed_codes"] = sorted(self.gate_state(fam)["open_rows"])   # their one fix round is this one
+             self.save()
+@@ -741,10 +704,6 @@ class Runner:
+                                        f"Kết quả cổng hiện tại:\n```\n{out}\n```\n"
+                                        "Ghi FIX-LOG.md như thẻ bước yêu cầu. Không gửi gì cho người kiểm (runner làm). "
+                                        "Kết thúc lượt bằng danh sách: mã → tập/cụm đã đổi → các tập/cụm chịu ảnh hưởng.")
+-            if fam == "script":
+-                eps = self.must_fix_eps(report)
+-                if eps:
+-                    p += self.bound_dna(["--eps", ",".join(map(str, eps))], f"{fam}-fix", fix_files_stage)
+             self.call(f"{fam}-fix", "writer", p, need=self.required_reads("writer", fix_files_stage), story=self.fix_story(fam, report))
+             if fam == "script":
+                 self.log(tool("gate.py", "runtime", str(self.run))[1])
+@@ -757,7 +716,8 @@ class Runner:
+                  f"Làm đúng mục 'Khi được gửi lại để kiểm lại' trong thẻ bước của bạn: đọc lại TỪ FILE các phần đã sửa và các phần chịu ảnh hưởng "
+                  f"trong {self.rel}/, viết file mới {self.rel}/{rc_report}. Bảng phát hiện liệt kê MỌI mã cũ của bạn (giữ mã) với trạng thái mới, "
+                  "cộng mọi phát hiện mới do tác dụng phụ; "
+-                 + ("`## Ba cổng` với ba dòng kết luận sau sửa; " if fam == "design" else "")
++                 + ("`## Ba cổng` với ba dòng kết luận sau sửa; " if fam == "design" else
++                    "`## Dấu vân tay từ kịch bản` theo bản sau sửa (hoặc `Không đổi sau khi sửa.`); ")
+                  + ("mục `## Kiểm làm mềm` so" if fam == "design" else "xem chỗ sửa có làm cảnh yếu đi không: so") + " bản trước sửa "
+                  f"({self.rel}/{'backup-pre-design-fix/' if fam == 'design' else 'draft-1/episodes/'}) với bản sau ở đúng các chỗ đã sửa; "
+                  "khối Gate mới (STANDARD-FILES chép lại dòng đầu các file chuẩn như báo cáo đầu).")
+@@ -836,7 +796,8 @@ class Runner:
+              + f"\n\nViết file mới {self.rel}/{rep}: bảng `## Thay đổi sau niêm phong` cho mọi mã đoạn ở trên (nếu có); bảng phát hiện "
+              "gồm mọi mã mà lý do cổng nêu, mọi mã mà thay đổi hay quyết định chạm tới, và mọi mã còn mở (giữ mã; mục mới tiếp số); "
+              "`đã sửa` ghi `Trước:` / `Sau:` trích nguyên văn và `Tác dụng phụ:`; `đã kiểm` cho mục `cần xác minh` trích bằng chứng; "
+-             + ("nếu có dòng `đã sửa` thì có `## Kiểm làm mềm`; " if fam == "design" else "") + "khối Gate mới. Không sửa file truyện, không sửa báo cáo cũ.")
++             + ("nếu có dòng `đã sửa` thì có `## Kiểm làm mềm`; " if fam == "design" else
++                "`## Dấu vân tay từ kịch bản` theo bản hiện hành (hoặc `Không đổi sau khi sửa.`); ") + "khối Gate mới. Không sửa file truyện, không sửa báo cáo cũ.")
+         sid = self.call(name, "checker", p, resume=self.state.get(f"{fam}_checker_sid"), need=self.required_reads("checker", first_stage),
+                         chain=self.checker_chain(fam, first_name))
+         self.lint_fix(name, sid, f"{fam}-recheck", rep)
+@@ -853,10 +814,6 @@ class Runner:
+         p = self.header(f"{'4' if fam == 'design' else '8'} — Sửa (mục mới: {', '.join(codes)})", "writer", fs) + self.card(fix_card) + (
+             f"\n\nNhiệm vụ: sửa đúng các mã {', '.join(codes)} theo {self.rel}/{rep} (mục mới, chưa có vòng sửa nào). "
+             "Ghi thêm một mục vào FIX-LOG.md như thẻ bước yêu cầu. Không gửi gì cho người kiểm (runner làm).")
+-        if fam == "script":
+-            eps = self.must_fix_eps(rep)
+-            if eps:
+-                p += self.bound_dna(["--eps", ",".join(map(str, eps))], name, fs)
+         self.call(name, "writer", p, need=self.required_reads("writer", fs), story=self.fix_story(fam, rep))
+         if fam == "script":
+             self.log(tool("gate.py", "runtime", str(self.run))[1])
+@@ -1024,7 +981,6 @@ class Runner:
+             if (self.run / "mechanics.md").exists():
+                 p += (f"\n\nHồ sơ cơ chế đặc biệt: {self.rel}/mechanics.md (đọc trọn mỗi lô; thẻ 05 mục 'Cơ chế đặc biệt'): quy luật, "
+                       "hình dạng và biểu hiện, trạng thái sau từng tập, mục khai thác của các tập trong lô (cột `Cơ chế` của bảng tập).")
+-            p += self.bound_dna([str(first), str(last)], name, "write")
+             self.call(name, "writer", p, need=self.required_reads("writer", "write"), story=self.story_files(first),
+                       base=self.write_base())
+             missing = [n for n in range(first, last + 1) if not (self.run / "episodes" / f"ep{n:02d}.md").exists()]
+@@ -1044,6 +1000,7 @@ class Runner:
+         p = self.header("9 — Xuất và báo cáo", "writer") + self.card("09-export.md") + (
+             f"\n\nRunner đã chạy cổng và ghép file:\n```\n{gate_out}\n{asm}\n```\n"
+             f"Mục `kiểm ở bước sau` (tools/gate.py carry):\n{tool('gate.py', 'carry', str(self.run))[1]}\n"
++            f"Dấu vân tay của kịch bản cuối (tools/portfolio.py script):\n{tool('portfolio.py', 'script', str(self.run))[1]}\n"
+             f"Đường dẫn tuyệt đối của lượt chạy: {self.run}\nSố lần gọi AI: {len(self.state['calls'])}, chi phí API quy đổi ≈ ${cost:.2f} (không phải tiền thực trả; chi tiết: tools/cost_report.py).\n"
+             f"Nhiệm vụ: viết {self.rel}/REPORT.md theo thẻ bước. Đọc qc/*.md, FIX-LOG.md, runtime.md, run.json. Không sửa file truyện.")
+         self.call("s9-report", "writer", p)
+diff --git a/workflow/WORKFLOW.md b/workflow/WORKFLOW.md
+index 7ce417e..57e3ea6 100644
+--- a/workflow/WORKFLOW.md
++++ b/workflow/WORKFLOW.md
+@@ -10,19 +10,21 @@ Mục tiêu là một kịch bản cuốn hút, không phải một bộ file đ
+ 2. IDEA: lời hứa cảm xúc, những gì IDEA đã khóa, danh sách CẤM. Mục IDEA bỏ trống là phần mở cho người viết.
+ 3. CORE của DNA chính (§1b), rồi áp lực phụ của DNA đồng chi phối, rồi tone của DNA bổ trợ. DNA nói tác dụng phải đạt, không chọn chuyện.
+ 4. File này và các thẻ bước trong `workflow/stages/`.
+-5. Chuẩn kiểm: `workflow/qc/GENERAL_QC.md` (lớp 1) ba cổng ở thẻ 03, và chuẩn QC lớp 2 nếu DNA dạng cũ khai báo. Chỉ người kiểm độc lập đọc chuẩn kiểm; người viết không biến chúng thành danh sách điền.
++5. Chuẩn kiểm: ba cổng ở thẻ 03 (thiết kế), `workflow/qc/GENERAL_QC.md`, và CORE của DNA chính. Chỉ người kiểm độc lập đọc chuẩn kiểm; người viết không biến chúng thành danh sách điền.
+ 
+ Nếu giữ IDEA buộc phải bỏ CORE của DNA chính, hoặc một chỗ sửa phải đổi điều IDEA đã ghi: dừng và hỏi chủ dự án. Không tự làm mềm cho dễ đạt, không tự đổi IDEA.
+ 
+ ## 1b. DNA trong phim: vai trò và phần được nạp
+ 
+-Áp cho bước 0–4 với DNA V2. Bước 5–9 chưa chuyển (A6): thẻ của chúng còn viết cho DNA V1.x, nên phim V1.x chạy trọn bằng tag `checkpoint-post-p4-20261215`, không chạy bằng bản này. Không trộn DNA V1 và V2 trong một phim.
++Áp cho mọi bước, với DNA V2. Phim V1.x chạy trọn bằng tag `checkpoint-post-p4-20261215`, không chạy bằng bản này. Không trộn DNA V1 và V2 trong một phim.
++
++Từ bước 5, Blueprint đã duyệt mang tác dụng của mọi DNA: chỉ DNA chính còn được nạp, và chỉ phần manifest khai cho bước đó.
+ 
+ - **IDEA và Story Design sở hữu truyện.** DNA không cung cấp premise, động cơ, cao trào hay cái kết. Nó cho biết loại cảm xúc phải đạt và nhắc những thói quen nên tự hỏi lại.
+ - **main** (nhiều nhất một): quyết loại biến đổi cảm xúc và loại khoản trả. Nạp CORE; ANTI-DEFAULTS là file riêng, chỉ mở sau khi đã có ba phương án (thẻ 01).
+ - **co-dominant**: đúng một áp lực phụ, thành một dòng `Secondary pressure` trong Blueprint. Không có cao trào hay khoản trả riêng.
+ - **supporting**: một đoạn tone hoặc góc nhìn. Không thêm sự kiện, nhân vật, cụm hay khoản trả.
+-- **Không có DNA chính** (`GENRE: NONE`) là hợp lệ: IDEA và `workflow/RETENTION.md` đủ để thiết kế.
++- **Không có DNA chính** (`GENRE: NONE`) là hợp lệ: IDEA và `workflow/RETENTION.md` đủ cho mọi bước.
+ - Vai trò xếp ở bước 0 bằng phép thử của chính DNA (thẻ 00). Phần nạp ở mỗi bước do manifest của DNA khai và `tools/dna.py stage-files <run> <bước>` cắt nguyên văn từ file đã kiểm mã băm. OPTIONAL không bao giờ được nạp mặc định.
+ - Cách giữ người xem là chuyện chung của mọi thể loại, nằm ở `workflow/RETENTION.md`, không nằm trong DNA.
+ 
+@@ -35,13 +37,13 @@ Nếu giữ IDEA buộc phải bỏ CORE của DNA chính, hoặc một chỗ s
+ | 2 | Chia tập và ngân sách thời lượng | người viết | bước 1 | `02-episode-plan.md` | Cắt cụm thành tập khi dòng cảm xúc đã rõ; kiểm truyện có vừa thời lượng đích không trước khi viết |
+ | 3 | Kiểm thiết kế độc lập | **người kiểm mới** | IDEA, bước 1–2, DNA, chuẩn kiểm | `qc/design-check.md` | Ba cổng: chất lượng truyện, trùng ruột với phim khác, rủi ro kiếm tiền. Lỗi thiết kế (nhân vật trung tâm bị động ở bước ngoặt, cụm lặp đứng yên, cú lật thiếu cơ sở) sửa ở thiết kế rẻ hơn sửa ở kịch bản |
+ | 4 | Sửa thiết kế + kiểm lại | người viết → cùng người kiểm | báo cáo bước 3 | file thiết kế đã sửa, `qc/design-recheck-1.md` | Một vòng sửa có phạm vi; kiểm lại đúng chuỗi bị ảnh hưởng |
+-| 5 | Viết tập | người viết, theo lô ≤ 5 tập | thiết kế đã qua cổng, các tập trước (đọc từ file), DNA | `episodes/epNN.md` | Viết hành động, đối đáp, phản ứng, chuyển biến; chỗ trang chưa cho thấy đủ ý nghĩa thì ghi chú ngay trong cảnh (thẻ 05) |
++| 5 | Viết tập | người viết, theo lô ≤ 5 tập | thiết kế đã qua cổng (Blueprint ở đầu), các tập trước (đọc từ file), Retention, phần Writer của DNA chính | `episodes/epNN.md` | Viết hành động, đối đáp, phản ứng, chuyển biến; chỗ trang chưa cho thấy đủ ý nghĩa thì ghi chú ngay trong cảnh (thẻ 05) |
+ | 6 | Ghép, đo, đóng băng | công cụ | các tập | `final script.md`, `draft-1/` (kể cả `viewer/`: các tập không có Scene Intent, cho lượt người xem lần đầu), `runtime.md` | Có một bản đầu bất biến để chấm và so sánh |
+-| 7 | QC kịch bản độc lập | **người kiểm mới** | IDEA, `draft-1`, DNA, chuẩn kiểm | `qc/script-qc.md` | Chấm trải nghiệm người xem từ cảnh thật, không từ nhãn |
+-| 8 | Sửa kịch bản + kiểm lại | người viết → cùng người kiểm | báo cáo bước 7 | tập đã sửa, `qc/script-recheck-1.md` | Một vòng sửa đúng tầng; kiểm lỗi gốc, điểm Keep và tác dụng phụ |
++| 7 | QC kịch bản độc lập | **người kiểm mới** | IDEA, `draft-1`, Retention, DNA chính, chuẩn kiểm | `qc/script-qc.md` | Chấm trải nghiệm người xem từ cảnh thật, không từ nhãn; xem phim đã viết có còn là phim đã duyệt |
++| 8 | Sửa kịch bản + kiểm lại | người viết → cùng người kiểm | báo cáo bước 7 | tập đã sửa, `qc/script-recheck-1.md` | Một vòng sửa đúng nguồn, không đổi Blueprint; kiểm lỗi gốc, điểm Keep và tác dụng phụ |
+ | 9 | Xuất | công cụ + người viết | bản cuối | `export/`, `REPORT.md` | Bàn giao, nói rõ cổng nào mở, cái gì chưa kiểm |
+ 
+-Chi tiết từng bước nằm trong `workflow/stages/`. Ở các thẻ chưa chuyển sang DNA V2, mục **Phần thể loại** trỏ tới phần `ADAPTER.md` của bước ấy.
++Chi tiết từng bước nằm trong `workflow/stages/`.
+ 
+ ## 3. Cổng
+ 
+diff --git a/workflow/qc/GENERAL_QC.md b/workflow/qc/GENERAL_QC.md
+index b3d2f48..7ec970d 100644
+--- a/workflow/qc/GENERAL_QC.md
++++ b/workflow/qc/GENERAL_QC.md
+@@ -1,18 +1,14 @@
+ # QC lớp 1 — chuẩn kể chuyện chung (mọi thể loại) — v2.0-dev
+ 
+-Lớp 1 chấm tay nghề kể chuyện mà thể loại nào cũng cần. Lớp 2 (chuẩn do DNA khai báo) chấm việc thực hiện bản sắc cảm xúc của thể loại. Lớp 1 không có thang điểm có trọng số và không cộng thành tổng: mỗi thể loại có lời hứa khác nhau, nên lớp 1 chấm theo lời hứa của chính IDEA.
+-
+-Khi DNA đã nạp có chuẩn QC riêng, chuẩn đó được đọc toàn văn ở lớp 2; lớp 1 không thay nó. Phần ghi **[kiểm thiết kế]** chỉ áp ở bước 3: kết quả của nó tới QC kịch bản qua các mục mang sang (mã O#), QC kịch bản không lập lại.
++Chuẩn này chấm tay nghề kể chuyện mà phim nào cũng cần, theo lời hứa của chính IDEA. Không có thang điểm có trọng số, không cộng thành tổng. Phần ghi **[kiểm thiết kế]** chỉ áp ở bước 3: kết quả của nó tới QC kịch bản qua các mục mang sang (mã O#), QC kịch bản không lập lại.
+ 
+ ## 0. Cách đọc
+ 
+-QC có ba tầng thước đo, dùng cùng lúc: **chuẩn chung** (file này), **các DNA trong bảng vai trò của lượt chạy, mỗi DNA theo đúng vai trò** (`WORKFLOW.md` §1b), và **lời hứa của chính IDEA**. Không tầng nào thay tầng khác; không dùng DNA ngoài bảng vai trò hay công thức của thể loại khác làm thước đo.
+-
+-**Nhiều DNA.** DNA chính và DNA đồng chi phối: cốt lõi bắt buộc của từng DNA áp ở cấp toàn phim, lớp 2 theo mục F của adapter của từng DNA; chuẩn QC lớp 2 riêng (nếu DNA khai báo) áp cho phạm vi mà DNA đó chi phối (các cụm của bảng phối hợp trong `## DNA`; một DNA chính đơn lẻ thì là toàn phim). DNA bổ trợ: không áp cốt lõi, không áp chuẩn QC lớp 2 riêng của nó; chỉ đối chiếu các mục trong `DNA-USE` và kiểm không ép phần không chọn. Lớp vỏ: không phải thước đo. **[kiểm thiết kế] Một bảng DNA cho cả phim:** khi lớp 2 chấm từ hai DNA trở lên, các bảng DNA mà mục F của từng adapter chỉ định (cốt lõi, module đã chọn) gộp thành một bảng `## Lớp 2 — DNA` có cột đầu `DNA (vai trò)`; bảng điểm và bảng riêng của một chuẩn QC lớp 2 riêng giữ nguyên. Dòng cốt lõi của DNA chính và đồng chi phối ghi thêm ô `Tác dụng DNA khai → cảnh người xem nhận`: trích ngắn tác dụng cảm xúc mà chính DNA khai cho cốt lõi hay module đó (kèm mã), rồi tập/cảnh nơi người xem nhận đúng tác dụng ấy. Liệt kê cơ chế đã có mặt không điền được ô này; ô trống, hoặc chỉ có cảnh mà tác dụng thuộc DNA khác, thì mức là `một phần`, không `đủ`. Trong bảng module, vế lệch hay đáng ngờ mỗi vế một dòng; các vế khớp của một module gộp một dòng `mã · các vế khớp · sự kiện (cụm/tập)`. *Ở cả hai bước kiểm:* một nguyên lý quan trọng của một DNA trong bảng bị bỏ sót mà lời hứa cần → phát hiện, kể cả khi mục đó không có trong `DNA-USE`. **Bản đồ lời hứa theo vai trò** (`WORKFLOW.md` §1b): ở G1, với từng DNA chính và đồng chi phối, hỏi lời hứa riêng mà IDEA đưa ra cho nó có được trả ở quy mô đã hứa, bằng tác dụng cảm xúc mà chính DNA đó khai, không. Một lời hứa chỉ còn làm phương tiện cho lời hứa của DNA khác, hay phần của một DNA chiếm chỗ lời hứa của DNA khác → `phải sửa` (`Hụt:` lời hứa / mục DNA bị làm mỏng), kể cả khi mọi DNA đều đủ mục. Ở bảng lớp 2 của DNA đồng chi phối, cốt lõi chỉ `đủ` khi khoản trả cảm xúc của chính nó tới được người xem; có mặt để phục vụ DNA khác là `một phần`. Không phải quota: không đòi mỗi DNA một cao trào, cảnh hay khoản trả tách riêng; một diễn biến trả được nhiều lời hứa. Không dùng tỷ lệ thời lượng hay số cảnh làm ngưỡng; bằng chứng là điều người xem chờ và được trả.
++Thước đo, dùng cùng lúc: **chuẩn chung** (file này), **lời hứa của chính IDEA**, và **CORE của DNA chính**: nó cho biết loại cảm xúc và loại khoản trả phải tới được người xem. Ở mọi chỗ dưới đây, "DNA" đọc là CORE đó; phim không có DNA chính thì chỉ còn lời hứa của IDEA. DNA đồng chi phối và bổ trợ đã nằm trong Blueprint, không chấm riêng. Không dùng DNA khác hay công thức của thể loại khác làm thước đo. Truyện nhẹ không có nghĩa là cảm xúc nhẹ: cảnh nào cũng phải tới đúng cường độ mà lời hứa của nó đòi.
+ 
+ 1. Đọc IDEA và `00-intake.md` (lời hứa, phần đã khóa, CẤM). Ở QC kịch bản: làm lượt người xem lần đầu của bước 2 trước, rồi mới đọc hai file này.
+ 2. **Đọc toàn bộ đầu ra trước khi đọc nhãn.** Ở kiểm thiết kế: phần cụm, chuỗi lượt, bảng tập; ở QC kịch bản: từng file tập từ đầu đến cuối. Chỉ sau đó mới đọc các mục tự khai của người viết (mục `## DNA`, bảng cam kết, `Directory deviations`) và đối chiếu từng nhãn với nội dung. Nhãn không chứng minh chức năng mà nội dung chưa thực hiện. Ở QC kịch bản, lượt đọc đầu tiên là **lượt người xem lần đầu** (thẻ 07 bước đọc 0), trên bản không có Scene Intent: đọc như người xem không biết thể loại (`WORKFLOW.md` §4), rồi ghi `## Người xem lần đầu` theo từng chặng của phim: điều người xem hiểu (sự việc, đang là lúc nào và đã trôi bao lâu, luật, điều nhân vật trung tâm biết hay vừa nhận ra), chỗ còn hai cách hiểu (ghi cả hai và tập loại được một), chỗ bối rối, tò mò, và còn muốn xem tiếp không, vì sao (ở Ep1 ghi riêng điều người xem đã thấy và nghe tới khoảng nửa phút đầu). Không sửa mục này sau khi đọc IDEA.
+-3. **[kiểm thiết kế] Ba cổng của thẻ 03** quyết định bước này. Chúng thay cho bản đồ lời hứa, mục "Nhiều DNA" ở trên và lớp 2 của file này; ở những chỗ khác, "cốt lõi DNA" đọc là CORE của DNA chính. G1–G8, §1b và các bảng ở bước 3b, 4 giúp tìm vấn đề cho GATE 1; một dòng chưa đạt chỉ thành `phải sửa` khi nó làm một câu của cổng FAIL theo thẻ 03.
++3. **[kiểm thiết kế] Ba cổng của thẻ 03** quyết định bước này. (Mục "Nhiều DNA", bản đồ lời hứa và lớp 2 của bản cũ đã bỏ.) G1–G8, §1b và các bảng ở bước 3b, 4 giúp tìm vấn đề cho GATE 1; một dòng chưa đạt chỉ thành `phải sửa` khi nó làm một câu của cổng FAIL theo thẻ 03.
+ 3b. **[kiểm thiết kế] Lập `## Sổ tổn thất và mong chờ`** từ các sự kiện thiết kế đã định. Không lập từ sổ, bảng hay nhãn của người viết.
+ 
+    | Khoản | Ai / nhóm | Gieo ở | Mất gì / được hứa gì | Trả ở | Trả thế nào trên màn hình | Mức trả | Mã |
+@@ -21,7 +17,6 @@ QC có ba tầng thước đo, dùng cùng lúc: **chuẩn chung** (file này),
+    - Khoản là mọi tổn thất hay lời hứa mà người xem có lý do chờ được trả: tổn thất của một người có tên; một nhóm được gọi tên hoặc đếm số; lời hứa, lời đe dọa hay câu hỏi được nói ra; vật hay bí mật được dựng để dùng về sau. Người kiểm lần theo mọi khoản, nhưng **bảng chỉ ghi ngoại lệ**: mỗi khoản thuộc lời hứa IDEA hay cốt lõi DNA một dòng (kể cả khi `trả`), mỗi khoản `một phần` / `bỏ quên` một dòng. Các khoản khác đã `trả` gộp thành một dòng dưới bảng: `Khoản khác đã trả: N — <tên ngắn> (EpN), …`.
+    - **Một nhóm là một dòng.** Nhóm được tính là đã trả khi người xem thấy hoặc nghe rõ số phận chung của nhóm (một hình ảnh, một danh sách, một người đại diện…). Không đòi trả riêng từng người trong nhóm, không đòi cảnh riêng cho nhân vật phụ. Nhưng một nhóm đã được gieo thì không được biến mất: không có dòng trả thì là `bỏ quên`.
+    - `Mức trả`: `trả` / `một phần` / `bỏ quên`. Khoản trả nhỏ hơn điều IDEA hoặc DNA hứa **tại vị trí đó** là `một phần`; có mặt trên trang chưa phải là trả. Lời kể hay chữ trên màn hình đạt khi mang đủ giá trị đó; gói nhiều thành quả vào một dòng thường không. Dòng `trả` hoặc `một phần` ghi `Trả ở`. Dòng `một phần` hoặc `bỏ quên` ghi `Mã` của một dòng trong bảng phát hiện. Ghi `phải sửa` khi khoản đó thuộc lời hứa IDEA hoặc cơ chế bắt buộc của DNA, hoặc khi một chờ đợi đã gieo rõ bị bỏ lơ. `lựa chọn sáng tạo` chỉ cho khoản ngoài lời hứa IDEA và cốt lõi DNA, được cố ý để ngỏ, kèm phần trả còn thiếu và lý do nó vẫn hợp lời hứa; khoản IDEA hay cốt lõi DNA hứa chỉ hỏi đã trả tương xứng chưa.
+-   - DNA có thể thêm cột riêng cho sổ này (mục F của `ADAPTER.md`). Khi đó sổ thay luôn bảng tương ứng của DNA; không lập hai bảng.
+ 4. **[kiểm thiết kế] Viết ngay `## Khoảnh khắc yếu và mạnh`**: bảng 3 khoảnh khắc yếu nhất (chỗ một người xem bình thường dễ bỏ xem nhất), rồi 3 khoảnh khắc mạnh nhất, mỗi cái kèm tập/cảnh.
+ 
+    | Khoảnh khắc yếu | Chức năng trong truyện | Người xem đang chờ gì | Cảnh giữ mong chờ bằng gì | Sau cảnh đổi gì | Mã |
+@@ -38,22 +33,22 @@ QC có ba tầng thước đo, dùng cùng lúc: **chuẩn chung** (file này),
+ 
+ ## 1. Các tiêu chí
+ 
+-Mỗi tiêu chí: nhận xét có bằng chứng (tập/cảnh + hành động hoặc câu thoại), mức `mạnh / được / yếu / hỏng`, và chỗ yếu nhất. Chỗ yếu nhất (ở đây và ở mọi bảng điểm của lớp 2) là một phát hiện: ghi mã của nó trong bảng phát hiện, là lỗi hay lý do không phải lỗi (`STATUS_AND_GATES.md` §2). Không cộng thành tổng. Ở QC kịch bản chỉ viết dài ở chỗ có vấn đề, không cần mức cho từng tiêu chí.
++Mỗi tiêu chí: nhận xét có bằng chứng (tập/cảnh + hành động hoặc câu thoại), mức `mạnh / được / yếu / hỏng`, và chỗ yếu nhất. Chỗ yếu nhất là một phát hiện: ghi mã của nó trong bảng phát hiện, là lỗi hay lý do không phải lỗi (`STATUS_AND_GATES.md` §2). Không cộng thành tổng. Ở QC kịch bản chỉ viết dài ở chỗ có vấn đề, không cần mức cho từng tiêu chí.
+ 
+ **G1. Lời hứa và lực hút.** Ba lớp chấm riêng, lớp này mạnh không bù cho lớp kia: **mở phim** (nửa phút đầu Ep1 giữ người xem lại bằng gì, và họ có hiểu đủ để muốn biết tiếp không), câu chờ cuối từng tập (G5), và lời hứa toàn phim. Rõ chưa phải là kéo. Mở phim kéo yếu rõ so với điều IDEA cho phép ở vị trí đó, hay điều kéo nhất của IDEA bị trì hoãn hoặc chỉ được nhắc qua → `phải sửa` (`Hụt: G1`); IDEA định mốc thời gian cho mở phim thì so điều người xem đã nhận được tới mốc đó (dòng `Mở phim` của `runtime.md`; ước tính, lệch ít không phải lỗi); không đòi một dạng mở phim cố định. Những khả năng riêng mà IDEA mở ra được khai thác tới đâu, hay chỉ làm phương tiện cho cốt truyện? Người xem muốn gì, chờ gì, vì ai? Có cảnh làm mong muốn đó mạnh lên, hay chỉ logline nói nó tồn tại? Mỗi đoạn dài (nhất là đoạn nhân vật trung tâm yếu thế) có gì giữ người xem: đối đầu, sức ép tăng, mong chờ, lựa chọn, quan hệ đổi? Đoạn nào chỉ lặp một kiểu mất mát mà không gì thay đổi?
+ 
+-**G2. Nhân vật, động cơ, lựa chọn.** Muốn gì, sợ mất gì, dựa vào đâu: có thấy qua lựa chọn và lời nói trên trang không? Hồ sơ hay mà cảnh không dùng thì không tính. Nhân vật trung tâm có thể nhẫn nhịn hay ít lời, nhưng người xem phải hiểu vì sao chưa hành động, đã thử gì, bị chặn ở đâu. Tại bước ngoặt mà truyện (hoặc IDEA) đòi họ hành động, họ có hành động không? Chỉ đứng xem ở đúng chỗ đó là lỗi `phải sửa`. **Là những con người khác nhau:** che tên vẫn biết ai nói không; trước cùng một tác nhân, mỗi người làm theo điều chính họ theo đuổi không, hay cả nhóm (nhất là các nhân vật chính) làm và nói như một người? **Có biên độ:** hành vi đổi theo người đối diện, vị thế và cái giá, hay một người chỉ có một cách nói, một mức cảm xúc suốt phim dù tình huống đã khác hẳn? Cả hai điều đọc cộng dồn trên toàn phim, không chấm từng cảnh; là lỗi khi người xem mất hứng thú hay không còn biết ai muốn gì. Hành vi trái với con người đã dựng mà không có nguyên nhân cũng là lỗi. Hai người được phép cùng một cảm xúc khi tình huống đòi; luật phản ứng nhóm của DNA giữ nguyên; không đòi khác biệt bề mặt.
++**G2. Nhân vật, động cơ, lựa chọn.** Muốn gì, sợ mất gì, dựa vào đâu: có thấy qua lựa chọn và lời nói trên trang không? Hồ sơ hay mà cảnh không dùng thì không tính. Nhân vật trung tâm có thể nhẫn nhịn hay ít lời, nhưng người xem phải hiểu vì sao chưa hành động, đã thử gì, bị chặn ở đâu. Tại bước ngoặt mà truyện (hoặc IDEA) đòi họ hành động, họ có hành động không? Chỉ đứng xem ở đúng chỗ đó là lỗi `phải sửa`. **Là những con người khác nhau:** che tên vẫn biết ai nói không; trước cùng một tác nhân, mỗi người làm theo điều chính họ theo đuổi không, hay cả nhóm (nhất là các nhân vật chính) làm và nói như một người? **Có biên độ:** hành vi đổi theo người đối diện, vị thế và cái giá, hay một người chỉ có một cách nói, một mức cảm xúc suốt phim dù tình huống đã khác hẳn? Cả hai điều đọc cộng dồn trên toàn phim, không chấm từng cảnh; là lỗi khi người xem mất hứng thú hay không còn biết ai muốn gì. Hành vi trái với con người đã dựng mà không có nguyên nhân cũng là lỗi. Hai người được phép cùng một cảm xúc khi tình huống đòi; không đòi khác biệt bề mặt.
+ 
+-**G3. Cụm và lượt.** Với các cuộc đối đầu có sức ép thực sự (chuỗi có thể trải qua nhiều cảnh), ưu tiên chỗ chuỗi mỏng nhất và cao trào, không chỉ các cụm đã mạnh; dựng lại chuỗi bằng hành động đã viết: ai muốn ép điều gì → chống trả → ai/điều gì tiếp sức hoặc phản công → mất mát/chuyển thế mới → người xem chờ gì. Một lượt có giá trị khi đổi quyền lực, liên minh, lựa chọn, cái giá, mức lộ mặt hoặc mong chờ. Lực cản có còn khả năng gây khó sau khi bị chống không, hay thua liên tục và dễ dàng, hay chịu thua/rút đi sau một câu mà thế không đổi; khi một cách ép không ăn, họ có đổi cách không; khi mất thế, họ có tìm đường chống đỡ rồi mới sụp không? Người phụ họa và đám đông có mặt ở cảnh ép có góp sức ép, cản trở hay đổi phe vì điều của riêng họ không (bỏ họ ra cảnh có mất gì không), hay chỉ là tiếng ồn nền? Lời đáp hay sự im lặng của nhân vật trung tâm có tạo tác dụng (chặn đòn, đổi thế, nâng cái giá, hoặc tác dụng cảm xúc rõ) không? Nhiều địa điểm hay biến cố không thay cho chiều sâu một cụm. Cụm mà lời hứa không đi qua đối đầu (khám phá, kiến thiết, trải nghiệm, công nhận) không bị chấm bằng lực cản: hỏi lượt nào làm kỳ vọng, cái giá hay khoản trả tăng lên, theo tác dụng mà DNA khai.
++**G3. Cụm và lượt.** Với các cuộc đối đầu có sức ép thực sự (chuỗi có thể trải qua nhiều cảnh), ưu tiên chỗ chuỗi mỏng nhất và cao trào, không chỉ các cụm đã mạnh; dựng lại chuỗi bằng hành động đã viết: ai muốn ép điều gì → chống trả → ai/điều gì tiếp sức hoặc phản công → mất mát/chuyển thế mới → người xem chờ gì. Một lượt có giá trị khi đổi quyền lực, liên minh, lựa chọn, cái giá, mức lộ mặt hoặc mong chờ. Lực cản có còn khả năng gây khó sau khi bị chống không, hay thua liên tục và dễ dàng, hay chịu thua/rút đi sau một câu mà thế không đổi; khi một cách ép không ăn, họ có đổi cách không; khi mất thế, họ có tìm đường chống đỡ rồi mới sụp không? Người phụ họa và đám đông có mặt ở cảnh ép có góp sức ép, cản trở hay đổi phe vì điều của riêng họ không (bỏ họ ra cảnh có mất gì không), hay chỉ là tiếng ồn nền? Lời đáp hay sự im lặng của nhân vật trung tâm có tạo tác dụng (chặn đòn, đổi thế, nâng cái giá, hoặc tác dụng cảm xúc rõ) không? Nhiều địa điểm hay biến cố không thay cho chiều sâu một cụm. Cụm mà lời hứa không đi qua đối đầu (khám phá, kiến thiết, trải nghiệm, công nhận) không bị chấm bằng lực cản: hỏi lượt nào làm kỳ vọng, cái giá hay khoản trả tăng lên, theo tác dụng mà IDEA và DNA hứa.
+ 
+ **G4. Nhân quả, thông tin, twist.** Cụm sau có mọc ra từ kết quả cụm trước không? Mỗi cú thắng/lật dựa trên điều đã được thiết lập đủ để hiểu không? Gợi ý có được gieo trước twist không, lật lại có công bằng không? Khi lời hứa dựa vào bất ngờ, twist có bất ngờ với người xem không (người xem đoán được từ lâu thì khoản trả chỉ còn là xác nhận); người xem biết trước nhân vật có chủ đích (bất đối xứng nhận thức) vẫn hợp lệ. Có thông tin, vật, quy tắc, lời hứa nào được dựng rồi bỏ quên không (sổ ở §0 bước 3b)? Con số và quy tắc quyết định kết quả có tự mâu thuẫn không? Có lặp cùng một trải nghiệm thắng (ví dụ lần nào cũng đưa ra vật chứng, dù người phán khác) mà điều kiện không đổi không? Nhân vật trung tâm nắm một bằng chứng hay nguồn lực từ sớm mà dùng muộn: ở mỗi lần thua lớn trước lúc dùng, màn hình (ở thiết kế: thiết kế) có cho lý do họ chưa dùng nó không?
+ **Phép người xem hoài nghi.** Với mỗi kết quả quyết định (thắng, lật, sống sót, thoát, được cứu, bị lộ, bên kia thất bại), đặt câu hỏi của một người xem khó tính: vì sao được như vậy, và vì sao bên kia (hay hoàn cảnh) không làm khác đi? Câu trả lời phải là một nguyên nhân đã có trên màn hình (ở thiết kế: trong sự kiện thiết kế) **từ trước khi nguy cơ hay tình thế đó xuất hiện**: một hành động, một vật, một quy luật, một thông tin đã gieo. Một phương tiện (vật, đường đi, kỹ năng, đồng minh, năng lực) lần đầu xuất hiện đúng lúc nó giải quyết kết quả là chưa gieo, kể cả khi hợp tiền đề hay hợp nghề của nhân vật. "Có thể xảy ra", "đời thường cũng vậy" không thay cho điều đã gieo; lời giải thích của người viết (`## DNA`, ghi chú ý nghĩa, `Deviations`, thiết kế khi kiểm kịch bản) không thay cho màn hình. Năng lực hay quy luật quyết định kết quả: có trong `mechanics.md` là `hidden` và có gợi ý gieo trước → twist hay năng lực lộ bất ngờ hợp lệ, không phải lỗi; không có trong hồ sơ, hay không có gợi ý nào trước lúc dùng → `phải sửa` (§3 điều kiện 1). Lỗ hổng chạm nguyên nhân của một kết quả quyết định không được ghi `lựa chọn sáng tạo`.
+ 
+ **G5. Nhịp tập và toàn truyện.** Mỗi tập mở tiếp nối mong chờ, giữa có thay đổi, cuối trả một phần hoặc tạo câu hỏi rõ. Không áp giây cố định cho từng tập (mở phim chấm ở G1). Ở kiểm thiết kế: hình dung tập chạy trong số phút của nó; tập xếp nhiều nơi và nhiều việc hơn chỗ ấy diễn được sẽ thành tóm tắt hoặc tràn thời lượng, và cách sửa là bớt hay gộp việc; tập nghỉ phải làm quan hệ, lựa chọn hoặc mong chờ thay đổi. Đạo cụ hay ánh mắt cuối cảnh không tự là móc. Tập cuối có trả kết quả và dư âm không, hay chỉ tuyên bố?
+ 
+-**G6. Thể hiện bằng hình và tiếng.** Ở các điểm đổi trạng thái: hành động quan sát được (ai làm gì với ai/đồ vật/không gian); mục đích trong đối đầu; phản ứng có đối tượng và hậu quả; kết quả đọc được trên màn ảnh. **Phép người xem lần đầu** (`WORKFLOW.md` §4): mỗi điều thiết kế §6 định cho người xem biết ở một tập đã **tới** chưa? Phán theo `## Người xem lần đầu`, không theo việc trang có kênh như §6 ghi: ở tập ấy mục đó còn hai cách hiểu hay "phải tự ghép" → chưa tới. Bỏ phần chỉ người đọc thấy (cả văn tả nội tâm, lời bình "cô hiểu ra"), phần còn lại phải giữ thông tin cảm xúc quyết định. Chưa tới, thiếu điều người xem cần → phát hiện; có thể hiểu sai tiền đề, động cơ hay lựa chọn của nhân vật trung tâm, một bước ngoặt hay khoản trả quyết định → `phải sửa`. Điều §6 ghi giữ lại có tập trả: hợp lệ. Nhiều hay ít thoại, giọng nội tâm không tự là điểm mạnh hay lỗi (câu lặp: G7). Ở thiết kế: §6 có kênh cho từng điều người xem cần, và kênh ấy loại được cách hiểu khác dễ có không. **Lệch cường độ** (một lỗi, hai chiều): ở điểm trả và bước ngoặt, cảm xúc trên trang thấp hơn điều tình huống, nhân vật và DNA đòi (nén, tiết chế, "nói nhẹ, nhìn xuống, im, đáp sắc" lặp khắp phim; đọc tác dụng cộng dồn trên cả phim, không chỉ từng cảnh; một chỉ dẫn DNA về phong thái chỉ áp trong tình huống chính DNA ghi), hoặc cao hơn mà không có căn cứ trong tình huống và hồ sơ → phát hiện; ở khoản trả thuộc lời hứa IDEA hay cốt lõi DNA → `phải sửa`. **Tác nhân của thay đổi:** mỗi lần cảm xúc, mục tiêu hay chiến thuật của một nhân vật đổi trong cảnh, có tác nhân trên trang (một câu, một hành động, một thông tin) không? Đổi không có tác nhân → phát hiện. Ghi chú trong ngoặc kiểu `(quietly)`, `(low)` mô tả biểu hiện, không chứng minh ý nghĩa. **Hình ảnh của khoản trả:** khi `DNA-USE` có mục Visual Storytelling của một DNA, đối chiếu các khoản trả, cơ chế và thành quả mà mục đó được chọn để phục vụ với chức năng hình ảnh nguyên văn của mục (ở thiết kế: sự kiện đã định; ở kịch bản: cảnh đã viết); người xem không nhận ra được chức năng mà mục đã chọn đòi (ví dụ thành quả chỉ được báo bằng một con số hay lời kể lại, khi mục đòi thấy thay đổi nơi con người và thế giới) → `Hụt: <mã mục Visual>`. Phương tiện là việc của người viết: hình ảnh, hành động, lời thoại, chữ, âm thanh đều hợp lệ khi chức năng tới được người xem. Không đòi mục Visual mà phim không chọn, không đòi đủ mọi chức năng hình ảnh, và không chấm bằng bảng riêng.
++**G6. Thể hiện bằng hình và tiếng.** Ở các điểm đổi trạng thái: hành động quan sát được (ai làm gì với ai/đồ vật/không gian); mục đích trong đối đầu; phản ứng có đối tượng và hậu quả; kết quả đọc được trên màn ảnh. **Phép người xem lần đầu** (`WORKFLOW.md` §4): mỗi điều thiết kế §6 định cho người xem biết ở một tập đã **tới** chưa? Phán theo `## Người xem lần đầu`, không theo việc trang có kênh như §6 ghi: ở tập ấy mục đó còn hai cách hiểu hay "phải tự ghép" → chưa tới. Bỏ phần chỉ người đọc thấy (cả văn tả nội tâm, lời bình "cô hiểu ra"), phần còn lại phải giữ thông tin cảm xúc quyết định. Chưa tới, thiếu điều người xem cần → phát hiện; có thể hiểu sai tiền đề, động cơ hay lựa chọn của nhân vật trung tâm, một bước ngoặt hay khoản trả quyết định → `phải sửa`. Điều §6 ghi giữ lại có tập trả: hợp lệ. Nhiều hay ít thoại, giọng nội tâm không tự là điểm mạnh hay lỗi (câu lặp: G7). Ở thiết kế: §6 có kênh cho từng điều người xem cần, và kênh ấy loại được cách hiểu khác dễ có không. **Lệch cường độ** (một lỗi, hai chiều): ở điểm trả và bước ngoặt, cảm xúc trên trang thấp hơn điều tình huống, nhân vật và lời hứa đòi (nén, tiết chế, "nói nhẹ, nhìn xuống, im, đáp sắc" lặp khắp phim; đọc tác dụng cộng dồn trên cả phim, không chỉ từng cảnh), hoặc cao hơn mà không có căn cứ trong tình huống và hồ sơ → phát hiện; ở khoản trả thuộc lời hứa IDEA hay cốt lõi DNA → `phải sửa`. **Tác nhân của thay đổi:** mỗi lần cảm xúc, mục tiêu hay chiến thuật của một nhân vật đổi trong cảnh, có tác nhân trên trang (một câu, một hành động, một thông tin) không? Đổi không có tác nhân → phát hiện. Ghi chú trong ngoặc kiểu `(quietly)`, `(low)` mô tả biểu hiện, không chứng minh ý nghĩa. **Hình ảnh của khoản trả:** người xem có nhận ra thành quả hay cái mất ở nơi con người và thế giới, hay chỉ nghe báo bằng một con số, một lời kể lại? Phương tiện là việc của người viết: hình ảnh, hành động, lời thoại, chữ, âm thanh đều hợp lệ khi tác dụng tới được người xem.
+ 
+-**G7. Thoại.** Thoại có làm người nghe, người đứng xem hay khán giả nhận điều gì không: sức ép, khinh miệt, mồi nhử, vết thương, an ủi, thay đổi về ai trên ai, sức nặng của khoảnh khắc, điều người xem cần biết? Câu không cho thông tin mới mà làm được một việc đó không phải câu thừa. Đọc cả đoạn, không đếm câu: lời này có làm lời kia phải khác đi không, đòn có trúng chỗ và đủ gắt so với điều cảnh và DNA đòi không, người ép có đổi cách không, hay mọi người nói những câu chốt ngắn, sắc như nhau? Lỗi ở cả hai phía: thoại cụt, đều, không đủ sức nặng ở cảnh quyết định; và câu không ai nhận gì từ nó (nói lại điều cảnh vừa làm xong, đọc hồ sơ nhân vật, giải thích hộ kịch bản, nói trước điều cảnh sau sẽ lật, thủ tục hay thuật ngữ quyết định thắng thua thay cho hành vi của người). Câu đưa tới người xem điều họ cần mà hình chưa cho không phải lỗi giải thích. Tiếng Anh Mỹ tự nhiên.
++**G7. Thoại.** Thoại có làm người nghe, người đứng xem hay khán giả nhận điều gì không: sức ép, khinh miệt, mồi nhử, vết thương, an ủi, thay đổi về ai trên ai, sức nặng của khoảnh khắc, điều người xem cần biết? Câu không cho thông tin mới mà làm được một việc đó không phải câu thừa. Đọc cả đoạn, không đếm câu: lời này có làm lời kia phải khác đi không, đòn có trúng chỗ và đủ gắt so với điều cảnh đòi không, người ép có đổi cách không, hay mọi người nói những câu chốt ngắn, sắc như nhau? Lỗi ở cả hai phía: thoại cụt, đều, không đủ sức nặng ở cảnh quyết định; và câu không ai nhận gì từ nó (nói lại điều cảnh vừa làm xong, đọc hồ sơ nhân vật, giải thích hộ kịch bản, nói trước điều cảnh sau sẽ lật, thủ tục hay thuật ngữ quyết định thắng thua thay cho hành vi của người). Câu đưa tới người xem điều họ cần mà hình chưa cho không phải lỗi giải thích. Tiếng Anh Mỹ tự nhiên.
+ 
+ **G8. Liên tục, logic, thời lượng.** Tên, tuổi, ngày, số tiền, ai biết gì lúc nào, trạng thái đạo cụ: lần theo từng vật, bằng chứng, tài sản mà `Facts to preserve` ghi (ai giữ, ở đâu, đơn vị đếm) qua mọi tập nó xuất hiện; có `mechanics.md` thì lần theo **mọi** mục của nó, không lấy mẫu: từng quy luật, con số (kèm đơn vị), năng lực, hình dạng ("Stable signature") và dòng `State`, đối chiếu với từng lần nó xuất hiện trên trang và với mọi việc trên trang mà nó ràng buộc dù không được nhắc tên, kể cả trong hồi tưởng (những người và cụm mà `Facts to preserve` ghi là chịu luật đó; dòng thời gian của Facts; điều suy ra từ một mốc quá khứ hay từ điều kiện của luật, như §2 "Thiết kế tự nhất quán") (dùng trước khi gieo, lộ sớm hơn tập đã định, trạng thái nhảy không nguyên nhân, con số hay đơn vị khác hồ sơ, làm được điều quy luật nói không làm được, hay có sẵn khả năng mà không dùng ở lúc cần mà màn hình không cho lý do). Ghi gọn trong G8 một dòng phủ `Đã đối chiếu: <mọi mục của mechanics.md> qua <mọi tập có cảnh mà mục đó chi phối, kể cả hồi tưởng>`, rồi bảng `| Mục mechanics.md | Tập | Lệch (trích) | Mã |` chỉ cho các mục lệch (không lệch: ghi "không có mục lệch"). Lệch với hồ sơ là `phải sửa` dù nhỏ, vì hồ sơ là nguồn duy nhất cho các bước sau; sai trạng thái của một vật dùng để thắng hay lật là lỗi nguyên nhân thắng–thua. Ưu tiên dễ hiểu với khán giả mục tiêu (phần lớn người trẻ); chấp nhận cường điệu nội tại và giản lược thủ tục; chỉ đòi sửa logic khi nó làm khó hiểu lựa chọn, cái giá hoặc nguyên nhân của một kết quả quyết định (phép người xem hoài nghi ở G4); sửa bằng hành động trước, không thêm cơ chế tài chính/pháp lý/kỹ thuật để vá. **Liên tục trạng thái qua ranh giới cảnh:** trạng thái cần duy trì của một nhân vật hay một quan hệ (tâm lý có ý nghĩa, quan hệ, mục tiêu hay quyết định đang giữ, quyền lực trong quan hệ, điều nhân vật đã biết) có được giữ ở lần xuất hiện sau của chính họ không, kể cả qua tập? Thay đổi có nguyên nhân, sự kiện hay khoảng chuyển hợp lý thì không phải lỗi. Không so quyền lực của hai cảnh khác nhân vật, khác quan hệ hay khác tình huống. Thời lượng: dùng số của `runtime.md` (ước tính từ chữ, lệch tới 10%, không phải thời lượng thật). Chỉ là phát hiện khi phim ra ngoài sai số (dòng **VƯỢT** / **HỤT** của `runtime.md`) hay một cảnh quyết định rõ ràng không diễn kịp; lệch trong sai số không phải lỗi.
+ **Thời gian và môi trường (G8).** Đi lại phim theo thứ tự chiếu. Ở mỗi lần đổi cảnh, đứng vào chỗ người xem: cảnh trước để lại lúc nào, trời ra sao; cảnh này họ thấy ánh sáng gì, đọc và nghe gì về thời gian; họ tin đã trôi bao lâu; và mọi thứ trong cảnh (ánh sáng, chữ dẫn, lời nói, việc người ta đang làm, thời tiết, dấu vết nơi chốn) có kể cùng một thời điểm không. Ngày cộng lại khớp `Facts` chưa đủ, và người kiểm tự hòa giải được trên giấy cũng chưa đủ: người xem chỉ có hình và chữ dẫn hiện cùng lúc, nên hình và chữ phải tự nói cùng một lúc trong ngày, và một lần nhảy phải trông khác cảnh trước hoặc được nói rõ. Cảnh nối liền giữ buổi, trời và nơi chốn, trừ khi một việc trên màn hình đổi nó. Nhảy thời gian là quyền của truyện khi người xem biết mình vừa nhảy tới đâu; hồi tưởng và hai nơi xen nhau có thời điểm riêng. Ghi trong G8 một dòng `Thời gian:` nối các cảnh bằng thời điểm người xem tin (gộp chuỗi liền mạch); chỗ gãy là một phát hiện. `phải sửa` khi người xem hiểu sai lúc, vấp, hoặc khâu hình không biết dựng ngày hay đêm; chỉ chệch chữ mà ai cũng hiểu đúng thì `ghi nhận`.
+@@ -87,7 +82,7 @@ Thiết kế (IDEA + `01-story-design.md` + `characters.md` + `02-episode-plan.m
+ 
+ Trả lời riêng hai câu: (a) thiết kế có thực hiện lời hứa không; (b) đã đủ dữ liệu để viết tập chưa (có / thiếu gì). Storyboard và video: "chưa áp dụng".
+ 
+-## 3. Điều kiện chặn lớp 1
++## 3. Điều kiện chặn
+ 
+ Không duyệt (kể cả khi mọi tiêu chí khác tốt) nếu có:
+ 1. Cú thắng hoặc cú lật quyết định dựa trên mâu thuẫn, hoặc trên quyền lực/bằng chứng/năng lực chưa được thiết lập đủ để hiểu.
+@@ -95,11 +90,11 @@ Không duyệt (kể cả khi mọi tiêu chí khác tốt) nếu có:
+ 3. Thiếu bản đầy đủ, hoặc bỏ mất nhân vật/chi tiết quyết định.
+ 4. (Chỉ ở QC kịch bản) Các cảnh quyết định chỉ tồn tại dưới dạng văn tả nội tâm không quay được, thiếu hành động/đối đáp/phản ứng để truyền cảm xúc → không đủ dữ liệu chuyển sang storyboard.
+ 
+-Ghi `BLOCKING` chỉ khi đúng một trong các điều kiện này hoặc điều kiện chặn của lớp 2, không mở rộng.
++Ghi `BLOCKING` chỉ khi đúng một trong các điều kiện này, không mở rộng.
+ 
+ ## 4. Kết luận
+ 
+-- Nội dung: **Đạt / Sửa cục bộ / Sửa cấu trúc / Chưa đủ dữ liệu**, có lý do. Kết luận chung của báo cáo là kết luận chặt hơn giữa lớp 1 và lớp 2. Điểm số của một chuẩn QC lớp 2 riêng là điểm của DNA đó, ghi kèm mã (`<MÃ> lớp 2: N/100`), không phải điểm của cả phim.
++- Nội dung: **Đạt / Sửa cục bộ / Sửa cấu trúc / Chưa đủ dữ liệu**, có lý do.
+ - Ở QC kịch bản thêm một dòng: **Đủ dữ liệu chuyển sang storyboard / Thiếu dữ liệu ở cảnh …** (chỉ dựa vào hành động, đối đáp, phản ứng đã viết).
+ - Cam kết IDEA: bảng `| ID | Cam kết | Tập | Chủ thể | Hành động nhìn thấy | Trạng thái | Ghi chú |`, người kiểm thiết kế lập từ IDEA và nội dung **trước khi** đọc bảng cam kết của người viết, rồi đối chiếu (QC kịch bản không lập lại bảng: cam kết nào cảnh đã viết bỏ, đổi hay chỉ làm một phần thì ghi thẳng vào bảng phát hiện); cột `ID` ghi mã C# tương ứng. Như sổ tổn thất, bảng chỉ ghi ngoại lệ (mọi trạng thái khác `kept`, và `kept` có `thay thế:`); các cam kết `kept` còn lại gộp một dòng dưới bảng: `Kept: C01 (Ep1), …`. Khoản đã có dòng trong sổ tổn thất thì trỏ mã, không chép lại. Trạng thái: `kept / merged / reassigned / reframed / dropped`, cộng `partial` và `missing` (chỉ người kiểm dùng). Ô `Cam kết` trích nguyên động từ và chủ thể của IDEA (ví dụ "được chính những người có liên quan xác nhận"); ô `Hành động nhìn thấy` ghi ai làm gì trên màn hình, ở tập nào. `kept` chỉ khi hành động trên màn hình có đúng động từ và chủ thể đó, đủ phần. Chấp nhận một tương đương (chủ thể khác, cách khác) thì ô `Ghi chú` mở đầu bằng `thay thế:` và nêu IDEA đòi gì, màn hình có gì, vì sao hiệu quả cảm xúc IDEA muốn vẫn giữ; không nêu được thì là `partial`. Thiếu một phần là `partial`. `missing`, `partial`, hoặc đổi trạng thái mà không có lý do → một dòng `phải sửa`.
+ - Bảng phát hiện và khối Gate: theo `STATUS_AND_GATES.md`.
+@@ -108,10 +103,10 @@ Ghi `BLOCKING` chỉ khi đúng một trong các điều kiện này hoặc đi
+ 
+ QC có nhiệm vụ làm kịch bản thực hiện lời hứa cảm xúc hiệu quả hơn, không làm nó an toàn hơn.
+ 
+-1. **Thước đo là lời hứa IDEA và DNA đã chọn.** Không dùng chuẩn văn học hiện thực, phép lịch sự, tính hợp lý đời thường hay cân bằng đạo đức để thay cho cơ chế cảm xúc mà DNA quy định.
++1. **Thước đo là lời hứa IDEA và DNA đã chọn.** Không dùng chuẩn văn học hiện thực, phép lịch sự, tính hợp lý đời thường hay cân bằng đạo đức để thay cho tác dụng cảm xúc đã hứa.
+ 2. **Cường điệu có cơ sở nội tại không phải lỗi**: tình huống ngang ngược cực đoan, nhân vật đối lập độc ác, đấu khẩu gay gắt, quyền lực phóng đại, hậu quả nặng. Chỉ đòi sửa logic khi nó làm người xem khó hiểu động cơ, tổn thất, lựa chọn hoặc nguyên nhân của một kết quả quyết định (G4, G8). Cường điệu là mức độ, không phải nguyên nhân: kết quả quyết định vẫn cần nguyên nhân đã gieo.
+-3. **Không đề xuất làm mềm khi không có căn cứ**, trừ khi chính DNA hoặc lời hứa IDEA đòi điều đó (ví dụ DNA tự đặt giới hạn mức hậu quả, hoặc IDEA hứa một cuộc hòa giải): giảm độ gắt của lời công kích cho nhân vật lịch sự hơn; làm nhân vật đối lập đáng thông cảm hơn; cho nhân vật trung tâm tha thứ để có kết nhân văn; thay đối đầu trực diện bằng giải thích hoặc thủ tục; chuyển hành động hay câu then chốt của nhân vật trung tâm sang người khác để vá lỗi logic; giảm hậu quả chỉ vì thấy quá nặng; bỏ tình huống phóng đại chỉ vì hiếm gặp ngoài đời.
+-4. **Mỗi `phải sửa` trả lời bốn câu**, trong các ô sẵn có của bảng phát hiện, không thêm biểu mẫu: lỗi nằm ở đâu (cảnh, câu, hành động); vì sao nó làm giảm trải nghiệm — ghi `Hụt: <cơ chế DNA (số mục) / cam kết IDEA (C#) / lời hứa / tiêu chí G#>` ở ô *Phát hiện*; thay đổi tối thiểu nào sửa được; và, ở kiểm thiết kế, ghi `Tác dụng phụ: <không làm yếu … / có thể làm yếu … → cách giữ>` ở ô *Xử lý* (sức ép, đối đầu, nhân vật, hậu quả/kết quả). Bản sửa không tốt hơn chỉ vì hợp lý hơn hoặc dễ vượt QC hơn.
++3. **Không đề xuất làm mềm khi không có căn cứ**, trừ khi lời hứa IDEA hoặc DNA đòi điều đó (ví dụ IDEA hứa một cuộc hòa giải): giảm độ gắt của lời công kích cho nhân vật lịch sự hơn; làm nhân vật đối lập đáng thông cảm hơn; cho nhân vật trung tâm tha thứ để có kết nhân văn; thay đối đầu trực diện bằng giải thích hoặc thủ tục; chuyển hành động hay câu then chốt của nhân vật trung tâm sang người khác để vá lỗi logic; giảm hậu quả chỉ vì thấy quá nặng; bỏ tình huống phóng đại chỉ vì hiếm gặp ngoài đời.
++4. **Mỗi `phải sửa` trả lời bốn câu**, trong các ô sẵn có của bảng phát hiện, không thêm biểu mẫu: lỗi nằm ở đâu (cảnh, câu, hành động); vì sao nó làm giảm trải nghiệm — ghi `Hụt: <lời hứa / cam kết IDEA (C#) / tác dụng trong CORE / tiêu chí G#>` ở ô *Phát hiện*; thay đổi tối thiểu nào sửa được; và, ở kiểm thiết kế, ghi `Tác dụng phụ: <không làm yếu … / có thể làm yếu … → cách giữ>` ở ô *Xử lý* (sức ép, đối đầu, nhân vật, hậu quả/kết quả). Bản sửa không tốt hơn chỉ vì hợp lý hơn hoặc dễ vượt QC hơn.
+    - **Sửa logic** (mục có `Hụt: G4` hoặc `Hụt: G8`) đề xuất theo thứ tự sau:
+      (a) một hành động hay câu thoại (kể cả giọng nội tâm) làm nguyên nhân hiện ra trên màn hình;
+      (b) bớt, gộp hoặc đơn giản hóa một quy tắc hay cơ chế đang có;
+@@ -119,5 +114,5 @@ QC có nhiệm vụ làm kịch bản thực hiện lời hứa cảm xúc hiệ
+    - Ở kiểm thiết kế, ô *Xử lý* ghi `Hướng sửa: hành động | đối đáp | bớt quy tắc | thêm quy tắc vì <lý do (a), (b) không đủ>`. `Tác dụng phụ:` nêu bản sửa thêm hoặc bớt bao nhiêu quy tắc, thủ tục hay lời giải thích.
+    - Không vá logic bằng thủ tục mới khi một hành động làm được việc đó.
+ 5. **Tình tiết mạnh, cực đoan hoặc quen thuộc mà vẫn thực hiện lời hứa** là `lựa chọn sáng tạo` hợp lệ; ghi lý do. Không tạo vòng sửa vì người kiểm thích phong cách khác.
+-6. **QC không viết lại DNA.** Không thêm, bớt, giản lược hay làm nhẹ cơ chế DNA đã duyệt; không nâng cơ chế tùy chọn thành bắt buộc, không hạ cơ chế bắt buộc thành tùy chọn. Thấy DNA có vấn đề thì ghi cho chủ dự án, không tự chấm theo bản DNA mình muốn.
+-7. **Kiểm làm mềm khi kiểm lại** (`STATUS_AND_GATES.md` §4): bản sửa làm giảm sức ép, đối đầu, cơ hội chống trả hay sức nặng của kết quả mà không giải quyết được lỗi lớn hơn thì chính bản sửa là một lỗi mới.
++6. **QC không viết lại DNA.** CORE nói tác dụng phải đạt, không nói cảnh phải có; cách làm khác mà tới cùng tác dụng không phải lỗi. Thấy DNA có vấn đề thì ghi cho chủ dự án, không tự chấm theo bản DNA mình muốn.
++7. **Kiểm làm mềm khi kiểm lại:** theo `STATUS_AND_GATES.md` §4; bản sửa làm yếu cảnh là một lỗi mới.
+diff --git a/workflow/qc/STATUS_AND_GATES.md b/workflow/qc/STATUS_AND_GATES.md
+index 15a4ab0..a6c903e 100644
+--- a/workflow/qc/STATUS_AND_GATES.md
++++ b/workflow/qc/STATUS_AND_GATES.md
+@@ -9,9 +9,9 @@ Phân loại theo nội dung thực tế và khả năng xác minh, không theo
+ | Trạng thái | Khi nào | Xử lý |
+ |---|---|---|
+ | `phải sửa` | Có bằng chứng trong đầu ra hiện tại (cảnh, hành động, đối đáp, phản ứng; hoặc nhãn lệch cảnh) và sửa được ở bước này | Sửa đúng tầng trước khi chuyển bước. Cổng không mở khi còn mục này |
+-| `cần xác minh` | Chưa đủ thông tin để kết luận; ghi rõ bằng chứng còn thiếu. Nếu bằng chứng đã có trong đầu ra hiện tại thì phải tự kết luận, không dùng trạng thái này | Tính là còn mở. Báo cáo kiểm lại phải liệt kê lại mã này; nó chỉ đóng bằng `đã sửa` (đã bổ sung hoặc đổi nội dung) hoặc `đã kiểm` (đã xác minh là không lỗi, kèm bằng chứng). Không được hạ thành `lựa chọn sáng tạo` hay `kiểm ở bước sau` |
++| `cần xác minh` | Chưa đủ thông tin để kết luận; ghi rõ bằng chứng còn thiếu. Nếu bằng chứng đã có trong đầu ra hiện tại thì phải tự kết luận, không dùng trạng thái này. Cũng dùng cho lỗi đã rõ mà chỉ chủ dự án được quyết: chạm khối Blueprint đã duyệt hoặc điều IDEA khóa (§2) | Tính là còn mở. Báo cáo kiểm lại phải liệt kê lại mã này; nó chỉ đóng bằng `đã sửa` (đã bổ sung hoặc đổi nội dung) hoặc `đã kiểm` (đã xác minh là không lỗi, kèm bằng chứng). Không được hạ thành `lựa chọn sáng tạo` hay `kiểm ở bước sau` |
+ | `kiểm ở bước sau` | Chỉ đầu ra của bước sau mới đo được: ở thiết kế là thời lượng thật của tập, chất lượng thoại hoàn chỉnh; sau kịch bản là diễn xuất, giọng, dựng, camera, thời lượng bản render. Ô `Xử lý` ghi `Phép kiểm:`, `Tiêu chí:` và `Vì sao bước này không đo được:`. Ô `Bước kiểm` ghi nơi tiếp nhận. Mục chuyển giao xem "Chuyển bước" bên dưới | Không tính là đã sửa; không dùng để che lỗi văn bản đã thấy |
+-| `lựa chọn sáng tạo` | Khác khẩu vị nhưng bản hiện tại vẫn thực hiện lời hứa, không có tác động xấu đã chứng minh; ghi lý do. Với một khoảnh khắc yếu nhất: chỉ khi trả lời được người xem chờ gì, cảnh giữ mong chờ bằng gì, sau cảnh đổi gì (`GENERAL_QC.md` §0 bước 4). "Cần cho cú lật sau" không phải lý do. Không dùng cho lỗ hổng nguyên nhân của một kết quả quyết định (`GENERAL_QC.md` G4); cho khoản trả mà IDEA hay cốt lõi DNA hứa mà chỉ được trả `một phần` / `bỏ quên` (§0 bước 3b); cho bản lề mà IDEA hay DNA hứa cho nhân vật trung tâm nhưng người khác hay thủ tục làm thay (§1b); cho một tác dụng phụ làm mềm của chỗ sửa (§5). Dòng nào đã ghi `Hụt:` thì không là `lựa chọn sáng tạo`: điều bị hụt là lỗi, không phải khẩu vị | Không tạo việc sửa |
++| `lựa chọn sáng tạo` | Khác khẩu vị nhưng bản hiện tại vẫn thực hiện lời hứa, không có tác động xấu đã chứng minh; ghi lý do. Với một khoảnh khắc yếu: ở kiểm thiết kế, chỉ khi trả lời được người xem chờ gì, cảnh giữ mong chờ bằng gì, sau cảnh đổi gì (`GENERAL_QC.md` §0 bước 4). Giải thích được chức năng ("cần cho cú lật sau") không phải lý do; ở QC kịch bản, thẻ 07 nói khi nào một đoạn yếu là `phải sửa`. Không dùng cho lỗ hổng nguyên nhân của một kết quả quyết định (`GENERAL_QC.md` G4); cho khoản trả mà IDEA hay cốt lõi DNA hứa mà chỉ được trả `một phần` / `bỏ quên` (§0 bước 3b); cho bản lề mà IDEA hay DNA hứa cho nhân vật trung tâm nhưng người khác hay thủ tục làm thay (§1b); cho một tác dụng phụ làm mềm của chỗ sửa (§5). Dòng nào đã ghi `Hụt:` thì không là `lựa chọn sáng tạo`: điều bị hụt là lỗi, không phải khẩu vị | Không tạo việc sửa |
+ | `ghi nhận` (chỉ ở QC kịch bản và kiểm lại kịch bản) | Một chỗ chưa hay hoặc lệch nhỏ mà sửa hay không cũng không đổi trải nghiệm người xem hay khả năng quay: nhãn, hình thức, vài phút trong sai số của `runtime.md`, một chi tiết không làm ai hiểu sai. Không dùng cho dòng có `Hụt:`, cho sức kéo mở phim, nguyên nhân của kết quả quyết định, khoản trả, hay một mục đã từng `phải sửa` | Không tính là còn mở, không tạo vòng sửa |
+ | `đã sửa` (chỉ ở báo cáo kiểm lại) | Nội dung trên màn hình đã đổi: phát hiện ở đâu → sửa file/đoạn nào → kiểm lại cảnh/cụm nào → tác dụng phụ. Ô ghi `Trước:` trích nguyên văn (≥ 3 từ, ngoặc kép) chỗ lỗi ở bản trước sửa, `Sau:` trích nguyên văn kết quả ở bản sau sửa, và `Tác dụng phụ:`. File đổi chỉ chứng minh đã sửa file; người kiểm đối chiếu đúng lỗi ban đầu, kết quả và tác dụng phụ trước khi đóng | Đóng mục |
+ | `đã kiểm` (ở báo cáo kiểm lại; hoặc ở QC kịch bản cho mục O# mang sang từ kiểm thiết kế) | Một mục `kiểm ở bước sau` được kiểm ở bước chịu trách nhiệm và đạt, kèm bằng chứng: tập của mục gốc + trích nguyên văn từ kịch bản + vì sao đạt tiêu chí. Đóng một mục `cần xác minh` bằng `đã kiểm` cũng phải trích nguyên văn bằng chứng từ tập/thiết kế trong phạm vi của mục | Đóng mục |
+@@ -26,7 +26,7 @@ Phân loại theo nội dung thực tế và khả năng xác minh, không theo
+   - Những gì đọc được trên văn bản không được chuyển sang video: thoại, hành động, phản ứng, nhân quả, logic, liên tục, ai biết gì. Người kiểm phải tự kết luận các phần đó.
+   - Nếu một mục có cả hai phần: kết luận phần văn bản dưới mã gốc, rồi mở mã mới `kiểm ở bước sau` cho phần còn lại. Hai dòng trỏ nhau bằng `liên kết: <mã>`.
+   - `tools/gate.py carry <run>` liệt kê mọi mục đang chuyển bước và nơi tiếp nhận.
+-- Không biến nhận xét chủ quan thành lỗi: một mục chỉ là `phải sửa` khi nêu được cảnh, hành vi/chuyển biến bị thiếu, tác động lên người xem, và cơ chế DNA / cam kết IDEA / lời hứa / tiêu chí chung nào bị hụt. Khác khẩu vị, hay chỉ "chưa hợp lý ngoài đời" mà người xem vẫn hiểu nguyên nhân thắng–thua, không phải lỗi (`GENERAL_QC.md` §5).
++- Không biến nhận xét chủ quan thành lỗi: một mục chỉ là `phải sửa` khi nêu được cảnh, hành vi/chuyển biến bị thiếu, tác động lên người xem, và lời hứa / cam kết IDEA / tác dụng trong CORE / tiêu chí chung nào bị hụt. Khác khẩu vị, hay chỉ "chưa hợp lý ngoài đời" mà người xem vẫn hiểu nguyên nhân thắng–thua, không phải lỗi (`GENERAL_QC.md` §5).
+ - **Ưu tiên sửa** (xếp thứ tự, không để hoãn): mục làm hụt lời hứa cảm xúc của IDEA hoặc cam kết `outcome` / `assigned-step`; mục làm nguyên nhân thắng–thua khó hiểu; mục khiến cảnh quyết định không truyền được bằng hình và tiếng; rồi lỗi thể hiện; rồi liên tục/định dạng. Sửa kỹ thuật không được báo là tăng sức hút.
+ 
+ ## 2. Bảng phát hiện (bắt buộc trong mọi báo cáo kiểm)
+@@ -39,12 +39,12 @@ Phân loại theo nội dung thực tế và khả năng xác minh, không theo
+ - `Mã`: `O1, O2…` ở kiểm thiết kế; `R1, R2…` ở QC kịch bản; báo cáo kiểm lại giữ mã cũ, mục mới tiếp số.
+ - **Mục mang sang**: mỗi mục `kiểm ở bước sau` của kiểm thiết kế (`tools/gate.py carry <run>`) có một dòng giữ mã O# trong bảng của QC kịch bản, trạng thái `đã kiểm` / `phải sửa` / `cần xác minh` (không `lựa chọn sáng tạo`, không hoãn tiếp). Cổng kịch bản đóng nếu thiếu dòng, hoặc dòng đóng mục không nêu tập của mục gốc và không trích nguyên văn được câu có thật trong tập đó. Đây là kiểm tra kỹ thuật, không chứng minh cảnh đạt tiêu chí.
+ - **Bảng bắt buộc của báo cáo kiểm thiết kế đầu tiên** (QC kịch bản không lập lại): `## Sổ tổn thất và mong chờ`, `## Khoảnh khắc yếu và mạnh` (`GENERAL_QC.md` §0 bước 3b, 4) và `## Cú đảo chiều` (§1b), với đúng tiêu đề cột đã ghi ở đó. Mỗi dòng sổ ở mức `một phần` hoặc `bỏ quên`, mỗi khoảnh khắc yếu, và mỗi phép kiểm đảo chiều không `đạt` phải có `Mã` có thật trong bảng phát hiện. `tools/gate.py` kiểm các liên kết này, không chấm nội dung của chúng.
+-- `Lớp`: `1` (chuẩn chung `GENERAL_QC.md`) hoặc `2` (chuẩn của DNA). Một nguyên nhân chỉ một dòng; nếu nó chạm cả hai lớp ghi `1+2`.
++- `Lớp`: `1` (chuẩn chung `GENERAL_QC.md`) hoặc `2` (CORE của DNA chính); chạm cả hai ghi `1+2`. Một nguyên nhân chỉ một dòng.
+ - **Mọi** phát hiện nêu ở bất cứ đâu trong báo cáo đều có một dòng. Không có phát hiện thì để bảng trống. Ở báo cáo kiểm thiết kế đầu tiên, mỗi ô không trống của cột `Đoạn yếu nhất` / `Chỗ yếu nhất` trong bảng điểm ghi mã của dòng đó (`tools/gate.py` kiểm).
+-- Dòng `phải sửa`: ô `Phát hiện và bằng chứng` có `Hụt: …` (cơ chế DNA kèm số mục, cam kết C#, lời hứa, hoặc tiêu chí G#); ở kiểm thiết kế, ô `Xử lý / căn cứ` có `Tác dụng phụ: …` (bản sửa có làm yếu sức ép, đối đầu, nhân vật, hậu quả/kết quả không; nếu có thì giữ bằng cách nào). `tools/gate.py` kiểm hai nhãn này.
++- Dòng `phải sửa`: ô `Phát hiện và bằng chứng` có `Hụt: …` (lời hứa, cam kết C#, tác dụng trong CORE, hoặc tiêu chí G#); ở kiểm thiết kế, ô `Xử lý / căn cứ` có `Tác dụng phụ: …` (bản sửa có làm yếu sức ép, đối đầu, nhân vật, hậu quả/kết quả không; nếu có thì giữ bằng cách nào). Ở QC kịch bản, mỗi dòng mở ghi thêm `SOURCE=WRITER|DESIGN|IDEA` (thẻ 07). `tools/gate.py` kiểm các nhãn này.
+ - `Xử lý / căn cứ`: sửa tối thiểu đúng tầng (`phải sửa`), bằng chứng còn thiếu (`cần xác minh`), phép kiểm + tiêu chí (`kiểm ở bước sau`), lý do (`lựa chọn sáng tạo`), bằng chứng đã sửa/đạt (`đã sửa` / `đã kiểm`). Lời thoại mẫu chỉ là gợi ý.
+ - `Bước kiểm`: chỉ cho `kiểm ở bước sau`; còn lại `—`.
+-- Sửa đúng tầng: thiếu một câu thì thêm câu; chỗ trả kết quả cần thêm người chứng kiến (khi DNA/lời hứa cần) hay một lượt giằng co thì sửa ở cấp cảnh/tập và bù bằng cắt chỗ khác; lỗi thiết kế sửa ở thiết kế. Ưu tiên cách sửa giữ hoặc tăng sức ép; không sửa bằng cách hạ độ gắt, thêm thủ tục hay giải thích khi một hành động sửa được.
++- Sửa đúng tầng: thiếu một câu thì thêm câu; chỗ trả kết quả cần thêm người chứng kiến (khi lời hứa cần) hay một lượt giằng co thì sửa ở cấp cảnh/tập và bù bằng cắt chỗ khác; lỗi thiết kế sửa ở thiết kế. Ưu tiên cách sửa giữ hoặc tăng sức ép; không sửa bằng cách hạ độ gắt, thêm thủ tục hay giải thích khi một hành động sửa được.
+ 
+ ## 3. Khối Gate (cuối mọi báo cáo kiểm)
+ 
+@@ -54,7 +54,7 @@ STANDARD-FILES: <dòng đầu nguyên văn của từng file chuẩn đã đọc
+ READ-COVERAGE: <các file truyện đã đọc trọn, ví dụ "01-story-design.md, characters.md, 02-episode-plan.md" hoặc "episodes ep01–ep20 (20/20)">
+ VERDICT: Đạt | Sửa cục bộ | Sửa cấu trúc | Chưa đủ dữ liệu
+ REQUIRED-OPEN: <số dòng `phải sửa` + `cần xác minh` trong bảng phát hiện của báo cáo này>
+-BLOCKING: none | <điều kiện chặn nào, lớp nào, nguyên văn>
++BLOCKING: none | <điều kiện chặn nào, nguyên văn>
+ ```
+ 
+ `VERDICT: Đạt` chỉ khi `REQUIRED-OPEN` là 0 và `BLOCKING` là `none`. `tools/gate.py` đọc khối này và bảng phát hiện.
+@@ -62,7 +62,7 @@ BLOCKING: none | <điều kiện chặn nào, lớp nào, nguyên văn>
+ ## 4. Vòng kiểm và điểm dừng
+ 
+ - Mỗi lượt QC: một vòng phát hiện, một vòng sửa có phạm vi, một lần kiểm lại **bởi chính người kiểm đó** trên đúng chuỗi bị ảnh hưởng và tác dụng phụ (có làm truyện khó hiểu hơn, giảm đối đầu, biến cao trào thành giải thích, làm yếu điểm Keep không).
+-- **Kiểm làm mềm** (ở kiểm lại thiết kế: mục `## Kiểm làm mềm`, bắt buộc khi có dòng `đã sửa`; ở kiểm lại kịch bản: cùng câu hỏi, chỉ ghi chỗ bị yếu đi): với mỗi chỗ đã sửa, đặt bản trước (`backup-pre-design-fix/` hoặc `draft-1/`) cạnh bản sau và trả lời ngắn có trích dẫn: lực cản còn đáng sợ và nguy hiểm không; phía đối lập còn tạo sức ép thật không; nhân vật trung tâm còn đủ cơ hội chống trả và còn giữ hành động/câu then chốt ở bản lề không (sửa lỗi "ai biết gì" bằng cách cho họ một nguồn thông tin nhìn thấy được, không bằng cách chuyển câu then chốt sang người khác); lượt đối đầu còn đổi thế không; kết quả/cái giá còn đủ nặng và thỏa mãn so với lời hứa không; bản sửa có thêm quy tắc, thủ tục hay lời giải thích không, và nếu có thì một hành động, một câu đối đáp hay việc bớt quy tắc có làm được thay không (`GENERAL_QC.md` §5 điểm 4). DNA đã nạp có thể có danh sách riêng (mục F của `ADAPTER.md`). Bản sửa làm giảm các điều này mà không giải quyết được lỗi lớn hơn → một dòng `phải sửa` mới (mã mới). Đây là một mục trong báo cáo kiểm lại sẵn có, không phải vòng kiểm mới.
++- **Kiểm làm mềm** (ở kiểm lại thiết kế: mục `## Kiểm làm mềm`, bắt buộc khi có dòng `đã sửa`; ở kiểm lại kịch bản: cùng câu hỏi, chỉ ghi chỗ bị yếu đi): với mỗi chỗ đã sửa, đặt bản trước (`backup-pre-design-fix/` hoặc `draft-1/`) cạnh bản sau và trả lời ngắn có trích dẫn: lực cản còn đáng sợ và nguy hiểm không; phía đối lập còn tạo sức ép thật không; nhân vật trung tâm còn đủ cơ hội chống trả và còn giữ hành động/câu then chốt ở bản lề không (sửa lỗi "ai biết gì" bằng cách cho họ một nguồn thông tin nhìn thấy được, không bằng cách chuyển câu then chốt sang người khác); lượt đối đầu còn đổi thế không; kết quả/cái giá còn đủ nặng và thỏa mãn so với lời hứa không; bản sửa có thêm quy tắc, thủ tục hay lời giải thích không, và nếu có thì một hành động, một câu đối đáp hay việc bớt quy tắc có làm được thay không (`GENERAL_QC.md` §5 điểm 4). Bản sửa làm giảm các điều này mà không giải quyết được lỗi lớn hơn → một dòng `phải sửa` mới (mã mới). Đây là một mục trong báo cáo kiểm lại sẵn có, không phải vòng kiểm mới.
+ - Chỗ cắt vì thời lượng là một chỗ sửa: Kiểm làm mềm xét nó như mọi chỗ sửa khác.
+ - Không chấm lại toàn bộ để đuổi điểm, không tự sinh lỗi giả khi các mục đã xử lý.
+ - Phân tích sâu giới hạn ở 3–5 vấn đề ưu tiên cộng phần tốt cần giữ; giới hạn này không cho phép bỏ một phát hiện khỏi bảng.
+@@ -78,6 +78,7 @@ Kết luận nội dung của người kiểm (Đạt / Sửa cục bộ / Sửa
+ 
+ - Mỗi lần niêm phong ghi mã băm và bản chụp của mọi đầu vào nó đã xét: `input.md`, `00-intake.md`, đích phút và DNA trong `run.json`, ba file thiết kế; ở họ kịch bản thêm các tập và `script-header.md`. Đổi `script-header.md` (tên phim, logline: khán giả không thấy) không đóng cổng.
+ - Bước kiểm của một họ duyệt trọn các đầu vào của họ đó (kiểm thiết kế: IDEA, nạp, đích, thiết kế; QC kịch bản: tập, header), kể cả trong vòng sửa đầu của chính họ đó. Mọi thay đổi khác — thiết kế đổi ở bước 5 (`Deviations`) hay bước 8 (cập nhật cho khớp), một tập đổi sau lần kiểm lại, đích đổi theo quyết định — chỉ được duyệt khi người kiểm **đánh giá từng đoạn đổi**. Đến lúc đó cổng phụ thuộc vào đầu vào ấy đóng (`gate.py check` trả mã 2) và runner gửi đúng các đoạn đổi (`gate.py changes`) cho người kiểm đã ký, trong lần gọi kế tiếp vốn có (bước 7, 8b) hoặc một lượt kiểm có phạm vi (`qc/<họ>-recheck-N.md`). Không chạy lại bước không bị ảnh hưởng.
++- **Khối `## STORY BLUEPRINT` không đổi bằng đường này.** Chuẩn đối chiếu là bản kiểm thiết kế đã duyệt; khối khác bản đó thì cổng kịch bản đóng cho tới khi có quyết định của chủ dự án (§7), kể cả khi người viết đã khai hay người kiểm kịch bản đã đánh giá `đạt`.
+ - Bảng trong báo cáo kiểm (đúng tiêu đề cột):
+ 
+   ```
+diff --git a/workflow/stages/05-write.md b/workflow/stages/05-write.md
+index c2edb78..5c3d90e 100644
+--- a/workflow/stages/05-write.md
++++ b/workflow/stages/05-write.md
+@@ -2,29 +2,35 @@
+ 
+ **Chỉ chạy khi cổng thiết kế mở** (`python -B -I tools/gate.py check <run> --gate design`), hoặc chỉ đóng vì những dòng `02-episode-plan.md` mà các lô trước đã đổi theo `Deviations` (mã 2): người kiểm ở bước 7 đánh giá các đoạn đó (`STATUS_AND_GATES.md` §6).
+ 
+-**Đọc cho mỗi lô** (chế độ tự động: runner nạp sẵn): `input.md`, `00-intake.md`, `01-story-design.md`, `characters.md`, `mechanics.md` (nếu có), `02-episode-plan.md`; **toàn bộ các tập đã viết** (từ file, không từ trí nhớ); các mục `kiểm ở bước sau` của kiểm thiết kế (`python -B -I tools/gate.py carry <run>`); `runtime.md` nếu đã có; file thể loại của bước viết (`tools/dna.py stage-files <run> write`); **nguyên văn các mục DNA gắn với từng tập của lô** (`python -B -I tools/dna.py bind <run> <tập đầu> <tập cuối>`). Cần một mục DNA khác: đọc đúng dòng của file DNA gốc theo `tools/dna.py sections <MÃ>`. Không đọc chuẩn QC.
++**Đọc cho mỗi lô** (chế độ tự động: runner nạp sẵn): `input.md`, `00-intake.md`, `01-story-design.md`, `characters.md`, `mechanics.md` (nếu có), `02-episode-plan.md`; **toàn bộ các tập đã viết** (từ file, không từ trí nhớ); các mục `kiểm ở bước sau` của kiểm thiết kế (`python -B -I tools/gate.py carry <run>`); `runtime.md` nếu đã có; `workflow/RETENTION.md`; phần của DNA chính cho bước viết (`tools/dna.py stage-files <run> write`; không có DNA chính thì không có file nào). Không đọc chuẩn QC.
+ 
+-Trước khi viết một tập, đọc lại đoạn DNA của chính tập đó. Đoạn đó là chỉ dẫn của thể loại cho cảnh này; các luật dưới đây là mặc định khi đoạn DNA không nói gì về cùng một việc.
++## Bạn giữ gì, bạn tự do ở đâu
++
++`## STORY BLUEPRINT` cho biết phim này là phim gì. Giữ nó và làm nó sống; không viết để chứng minh từng trường. Retention và phần DNA cho biết người xem cần nhận được gì, không cho biết phải viết cảnh nào.
++
++- **Của bạn, không phải xin hay khai:** cảnh nào, ở đâu, ai nói gì, làm gì, đạo cụ, sự hài hước, khoảng lặng, thứ tự bên trong một cụm, cách mỗi người phản ứng, hình ảnh của khoản trả. Câu thoại ghi trong thiết kế là gợi ý, trừ câu IDEA khóa: có câu sống hơn thì dùng câu sống hơn.
++- **Đổi được, có khai:** nguyên nhân hay kết quả của một lượt, ai biết gì lúc nào, gộp hay tách cụm, một hình ảnh thiết kế đã hứa, khi cách mới mạnh hơn và phần sau vẫn đứng. Ghi một dòng `Deviations` và sửa dòng tương ứng của `02-episode-plan.md`. Đặt cạnh các tập trước: điều vừa đổi không được làm hai tập vênh nhau.
++- **Không tự đổi:** điều gì sinh ra chuyện, các bước ngoặt lớn, ai làm nên cao trào và bằng hành động gì, vì sao thắng, loại khoản trả, kết cục của mỗi người, điều IDEA khóa. Không sửa khối Blueprint. Thấy cách hơn hẳn: viết theo bản đã duyệt và ghi `Deviations: BLUEPRINT — <điều gì> → <đề xuất, một câu>` để chủ dự án xem; khai không phải là được duyệt. Blueprint mâu thuẫn tới mức không viết tiếp được: dừng và báo.
+ 
+ ## Viết
+ 
+-- Thiết kế cho biết **chức năng** (ai ép, ai chống, thế đổi ra sao, ai mất gì trước ai). Cách nói, hành động, đạo cụ, nhịp, sự hài hước, cách đối thủ phản ứng tại chỗ là việc của bạn. Thay một hành động của thiết kế bằng hành động cùng chức năng mạnh hơn thì ghi vào `Deviations` của tập và sửa dòng tương ứng trong `02-episode-plan.md`. Thay đổi chạm vào ai nắm quyền, ai mất gì, kết cục của ai hoặc một cam kết IDEA: đối chiếu bảng cam kết; không tự đổi kết cục.
+-- Ở mọi cuộc đối đầu có sức ép thực sự, **viết hết các lượt** mà thiết kế ghi (chuỗi có thể trải qua nhiều cảnh): sức ép phải chạm tới nhân vật trước khi họ đáp; bên bị chống thì ép lại, đổi cách hoặc mất một thứ nhìn thấy được, không rút đi sau một câu mà thế không đổi; thế đổi bằng một việc nhìn thấy; hậu quả đọc được trên màn hình (có người chứng kiến khi DNA hoặc lời hứa cần).
+-- Người xem sống cảnh ấy qua người mà cảnh đứng về phía họ. Cho thấy cú ép trúng chỗ nào của người đó, và vì sao họ chọn im, đáp trả, nói dối hay bỏ đi; chịu đựng mà không ai hiểu vì sao thì thành đứng ngoài cảnh của chính mình.
+-- Người phụ họa và đám đông có mặt thì góp phần của riêng họ vào thế của cảnh (hồ sơ ghi họ muốn gì), không chỉ làm nền tiếng ồn.
++- **Diễn trọn lúc tình thế đổi, ở đúng cường độ của nó.** Mỗi cảnh làm một điều khác đi: thế lực, hiểu biết, sự gần gũi, một lựa chọn, một cái giá, một niềm vui vừa có. Tác động phải chạm tới nhân vật trước khi họ đáp; phản ứng này kéo theo phản ứng kia; điều đổi hiện ra bằng một việc nhìn thấy, và hậu quả đọc được trên màn hình. Cảnh không đối đầu không phải là cảnh nhẹ: khát khao, nỗi sợ, tiếng cười hay sự gần gũi cũng phải đi tới cùng.
++- **Khi là đối đầu, viết hết các lượt** (chuỗi có thể trải qua nhiều cảnh): bên bị chống ép lại, đổi cách, hoặc mất một thứ nhìn thấy được; không rút đi sau một câu mà thế không đổi. Không dựng thêm người để chống ở cảnh mà truyện không cần.
++- Người xem sống cảnh ấy qua người mà cảnh đứng về phía họ. Cho thấy điều vừa xảy ra trúng chỗ nào của người đó, và vì sao họ chọn im, đáp trả, nói dối, ôm lấy hay bỏ đi; chịu đựng mà không ai hiểu vì sao thì thành đứng ngoài cảnh của chính mình.
++- Ai có mặt thì góp phần của riêng họ vào cảnh (hồ sơ ghi họ muốn gì), không chỉ làm nền tiếng ồn.
+ - Hành động viết thành điều quay được. Mỗi điều người xem cần tới bằng kênh truyền tốt nhất cho **người xem lần đầu** (`WORKFLOW.md` §4): hình, việc làm, thoại, giọng nội tâm, âm thanh, chữ. Cảnh có người để nói: ưu tiên để điều nhân vật nhận ra hay quyết định thành việc làm và lời nói với người đó; giọng nội tâm thêm điều không thể nói ra. Không để một kênh nói trước khoản trả hay cú lật của cảnh sau.
+ - Giữ đúng `Facts to preserve`. Cần đổi một dữ kiện: đổi ở đó trước rồi sửa mọi tập đã viết. Vật, bằng chứng, tài sản chỉ ở đúng người và đúng nơi mà Facts và các tập trước đã để; đổi chủ thì việc đổi chủ xảy ra trên màn hình. Con số giữ đúng đơn vị đếm.
+ - **Thời điểm và môi trường là trạng thái của truyện.** Mọi tiêu đề cảnh nói trời đang sáng hay tối (DAY, NIGHT, DAWN, DUSK…), theo dòng thời gian của Facts; cảnh nối liền hay cảnh sau đó không lâu ghi cả hai: `— NIGHT — CONTINUOUS`, `— DAY — LATER`. Khi thời gian không trôi, ánh sáng, thời tiết và dấu vết môi trường (mưa, khói, mất điện, đồ vỡ) giữ như cảnh trước. Ngày sang đêm hay ngược lại là một lựa chọn có lý do trong truyện, và người xem nhận ra thời gian đã trôi; chữ dẫn, lời thoại và ánh sáng cùng nói một thời điểm ("The next day" không đứng trên một cảnh đêm).
+-- **Vừa chỗ bằng ít việc hơn, không bằng câu ngắn hơn.** Trước khi viết, hình dung tập chạy trong số phút của nó (ở các phim đã làm, một phút giữ khoảng bảy câu thoại cùng việc quanh chúng) và chọn tình huống đáng nhất để diễn trọn. Phần còn lại của dòng kế hoạch đi kèm tình huống đó, xảy ra ngoài màn hình, hoặc tới bằng một hình ảnh; gộp được hai nơi thì gộp. Mỗi lượt đối đầu là một cú đánh tìm được cách sắc nhất, không phải ba câu hay ba trò cùng ý. Bớt một việc, một đạo cụ, một lần đổi nơi trước khi động tới câu thoại có giá trị. Cảnh đáng nhiều chỗ hơn kế hoạch thì cho nó, và ghi vào `Deviations` phút đó lấy từ tập nào.
++- **Vừa chỗ bằng ít việc hơn, không bằng câu ngắn hơn.** Trước khi viết, hình dung tập chạy trong số phút của nó (ở các phim đã làm, một phút giữ khoảng bảy câu thoại cùng việc quanh chúng) và chọn tình huống đáng nhất để diễn trọn. Phần còn lại của dòng kế hoạch đi kèm tình huống đó, xảy ra ngoài màn hình, hoặc tới bằng một hình ảnh; gộp được hai nơi thì gộp. Mỗi lượt tìm cách sắc nhất của nó, không phải ba câu hay ba trò cùng ý. Bớt một việc, một đạo cụ, một lần đổi nơi trước khi động tới câu thoại có giá trị. Cảnh đáng nhiều chỗ hơn kế hoạch thì cho nó, và ghi vào `Deviations` phút đó lấy từ tập nào.
+ - Không thêm tình tiết lấp chỗ. Nửa phút đầu Ep1 mang sức kéo mở phim thiết kế đã chọn, ở đúng sức nặng của nó; thiết lập, chữ thủ tục hay hạt giống cho tập sau không chiếm chỗ đó. IDEA định mốc thời gian cho mở phim thì tới mốc ấy người xem đã nhận được điều IDEA ghi; thoại dài hơn không được đẩy nó ra sau. Dòng `Mở phim` của số đo cho biết trang tới đâu ở giây 30: lệch rõ thì đưa điều đó lên trước hoặc dời việc khác ra sau nó, không gọt câu.
+ 
+ ## Thoại
+ 
+-Một câu thoại là điều người nói làm với người nghe. Nó đáng có mặt khi nó làm người nghe, người đứng xem hoặc khán giả nhận một điều gì: một cú ép, một lời khinh, một mồi nhử, một chỗ đau bị chọc, một sự né tránh, một lời an ủi, sức nặng của khoảnh khắc, một thay đổi về ai trên ai, hay điều người xem cần biết. Thông tin mới chỉ là một trong các việc đó: câu hạ nhục thứ hai đẩy vết thương sâu hơn, câu phụ họa làm người bị ép cô độc hơn, đều là câu có việc. Câu nên bỏ là câu không ai nhận gì từ nó: nói lại điều cảnh vừa làm xong, đọc hồ sơ nhân vật, giải thích hộ kịch bản, hay nói trước cú lật.
++Một câu thoại là điều người nói làm với người nghe. Nó đáng có mặt khi nó làm người nghe, người đứng xem hoặc khán giả nhận một điều gì: một cú ép, một lời khinh, một mồi nhử, một chỗ đau bị chọc, một sự né tránh, một câu đùa, một lời an ủi, một điều thú nhận, sức nặng của khoảnh khắc, một thay đổi về ai trên ai, hay điều người xem cần biết. Thông tin mới chỉ là một trong các việc đó: câu công kích thứ hai đẩy vết thương sâu hơn, câu đùa giữa hai người đang giận làm họ gần lại một chút, đều là câu có việc. Câu nên bỏ là câu không ai nhận gì từ nó: nói lại điều cảnh vừa làm xong, đọc hồ sơ nhân vật, giải thích hộ kịch bản, hay nói trước cú lật.
+ 
+ - **Thoại bám nhau.** Câu này làm câu kia phải khác đi: chen ngang, hiểu sai có chủ ý, nhặt lại chữ của người kia để giễu, trả lời sang chuyện khác, im để bắt người kia nói tiếp, một người thứ ba nhảy vào. Cách ép không ăn thì người ép đổi cách.
+ - **Dài ngắn theo người nói và lúc đó.** Người đang thắng có thể thích nghe mình nói; người sợ có thể nói quá nhiều; một đòn lớn có thể cần cả một đoạn để người xem thấy nó trúng. Không gọt mọi người về những câu chốt ngắn, sắc, đều nhau; không kéo dài để cho đủ.
+-- Đòn tấn công có nội dung: nó nhắm vào điều người này quý, sợ hay xấu hổ, bằng chữ chỉ người nói đó mới dùng. Giữ độ gắt mà cảnh và DNA đòi.
++- Đòn tấn công có nội dung: nó nhắm vào điều người này quý, sợ hay xấu hổ, bằng chữ chỉ người nói đó mới dùng. Giữ trọn độ gắt mà cảnh đòi.
+ - Che tên vẫn biết ai nói. Tiếng Anh Mỹ tự nhiên, nói được thành lời, có rút gọn.
+ 
+ ## Cơ chế đặc biệt (khi có `mechanics.md`)
+@@ -39,7 +45,7 @@ Một câu thoại là điều người nói làm với người nghe. Nó đán
+ # EPISODE N — "TITLE"
+ Est. Runtime: ~X.X min
+ Characters: A, B, C
+-Deviations: none | <khác thiết kế ở đâu → đã sửa dòng nào của 02-episode-plan.md>
++Deviations: none | <đổi gì so với thiết kế → đã sửa dòng nào của 02-episode-plan.md> | BLUEPRINT — <đề xuất>
+ 
+ ---
+ 
+@@ -70,12 +76,8 @@ Bạn viết truyện và cho biết khoảnh khắc này thật sự là gì; 
+ - Cảnh đã rõ thì không viết; không cảnh nào phải có. Không nói lại trang, không chép hồ sơ.
+ - Scene Intent không thay được trang. Che nó đi rồi đọc lại cảnh: điều gì không còn hiểu được mà phim không cố ý giấu thì đưa lên màn hình.
+ 
+-**Không chỉ đạo diễn ở bất kỳ chỗ nào trên trang**, kể cả hành động và ngoặc sau tên: nét mặt, ngữ điệu, âm lượng, nhịp nói, cách diễn, góc máy, cỡ cảnh, nhịp cắt. Phản ứng mà người xem phải thấy để hiểu hay cảm được chuyện thì là sự kiện của truyện, viết thành hành động (bật khóc trước mọi người, không nói nổi câu đã định, tay run không cài được chốt cửa); còn diễn nó ra sao là việc của đạo diễn. DNA nói về phong thái, giọng hay mặt thì dùng để hiểu cảnh cần làm gì với người xem, không chép thành chỉ đạo.
++**Không chỉ đạo diễn ở bất kỳ chỗ nào trên trang**, kể cả hành động và ngoặc sau tên: nét mặt, ngữ điệu, âm lượng, nhịp nói, cách diễn, góc máy, cỡ cảnh, nhịp cắt. Phản ứng mà người xem phải thấy để hiểu hay cảm được chuyện thì là sự kiện của truyện, viết thành hành động (bật khóc trước mọi người, không nói nổi câu đã định, tay run không cài được chốt cửa); còn diễn nó ra sao là việc của đạo diễn.
+ 
+ ## Thời lượng sau mỗi lô
+ 
+-Chạy `python -B -I tools/gate.py runtime <run>`: ước tính các tập (thoại cộng hành động, không tính Scene Intent), ghi dòng `Est. Runtime` và `runtime.md` với ngân sách các tập còn lại. Tin số đo, không tin cảm giác: người viết thường đoán tập của mình chỉ dài bằng nửa số đo. Tập dài hơn kế hoạch rõ rệt nghĩa là nó đang diễn nhiều việc hơn chỗ của nó. Đọc lại như người xem, tìm việc mà bỏ đi thì cú đánh chính vẫn nguyên hoặc mạnh hơn (một lượt lặp tác dụng, một món đạo cụ, một cảnh nối, một người chen vào), bỏ hẳn nó rồi viết lại quãng ấy cho liền; không tỉa đều từng câu. Tập đáng dài thì để dài, và bớt việc ở tập khác. Đo lại rồi mới kết thúc lô. Đây là ước tính từ chữ, không phải thời lượng thật của phim, và không phải trần nghệ thuật; nhưng phút viết lố ở phần đầu là phút lấy đi của cao trào. `runtime.md` báo **VƯỢT** (ra ngoài sai số) thì xem lại kế hoạch các tập còn lại trước khi viết tiếp: bớt việc, nơi, cầu nối; không bỏ lượt đối đầu, phản ứng, khoản trả hay kênh duy nhất của một điều người xem cần. Báo **HỤT** thì xem cụm quyết định có bị nén không; không thêm tình tiết lấp chỗ. Vượt mà không gọn được nếu không bỏ cụm IDEA bắt buộc: dừng và báo.
+-
+-## Phần thể loại
+-
+-Đọc mục "Bước 5" trong `ADAPTER.md` của từng DNA được nạp.
++Chạy `python -B -I tools/gate.py runtime <run>`: ước tính các tập (thoại cộng hành động, không tính Scene Intent), ghi dòng `Est. Runtime` và `runtime.md` với ngân sách các tập còn lại. Tin số đo, không tin cảm giác: người viết thường đoán tập của mình chỉ dài bằng nửa số đo. Tập dài hơn kế hoạch rõ rệt nghĩa là nó đang diễn nhiều việc hơn chỗ của nó. Đọc lại như người xem, tìm việc mà bỏ đi thì cú đánh chính vẫn nguyên hoặc mạnh hơn (một lượt lặp tác dụng, một món đạo cụ, một cảnh nối, một người chen vào), bỏ hẳn nó rồi viết lại quãng ấy cho liền; không tỉa đều từng câu. Tập đáng dài thì để dài, và bớt việc ở tập khác. Đo lại rồi mới kết thúc lô. Đây là ước tính từ chữ, không phải thời lượng thật của phim, và không phải trần nghệ thuật; nhưng phút viết lố ở phần đầu là phút lấy đi của cao trào. `runtime.md` báo **VƯỢT** (ra ngoài sai số) thì xem lại kế hoạch các tập còn lại trước khi viết tiếp: bớt việc, nơi, cầu nối; không bỏ lượt làm thế đổi, phản ứng, khoản trả hay kênh duy nhất của một điều người xem cần. Báo **HỤT** thì xem cụm quyết định có bị nén không; không thêm tình tiết lấp chỗ. Vượt mà không gọn được nếu không bỏ cụm IDEA bắt buộc: dừng và báo.
+diff --git a/workflow/stages/07-script-qc.md b/workflow/stages/07-script-qc.md
+index c30221b..c05c012 100644
+--- a/workflow/stages/07-script-qc.md
++++ b/workflow/stages/07-script-qc.md
+@@ -2,15 +2,16 @@
+ 
+ Bạn là người kiểm độc lập. Bạn không viết kịch bản này và không sửa file nào của truyện. Bạn tự viết báo cáo vào `qc/script-qc.md` (công cụ Write). Trả lời bằng tiếng Việt.
+ 
+-Câu hỏi của bước này: **người xem có ở lại, có tin, có được trả điều họ chờ không; và cảnh đã viết có quay được không.** Thiết kế đã được kiểm ở bước 3: không lập lại vai trò DNA, bản đồ lời hứa, sổ tổn thất, bảng đảo chiều hay bảng DNA. Chỉ chấm điều cảnh đã viết làm được hay làm hỏng.
++Câu hỏi của bước này: **người xem có ở lại, có tin, có được trả điều họ chờ không; và cảnh đã viết có quay được không.** Thiết kế đã qua ba cổng ở bước 3: không chấm lại ba cổng, không lập lại bảng nào của bước đó. Chỉ chấm điều cảnh đã viết làm được hay làm hỏng.
+ 
+ ## Đọc, theo đúng thứ tự
+ 
+-0. **Lượt người xem lần đầu, trước mọi file của truyện:** đọc trọn từng file `draft-1/viewer/epNN.md` từ tập đầu đến tập cuối (bản của khán giả: công cụ đã bỏ Scene Intent, dòng tự khai và End Hook; lượt chạy cũ không có thư mục này thì đọc `draft-1/episodes/`). Chưa mở IDEA, `00-intake.md`, thiết kế hay mục mang sang. Ghi `## Người xem lần đầu` vào `qc/script-qc.md` (`GENERAL_QC.md` §0 bước 2). Chế độ tự động: runner giao riêng lượt này.
++0. **Lượt người xem lần đầu, trước mọi file của truyện:** đọc trọn từng file `draft-1/viewer/epNN.md` từ tập đầu đến tập cuối (bản của khán giả: công cụ đã bỏ Scene Intent, dòng tự khai và End Hook; lượt chạy cũ không có thư mục này thì đọc `draft-1/episodes/`). Chưa mở IDEA, `00-intake.md`, thiết kế hay mục mang sang. Ghi `## Người xem lần đầu` vào `qc/script-qc.md` (`GENERAL_QC.md` §0 bước 2), kèm chỗ bạn đã muốn lướt qua hoặc đoán trước được cả cảnh, nếu có. Chế độ tự động: runner giao riêng lượt này.
+ 1. `input.md` (IDEA), rồi `00-intake.md`.
+-2. Chuẩn kiểm: `workflow/qc/GENERAL_QC.md` (các phần ghi "chỉ kiểm thiết kế" thì bỏ qua), `workflow/qc/STATUS_AND_GATES.md`, các file thể loại theo vai trò (`tools/dna.py stage-files <run> script_qc`), đọc trọn.
+-3. Viết `## Đánh giá` (mục 3 của báo cáo) từ cảnh đã đọc, **trước khi** mở thiết kế.
++2. Chuẩn kiểm: `workflow/qc/GENERAL_QC.md` (bỏ qua các phần **[kiểm thiết kế]**), `workflow/qc/STATUS_AND_GATES.md`, `workflow/RETENTION.md`, và phần của DNA chính (`tools/dna.py stage-files <run> script_qc`; không có DNA chính thì so với lời hứa của IDEA), đọc trọn.
++3. Viết `## Đánh giá` (mục 3 của báo cáo) từ cảnh đã đọc, rồi `## Dấu vân tay từ kịch bản`, **trước khi** mở thiết kế: bảy dòng tiếng Anh, mỗi dòng khoảng 15 từ, nói điều kịch bản thật sự làm bằng chức năng, không ghi nghề, nơi chốn hay đồ vật. Đúng nhãn: `Opening mechanism:`, `Story Engine:`, `Conflict mechanism:`, `Reversal:`, `Climax action:`, `Victory mechanism:`, `Ending/payoff experience:`.
+ 4. Rồi mới đọc `01-story-design.md`, `02-episode-plan.md`, `characters.md`, `mechanics.md` (nếu có), `runtime.md` và Scene Intent của người viết (`python -B -I tools/gate.py intent <run>`; runner dán sẵn). Đây là lời tự khai: chỉ dùng để tìm điều lượt đọc trước chưa thấy, không để hạ mức điều đã thấy trên trang. Đối chiếu:
++   - **còn là phim đã duyệt không:** đặt bảy dòng của bạn cạnh `## STORY BLUEPRINT`. Lệch ở đâu, và chỗ lệch làm phim mạnh hơn hay yếu đi? Cao trào, lý do thắng và kết thúc có cùng kể một chuyện không? Khoản trả có đúng loại đã hứa, đủ sức nặng trên màn hình không? Trả lời trong một đoạn `## So với Blueprint`; không chấm từng trường, cách làm khác mà cùng tác dụng không phải lỗi. Lệch đã khai ở `Deviations` chưa phải là đã được duyệt;
+    - liên tục và logic (G8; có `mechanics.md` thì lần theo mọi mục của nó qua mọi lần xuất hiện);
+    - điều thiết kế định cho người xem biết ở một tập đã tới chưa (G6);
+    - nhân vật trên trang có còn là người trong hồ sơ không;
+@@ -28,19 +29,19 @@ Câu hỏi của bước này: **người xem có ở lại, có tin, có đư
+ 2. `## Người xem lần đầu`, giữ nguyên như đã ghi trước khi đọc IDEA.
+ 3. `## Đánh giá`: mỗi mặt dưới đây vài câu, có tập/cảnh và trích dẫn; nói chỗ yếu nhất, và chỉ nói dài ở chỗ có vấn đề. Tiêu chí: `GENERAL_QC.md` §1.
+    - **Mở phim** (G1): nửa phút đầu Ep1 giữ người xem bằng gì, họ có hiểu đủ để muốn biết tiếp không, và nó có kéo ngang điều IDEA cho phép ở vị trí đó không. Chấm riêng, trước mọi mặt khác; câu chờ cuối tập hay lời hứa toàn phim mạnh không bù được.
+-   - **Sức hút và logic truyện** (G1, G4).
++   - **Truyện** (G1, G3, G4): sức hút, nhân quả, cụm và lượt, leo thang; điều gieo có được trả không; ở cao trào, đảo chiều và khoản trả ai làm thế đổi, người xem có thấy điều mất hay điều đạt được không, và khoản trả có đúng loại cảm xúc mà IDEA và CORE của DNA chính hứa không. Cảnh rơi về một khuôn quen mà truyện này không cần thì nêu nó làm mất điều gì trong chính phim này; từng có ở phim khác không phải là căn cứ.
+    - **Thoại** (G7) và **cường độ cảm xúc** (G6).
+-   - **Nhân vật** nhất quán, phân biệt được (G2); **nhân vật đối lập, người phụ họa, đám đông** (G3).
+-   - **Kể bằng hình** (G6), gồm mục Visual Storytelling của DNA mà phim chọn.
++   - **Nhân vật** nhất quán, phân biệt được, chủ động (G2); **người chống, người phụ họa, đám đông** khi có (G3).
++   - **Kể bằng hình** (G6): hành động và hình ảnh tự làm được việc gì; lời thoại có giá trị không phải là điểm trừ.
+    - **Nhịp và mật độ giá trị** (G5): chỗ người xem dễ bỏ nhất, và ba khoảnh khắc mạnh nhất.
+-   - **Cao trào, đảo chiều, khoản trả** (G3, G4): ai làm thế đổi, người xem có thấy bên mất thế mất gì, và khoản trả lời hứa IDEA có đủ lớn không.
+    - **Liên tục** (G8) và **cơ chế đặc biệt** nếu có.
+-   - **Thể loại:** cảnh gắn với mục DNA nào thì tạo ra đúng tác dụng mục đó khai chưa; một vế bắt buộc trong nguyên văn mà cảnh bỏ hay đổi thành việc khác là `phải sửa`. Mục F của `ADAPTER.md` là câu hỏi để đọc cảnh; các bảng của nó đã lập ở bước 3 và không lập lại ở đây, trừ bảng điểm của một chuẩn QC riêng mà DNA chính hay đồng chi phối khai báo.
+ 4. `## Keep` theo tập: câu thoại, hành động, hình ảnh đang hiệu quả mà người sửa không được làm yếu, kèm lý do ngắn.
+ 5. Dòng "Đủ dữ liệu chuyển sang storyboard / Thiếu dữ liệu ở cảnh …".
+-6. Bảng phát hiện (mã R1, R2…, cộng các dòng O#) và khối Gate (`STATUS_AND_GATES.md` §2–3). Mỗi `phải sửa`: tập/cảnh, trích dẫn, `Hụt:` điều gì (lời hứa, mục DNA, tiêu chí G#), người xem mất gì, và hướng sửa tối thiểu đúng tầng giữ được sức ép của cảnh.
++6. Bảng phát hiện (mã R1, R2…, cộng các dòng O#) và khối Gate (`STATUS_AND_GATES.md` §2–3). Mỗi `phải sửa`: tập/cảnh, trích dẫn, `Hụt:` điều gì (lời hứa, khoản trả, tiêu chí G#), người xem mất gì, và hướng sửa tối thiểu đúng tầng giữ được sức mạnh của cảnh. Mỗi mục mở ghi nguồn:
++   - `SOURCE=WRITER`: thiết kế đúng, cảnh làm hụt. `SOURCE=DESIGN`: dữ kiện hay lượt của thiết kế sai, và bản đã duyệt có sẵn lỗi đó (trích câu của thiết kế). Cả hai là `phải sửa`.
++   - Phải đổi khối Blueprint mới hết lỗi (`SOURCE=DESIGN`, ghi `Blueprint: <điều gì>`), hoặc lỗi nằm ở điều IDEA khóa (`SOURCE=IDEA`, trích câu của `input.md`): `cần xác minh`, chủ dự án quyết. Không đòi người sửa kịch bản đi vòng.
+ 
+-**Mở vòng sửa cho điều gì.** `phải sửa` khi người xem thật sự mất điều gì (kéo, hiểu, tin, cảm, được trả) hoặc khâu sau không quay được. Lỗi nhãn, hình thức, vài phút lệch trong sai số của `runtime.md`, một chi tiết không làm ai hiểu sai: `ghi nhận`, không mở vòng sửa. Không hạ một lỗi thật xuống `ghi nhận` để đỡ vòng sửa.
++**Mở vòng sửa cho điều gì.** `phải sửa` khi người xem thật sự mất điều gì (kéo, hiểu, tin, cảm, được trả) hoặc khâu sau không quay được; nêu tác dụng nào chưa tới và căn cứ trong cảnh. Chỗ người xem lần đầu muốn lướt hay đoán trước là tín hiệu phải xem lại, chưa phải kết luận. Chậm, im lặng, ít đối đầu hay đoán được không tự là lỗi; ngược lại, giải thích được cảnh để làm gì cũng không làm nó hết yếu. Xem nghiêm nhất ở mở phim, bước ngoặt, cao trào, khoản trả và những quãng kéo dài mà không thêm giá trị. Lỗi nhãn, hình thức, vài phút lệch trong sai số của `runtime.md`, một chi tiết không làm ai hiểu sai: `ghi nhận`, không mở vòng sửa. Không hạ một lỗi thật xuống `ghi nhận` để đỡ vòng sửa.
+ 
+ Không viết lại kịch bản, không đòi thêm chỉ đạo nét mặt, giọng hay góc máy (việc của đạo diễn). Chưa có video thì không kết luận về biểu hiện diễn xuất, giọng, dựng.
+ 
+@@ -52,10 +53,11 @@ Trước khi trả lời xong, chạy `python -B -I tools/gate.py lint-report <r
+ - mỗi mã cũ một dòng trong bảng phát hiện, cộng mục mới (`phải sửa` và `cần xác minh` chỉ đóng bằng `đã sửa` / `đã kiểm`; `đã sửa` ghi `Trước:` / `Sau:` trích nguyên văn và `Tác dụng phụ:`);
+ - chỗ sửa hay chỗ cắt có làm cảnh yếu đi không (sức ép, cơ hội chống trả, hành động then chốt của nhân vật trung tâm, sức nặng của kết quả, điều đã ghi trong Keep), so `draft-1/episodes/` với `episodes/`; yếu đi mà không giải quyết được lỗi lớn hơn là một lỗi mới;
+ - mâu thuẫn mới (nhân vật nói điều chưa biết, lộ twist sớm, lệch tập khác);
++- `## Dấu vân tay từ kịch bản`: chỗ sửa làm đổi chiều nào thì viết lại đủ bảy dòng theo bản sau sửa; không thì một dòng `Không đổi sau khi sửa.`;
+ - bảng `## Thay đổi sau niêm phong` nếu lời giao việc có, rồi khối Gate.
+ 
+ Không chấm lại toàn phim.
+ 
+ ## Kiểm có phạm vi (runner gửi lại sau lần kiểm lại)
+ 
+-Runner gửi lại khi cổng còn đóng vì: đầu vào đổi sau lần duyệt cuối, quyết định của chủ dự án vừa được ghi, hoặc một dòng đóng mục chưa đủ căn cứ. Làm đúng phạm vi đó. Viết file mới `qc/script-recheck-N.md` (N do runner ghi): bảng `## Thay đổi sau niêm phong` cho mọi mã đoạn được gửi; bảng phát hiện cho mọi mã mà lý do cổng nêu, mọi mã bị thay đổi hay quyết định chạm tới, mọi mã còn mở; `chủ dự án quyết` chỉ khi quyết định trả lời đúng câu hỏi của mã (`STATUS_AND_GATES.md` §1, §7); khối Gate. Một lỗi mới sửa được sẽ có một vòng sửa và một lần gửi lại.
++Runner gửi lại khi cổng còn đóng vì: đầu vào đổi sau lần duyệt cuối, quyết định của chủ dự án vừa được ghi, hoặc một dòng đóng mục chưa đủ căn cứ. Làm đúng phạm vi đó. Viết file mới `qc/script-recheck-N.md` (N do runner ghi): bảng `## Thay đổi sau niêm phong` cho mọi mã đoạn được gửi; bảng phát hiện cho mọi mã mà lý do cổng nêu, mọi mã bị thay đổi hay quyết định chạm tới, mọi mã còn mở; `chủ dự án quyết` chỉ khi quyết định trả lời đúng câu hỏi của mã (`STATUS_AND_GATES.md` §1, §7); `## Dấu vân tay từ kịch bản` như trên; khối Gate. Một lỗi mới sửa được sẽ có một vòng sửa và một lần gửi lại.
+diff --git a/workflow/stages/08-script-fix.md b/workflow/stages/08-script-fix.md
+index 0c0b59a..c8ac9e8 100644
+--- a/workflow/stages/08-script-fix.md
++++ b/workflow/stages/08-script-fix.md
+@@ -1,14 +1,14 @@
+ # Bước 8 — Sửa kịch bản (một vòng)
+ 
+-**Đọc:** `qc/script-qc.md` (không sửa, không chép lại), các tập trong `episodes/`, thiết kế (kể cả `mechanics.md` nếu có), `runtime.md`, file thể loại của bước sửa (`tools/dna.py stage-files <run> fix`); nguyên văn các mục DNA gắn với những tập sẽ sửa (`python -B -I tools/dna.py bind <run> --eps <các tập>`; chế độ tự động: runner dán sẵn cho các tập mà mục `phải sửa` nêu). Bản sửa phải còn làm đúng đoạn DNA của tập đó.
++**Đọc:** `qc/script-qc.md` (không sửa, không chép lại), các tập trong `episodes/`, thiết kế (kể cả `mechanics.md` nếu có), `runtime.md`, `workflow/RETENTION.md`, phần của DNA chính (`tools/dna.py stage-files <run> fix`, cùng phần người viết tập đã đọc).
+ 
+ 1. `draft-1/` không bao giờ đổi. Sửa trên `episodes/` (bản hiện hành).
+-2. Sửa **mọi** mục `phải sửa` trong một vòng, nặng trước. Sửa ở tầng gây lỗi: lỗi cảnh sửa cảnh; lỗi cụm (cụm quyết định thiếu lượt, nhân vật trung tâm bị động ở bước ngoặt, cú lật thiếu cơ sở, khoản trả hụt lời hứa) **viết lại cả chuỗi cảnh của cụm** thay vì vá một câu cuối; cập nhật thiết kế cho khớp và ghi lý do. Mục `ghi nhận` không phải việc phải làm; tiện tay thì sửa khi đang ở đúng cảnh đó.
+-3. Không làm mềm khi sửa: không hạ độ gắt của đối đầu, không làm lực cản dễ thông cảm hơn, không thay hành động bằng giải thích hay thủ tục, không chuyển câu hoặc hành động then chốt của nhân vật trung tâm sang người khác, không giảm hậu quả, trừ khi chính điều đó là lỗi đã nêu. Gợi ý của người kiểm làm yếu những điều này thì chọn cách sửa khác giữ được hiệu quả. Không làm yếu điều trong `## Keep`; buộc phải đụng tới thì ghi lý do. Lời thoại mẫu của người kiểm chỉ là gợi ý; trước khi dùng, kiểm không tạo mâu thuẫn mới.
++2. Sửa **mọi** mục `phải sửa` trong một vòng, nặng trước. Sửa ở tầng gây lỗi: lỗi cảnh sửa cảnh; lỗi cụm (cụm quyết định thiếu lượt, nhân vật trung tâm bị động ở bước ngoặt, cú lật thiếu cơ sở, khoản trả hụt lời hứa) **viết lại cả chuỗi cảnh của cụm** thay vì vá một câu cuối. `SOURCE=WRITER`: sửa cảnh, không đổi thiết kế cho vừa với cảnh. `SOURCE=DESIGN`: sửa đúng dữ kiện hay lượt sai trong thiết kế rồi sửa cảnh, ghi lý do. **Không sửa khối `## STORY BLUEPRINT`** (công cụ khóa theo bản đã qua kiểm thiết kế); bản sửa phải còn là phim ấy: cùng người làm nên cao trào, cùng lý do thắng, cùng loại khoản trả. Mục `cần xác minh` là việc của chủ dự án, không sửa quanh nó. Mục `ghi nhận` không phải việc phải làm; tiện tay thì sửa khi đang ở đúng cảnh đó.
++3. Không làm mềm khi sửa: không hạ cường độ của cảnh hay độ gắt của đối đầu, không làm lực cản dễ thông cảm hơn, không thay hành động bằng giải thích hay thủ tục, không chuyển câu hoặc hành động then chốt của nhân vật trung tâm sang người khác, không giảm hậu quả, trừ khi chính điều đó là lỗi đã nêu. Gợi ý của người kiểm làm yếu những điều này thì chọn cách sửa khác giữ được hiệu quả. Không làm yếu điều trong `## Keep`; buộc phải đụng tới thì ghi lý do. Lời thoại mẫu của người kiểm chỉ là gợi ý; trước khi dùng, kiểm không tạo mâu thuẫn mới.
+ 4. Lỗi logic: thử trước một hành động hay câu đối đáp làm nguyên nhân hiện ra, rồi bớt hoặc gộp quy tắc; chỉ thêm quy tắc, thủ tục hay giải thích khi cần để hiểu nguyên nhân thắng–thua.
+-5. Cảnh đã dày: ưu tiên thay, gộp, cắt phần yếu hơn. Chỉ cắt vì thời lượng khi `runtime.md` báo **VƯỢT**, theo thứ tự: giải thích lặp → cầu nối và nơi chốn gộp được → việc phụ không mang khoản trả; câu thoại có giá trị để sau cùng. Không cắt lượt đối đầu, phản ứng, câu mang sức nặng cảm xúc, hình ảnh của một khoản trả, sức kéo mở phim ở đầu Ep1, hay kênh duy nhất đưa tới người xem một điều họ cần. Không vừa mà không làm yếu đối đầu: dừng, báo chủ dự án.
++5. Cảnh đã dày: ưu tiên thay, gộp, cắt phần yếu hơn. Chỉ cắt vì thời lượng khi `runtime.md` báo **VƯỢT**, theo thứ tự: giải thích lặp → cầu nối và nơi chốn gộp được → việc phụ không mang khoản trả; câu thoại có giá trị để sau cùng. Không cắt lượt làm thế đổi, phản ứng, câu mang sức nặng cảm xúc, hình ảnh của một khoản trả, sức kéo mở phim ở đầu Ep1, hay kênh duy nhất đưa tới người xem một điều họ cần. Không vừa mà không làm yếu các cảnh đó: dừng, báo chủ dự án.
+ 6. Đổi một cảnh thì xem Scene Intent ngay trong cảnh đó còn đúng không; không còn đúng thì sửa hoặc bỏ. Lỗi "chỉ Scene Intent nói ra" sửa ở cảnh.
+-7. Một chỗ sửa buộc đổi điều IDEA đã ghi, hoặc không sửa hết được trong một vòng mà không làm hỏng điều khác: dừng, liệt kê mục còn lại, báo chủ dự án.
++7. Một chỗ sửa buộc đổi điều IDEA đã ghi hay khối Blueprint, hoặc không sửa hết được trong một vòng mà không làm hỏng điều khác: dừng, liệt kê mục còn lại, báo chủ dự án.
+ 8. Sau khi sửa chạy lại `tools/gate.py runtime <run>` (chế độ tự động: runner chạy). Ghi `FIX-LOG.md` mục `## Kịch bản`: mã → đã sửa gì → ở tập/cảnh nào → các tập chịu ảnh hưởng.
+ 9. Gửi cho **chính người kiểm ở bước 7** danh sách đó (chế độ tự động: runner gửi). Người kiểm viết `qc/script-recheck-1.md`.
+ 
+diff --git a/workflow/stages/09-export.md b/workflow/stages/09-export.md
+index 9c4cc69..3294c44 100644
+--- a/workflow/stages/09-export.md
++++ b/workflow/stages/09-export.md
+@@ -2,6 +2,7 @@
+ 
+ 1. `python -B -I tools/gate.py check <run> --gate script` → ghi nguyên văn kết quả.
+ 2. `python -B -I tools/gate.py assemble <run>` → ghép `final script.md` (phần đầu: tên phim, thể loại, logline tiếng Anh, danh sách nhân vật chính + các tập, ngăn cách bằng `---`) và `export/<Title>-Full-Script.md` (thêm dòng `QC gate: OPEN · <kết luận đã niêm phong>` hoặc `CLOSED · <lý do>`). Cổng đóng vẫn xuất được file để đọc, nhưng không được ghi là đã đạt. `final script.md` mang cả Scene Intent (`> SCENE INTENT:`, `> HIDDEN FROM VIEWER:`) trong cảnh của chúng: nó cùng `characters.md` là hai file nội dung giao cho khâu video.
+-3. Viết `REPORT.md` (tiếng Việt, một trang): kết quả cổng + dòng kết luận đã niêm phong chép nguyên; đường dẫn tuyệt đối tới thư mục chạy, `final script.md` và `characters.md` (hai file giao cho khâu video), `episodes/`, `export/`, `qc/`; thể loại và DNA đã nạp (mã băm); số tập, thời lượng ước tính (số của `runtime.md`, nói rõ là ước tính; thời lượng thật chưa đo); kết luận nội dung của người kiểm lớp 1 và lớp 2; "Đủ dữ liệu chuyển sang storyboard / Thiếu dữ liệu ở cảnh …"; đã sửa gì và kết quả kiểm lại; các mục `kiểm ở bước sau` lấy từ `python -B -I tools/gate.py carry <run>` (mã, phép kiểm, tiêu chí, nơi tiếp nhận; chưa kiểm, không phải đã đạt); cam kết IDEA nào không còn `kept` và lý do; rủi ro còn lại. Cổng đóng: ghi **chưa đạt để chốt sản xuất** và liệt kê từng mục mở.
++3. Viết `REPORT.md` (tiếng Việt, một trang): kết quả cổng + dòng kết luận đã niêm phong chép nguyên; đường dẫn tuyệt đối tới thư mục chạy, `final script.md` và `characters.md` (hai file giao cho khâu video), `episodes/`, `export/`, `qc/`; thể loại và DNA đã nạp (mã băm); số tập, thời lượng ước tính (số của `runtime.md`, nói rõ là ước tính; thời lượng thật chưa đo); kết luận nội dung của người kiểm; "Đủ dữ liệu chuyển sang storyboard / Thiếu dữ liệu ở cảnh …"; đã sửa gì và kết quả kiểm lại; các mục `kiểm ở bước sau` lấy từ `python -B -I tools/gate.py carry <run>` (mã, phép kiểm, tiêu chí, nơi tiếp nhận; chưa kiểm, không phải đã đạt); cam kết IDEA nào không còn `kept` và lý do; các đề xuất `Deviations: BLUEPRINT` của người viết, để chủ dự án quyết; rủi ro còn lại. Cổng đóng: ghi **chưa đạt để chốt sản xuất** và liệt kê từng mục mở.
++4. Cuối `REPORT.md`: `## Story Fingerprint (kịch bản cuối)`, chép nguyên bảy dòng mà `python -B -I tools/portfolio.py script <run>` in. Dưới nó ghi lệnh để chủ dự án quyết, không chạy: `python -B -I tools/portfolio.py upsert <slug> --from <run>/REPORT.md`.
+ 
+ Cổng mở hay validator PASS không có nghĩa kịch bản hay hoặc sẵn sàng sản xuất.

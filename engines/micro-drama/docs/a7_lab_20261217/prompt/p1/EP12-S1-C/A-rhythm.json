@@ -1,0 +1,12 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-C",
+  "duration_s": 17,
+  "beats": [
+    { "id": "r1", "who": "CHAR-ALMA", "function": "Alma tells Pike what the open gate bought: twenty minutes for the people on the low road.", "source_beats": [11], "lines": [{ "beat": 11, "sentences": [1] }], "est_s": 4.2 },
+    { "id": "r2", "who": "CHAR-PIKE", "function": "Pike turns to the people around the tailgate, and nobody turns around.", "source_beats": [12], "est_s": 3 },
+    { "id": "r3", "who": "CHAR-PIKE", "function": "His phone buzzes and he takes it out.", "source_beats": [13], "est_s": 2 },
+    { "id": "r4", "who": "CHAR-PIKE", "function": "He reads Hollis's message: the sale will not close on Friday.", "source_beats": [14], "est_s": 3 },
+    { "id": "r5", "who": "CHAR-PIKE", "function": "He looks down at the mud where his lake was.", "source_beats": [15], "est_s": 4 }
+  ]
+}

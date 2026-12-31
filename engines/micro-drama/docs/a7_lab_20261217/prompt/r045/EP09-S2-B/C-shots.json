@@ -1,0 +1,318 @@
+{
+  "schema": "shot-plan/2",
+  "segment": "EP09-S2-B",
+  "intent": "Ethan puts the money in front of Lou, is called a thief, and offers the idle men work without a mill, and Walt refuses for the whole table.",
+  "performance": "Ethan gives plain facts and no pleading: the sum, the truth about where it came from, the offer. Lou's contempt is real and earned and he lets it show by not touching the money. Walt turns from mocking to arithmetic, which is harder to answer. When Ethan addresses the whole table the men listen against their will; the offer lands on Pete first.",
+  "genre_dna": [
+    {
+      "id": "TRUNG_SINH",
+      "ends": "về triển khai – Tự do về sáng tạo."
+    }
+  ],
+  "shots": [
+    {
+      "t": [
+        0,
+        5
+      ],
+      "beats": [
+        {
+          "id": "r1",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan standing beside Lou's seat at the end of the long table, medium shot from across the table, the pile of bills on the table between them, Lou in his chair at the frame edge",
+      "camera": "still",
+      "action": "Ethan tells Lou what the money is",
+      "performance": "He speaks down to Lou without leaning on him, steady, his shaking hand pressed against his thigh. He gives no excuse for the shop and no apology for the man.",
+      "dialogue": [
+        {
+          "beat": 10,
+          "sentences": [
+            1,
+            2
+          ],
+          "delivery": "level and exact; the sum said like a figure in a ledger, then the debt said straight"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "body"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "ground",
+          "read": "detail"
+        }
+      ],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        5,
+        7
+      ],
+      "beats": [
+        {
+          "id": "r2",
+          "how": "main"
+        }
+      ],
+      "framing": "Lou, close-up seated at the end of the table, looking up at Ethan",
+      "camera": "still",
+      "action": "Lou asks it",
+      "performance": "He looks at the money, then up at Ethan; his lip curls slightly, a man who has been lied to by this face before.",
+      "dialogue": [
+        {
+          "beat": 11,
+          "sentences": [
+            1
+          ],
+          "delivery": "low and dry, flat contempt, no heat"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        7,
+        9
+      ],
+      "beats": [
+        {
+          "id": "r3",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan, close-up beside the table, looking down at Lou",
+      "camera": "still",
+      "action": "Ethan answers",
+      "performance": "He does not flinch and does not look away; the true answer is the one that sounds worst, and he gives it.",
+      "dialogue": [
+        {
+          "beat": 12,
+          "sentences": [
+            1
+          ],
+          "delivery": "plain, no excuse, no softening"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-LOU",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        9,
+        11
+      ],
+      "beats": [
+        {
+          "id": "r4",
+          "how": "main"
+        }
+      ],
+      "framing": "Lou's face and flat hand, medium close-up, the bills at the lower frame",
+      "camera": "still",
+      "action": "Lou's hand lies flat on the table beside the bills and stays there",
+      "performance": "His eyes stay on Ethan; his jaw works; he does not reach for the money.",
+      "dialogue": [],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-LOU",
+          "read": "face"
+        }
+      ],
+      "props": [
+        {
+          "id": "PROP-CASH-BILLS",
+          "holder": "ground",
+          "read": "detail"
+        }
+      ],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        11,
+        16
+      ],
+      "beats": [
+        {
+          "id": "r5",
+          "how": "main"
+        }
+      ],
+      "framing": "Walt, medium close-up seated along the long table, turned toward Ethan",
+      "camera": "still",
+      "action": "Walt lays out the facts",
+      "performance": "He drops the grin: arms folded at first, then forward on his elbows on the last question, tapping the table once with a finger.",
+      "dialogue": [
+        {
+          "beat": 14,
+          "sentences": [
+            1,
+            2,
+            3
+          ],
+          "delivery": "hard and level, the facts set down one at a time like a man closing doors; the last question pushed straight at Ethan"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "medium",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        16,
+        25
+      ],
+      "beats": [
+        {
+          "id": "r6",
+          "how": "main"
+        }
+      ],
+      "framing": "Ethan at the side of the long table in profile at the left of frame, group shot from across the table, the men in their work jackets in rows beyond him, Pete nearest",
+      "camera": "slow push in toward Ethan, arriving close on his face on the last sentence",
+      "action": "Ethan turns to the whole table and makes the offer",
+      "performance": "He speaks to all of them, not to Walt. Pete lifts his head first at the pay; a heavy man glances at Walt to see what he will do; Walt's jaw stays set. Ethan's trembling hand is pressed flat to his leg; his voice does not rise.",
+      "dialogue": [
+        {
+          "beat": 15,
+          "sentences": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "delivery": "steady and plain, a list of facts for men who have heard promises; no pitch, a small pause before \"Then a lot more.\""
+        }
+      ],
+      "sfx": [],
+      "shot_type": "group",
+      "cast": [
+        {
+          "who": "CHAR-ETHAN",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-PETE",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-WALT",
+          "read": "body"
+        }
+      ],
+      "visible_entities": [
+        {
+          "who": "CHAR-LOU",
+          "read": "present"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    },
+    {
+      "t": [
+        25,
+        28
+      ],
+      "beats": [
+        {
+          "id": "r7",
+          "how": "main"
+        }
+      ],
+      "framing": "Walt, close-up, looking at Ethan",
+      "camera": "still",
+      "action": "Walt refuses",
+      "performance": "He sits back and says it to the table as much as to Ethan, a door shut.",
+      "dialogue": [
+        {
+          "beat": 16,
+          "sentences": [
+            1
+          ],
+          "delivery": "hard and final, loud enough for the whole table; \"Miller\" said as a surname, not a name"
+        }
+      ],
+      "sfx": [],
+      "shot_type": "close",
+      "cast": [
+        {
+          "who": "CHAR-WALT",
+          "read": "face"
+        },
+        {
+          "who": "CHAR-ETHAN",
+          "read": "offscreen"
+        }
+      ],
+      "props": [],
+      "handling": [],
+      "cut_out": "hard"
+    }
+  ],
+  "audio": {
+    "ambience": [
+      "fluorescent tubes humming",
+      "a coffee machine",
+      "the men at the table shifting in their seats"
+    ],
+    "music": "none"
+  }
+}

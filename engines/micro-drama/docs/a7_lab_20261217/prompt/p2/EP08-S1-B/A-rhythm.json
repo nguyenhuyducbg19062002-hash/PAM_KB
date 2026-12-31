@@ -1,0 +1,24 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-B",
+  "duration_s": 29,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ARNE"], "function": "Arne refuses: the speech is his, twenty-two years, not one word changed", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2, 3] }], "est_s": 5 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora pleads for Ed: the passengers would love it, and Ed has waited twenty years to hear it said out loud", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1, 2, 3] }], "est_s": 9.6 },
+    { "id": "r3", "who": ["CHAR-ARNE"], "function": "Arne shuts the cash box, closing the conversation", "source_beats": [7], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-ARNE"], "function": "Arne threatens her job and shows he knows Cal sells her mornings", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1, 2, 3] }], "est_s": 9.2 },
+    { "id": "r5", "who": ["CHAR-NORA"], "function": "Nora takes in that he knows about the mornings and what it could cost Cal", "source_beats": [8], "kind": "reaction", "est_s": 2, "may_share_shot_with": "r4" }
+  ],
+  "clarity": [
+    {
+      "turn": 8,
+      "event": "Arne threatens Nora with the sack",
+      "steps": [
+        { "role": "prep", "see": "Nora pleads for Ed", "beat": 6 },
+        { "role": "action", "see": "Arne shuts the cash box", "beat": 7 },
+        { "role": "result", "see": "Arne names the mornings, the threat", "beat": 8 },
+        { "role": "reaction", "see": "Nora stills, takes it in", "beat": 8, "who": "CHAR-NORA" }
+      ]
+    }
+  ]
+}

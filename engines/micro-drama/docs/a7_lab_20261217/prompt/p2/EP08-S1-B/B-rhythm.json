@@ -1,0 +1,25 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-B",
+  "duration_s": 29,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ARNE"], "function": "Arne refuses by pride: the speech is his, written in 1971, and it has never changed.", "source_beats": [5], "lines": [{ "beat": 5, "sentences": [1, 2, 3] }], "est_s": 5 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora pleads for Ed in plain words: passengers would love it, and Ed has waited twenty years to hear it.", "source_beats": [6], "lines": [{ "beat": 6, "sentences": [1, 2, 3] }], "est_s": 9.6 },
+    { "id": "r3", "who": ["CHAR-ARNE"], "function": "Arne shuts the cash box on the subject.", "source_beats": [7], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-ARNE"], "function": "Arne turns cold and threatens the job, and shows he knows Cal sells her mornings.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1, 2, 3] }], "est_s": 9.2 },
+    { "id": "r5", "who": ["CHAR-NORA"], "function": "Nora takes the threat without flinching and without backing down.", "source_beats": [8], "est_s": 1, "kind": "reaction", "may_share_shot_with": "r4" }
+  ],
+  "clarity": [
+    {
+      "turn": 8,
+      "event": "Arne threatens Nora's job",
+      "steps": [
+        { "role": "prep", "see": "Nora pleads for Ed", "beat": 6 },
+        { "role": "action", "see": "Arne threatens, cold and low", "beat": 8 },
+        { "role": "result", "see": "Arne names Cal's twenty-dollar mornings", "beat": 8 },
+        { "role": "reaction", "see": "Nora holds his eye", "beat": 8, "who": "CHAR-NORA" }
+      ],
+      "evidence": { "see": "Arne's flat cold face as he speaks", "size": "close", "ref": null }
+    }
+  ]
+}

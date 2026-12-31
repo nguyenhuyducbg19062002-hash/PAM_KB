@@ -1,0 +1,9 @@
+diff -ruN t0/config/genre-dna.json rm/config/genre-dna.json
+--- t0/config/genre-dna.json	2026-12-17 10:22:42.541587400 +0700
++++ rm/config/genre-dna.json	1970-01-01 07:00:00.000000000 +0700
+@@ -1,4 +0,0 @@
+-{
+-  "_note": "Where the genre DNA library is. Its list of DNAs is the Writer's `genres/DNA INDEX.md` and nothing else; this repo holds no list and no copy. src/director.mjs reads a DNA through the Writer's tools/dna.py, in the version the film recorded (film.json source.genre_dna).",
+-  "library": "D:/MICRO_DRAMA_WORKFLOW_DNA_DEV/genres"
+-}
+\ No newline at end of file

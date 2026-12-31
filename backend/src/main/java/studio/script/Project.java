@@ -29,7 +29,7 @@ public class Project {
     public List<String> ruleIds = new ArrayList<>(List.of(
             "platform-google-flow", "platform-byteplus-seedance", "genre-drama", "technique-screen-playback", CastLook.MARKET_US)); // technique-i2v-space-lock: luôn áp dụng ở Omni (RulesStore.OMNI_ALWAYS), không nạp vào khâu viết
 
-    // ---- Writer Pipeline v0.1 ----
+    // ---- Bộ viết MICRO_DRAMA v2.0-dev ----
     /** IDEA hoàn chỉnh (nguyên văn) */
     public String writerIdea = "";
     /** TARGET_DURATION; trống = lấy từ IDEA, IDEA không ghi = 30–40 phút */

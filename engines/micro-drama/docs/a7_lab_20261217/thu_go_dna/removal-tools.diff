@@ -1,0 +1,135 @@
+Only in t0/tools: genre_dna.mjs
+diff -ru t0/tools/production_preset.mjs rm/tools/production_preset.mjs
+--- t0/tools/production_preset.mjs	2026-12-17 10:22:42.539076100 +0700
++++ rm/tools/production_preset.mjs	2026-12-17 10:26:19.520405300 +0700
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env node
+ // Operator tool (not a pipeline step): set a NEW film (made by `init`, checked by `overview`) to the production
+ // setup: every scene of the script, episode-packing segmenter with clips (render units packed toward 30 s across
+-// scene cuts, Owner 2026-11-29), the render route, the film's genre DNA, and "pipeline": "director/1" (the one
++// scene cuts, Owner 2026-11-29), the render route, and "pipeline": "director/1" (the one
+ // architecture src/cli.mjs runs).
+ // Changes only these film.json fields; refuses once any contract exists, so a locked film is never touched.
+ //
+@@ -14,24 +14,19 @@
+ // up to 4 scenes per clip, clips across episodes. --route 888api-manual-ui gives the setup of zip v3 (10 images,
+ // 2 scenes, prompt 6 500).
+ //
+-// Genre DNA: the roles the Writer gave the film (run.json beside the script `init` copied: main, co-dominant, supporting)
+-// are recorded in film.json source.genre_dna with the exact file, version and sha256 of each; the files stay in the Writer's
+-// library, whose one register is genres/DNA INDEX.md there. A script
+-// with no Writer run names its DNA: --dna BATCONG_QUABAO[:main],TRUNG_SINH:co-dominant, or --dna none.
+-//
+-//   node tools/production_preset.mjs films/<slug> [--route <id>] [--dna <ID[:role],...|none>]
++//   node tools/production_preset.mjs films/<slug> [--route <id>]     (an old command's --dna <value> is accepted and not used)
+ import { dirname, join, resolve } from 'node:path';
+ import { readdirSync } from 'node:fs';
+ import { fileURLToPath } from 'node:url';
+ import { exists, readJSON, writeJSON } from '../src/util.mjs';
+-import { genreDnaOf } from './genre_dna.mjs';
+ import { PACKING_DEFAULTS } from '../src/segment.mjs';
+ 
+ const args = process.argv.slice(2);
+ const ri = args.indexOf('--route');
+ const ROUTE = ri >= 0 ? args[ri + 1] : '888api-30img';
+ const filmDir = args.find((a, i) => !a.startsWith('--') && !['--route', '--dna'].includes(args[i - 1]));
+-if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>] [--dna <ID[:role],...|none>]'); process.exit(1); }
++if (!filmDir || !ROUTE) { console.error('usage: node tools/production_preset.mjs films/<slug> [--route <id>]'); process.exit(1); }
++if (args.includes('--dna')) console.log('--dna is not used any more: the direction reads the script, the characters and the scene, not a genre DNA');
+ const filmPath = join(filmDir, 'film.json'); const scriptPath = join(filmDir, 'work', 'script.json');
+ if (!exists(filmPath)) { console.error(`${filmPath} not found: run init first`); process.exit(1); }
+ if (!exists(scriptPath)) { console.error(`${scriptPath} not found: run overview first`); process.exit(1); }
+@@ -43,10 +38,6 @@
+ const film = readJSON(filmPath);
+ const scenes = readJSON(scriptPath).scenes.map((s) => s.key);
+ if (!scenes.length) { console.error('the script has no scene'); process.exit(1); }
+-// The film's genre DNA: the Writer's own assignment, or the one named with --dna; every id is resolved before anything is written.
+-const di = args.indexOf('--dna'); const got = genreDnaOf(film, di >= 0 ? args[di + 1] : null);
+-if (got.errors.length) { console.error(got.errors.join('\n')); process.exit(1); }
+-const genreDna = got.value;
+ film.scenes = scenes;
+ film.segment = { ...film.segment, algorithm: 'episode-packing' };
+ // The clip prompt budget is the segmenter's (PACKING_DEFAULTS in src/segment.mjs), not written here (2026-12-11).
+@@ -63,6 +54,5 @@
+ if (pk.prompt_chars !== undefined) film.segment.packing = { ...(film.segment.packing || {}), limits: { ...(film.segment.packing?.limits || {}), prompt_chars: pk.prompt_chars } };
+ film.render = { ...film.render, route: ROUTE };
+ film.pipeline = 'director/1';
+-film.source = { ...film.source, genre_dna: genreDna };
+ writeJSON(filmPath, film);
+-console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), pipeline director/1, genre DNA: ${genreDna.none ? 'none' : genreDna.roles.map((r) => `${r.id} ${r.role}`).join(', ')}, route ${ROUTE}`);
++console.log(`${filmPath}: ${scenes.length} scenes, episode-packing + clips (${film.segment.max_s ?? 30} s, ${film.clips.max_images} images, ${film.clips.max_segments} scenes${film.clips.cross_episode ? ' across episodes' : ''}${film.segment.packing?.limits ? `${film.segment.packing.limits.speech_s != null ? `, speech ${film.segment.packing.limits.speech_s} s` : ''}, prompt ${film.segment.packing.limits.prompt_chars ?? 'no cap'}${film.segment.packing.limits.prompt_chars == null ? '' : ' chars'}` : ''}), pipeline director/1, route ${ROUTE}`);
+--- t0/tools/genre_dna.mjs	2026-12-17 10:22:42.536567600 +0700
++++ rm/tools/genre_dna.mjs	1970-01-01 07:00:00.000000000 +0700
+@@ -1,72 +0,0 @@
+-#!/usr/bin/env node
+-// Operator tool: the genre DNA of a film. The library and its one list, `genres/DNA INDEX.md`, belong to the Writer repo,
+-// and so does their only reader, tools/dna.py: this asks it for a DNA by id and by the version the script was written
+-// with, and records in film.json which file that is (path in the library, version, sha256, sections of a supporting DNA).
+-// Nothing here knows a genre: a DNA added to the index is found by its id.
+-//   node tools/genre_dna.mjs films/<slug> [--dna <ID[:role],...|none>]   re-read the assignment of an existing film
+-import { execFileSync } from 'node:child_process';
+-import { dirname, join, relative, resolve, sep } from 'node:path';
+-import { fileURLToPath } from 'node:url';
+-import { exists, readJSON, readText, writeJSON } from '../src/util.mjs';
+-import { DNA_ROLES, dnaLibrary } from '../src/director.mjs';
+-
+-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+-const WHOLE = ['main', 'co-dominant'];
+-// The Writer's run folder of a film's script: the nearest parent of the copied file that holds run.json.
+-export function writerRun(film) {
+-  let d = film?.source?.copied_from?.script ? dirname(film.source.copied_from.script) : null;
+-  for (let i = 0; d && i < 4; i++) { if (exists(join(d, 'run.json'))) return d; const up = dirname(d); if (up === d) break; d = up; }
+-  return null;
+-}
+-// The Writer's own assignment, unchanged: main first, then dna_roles in their order, with the sections each one is used for.
+-export function readDnaRoles(runDir) {
+-  const j = readJSON(join(runDir, 'run.json'));
+-  if (!j.genre) return [];
+-  const design = join(runDir, '01-story-design.md'); const use = {};
+-  if (exists(design)) for (const m of readText(design).matchAll(/^\s*(?:[-*]\s*)?`?DNA-USE:\s*([A-Za-z0-9_]+)\s*`?\s*(.*?)`?\s*$/gm)) use[m[1]] = [...new Set([...(use[m[1]] || []), ...m[2].split(/[\s,]+/).filter(Boolean)])];
+-  const sha = (files) => (files?.dna?.sha256 ? { sha256: files.dna.sha256 } : {});
+-  return [{ id: j.genre, role: 'main', version: j.dna_version, ...sha(j.dna_files) }, ...(j.dna_roles || []).map((r) => ({ id: r.id, role: r.role, version: r.dna_version, ...sha(r.files) }))]
+-    .map((r) => ({ ...r, ...(!WHOLE.includes(r.role) && use[r.id] ? { sections: use[r.id] } : {}) }));
+-}
+-// id (+ the version and sha256 a film recorded) -> that file. With none recorded: the version the index names today.
+-export function resolveDna(id, library, pin = {}) {
+-  const cfg = readJSON(join(ROOT, 'config', 'genre-dna.json')).library;
+-  const args = ['-X', 'utf8', '-B', '-I', join(dirname(cfg), 'tools', 'dna.py'), 'pack', String(id), '--library', library, ...(pin.version ? ['--version', String(pin.version)] : []), ...(pin.sha256 ? ['--sha', pin.sha256] : [])];
+-  try { return JSON.parse(execFileSync('python', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (e) { return { error: `${id}: ${String(e.stdout || e.stderr || e.message).trim()}` }; }
+-}
+-// Section ids -> line ranges (a section runs to the next heading of its level or above).
+-const rangesOf = (d, ids, lines) => ids.map((id) => {
+-  const k = d.index.findIndex((x) => x[0] === id); if (k < 0) return null;
+-  const next = d.index.slice(k + 1).find((x) => x[1] <= d.index[k][1]);
+-  return { id, from: d.index[k][2], to: next ? next[2] - 1 : lines };
+-}).filter(Boolean);
+-// [{id, role, version?, sha256?, sections?}] -> the same with the file each one is.
+-export function assignDna(roles, library) {
+-  const errors = []; const out = [];
+-  for (const r of roles) {
+-    if (!DNA_ROLES.includes(r.role)) { errors.push(`${r.id}: role must be ${DNA_ROLES.join('|')}`); continue; }
+-    const d = resolveDna(r.id, library, r);
+-    if (d.error) { errors.push(d.error); continue; }
+-    const use = WHOLE.includes(r.role) ? [] : rangesOf(d, r.sections || [], readText(d.path).split(/\r?\n/).length);
+-    out.push({ id: d.id, role: r.role, version: d.version, sha256: d.sha256, file: relative(library, d.path).split(sep).join('/'), ...(use.length ? { use } : {}) });
+-  }
+-  return { errors, roles: out };
+-}
+-// film.json source.genre_dna from the Writer's run, or from the --dna argument.
+-export function genreDnaOf(film, dnaArg = null) {
+-  if (dnaArg === 'none') return { errors: [], value: { none: true } };
+-  const run = dnaArg ? null : writerRun(film);
+-  const asked = dnaArg ? dnaArg.split(',').map((x, i) => { const [id, role] = x.trim().split(':'); return { id, role: role || (i ? 'co-dominant' : 'main') }; }) : run ? readDnaRoles(run) : [];
+-  if (!asked.length) return { errors: ['this film has no genre DNA assignment: make it from a Writer run, or name its DNA with --dna ID[:role],... (--dna none when the script has no genre DNA)'], value: null };
+-  const { errors, roles } = assignDna(asked, dnaLibrary(film));
+-  return { errors, value: { ...(run ? { from: run } : {}), ...(film?.source?.genre_dna?.library ? { library: film.source.genre_dna.library } : {}), roles } };
+-}
+-
+-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+-  const args = process.argv.slice(2); const di = args.indexOf('--dna'); const dir = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--dna');
+-  if (!dir) { console.error('usage: node tools/genre_dna.mjs films/<slug> [--dna <ID[:role],...|none>]'); process.exit(1); }
+-  const p = join(dir, 'film.json'); const film = readJSON(p); const r = genreDnaOf(film, di >= 0 ? args[di + 1] : null);
+-  if (r.errors.length) { console.error(r.errors.join('\n')); process.exit(1); }
+-  film.source = { ...film.source, genre_dna: r.value }; writeJSON(p, film);
+-  console.log(`${p}: ${r.value.none ? 'no genre DNA' : r.value.roles.map((x) => `${x.id} V${x.version} (${x.role}) ${x.file}`).join(', ')}`);
+-}

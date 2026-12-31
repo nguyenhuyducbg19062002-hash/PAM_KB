@@ -1,0 +1,41 @@
+{
+  "id": "TRUNG_SINH",
+  "name": "Trùng sinh",
+  "dna_version": "2.1",
+  "status": "APPROVED",
+  "approved": true,
+  "approved_note": "Owner duyệt tích hợp ngày 20/12/2026. File DNA là bản chép nguyên byte của D:/GEPA STUDIO AI/DNA V2/DNA V2.1. Bản 2.0 giữ ở genres/V2/ cho phim đã ghi nó.",
+  "derived_from": {"dna_version": "2.0", "path": "genres/V2/TRUNG_SINH/DNA_V2.0.md", "sha256": "5bb048bb64b3dba01e5b78d994bf005a8249c779900f0ab3d4be4db66e84429b"},
+  "files": {"dna": {"path": "TRUNG_SINH_V2.1.md", "sha256": "adda3c9c5d6da0563be77b4e9b3e5268247e6c4dd8e0015412ca5338d5439823"}},
+  "shared_lint_terms": ["trùng sinh", "trọng sinh", "kiếp trước", "hai kiếp", "ký ức kiếp trước", "cánh bướm", "hối hận muộn màng", "rebirth", "reborn", "past life", "previous life", "butterfly effect"],
+  "sections": {
+    "file": "dna",
+    "_note": "[mã, dòng đầu, dòng cuối, dòng tiêu đề nguyên văn]",
+    "index": [
+      ["1", 3, 5, "## 1. AUTHORITY"],
+      ["2", 7, 27, "## 2. IDENTITY TEST"],
+      ["3", 29, 60, "## 3. CORE"],
+      ["3.1", 31, 33, "### 3.1 Lời hứa cảm xúc"],
+      ["3.2", 35, 41, "### 3.2 Quy luật nhân quả"],
+      ["3.3", 43, 45, "### 3.3 Biến đổi của nhân vật"],
+      ["3.4", 47, 53, "### 3.4 Ý nghĩa của khoản trả"],
+      ["3.5", 55, 60, "### 3.5 Ranh giới tone"],
+      ["4", 62, 69, "## 4. ANTI-DEFAULTS"],
+      ["5", 71, 90, "## 5. STAGE VIEW CONTENT"],
+      ["5.1", 84, 86, "### 5.1 Khi là đồng chi phối: thêm một lời hứa cho cả phim"],
+      ["5.2", 88, 90, "### 5.2 Khi là bổ trợ: một đóng góp đúng chỗ"]
+    ]
+  },
+  "stage_views": {
+    "INTAKE": {"sections": ["2"], "pipeline_stages": ["intake"], "use": "Nhận diện thể loại và chọn vai trò."},
+    "STORY_DESIGN": {"sections": ["1", "3", "4"], "pipeline_stages": ["design"], "use": "CORE bắt buộc về chức năng. Mục 4 đọc sau khi đã nháp, để khai thác hay hơn."},
+    "DESIGN_QC": {"sections": ["1", "3", "4"], "pipeline_stages": ["design_check"], "use": "Chỉ mục 3 làm căn cứ ghi lỗi. Mục 4 chỉ để đặt câu hỏi."},
+    "WRITER": {"sections": ["3.4", "3.5"], "pipeline_stages": ["write"], "use": "Ý nghĩa khoản trả và ranh giới tone."},
+    "SCRIPT_QC": {"sections": ["1", "3"], "pipeline_stages": ["script_qc"], "use": "Chấm tác dụng, không chấm hình thức."}
+  },
+  "role_views": {
+    "main": {"use": "stage_views"},
+    "co-dominant": {"sections": ["5.1"], "stage": "STORY_DESIGN", "use": "Thêm một lời hứa hấp dẫn cho cả phim. Không cần tuyến truyện, cao trào hay kết cục riêng."},
+    "supporting": {"sections": ["5.2"], "stage": "STORY_DESIGN", "max_chars": 600, "use": "Một đóng góp làm hành động, lựa chọn, cảm xúc hay hệ quả khác đi."}
+  }
+}

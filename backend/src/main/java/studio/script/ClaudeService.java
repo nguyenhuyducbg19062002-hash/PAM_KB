@@ -32,6 +32,9 @@ public class ClaudeService {
         this.cli = cli;
     }
 
+    /** claude.exe đang dùng (null nếu không thấy) — để đặt vào PATH của runner MICRO_DRAMA, runner tự gọi Claude Code */
+    public java.nio.file.Path cliExe() { return cli.exe(); }
+
     /** true: gọi qua Claude Code CLI (gói đăng ký), false: gọi API bằng key */
     public boolean useCli() {
         return !"api".equals(settings.get().engine);

@@ -1,0 +1,14 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP12-S1-B",
+  "duration_s": 26,
+  "beats": [
+    { "id": "r1", "who": "CHAR-PIKE", "function": "Pike comes to Alma's tailgate and tells her what to put in her report.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [1, 2, 3] }], "est_s": 3 },
+    { "id": "r2", "who": "CHAR-PIKE", "function": "Pike puts the flood on the gate: somebody opened it before his dam let go.", "source_beats": [8], "lines": [{ "beat": 8, "sentences": [4, 5] }], "est_s": 7.5 },
+    { "id": "r3", "who": "CHAR-ALMA", "function": "Alma answers with the record, first the hour of the authorization.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [1] }], "est_s": 3.8 },
+    { "id": "r4", "who": "CHAR-ALMA", "function": "The second hour: Pike himself fired the operator a minute later.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [2] }], "est_s": 2.7 },
+    { "id": "r5", "who": "CHAR-ALMA", "function": "The third hour: she called the bridge clear.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [3] }], "est_s": 2.7 },
+    { "id": "r6", "who": "CHAR-ALMA", "function": "It is all on the county's tape, and she names him.", "source_beats": [9], "lines": [{ "beat": 9, "sentences": [4, 5] }], "est_s": 3.1 },
+    { "id": "r7", "who": "CHAR-ALMA", "function": "She looks up at him.", "source_beats": [10], "est_s": 2 }
+  ]
+}

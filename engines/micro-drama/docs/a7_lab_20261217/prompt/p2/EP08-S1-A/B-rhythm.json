@@ -1,0 +1,12 @@
+{
+  "schema": "rhythm-map/1",
+  "segment": "EP08-S1-A",
+  "duration_s": 15,
+  "beats": [
+    { "id": "r1", "who": ["CHAR-ARNE", "CHAR-CAL"], "function": "A quiet night on the dock: Arne counting the day's money at the booth, Cal coiling a line at the bow, the empty lantern hooks in the rail.", "source_beats": [1], "est_s": 3 },
+    { "id": "r2", "who": ["CHAR-NORA"], "function": "Nora walks up to the booth counter beside Arne.", "source_beats": [2], "est_s": 2 },
+    { "id": "r3", "who": ["CHAR-NORA"], "function": "Nora lays the list on the counter, Ed's side up.", "source_beats": [2], "est_s": 2 },
+    { "id": "r4", "who": ["CHAR-NORA"], "function": "Nora makes her ask: one small change to the Labor Day speech, Ed's numbers for 'under a minute'.", "source_beats": [3], "lines": [{ "beat": 3, "sentences": [1, 2, 3, 4] }], "est_s": 6.2 },
+    { "id": "r5", "who": ["CHAR-ARNE"], "function": "Arne does not look at the list; his refusal begins as silence.", "source_beats": [4], "est_s": 1 }
+  ]
+}

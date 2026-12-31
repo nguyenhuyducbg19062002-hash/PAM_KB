@@ -1,0 +1,18 @@
+ M AGENTS.md
+ M CLAUDE.md
+ M README.md
+ M docs/HANDOFF_SUMMARY.md
+ M docs/OPEN_ISSUES.md
+ M tests/test_multidna.py
+ M tests/test_tools.py
+ M tools/cost_report.py
+ M tools/gate.py
+ M tools/run.py
+ M workflow/stages/05-write.md
+?? docs/AUDIT_TOKEN_HIEU_SUAT_20261207.md
+?? docs/BAO_CAO_KIEM_NGHIEM_R038_20261207.md
+?? docs/BAO_CAO_TRIEN_KHAI_TOI_UU_TOKEN_20261207.md
+?? docs/audit_token_20261207/
+?? docs/checkpoint_post_token_opt_20261207/
+?? docs/checkpoint_pre_token_opt_20261207/
+?? tests/test_token_opt.py
