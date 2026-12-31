@@ -6,7 +6,7 @@ http.interceptors.response.use(
   (r) => r.data,
   (e) => {
     const msg = e.response?.data?.error || e.message
-    ElMessage.error(msg)
+    if (!e.config?.quiet) ElMessage.error(msg) // quiet: lượt gọi tự báo lỗi theo cách riêng (vd. UpdateBanner)
     return Promise.reject(e)
   },
 )

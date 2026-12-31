@@ -65,7 +65,9 @@ const iscc = [
 let result;
 if (iscc) {
   log('Dựng bộ cài .exe (Inno Setup)…');
-  execFileSync(iscc, ['/Q', path.join(ROOT, 'packaging', 'pam-studio.iss')], { stdio: 'inherit' });
+  // số bản do CI đặt (PAM_VERSION, .github/workflows/release.yml) để app so khi tự cập nhật; build tay giữ số trong .iss
+  const ver = /^\d+\.\d+\.\d+$/.test(process.env.PAM_VERSION || '') ? [`/DAppVersion=${process.env.PAM_VERSION}`] : [];
+  execFileSync(iscc, ['/Q', ...ver, path.join(ROOT, 'packaging', 'pam-studio.iss')], { stdio: 'inherit' });
   result = exe;
 } else {
   log('Không thấy Inno Setup 6 (ISCC.exe) — làm file zip giải nén chạy ngay.');

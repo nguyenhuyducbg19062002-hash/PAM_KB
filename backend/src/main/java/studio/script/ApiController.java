@@ -45,12 +45,14 @@ public class ApiController {
     private final DialogHost dialogs;
     private final KbImportService kb;
     private final FlowConvertService flow;
+    private final UpdateService updates;
 
     public ApiController(SettingsStore settings, ProjectStore store, JobRegistry jobs, PipelineService pipeline, RulesStore rules,
                          WriterPipelineService writer, BridgeService bridge, IdeaService ideas, ClaudeCli cli, CostLedger ledger,
                          RenderLedger renders, ForecastService forecast, EpisodeMetaService episodes, VisualBible bible,
-                         ImportService importer, DialogHost dialogs, KbImportService kb, FlowConvertService flow) {
+                         ImportService importer, DialogHost dialogs, KbImportService kb, FlowConvertService flow, UpdateService updates) {
         this.flow = flow;
+        this.updates = updates;
         this.kb = kb;
         this.dialogs = dialogs;
         this.importer = importer;
@@ -213,6 +215,8 @@ public class ApiController {
         m.put("parallelWorkers", s.parallelWorkers);
         m.put("renderCreditUsd", s.renderCreditUsd);
         m.put("fidelityCheck", s.fidelityCheck);
+        m.put("autoUpdate", s.autoUpdate);
+        m.put("updateRepo", s.updateRepo);
         Path omni = Engines.omni(s);
         m.put("pipelineFound", Engines.omniOk(omni));
         m.put("pipelineUsed", omni.toString());
@@ -250,6 +254,8 @@ public class ApiController {
         if (b.get("parallelWorkers") instanceof Number v) s.parallelWorkers = Math.max(1, Math.min(8, v.intValue()));
         if (b.get("renderCreditUsd") instanceof Number v) s.renderCreditUsd = Math.max(0, v.doubleValue());
         if (b.get("fidelityCheck") instanceof Boolean v) s.fidelityCheck = v;
+        if (b.get("autoUpdate") instanceof Boolean v) s.autoUpdate = v;
+        if (b.get("updateRepo") instanceof String v && v.trim().matches("[\\w.-]+/[\\w.-]+")) s.updateRepo = v.trim();
         settings.save(s);
         return getSettings();
     }
@@ -1086,6 +1092,22 @@ public class ApiController {
     }
 
     /** Tắt hẳn app (Cap-nhat-app.bat gọi trước khi thay bản mới). */
+    // ------------------------------------------------------------------ tự cập nhật (UpdateService)
+
+    /** bản đang chạy / bản mới nhất trên GitHub / có tác vụ nào đang chạy (giao diện gọi lúc mở app và mỗi 30 phút) */
+    @GetMapping("/update")
+    public Map<String, Object> updateStatus() {
+        Map<String, Object> m = new LinkedHashMap<>(updates.status());
+        m.put("busy", jobs.anyRunning());
+        return m;
+    }
+
+    /** tải + chạy bộ cài bản mới (từ chối khi có tác vụ đang chạy); bộ cài tắt app rồi mở lại */
+    @PostMapping("/update/install")
+    public Map<String, Object> updateInstall() throws Exception {
+        return updates.install(jobs.anyRunning());
+    }
+
     @PostMapping("/quit")
     public Map<String, Object> quit() {
         ScriptStudioApplication.quitRequested = true; // vòng chờ cửa sổ trong main() thấy cờ này thì tắt hẳn

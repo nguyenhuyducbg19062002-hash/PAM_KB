@@ -124,6 +124,13 @@ Luồng Seedance (tab ③ Prompt Seedance): app đổi kịch bản trong `input
 - Ảnh tham chiếu bạn để vào `Ảnh tham chiếu` của thư mục giao (tên `<ID>.png/.jpg`) được chép vào phim ở lần chạy sau.
 - Chi phí Seedance chưa có số hiệu chỉnh — dự báo lấy hệ số Omni nhân độ dài segment.
 
+## Tự cập nhật khi dev đẩy lên main (31/12/2026)
+
+- Mỗi lần đẩy lên nhánh `main` của GitHub, workflow `.github/workflows/release.yml` build giao diện + jar, chạy toàn bộ test, đóng gói `PAM-Studio-Setup.exe` và đăng Release `v2.6.<số lần chạy>`. Test lỗi thì không có bản mới (xem tab Actions của repo).
+- App đã cài hỏi GitHub lúc mở và mỗi 30 phút. Có bản mới: không có tác vụ nào đang chạy thì tự tải (kiểm SHA-256), tự cài im lặng vào đúng thư mục app (giữ `data\` và phim đã chạy) rồi tự mở lại; đang có tác vụ thì hiện dải báo và chờ tới khi xong.
+- Tắt / bật ở ⚙ Cài đặt → **Tự cập nhật** (tắt thì chỉ báo, bấm “Cập nhật ngay”). Ở đó cũng ghi bản đang chạy và bản mới nhất.
+- Bản chạy từ mã nguồn (máy dev, `start.bat`) không tự cập nhật: dev dùng `git pull`. Bản cài build tay trước khi có tính năng này được tính là `0.0.0`, nhưng nó chưa có mã tự cập nhật — cài tay một lần bản phát hành đầu tiên.
+
 ## Bộ viết MICRO_DRAMA v2.0-dev — DNA thể loại (31/12/2026)
 
 Tab ① Kịch bản dùng bộ `MICRO_DRAMA v2.0-dev` (gói sếp gửi 27/12/2026, ở `engines/micro-drama`) — bộ viết duy nhất; Writer Pipeline v0.1 đã gỡ. Dự án cũ viết bằng v0.1 đã có QC vẫn duyệt / dùng được; đang viết dở thì “Làm lại từ đầu”.

@@ -51,6 +51,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\tools\java\bin\javaw.exe"; Pa
 Filename: "{app}\Dang-nhap-Claude.bat"; Description: "Cài / đăng nhập Claude Code (bắt buộc lần đầu trên máy này)"; Flags: postinstall shellexec; Check: NeedClaude
 Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Description: "Mở {#AppName}"; Flags: postinstall nowait skipifsilent; Check: not NeedClaude
 Filename: "{app}\HuongDan-PAMStudio.pdf"; Description: "Mở hướng dẫn sử dụng (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
+; tự cập nhật (UpdateService): app chạy bộ cài với /VERYSILENT /RELAUNCH — cài xong thì mở lại app
+Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Flags: nowait; Check: IsRelaunch
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\engines"
@@ -58,6 +60,11 @@ Type: filesandordirs; Name: "{app}\tools"
 Type: filesandordirs; Name: "{app}\app"
 
 [Code]
+function IsRelaunch(): Boolean;
+begin
+  Result := Pos('/RELAUNCH', UpperCase(GetCmdTail())) > 0;
+end;
+
 function NeedClaude(): Boolean;
 var p: String;
 begin

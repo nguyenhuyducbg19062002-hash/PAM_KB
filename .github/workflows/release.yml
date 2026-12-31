@@ -1,0 +1,102 @@
+# Tự cập nhật PAM Studio (31/12/2026): mỗi lần đẩy lên main → build giao diện + jar (chạy toàn bộ test như build.bat) → đóng gói
+# bộ cài như build-package.bat → đăng Release "v2.6.<số lần chạy>" có PAM-Studio-Setup.exe. App đã cài (UpdateService) thấy bản mới
+# thì tự tải, tự cài, tự mở lại. tools/ (node, python, java) không có trong git: dựng lại đúng bản đang dùng trên máy dev.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "26.13.0"     # = tools/node/node.exe trên máy dev
+  PYTHON_VERSION: "3.13.2"    # = tools/python (bản nhúng) + openpyxl 3.1.5
+  OPENPYXL_VERSION: "3.1.5"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Số bản
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "2.6.${{ github.run_number }}"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          "version=$v`ncommit=$sha`nbuiltAt=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))" |
+            Set-Content -Encoding ascii backend/src/main/resources/pam-version.properties
+          Get-Content backend/src/main/resources/pam-version.properties
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: tools/node, tools/python (bản nhúng + openpyxl), Inno Setup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tools/node, tools/python | Out-Null
+          Copy-Item (Get-Command node).Source tools/node/node.exe
+          $zip = "$env:RUNNER_TEMP/py.zip"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON_VERSION/python-$env:PYTHON_VERSION-embed-amd64.zip" -OutFile $zip
+          Expand-Archive $zip tools/python -Force
+          python -m pip install --disable-pip-version-check --no-compile --target tools/python "openpyxl==$env:OPENPYXL_VERSION"
+          tools/python/python.exe -c "import openpyxl, sys; print('openpyxl', openpyxl.__version__, sys.version)"
+          tools/node/node.exe --version
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Giao diện
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Jar + toàn bộ test
+        working-directory: backend
+        shell: cmd
+        run: mvnw.cmd -q -B package
+
+      - name: Bộ cài
+        shell: pwsh
+        env:
+          PAM_VERSION: ${{ steps.ver.outputs.version }}
+        run: tools/node/node.exe packaging/make-package.mjs
+
+      - name: Đăng bản phát hành
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "v${{ steps.ver.outputs.version }}"
+          $msg = git log -1 --format=%B
+          "Commit ${{ github.sha }}`n`n$msg" | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/notes.md"
+          gh release create $v dist/PAM-Studio-Setup.exe --target "${{ github.sha }}" --title "PAM Studio $v" --notes-file "$env:RUNNER_TEMP/notes.md" --latest
+
+      - name: Giữ log test khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports

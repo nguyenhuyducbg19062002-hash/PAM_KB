@@ -91,6 +91,12 @@
             <el-switch v-model="s.fidelityCheck" />
           </el-tooltip>
         </el-form-item>
+        <el-form-item label="Tự cập nhật">
+          <el-tooltip placement="top" :show-after="300" content="Mỗi lần dev đẩy lên nhánh main, GitHub đăng bản mới. App hỏi lúc mở và mỗi 30 phút; có bản mới và không có tác vụ đang chạy thì tự tải, tự cài rồi mở lại. Tắt = chỉ báo, bấm Cập nhật ngay khi muốn.">
+            <el-switch v-model="s.autoUpdate" />
+          </el-tooltip>
+          <span class="muted" style="margin-left: 10px">Bản đang chạy: <b>{{ upd ? upd.current : '…' }}</b><template v-if="upd && upd.latest"> · mới nhất trên GitHub: <b>{{ upd.latest }}</b></template><template v-if="upd && upd.why"> · {{ upd.why }}</template><template v-if="upd && upd.error"> · {{ upd.error }}</template></span>
+        </el-form-item>
         <el-form-item v-if="s.engine === 'api'" label="Fallback khi model từ chối">
           <el-switch v-model="s.serverFallback" />
         </el-form-item>
@@ -146,11 +152,14 @@ const STEPS = [
   { key: 'fidelity', label: 'Kiểm độ phủ kịch bản — chấm prompt so với kịch bản (Sonnet là đủ)' },
 ]
 
+const upd = ref(null)
+
 async function load() {
   s.value = await api.get('/settings')
   s.value.stageModels = s.value.stageModels || {}
   s.value.stageEffort = s.value.stageEffort || {}
   key.value = ''
+  api.get('/update', { timeout: 60000, quiet: true }).then((r) => (upd.value = r)).catch(() => {})
 }
 
 function suggest() {

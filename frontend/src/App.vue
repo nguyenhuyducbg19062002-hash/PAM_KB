@@ -48,6 +48,7 @@
     </aside>
 
     <main class="main">
+      <UpdateBanner />
       <ProjectView v-if="current" :id="current" :key="current" @changed="load" @deleted="onDeleted" />
       <div v-else>
         <h2 style="margin-top: 0">Tổng quan</h2>
@@ -174,6 +175,7 @@ import ProjectView from './components/ProjectView.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import RulesDialog from './components/RulesDialog.vue'
 import EnginePicker from './components/EnginePicker.vue'
+import UpdateBanner from './components/UpdateBanner.vue'
 
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
 const ENG_SHORT = { OMNI: 'OMNI', SEEDANCE_888: '888', SEEDANCE_HAPPYWAN: 'HW' }

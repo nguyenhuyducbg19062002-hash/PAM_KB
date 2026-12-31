@@ -1,6 +1,8 @@
 node_modules/
 backend/target/
 backend/src/main/resources/static/
+# số bản do CI ghi lúc build (UpdateService đọc); không có = bản dev, không tự cập nhật
+backend/src/main/resources/pam-version.properties
 # dữ liệu dự án, API key, sổ chi phí — không đưa lên; riêng bộ quy chuẩn nội dung thì giữ
 data/*
 !data/rules.json

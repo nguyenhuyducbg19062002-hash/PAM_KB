@@ -36,6 +36,10 @@ public class Settings {
     public double renderCreditUsd = 0;
     /** Kiểm độ phủ kịch bản trước khi giao (FidelityCheck, 13/12/2026): chữ trên màn hình bằng máy + Claude chấm hành động / diễn xuất, tự sửa tối đa 2 vòng */
     public boolean fidelityCheck = true;
+    /** Tự cập nhật (31/12/2026): có bản phát hành mới trên GitHub (mỗi lần dev đẩy lên main) thì tự tải + cài khi không có tác vụ chạy */
+    public boolean autoUpdate = true;
+    /** repo GitHub (chủ/tên) có các bản phát hành của app */
+    public String updateRepo = "nguyenhuyducbg19062002-hash/PAM_KB";
 
     public String modelFor(String step) {
         String m = step == null ? null : stageModels.get(step);

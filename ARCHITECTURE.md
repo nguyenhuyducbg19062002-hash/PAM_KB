@@ -63,6 +63,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `build.bat` | Build giao diện + jar, chạy toàn bộ test (luật lint) |
 | `start.bat` | Mở app trong cửa sổ riêng (cổng 8097) |
 | `build-package.bat` | Đóng gói bản cài (dùng `packaging/`) |
+| `.github/workflows/release.yml` | Tự cập nhật: mỗi lần đẩy lên main → build + test + đóng gói trên GitHub Actions → Release `v2.6.N` có `PAM-Studio-Setup.exe` |
 | `packaging/` | Tệp đóng gói bản phát hành |
 | `docs/` | Kế hoạch, báo cáo, hướng dẫn |
 | `docs/YEU-CAU-VA-LUAT-CODE.md` | Yêu cầu theo vai + bảng luật lint |
@@ -85,6 +86,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/CostLedger.java` | Sổ chi phí `cost-ledger.jsonl` |
 | `backend/src/main/java/studio/script/IdeaService.java` | Ba nguồn IDEA |
 | `backend/src/main/java/studio/script/WriterPipelineService.java` | Khâu viết: chạy MICRO_DRAMA (MicroDramaWriter), chép kết quả runs/<slug>/ về, đóng băng draft-1, duyệt |
+| `backend/src/main/java/studio/script/UpdateService.java` | Tự cập nhật: hỏi Release mới nhất trên GitHub, so số bản (`pam-version.properties` do CI ghi), tải + kiểm SHA-256, chạy bộ cài im lặng `/RELAUNCH` |
 | `backend/src/main/java/studio/script/MicroDramaWriter.java` | Bộ viết MICRO_DRAMA v2.0-dev (bộ viết duy nhất từ 31/12/2026; Writer Pipeline v0.1 đã gỡ, tag `truoc-bo-writer-v01`): lệnh runner `tools/run.py`, log từng dòng, status.json, cổng thiết kế |
 | `backend/src/main/java/studio/script/BridgeService.java` | Cầu nối Writer → input Omni |
 | `backend/src/main/java/studio/script/KbImportService.java` | Nhập kịch bản có sẵn (Word + Excel) thành input Omni |
@@ -134,6 +136,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `frontend/src/components/ScriptInput.vue` | Nhập kịch bản có sẵn |
 | `frontend/src/components/OmniPanel.vue` | Dự báo + chạy Omni |
 | `frontend/src/components/RenderBoard.vue` | Bảng render, kiểm ảnh trước render |
+| `frontend/src/components/UpdateBanner.vue` | Hỏi bản mới lúc mở app + mỗi 30 phút; không có tác vụ chạy thì tự cập nhật |
 | `frontend/src/components/SettingsDialog.vue` | Cài đặt, model theo bước (R-BIZ-2) |
 | `engines/MANIFEST.sha256` | Hash khóa engine gốc |
 | `engines/PATCH-DAO-DIEN.sha256` | Hash các file engine đã vá có duyệt |
