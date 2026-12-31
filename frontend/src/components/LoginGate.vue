@@ -13,7 +13,11 @@
 
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
+      <!-- mất quyền giữa chừng (admin gỡ máy / khóa / bỏ quyền): lời nhắc nhẹ phía trên form, không phải lỗi đỏ -->
+      <p v-if="!checking && ended" class="ended-note">Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.</p>
+
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
+      <template v-if="checking"></template>
       <template v-else-if="mustChange">
         <p class="note">Mật khẩu này là tạm thời. Đặt mật khẩu mới để vào app.</p>
         <form @submit.prevent="changePassword">
@@ -54,6 +58,7 @@ import api from '../api'
 import TetBackground from './festive/TetBackground.vue'
 import TetConfetti from './festive/TetConfetti.vue'
 
+defineProps({ ended: { type: Boolean, default: false } })
 const emit = defineEmits(['licensed'])
 const checking = ref(true)
 const busy = ref(false)
@@ -178,6 +183,13 @@ onMounted(check)
 .auth-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
 .auth-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .note { color: var(--muted); font-size: 13px; margin: 0 0 14px; text-align: center; }
+/* Lời nhắc "hết phiên" — nhẹ nhàng (tông gold), không phải lỗi đỏ, không gây hoảng */
+.ended-note {
+  margin: 0 0 16px; padding: 10px 12px; text-align: center;
+  font-size: 13px; font-weight: 600; color: var(--text);
+  background: rgba(230, 185, 79, .12);
+  border: 1px solid rgba(230, 185, 79, .5); border-radius: 10px;
+}
 
 form { display: flex; flex-direction: column; gap: 14px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
