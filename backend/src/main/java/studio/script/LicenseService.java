@@ -62,6 +62,19 @@ public class LicenseService {
         }
     }
 
+    /** Đổi mật khẩu khi đăng nhập bằng mật khẩu tạm (bị buộc đổi) — xong là vào app luôn. */
+    public synchronized Map<String, Object> changePassword(String username, String current, String next) {
+        try {
+            last = client.changePassword(username, current, next);
+            lastAt = System.currentTimeMillis();
+            return view(last);
+        } catch (Exception e) {
+            Map<String, Object> m = view(null);
+            m.put("error", e.getMessage() == null ? "Đổi mật khẩu lỗi." : e.getMessage());
+            return m;
+        }
+    }
+
     public synchronized Map<String, Object> logout() {
         client.logout();
         last = new LicenseClient.Status(LicenseClient.State.NEED_LOGIN, "Đã đăng xuất.", "", "", "", List.of(), 0);
@@ -82,6 +95,7 @@ public class LicenseService {
         }
         m.put("state", s.state().name());
         m.put("allowed", s.allowed());
+        m.put("mustChange", s.needChange());
         m.put("offline", s.state() == LicenseClient.State.OFFLINE_OK);
         m.put("message", s.message());
         m.put("username", s.username());

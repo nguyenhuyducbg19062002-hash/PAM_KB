@@ -6,6 +6,17 @@
 
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
+      <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
+      <template v-else-if="mustChange">
+        <p class="sub">Mật khẩu này là tạm thời. Đặt mật khẩu mới để vào app.</p>
+        <form @submit.prevent="changePassword">
+          <input v-model="newPass" type="password" placeholder="Mật khẩu mới (≥ 8 ký tự)" autocomplete="new-password" :disabled="busy" />
+          <input v-model="newPass2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" :disabled="busy" />
+          <button :disabled="busy || newPass.length < 8 || newPass !== newPass2">{{ busy ? 'Đang đổi…' : 'Đổi mật khẩu & vào app' }}</button>
+        </form>
+        <div v-if="msg" class="msg">{{ msg }}</div>
+      </template>
+
       <template v-else>
         <form @submit.prevent="submit">
           <input v-model="username" placeholder="Tên đăng nhập" autocomplete="username" :disabled="busy" />
@@ -14,7 +25,7 @@
         </form>
         <div v-if="msg" class="msg">{{ msg }}</div>
         <div class="foot">
-          <span class="muted">{{ offlineNote }}</span>
+          <a v-if="server" class="link" :href="server" target="_blank" rel="noopener">Quên mật khẩu?</a>
           <button class="link" :disabled="busy" @click="check(true)">Thử lại</button>
         </div>
       </template>
@@ -33,12 +44,17 @@ const username = ref('')
 const password = ref('')
 const msg = ref('')
 const offlineNote = ref('')
+const server = ref('')
+const mustChange = ref(false)
+const newPass = ref('')
+const newPass2 = ref('')
 
 async function check(force) {
   checking.value = !force && checking.value
   busy.value = force
   try {
     const s = await api.get('/license/status', { params: force ? { force: 1 } : {}, quiet: true })
+    server.value = s.server || ''
     if (s.allowed) return emit('licensed')
     if (s.message && s.state !== 'NEED_LOGIN') msg.value = s.message
   } catch {
@@ -54,10 +70,27 @@ async function submit() {
   msg.value = ''
   try {
     const s = await api.post('/license/login', { username: username.value.trim(), password: password.value }, { quiet: true })
+    server.value = s.server || server.value
     if (s.allowed) { password.value = ''; return emit('licensed') }
+    if (s.mustChange) { mustChange.value = true; msg.value = ''; return }   // giữ password hiện tại làm mật khẩu tạm để đổi
     msg.value = s.error || s.message || 'Đăng nhập không thành công.'
   } catch (e) {
     msg.value = e?.response?.data?.error || 'Không kết nối được máy chủ đăng nhập.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function changePassword() {
+  if (newPass.value !== newPass2.value) { msg.value = 'Hai mật khẩu chưa khớp.'; return }
+  busy.value = true
+  msg.value = ''
+  try {
+    const s = await api.post('/license/change-password', { username: username.value.trim(), current: password.value, next: newPass.value }, { quiet: true })
+    if (s.allowed) { password.value = ''; newPass.value = ''; newPass2.value = ''; return emit('licensed') }
+    msg.value = s.error || 'Đổi mật khẩu không thành công.'
+  } catch (e) {
+    msg.value = e?.response?.data?.error || 'Không kết nối được máy chủ.'
   } finally {
     busy.value = false
   }

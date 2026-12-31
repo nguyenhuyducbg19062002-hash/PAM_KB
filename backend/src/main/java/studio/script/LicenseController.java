@@ -27,6 +27,13 @@ public class LicenseController {
         return license.login(String.valueOf(b.getOrDefault("username", "")).trim(), String.valueOf(b.getOrDefault("password", "")));
     }
 
+    /** đổi mật khẩu khi bị buộc đổi (đăng nhập bằng mật khẩu tạm) */
+    @PostMapping("/change-password")
+    public Map<String, Object> changePassword(@RequestBody Map<String, String> b) {
+        return license.changePassword(String.valueOf(b.getOrDefault("username", "")).trim(),
+                String.valueOf(b.getOrDefault("current", "")), String.valueOf(b.getOrDefault("next", "")));
+    }
+
     @PostMapping("/logout")
     public Map<String, Object> logout() { return license.logout(); }
 }

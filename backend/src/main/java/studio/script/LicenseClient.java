@@ -35,10 +35,12 @@ import java.util.concurrent.TimeUnit;
  *   Đồng hồ máy bị vặn lùi quá 1 giờ so với lần kiểm cuối thì bắt kết nối lại.
  */
 public class LicenseClient {
-    public enum State { OK, OFFLINE_OK, NEED_LOGIN }
+    public enum State { OK, OFFLINE_OK, NEED_LOGIN, NEED_CHANGE }
 
     public record Status(State state, String message, String username, String displayName, String role, List<String> apps, long expiresAt) {
-        public boolean allowed() { return state != State.NEED_LOGIN; }
+        public boolean allowed() { return state == State.OK || state == State.OFFLINE_OK; }
+        /** đăng nhập bằng mật khẩu tạm — phải đổi mật khẩu mới vào được app */
+        public boolean needChange() { return state == State.NEED_CHANGE; }
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -126,12 +128,35 @@ public class LicenseClient {
         JsonNode j = parse(r.body());
         if (r.statusCode() != 200 || !j.path("ok").asBoolean())
             throw new IllegalStateException(j.path("error").asText("Đăng nhập lỗi (HTTP " + r.statusCode() + ")."));
+        if (j.path("mustChange").asBoolean())   // mật khẩu tạm: chưa cấp khóa, phải đổi mật khẩu trước
+            return new Status(State.NEED_CHANGE, j.path("message").asText("Mật khẩu tạm — đổi mật khẩu mới để vào app."), username, "", "", List.of(), 0);
+        saveSession(j);
+        return fromLease(State.OK, j.path("lease"), "Đã đăng nhập.");
+    }
+
+    /** Đổi mật khẩu khi đang bị buộc đổi (đăng nhập bằng mật khẩu tạm): đặt mật khẩu mới rồi vào app luôn. */
+    public synchronized Status changePassword(String username, String currentPassword, String newPassword) throws Exception {
+        ObjectNode b = JSON.createObjectNode().put("username", username).put("currentPassword", currentPassword).put("newPassword", newPassword)
+                .put("app", app).put("machineId", machineId()).put("machineName", machineName()).put("appVersion", version);
+        HttpResponse<String> r;
+        try {
+            r = post("/api/client/change-password", b);
+        } catch (Exception e) {
+            throw new IllegalStateException("Không kết nối được máy chủ (" + server + "). Kiểm tra mạng rồi thử lại.");
+        }
+        JsonNode j = parse(r.body());
+        if (r.statusCode() != 200 || !j.path("ok").asBoolean())
+            throw new IllegalStateException(j.path("error").asText("Đổi mật khẩu lỗi (HTTP " + r.statusCode() + ")."));
+        saveSession(j);
+        return fromLease(State.OK, j.path("lease"), "Đã đổi mật khẩu.");
+    }
+
+    private void saveSession(JsonNode j) {
         ObjectNode saved = JSON.createObjectNode();
         saved.put("token", j.path("token").asText());
         saved.set("lease", j.path("lease"));
         saved.put("checkedAt", System.currentTimeMillis());
         write(saved);
-        return fromLease(State.OK, j.path("lease"), "Đã đăng nhập.");
     }
 
     /** Hỏi máy chủ (dùng giấy phép đã lưu khi mất mạng). Gọi lúc mở app và định kỳ. */
