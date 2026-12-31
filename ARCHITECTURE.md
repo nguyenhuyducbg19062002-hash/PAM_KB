@@ -136,6 +136,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `frontend/src/Root.vue` | Cổng đăng nhập: chỉ hiện App khi tài khoản còn quyền (App Manager) |
 | `frontend/src/App.vue` | Khung app, danh sách dự án |
 | `frontend/src/components/` | Các tab/panel giao diện (gồm `LoginGate.vue` màn đăng nhập) |
+| `frontend/src/components/festive/` | Hiệu ứng Tết 2027 cho màn đăng nhập (cánh hoa mai/đào rơi `petals.js` + lồng đèn `TetBackground.vue`, confetti `TetConfetti.vue`, trạng thái dùng chung `useFestive.js` — tôn trọng reduced-motion) |
 | `frontend/src/components/ProjectView.vue` | Màn hình một dự án (các bước ①–④) |
 | `frontend/src/components/WriterPanel.vue` | Bước Writer / duyệt |
 | `frontend/src/components/ScriptInput.vue` | Nhập kịch bản có sẵn |

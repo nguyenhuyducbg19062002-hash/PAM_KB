@@ -1,17 +1,28 @@
 <template>
   <div class="gate">
-    <div class="box">
-      <div class="brand">PAM Studio</div>
-      <p class="sub">Đăng nhập bằng tài khoản được cấp. Mỗi máy dùng một tài khoản.</p>
+    <TetBackground />
+
+    <section class="card narrow" :class="{ 'confetti-host': showConfetti }">
+      <TetConfetti v-if="showConfetti" />
+
+      <div class="auth-head">
+        <div class="logo-lg">P</div>
+        <h2>PAM Studio</h2>
+        <p>Đăng nhập bằng tài khoản được cấp. Mỗi máy dùng một tài khoản.</p>
+      </div>
 
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
       <template v-else-if="mustChange">
-        <p class="sub">Mật khẩu này là tạm thời. Đặt mật khẩu mới để vào app.</p>
+        <p class="note">Mật khẩu này là tạm thời. Đặt mật khẩu mới để vào app.</p>
         <form @submit.prevent="changePassword">
-          <input v-model="newPass" type="password" placeholder="Mật khẩu mới (≥ 8 ký tự)" autocomplete="new-password" :disabled="busy" />
-          <input v-model="newPass2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" :disabled="busy" />
+          <label>Mật khẩu mới (≥ 8 ký tự)
+            <input v-model="newPass" type="password" placeholder="Mật khẩu mới" autocomplete="new-password" :disabled="busy" />
+          </label>
+          <label>Nhập lại mật khẩu mới
+            <input v-model="newPass2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" :disabled="busy" />
+          </label>
           <button :disabled="busy || newPass.length < 8 || newPass !== newPass2">{{ busy ? 'Đang đổi…' : 'Đổi mật khẩu & vào app' }}</button>
         </form>
         <div v-if="msg" class="msg">{{ msg }}</div>
@@ -19,8 +30,12 @@
 
       <template v-else>
         <form @submit.prevent="submit">
-          <input v-model="username" placeholder="Tên đăng nhập" autocomplete="username" :disabled="busy" />
-          <input v-model="password" type="password" placeholder="Mật khẩu" autocomplete="current-password" :disabled="busy" />
+          <label>Tên đăng nhập
+            <input v-model="username" placeholder="Tên đăng nhập" autocomplete="username" :disabled="busy" />
+          </label>
+          <label>Mật khẩu
+            <input v-model="password" type="password" placeholder="Mật khẩu" autocomplete="current-password" :disabled="busy" />
+          </label>
           <button :disabled="busy || !username || !password">{{ busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
         </form>
         <div v-if="msg" class="msg">{{ msg }}</div>
@@ -29,13 +44,15 @@
           <button class="link" :disabled="busy" @click="check(true)">Thử lại</button>
         </div>
       </template>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import api from '../api'
+import TetBackground from './festive/TetBackground.vue'
+import TetConfetti from './festive/TetConfetti.vue'
 
 const emit = defineEmits(['licensed'])
 const checking = ref(true)
@@ -48,6 +65,9 @@ const server = ref('')
 const mustChange = ref(false)
 const newPass = ref('')
 const newPass2 = ref('')
+
+// confetti chỉ bung khi đã hiện form đăng nhập (không trong lúc kiểm tra / đổi MK)
+const showConfetti = computed(() => !checking.value && !mustChange.value)
 
 async function check(force) {
   checking.value = !force && checking.value
@@ -100,17 +120,117 @@ onMounted(check)
 </script>
 
 <style scoped>
-.gate { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #0f1115; padding: 16px; }
-.box { width: 100%; max-width: 360px; background: #1a1f25; border: 1px solid #2a313a; border-radius: 12px; padding: 28px 24px; color: #e5e7eb; }
-.brand { font-size: 22px; font-weight: 800; }
-.sub { color: #9aa3ae; margin: 6px 0 20px; font-size: 13px; }
-form { display: flex; flex-direction: column; gap: 10px; }
-input { font: inherit; padding: 10px 12px; border: 1px solid #2a313a; border-radius: 8px; background: #11151a; color: #e5e7eb; }
-button { font: inherit; padding: 10px; border: none; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
-.msg { margin-top: 12px; color: #f87171; font-size: 13px; }
-.foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-.muted { color: #9aa3ae; font-size: 12px; }
+/* Palette Tết 2027 (đỏ–vàng/gold) mang từ App-Manager web sang — sáng theo OS. */
+.gate {
+  --gold: #d4af37;
+  --tet-red: #c8102e;
+  --card: #ffffff;
+  --text: #1e2430;
+  --muted: #64708a;
+  --line: #e4e8f1;
+  --accent: #c8102e;
+  --accent-600: #a60d26;
+  --accent-contrast: #ffffff;
+  --accent-ring: rgba(200, 16, 46, .26);
+  --field: #ffffff;
+  --bad: #c0271e;
+  --bg-grad-1: #fbeef0;
+  --bg-grad-2: #fff7f0;
+  --shadow-lg: 0 18px 44px rgba(23, 33, 61, .14), 0 6px 14px rgba(23, 33, 61, .07);
+
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  color: var(--text);
+  font-family: var(--font-ui, 'Segoe UI', system-ui, sans-serif);
+  background-image:
+    radial-gradient(900px 440px at 85% -10%, rgba(230, 185, 79, .22), transparent 60%),
+    radial-gradient(760px 420px at 8% 0%, rgba(200, 16, 46, .16), transparent 60%),
+    linear-gradient(180deg, var(--bg-grad-1), var(--bg-grad-2) 70%);
+}
+
+/* Dải gold mảnh trên đỉnh màn */
+.gate::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 3;
+  background: linear-gradient(90deg, #e6b94f, var(--tet-red) 35%, #e6b94f 50%, var(--tet-red) 65%, #e6b94f);
+  pointer-events: none;
+}
+
+.card.narrow {
+  position: relative; z-index: 2;
+  width: 100%; max-width: 380px;
+  background: var(--card);
+  border: 1px solid rgba(230, 185, 79, .55);
+  border-radius: 18px;
+  padding: 30px 26px 26px;
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(230, 185, 79, .3);
+}
+.confetti-host { overflow: hidden; }
+
+.auth-head { text-align: center; margin-bottom: 20px; }
+.logo-lg {
+  width: 56px; height: 56px; margin: 0 auto 12px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 15px;
+  font-size: 28px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #e23b4e, #9c0c1f);
+  box-shadow: 0 4px 14px rgba(200, 16, 46, .4), 0 0 0 2px rgba(230, 185, 79, .55);
+}
+.auth-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
+.auth-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.note { color: var(--muted); font-size: 13px; margin: 0 0 14px; text-align: center; }
+
+form { display: flex; flex-direction: column; gap: 14px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+input {
+  font: inherit; font-weight: 400; color: var(--text);
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field);
+  transition: border-color .14s, box-shadow .14s;
+}
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+input:disabled { opacity: .6; }
+
+button {
+  font: inherit; margin-top: 2px; padding: 11px; border: none; border-radius: 10px;
+  background: var(--accent); color: var(--accent-contrast); font-weight: 700; cursor: pointer;
+  transition: background .14s, transform .06s;
+}
+button:hover:not(:disabled) { background: var(--accent-600); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .55; cursor: default; }
+
+.msg { margin-top: 14px; color: var(--bad); font-size: 13px; text-align: center; }
+.foot { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.muted { color: var(--muted); font-size: 13px; }
 .center { text-align: center; padding: 20px 0; }
-.link { background: none; color: #60a5fa; padding: 0; font-size: 12px; width: auto; }
+.link {
+  background: none; border: none; box-shadow: none; margin: 0; padding: 2px;
+  color: var(--accent); font-size: 12.5px; font-weight: 600; width: auto; cursor: pointer;
+}
+.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.link:disabled { opacity: .5; cursor: default; }
+
+/* Theo OS: chế độ tối (giữ tông đỏ–vàng, nền + thẻ tối) */
+@media (prefers-color-scheme: dark) {
+  .gate {
+    --gold: #e9c46a;
+    --tet-red: #ff5a6a;
+    --card: #141a28;
+    --text: #e7ebf3;
+    --muted: #9aa6bd;
+    --line: #30405c;
+    --accent: #ff5a6a;
+    --accent-600: #f0465a;
+    --accent-contrast: #1b0d10;
+    --accent-ring: rgba(255, 90, 106, .32);
+    --field: #101624;
+    --bad: #f87171;
+    --bg-grad-1: #190c12;
+    --bg-grad-2: #0b1020;
+    --shadow-lg: 0 22px 50px rgba(0, 0, 0, .6);
+    background-image:
+      radial-gradient(900px 440px at 85% -10%, rgba(233, 196, 106, .14), transparent 60%),
+      radial-gradient(760px 420px at 8% 0%, rgba(255, 90, 106, .12), transparent 60%),
+      linear-gradient(180deg, var(--bg-grad-1), var(--bg-grad-2) 70%);
+  }
+}
 </style>

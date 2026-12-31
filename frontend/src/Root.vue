@@ -18,7 +18,7 @@ function onLicensed() { licensed.value = true }
 
 async function recheck() {
   try {
-    const s = await api.get('/license/status', { quiet: true })
+    const s = await api.get('/license/status', { params: { force: 1 }, quiet: true })
     if (!s.allowed) licensed.value = false
   } catch { /* mất mạng: giữ nguyên, lớp Java đã cho dùng tạm bằng giấy phép */ }
 }

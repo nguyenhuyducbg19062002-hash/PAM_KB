@@ -16,8 +16,8 @@ import java.util.Map;
 @Service
 public class LicenseService {
     // Máy chủ quản lý (App-Manager trên Cloudflare) + khóa công khai Ed25519 kiểm giấy phép khi mất mạng.
-    static final String SERVER = "https://app-manager.nguyenhuyducbg19062002-5b3.workers.dev";
-    static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAuelDW5N8b4yyORKp2HSAvD+tUxaSVfQxTqX8uVVyRuQ=";
+    static final String SERVER = "https://gepa-studio.nguyenhuyducbg19062002-5b3.workers.dev";
+    static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAcYA6GpDjdnjutQ0gRGUhgJoVLh+iu6KQk8HwMokQvFA=";
     static final String APP = "pam";
     static final long RECHECK_MS = 30 * 60_000L;   // tự kiểm lại sau mỗi 30 phút khi giao diện hỏi trạng thái
 
