@@ -127,8 +127,9 @@ Luồng Seedance (tab ③ Prompt Seedance): app đổi kịch bản trong `input
 ## Tự cập nhật khi dev đẩy lên main (31/12/2026)
 
 - Mỗi lần đẩy lên nhánh `main` của GitHub, workflow `.github/workflows/release.yml` build giao diện + jar, chạy toàn bộ test, đóng gói `PAM-Studio-Setup.exe` và đăng Release `v2.6.<số lần chạy>`. Test lỗi thì không có bản mới (xem tab Actions của repo).
-- App đã cài hỏi GitHub lúc mở và mỗi 30 phút. Có bản mới: không có tác vụ nào đang chạy thì tự tải (kiểm SHA-256), tự cài im lặng vào đúng thư mục app (giữ `data\` và phim đã chạy) rồi tự mở lại; đang có tác vụ thì hiện dải báo và chờ tới khi xong.
-- Tắt / bật ở ⚙ Cài đặt → **Tự cập nhật** (tắt thì chỉ báo, bấm “Cập nhật ngay”). Ở đó cũng ghi bản đang chạy và bản mới nhất.
+- Thanh bên trái có nút **🔄 Kiểm tra cập nhật** (dưới “Nhập từ app cũ”), ghi bản đang chạy. App hỏi GitHub lúc mở và mỗi 30 phút; có bản mới thì hiện thông báo và nút đổi thành **⬇ Cập nhật lên vX**.
+- Bấm nút → xác nhận → app tải bộ cài (kiểm SHA-256), cài im lặng vào đúng thư mục app (giữ `data\` và phim đã chạy), tự tắt rồi tự mở lại. Đang có tác vụ chạy thì nút chờ tới khi xong (hoặc bấm Dừng).
+- ⚙ Cài đặt → **Tự cài bản mới** (mặc định tắt): bật thì khỏi bấm, app tự cài khi không có tác vụ đang chạy.
 - Bản chạy từ mã nguồn (máy dev, `start.bat`) không tự cập nhật: dev dùng `git pull`. Bản cài build tay trước khi có tính năng này được tính là `0.0.0`, nhưng nó chưa có mã tự cập nhật — cài tay một lần bản phát hành đầu tiên.
 
 ## Bộ viết MICRO_DRAMA v2.0-dev — DNA thể loại (31/12/2026)

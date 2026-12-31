@@ -5,6 +5,7 @@
         <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch bản Drama → Google Flow</small></div></div>
         <el-button type="primary" style="width: 100%; margin-top: 12px" @click="openNew('')">＋ Dự án mới</el-button>
         <el-button style="width: 100%; margin: 8px 0 0" @click="importOpen = true">⤓ Nhập từ app cũ</el-button>
+        <UpdateBanner />
       </div>
       <div class="plist">
         <div class="pitem" :class="{ active: !current }" @click="current = ''"><div class="pname">Tổng quan</div></div>
@@ -48,7 +49,6 @@
     </aside>
 
     <main class="main">
-      <UpdateBanner />
       <ProjectView v-if="current" :id="current" :key="current" @changed="load" @deleted="onDeleted" />
       <div v-else>
         <h2 style="margin-top: 0">Tổng quan</h2>

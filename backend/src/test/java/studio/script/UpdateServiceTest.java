@@ -29,11 +29,12 @@ class UpdateServiceTest {
         assertTrue(c.stream().anyMatch(a -> a.startsWith("/DIR=")));
     }
 
-    /** chạy từ mã nguồn (không có thư mục cài, không có pam-version.properties) → bản dev, không tự cập nhật */
+    /** chạy từ mã nguồn (không có thư mục cài) → không cài đè được; không có pam-version.properties (build tay) → bản dev */
     @Test
     void sourceBuildNeverUpdatesItself() {
         assertFalse(UpdateService.installed());
-        assertNull(UpdateService.current());
+        if (UpdateService.class.getResource("/pam-version.properties") == null) assertNull(UpdateService.current());
+        else assertNotNull(UpdateService.current()); // trên CI: jar mang số bản thật
     }
 
     /** bộ cài mở lại app khi có /RELAUNCH; CI đăng đúng tên file app tải, và ghi số bản cho jar */

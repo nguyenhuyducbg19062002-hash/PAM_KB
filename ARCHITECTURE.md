@@ -136,7 +136,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `frontend/src/components/ScriptInput.vue` | Nhập kịch bản có sẵn |
 | `frontend/src/components/OmniPanel.vue` | Dự báo + chạy Omni |
 | `frontend/src/components/RenderBoard.vue` | Bảng render, kiểm ảnh trước render |
-| `frontend/src/components/UpdateBanner.vue` | Hỏi bản mới lúc mở app + mỗi 30 phút; không có tác vụ chạy thì tự cập nhật |
+| `frontend/src/components/UpdateBanner.vue` | Nút Cập nhật ở thanh bên: hỏi bản mới lúc mở app + mỗi 30 phút, thông báo; bấm → xác nhận → cài (Tự cài bản mới bật thì khỏi bấm) |
 | `frontend/src/components/SettingsDialog.vue` | Cài đặt, model theo bước (R-BIZ-2) |
 | `engines/MANIFEST.sha256` | Hash khóa engine gốc |
 | `engines/PATCH-DAO-DIEN.sha256` | Hash các file engine đã vá có duyệt |

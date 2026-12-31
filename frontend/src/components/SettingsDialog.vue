@@ -91,8 +91,8 @@
             <el-switch v-model="s.fidelityCheck" />
           </el-tooltip>
         </el-form-item>
-        <el-form-item label="Tự cập nhật">
-          <el-tooltip placement="top" :show-after="300" content="Mỗi lần dev đẩy lên nhánh main, GitHub đăng bản mới. App hỏi lúc mở và mỗi 30 phút; có bản mới và không có tác vụ đang chạy thì tự tải, tự cài rồi mở lại. Tắt = chỉ báo, bấm Cập nhật ngay khi muốn.">
+        <el-form-item label="Tự cài bản mới">
+          <el-tooltip placement="top" :show-after="300" content="Mỗi lần dev đẩy lên nhánh main, GitHub đăng bản mới. App hỏi lúc mở và mỗi 30 phút, có bản mới thì thông báo và nút “⬇ Cập nhật” ở thanh bên sáng lên. Tắt (mặc định) = bạn bấm nút đó để cập nhật. Bật = khỏi bấm: tự tải, tự cài rồi mở lại khi không có tác vụ đang chạy.">
             <el-switch v-model="s.autoUpdate" />
           </el-tooltip>
           <span class="muted" style="margin-left: 10px">Bản đang chạy: <b>{{ upd ? upd.current : '…' }}</b><template v-if="upd && upd.latest"> · mới nhất trên GitHub: <b>{{ upd.latest }}</b></template><template v-if="upd && upd.why"> · {{ upd.why }}</template><template v-if="upd && upd.error"> · {{ upd.error }}</template></span>
