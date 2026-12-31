@@ -5,6 +5,11 @@ const http = axios.create({ baseURL: '/api', timeout: 60000 })
 http.interceptors.response.use(
   (r) => r.data,
   (e) => {
+    // bị khóa / gỡ máy / bỏ quyền giữa chừng → quay về màn đăng nhập (Root nghe sự kiện này)
+    if (e.response?.status === 403 && e.response?.data?.code === 'NEED_LICENSE') {
+      window.dispatchEvent(new Event('need-license'))
+      return Promise.reject(e)
+    }
     const msg = e.response?.data?.error || e.message
     if (!e.config?.quiet) ElMessage.error(msg) // quiet: lượt gọi tự báo lỗi theo cách riêng (vd. UpdateBanner)
     return Promise.reject(e)

@@ -3,9 +3,9 @@ import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import './style.css'
-import App from './App.vue'
+import Root from './Root.vue'
 
-createApp(App).use(ElementPlus).mount('#app')
+createApp(Root).use(ElementPlus).mount('#app')
 
 // báo server là cửa sổ app còn mở (đóng hết cửa sổ thì app tự tắt)
 // báo khi server đã được cập nhật bản mới mà cửa sổ còn giữ giao diện cũ (cửa sổ mở từ trước)

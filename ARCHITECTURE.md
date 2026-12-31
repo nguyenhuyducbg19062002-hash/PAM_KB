@@ -78,6 +78,10 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/` | Toàn bộ backend (một package phẳng) |
 | `backend/src/main/java/studio/script/ScriptStudioApplication.java` | Điểm vào Spring Boot, cổng, mở cửa sổ |
 | `backend/src/main/java/studio/script/ApiController.java` | Toàn bộ REST `/api` (dự án, Writer, cầu nối, Omni, render, chi phí) |
+| `backend/src/main/java/studio/script/WebConfig.java` | Bộ lọc: không lưu đệm index, và **cổng đăng nhập** chặn `/api/**` khi chưa có quyền |
+| `backend/src/main/java/studio/script/LicenseClient.java` | Client App Manager (đăng nhập, mã máy, giấy phép ký Ed25519) — bản gốc ở `D:/Dev/App-Manager/client-java` |
+| `backend/src/main/java/studio/script/LicenseService.java` | Trạng thái quyền (địa chỉ máy chủ + khóa công khai nhúng sẵn); `/api/license/*` |
+| `backend/src/main/java/studio/script/LicenseController.java` | REST đăng nhập: `/api/license/status · login · logout` |
 | `backend/src/main/java/studio/script/JobRegistry.java` | Chạy job nền duy nhất (R-DEV-3), xử lý tạm dừng hạn mức |
 | `backend/src/main/java/studio/script/Job.java` | Một job: log, trạng thái, `addUsage` ghi chi phí |
 | `backend/src/main/java/studio/script/ClaudeService.java` | Cổng gọi Claude chung, chọn model theo bước, phanh chi phí |
@@ -129,8 +133,9 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/test/java/studio/script/FlowSpecTest.java` | Luật FlowSpec, đọc / xuất Excel Seedance → Flow (không gọi Claude) |
 | `frontend/vite.config.js` | Dev server + proxy `/api` |
 | `frontend/src/api.js` | Cổng gọi server duy nhất (R-DEV-7) |
+| `frontend/src/Root.vue` | Cổng đăng nhập: chỉ hiện App khi tài khoản còn quyền (App Manager) |
 | `frontend/src/App.vue` | Khung app, danh sách dự án |
-| `frontend/src/components/` | Các tab/panel giao diện |
+| `frontend/src/components/` | Các tab/panel giao diện (gồm `LoginGate.vue` màn đăng nhập) |
 | `frontend/src/components/ProjectView.vue` | Màn hình một dự án (các bước ①–④) |
 | `frontend/src/components/WriterPanel.vue` | Bước Writer / duyệt |
 | `frontend/src/components/ScriptInput.vue` | Nhập kịch bản có sẵn |

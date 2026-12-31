@@ -13,6 +13,27 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class WebConfig {
+    /** Luôn cho qua kể cả khi chưa đăng nhập: để màn đăng nhập hoạt động và cửa sổ app sống / cập nhật được. */
+    private static boolean openPath(String p) {
+        if (!p.startsWith("/api/")) return true;                 // index.html, assets… → tải màn đăng nhập
+        return p.startsWith("/api/license/") || p.equals("/api/ping") || p.equals("/api/bye")
+                || p.equals("/api/quit") || p.startsWith("/api/update");
+    }
+
+    /** Chặn mọi /api/** khi chưa có quyền dùng app (chưa đăng nhập / bị khóa / gỡ máy / bỏ quyền). */
+    @Bean
+    public Filter licenseGate(LicenseService license) {
+        return (req, res, chain) -> {
+            if (req instanceof HttpServletRequest r && res instanceof HttpServletResponse w && !openPath(r.getRequestURI()) && !license.allowedCached()) {
+                w.setStatus(403);
+                w.setContentType("application/json; charset=utf-8");
+                w.getWriter().write("{\"ok\":false,\"code\":\"NEED_LICENSE\",\"error\":\"Cần đăng nhập tài khoản được cấp để dùng app.\"}");
+                return;
+            }
+            chain.doFilter(req, res);
+        };
+    }
+
     @Bean
     public Filter noCacheIndex() {
         return (req, res, chain) -> {
