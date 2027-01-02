@@ -3,6 +3,7 @@ package studio.script;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -12,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Backend tự phát hiện mất quyền / mất mạng và làm theo luật, không cần giao diện gọi gì. Máy chủ quản lý giả, đồng hồ giả, phép dò mạng giả. */
+@ExtendWith(TempHome.class)
 class LicenseServiceTest {
     @TempDir Path dir;
     private FakeLicenseServer server;
@@ -23,7 +25,6 @@ class LicenseServiceTest {
 
     @BeforeEach
     void start() throws Exception {
-        System.setProperty("studio.home", Files.createTempDirectory("ls").toString());
         server = new FakeLicenseServer();
         ProjectStore store = new ProjectStore();
         jobs = new JobRegistry(new CostLedger(store), store);

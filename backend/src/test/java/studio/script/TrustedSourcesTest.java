@@ -2,6 +2,7 @@ package studio.script;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -18,13 +19,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** App chỉ cài bản cập nhật từ kho của mình và chỉ chạy Claude Code thật; không đổi được qua API cài đặt. */
+@ExtendWith(TempHome.class)
 @SpringBootTest
 @AutoConfigureMockMvc(addFilters = false)
 class TrustedSourcesTest {
-    static {
-        try { if (System.getProperty("studio.home") == null) System.setProperty("studio.home", Files.createTempDirectory("pam-test").toString()); }
-        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-    }
     @Autowired MockMvc mvc;
     @Autowired SettingsStore settings;
     @Autowired ClaudeCli cli;

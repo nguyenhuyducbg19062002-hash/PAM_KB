@@ -184,6 +184,7 @@ import UpdateBanner from './components/UpdateBanner.vue'
 defineProps({ user: { type: String, default: '' } })
 const emit = defineEmits(['logout'])
 
+const current = ref('') // id dự án đang mở ('' = Tổng quan); đứng trước các watch dùng nó, không thì bản dev của Vite báo lỗi
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
 const ENG_SHORT = { OMNI: 'OMNI', SEEDANCE_888: '888', SEEDANCE_HAPPYWAN: 'HW' }
 const ENG_LONG = { OMNI: 'Omni', SEEDANCE_888: 'Seedance 888API', SEEDANCE_HAPPYWAN: 'Seedance Happywan' }
@@ -279,7 +280,6 @@ function openNew(day) {
 const newEngine = ref('OMNI')
 const newSeconds = ref(15)
 const list = ref([])
-const current = ref('')
 const newOpen = ref(false)
 const newName = ref('')
 const newMode = ref('FULL')

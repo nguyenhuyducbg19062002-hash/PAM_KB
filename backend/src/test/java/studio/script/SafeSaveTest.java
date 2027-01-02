@@ -1,6 +1,7 @@
 package studio.script;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +11,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** App có thể bị tắt giữa lúc đang lưu: file trạng thái cũ phải còn nguyên cho tới khi bản mới ghi xong. */
+@ExtendWith(TempHome.class)
 class SafeSaveTest {
     /** ghi được nửa chừng thì hỏng */
     public static class Broken extends Project {
@@ -18,7 +20,6 @@ class SafeSaveTest {
 
     @Test
     void anInterruptedSaveKeepsTheOldProject() throws Exception {
-        System.setProperty("studio.home", Files.createTempDirectory("ss").toString());
         ProjectStore store = new ProjectStore();
         Project p = store.create("Lưu an toàn " + System.nanoTime());
         Broken b = new Broken();

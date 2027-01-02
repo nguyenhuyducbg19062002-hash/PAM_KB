@@ -1,6 +1,7 @@
 package studio.script;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,9 +13,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Hết giờ (LUẬT mất quyền / mất mạng): dừng mọi việc, tắt cả cây tiến trình của app, không đụng tiến trình ngoài, việc dở về trạng thái tạm dừng. */
+@ExtendWith(TempHome.class)
 class JobStopTest {
     private static JobRegistry registry() throws Exception {
-        System.setProperty("studio.home", Files.createTempDirectory("js").toString());
         ProjectStore store = new ProjectStore();
         return new JobRegistry(new CostLedger(store), store);
     }

@@ -1,6 +1,7 @@
 package studio.script;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
@@ -9,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Omni bận ở dự án khác → dự án sau xếp hàng (không báo lỗi) và tự chạy khi Omni rảnh. */
+@ExtendWith(TempHome.class)
 class JobQueueTest {
 
     private static JobRegistry registry() throws Exception {
