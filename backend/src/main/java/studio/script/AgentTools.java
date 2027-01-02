@@ -344,6 +344,11 @@ public class AgentTools {
         return new ProcResult(done ? proc.exitValue() : 124, done ? out : out + "\n[timeout after " + timeoutMinutes + " min]");
     }
 
+    /** cắt khúc giữa: đầu câu nói việc gì, cuối câu thường là lỗi */
+    static String clip(String s, int max) {
+        return s == null ? "" : s.length() <= max ? s : s.substring(0, max * 2 / 3) + " … " + s.substring(s.length() - max / 3);
+    }
+
     public static String tail(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : "…[earlier output cut]\n" + s.substring(s.length() - max);

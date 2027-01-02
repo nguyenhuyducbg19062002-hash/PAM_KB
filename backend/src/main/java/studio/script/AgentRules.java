@@ -38,7 +38,7 @@ final class AgentRules {
     // ------------------------------------------------------------------ Claude Code
 
     List<String> allowed() {
-        List<String> r = new ArrayList<>(List.of("Read", "Glob", "Grep", "Bash(cd:*)", "Bash(pwd)", "Bash(ls:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)"));
+        List<String> r = new ArrayList<>(List.of("Read", "Glob", "Grep", "Bash(cd:*)", "Bash(pwd)", "Bash(ls:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(cat:*)", "Bash(cut:*)", "Bash(wc:*)", "Bash(grep:*)"));
         for (String c : commands()) r.add("Bash(" + c + ":*)");
         if (seedance) r.add(edit(workspace + "/**"));
         else {
@@ -88,6 +88,7 @@ final class AgentRules {
                 : "`node tools/<name>.mjs …` inside " + workspace + " with <name> one of: " + String.join(", ", OMNI_SCRIPTS) + ". build-full-video-prompts only with --check: the app runs the full build.")
                 + " Anything else (other scripts, node -e, python, writing outside your workspace's "
                 + (seedance ? "files" : "source/, planning/ and the three tools/spec-*.mjs files") + ") is refused: do not retry it another way."
+                + " Write one plain command at a time: a command with a loop, a shell variable or $? is refused; the exit code is reported to you anyway."
                 + (seedance ? "" : " The .mjs files you write (plans, tools/spec-*.mjs) are loaded as pure data: literals, arrays, objects, template strings, consts, "
                 + "and the template's own helper arrows; no import, no property access, no method or global calls.");
     }

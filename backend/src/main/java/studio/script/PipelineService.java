@@ -978,7 +978,7 @@ public class PipelineService {
                 } else {
                     res = tools.run(u.name(), toMap(u._input()));
                 }
-                if (res.error()) job.log("tool-result", tag + "⚠ " + u.name() + ": " + AgentTools.tail(res.text(), 600));
+                if (res.error()) job.log("tool-result", tag + "⚠ " + u.name() + ": " + AgentTools.clip(res.text(), 900));
                 results.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
                         .toolUseId(u.id()).content(AgentTools.tail(res.text(), 120_000)).isError(res.error()).build()));
             }
@@ -1034,7 +1034,7 @@ public class PipelineService {
             ClaudeCli.Reply r = cli.run(sp, job, null,
                     (name, in) -> job.log("tool", tag + toolLine(root, name, in)),
                     said -> { if (!said.isBlank()) job.log("claude", tag + said.strip()); },
-                    err -> job.log("tool-result", tag + "⚠ " + AgentTools.tail(err, 600)));
+                    err -> job.log("tool-result", tag + "⚠ " + AgentTools.clip(err, 900)));
             if ("refusal".equals(r.stopReason()))
                 throw new IllegalStateException("Claude từ chối tiếp tục ở bước này (refusal). Xem lại nội dung kịch bản.");
             if (r.subtype().startsWith("error_max")) {
@@ -1058,7 +1058,7 @@ public class PipelineService {
             case "Glob", "Grep" -> in.path("pattern").asText() + (in.has("path") ? "  (trong " + rel(root, in.path("path").asText()) + ")" : "");
             default -> in.toString();
         };
-        return name + ": " + AgentTools.tail(v, 300);
+        return name + ": " + AgentTools.clip(v, 500);
     }
 
     private static String rel(Path root, String p) {

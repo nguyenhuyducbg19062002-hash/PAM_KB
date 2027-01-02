@@ -196,6 +196,7 @@ public class ClaudeCli {
 
             JsonNode result = null;
             String lastStop = null;
+            Spent spent = new Spent();
             StringBuilder lastText = new StringBuilder();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -208,6 +209,7 @@ public class ClaudeCli {
                         continue;
                     }
                     String type = ev.path("type").asText();
+                    spent.see(ev);
                     if (type.equals("stream_event")) {
                         if (!ev.path("parent_tool_use_id").isNull() && ev.has("parent_tool_use_id")) continue;
                         JsonNode e = ev.path("event");
@@ -247,6 +249,8 @@ public class ClaudeCli {
             inT.join(5000);
             errT.join(5000);
             if (job != null) job.trackProcesses();
+            if (job != null && result != null) addUsage(job, result, model(spec, s), spec.unit);
+            else if (job != null) spent.addTo(job, spec.unit); // bị dừng hay hỏng giữa chừng: không có dòng tổng
             if (job != null && job.cancelRequested) throw new ClaudeService.CancelledException();
 
             if (result == null) {
@@ -258,7 +262,6 @@ public class ClaudeCli {
                         + (e.toLowerCase().contains("login") || e.toLowerCase().contains("auth")
                         ? " — Mở cửa sổ lệnh, gõ `claude` và đăng nhập tài khoản Claude trước." : ""));
             }
-            if (job != null) addUsage(job, result, model(spec, s), spec.unit);
             String text = result.path("result").asText(lastText.toString());
             String stop = result.path("stop_reason").asText(lastStop == null ? "end_turn" : lastStop);
             boolean isErr = result.path("is_error").asBoolean(false);
@@ -274,6 +277,33 @@ public class ClaudeCli {
             return new Reply(text, stop, result.path("session_id").asText(null), isErr, subtype);
         } finally {
             Files.deleteIfExists(sys);
+        }
+    }
+
+    /** token của từng lượt trả lời, cộng dần khi đang chạy */
+    static final class Spent {
+        private static final List<String> KINDS = List.of("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens");
+        private record Turn(String model, long[] n) {}
+        private final java.util.Map<String, Turn> turns = new java.util.LinkedHashMap<>();
+        private Turn current;
+
+        private Turn turn(JsonNode message) { return turns.computeIfAbsent(message.path("id").asText(), k -> new Turn(message.path("model").asText(""), new long[4])); }
+
+        /** một lượt được báo nhiều lần (bắt đầu, từng khối, kết thúc): giữ số lớn nhất */
+        private static void keep(Turn t, JsonNode usage) {
+            for (int i = 0; i < 4; i++) t.n()[i] = Math.max(t.n()[i], usage.path(KINDS.get(i)).asLong());
+        }
+
+        void see(JsonNode ev) {
+            JsonNode e = ev.path("event");
+            if (ev.path("type").asText().equals("assistant")) keep(turn(ev.path("message")), ev.path("message").path("usage"));
+            else if (e.path("type").asText().equals("message_start")) keep(current = turn(e.path("message")), e.path("message").path("usage"));
+            else if (e.path("type").asText().equals("message_delta") && current != null) keep(current, e.path("usage"));
+        }
+
+        void addTo(Job job, String unit) {
+            for (Turn t : turns.values()) if (java.util.Arrays.stream(t.n()).sum() > 0) job.addUsage(t.model(), unit, t.n()[0], t.n()[1], t.n()[2], t.n()[3]);
+            turns.clear();
         }
     }
 

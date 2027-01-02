@@ -22,6 +22,7 @@ class AgentRulesTest {
         assertTrue(r.mayRun(OMNI, List.of("production-phim/tools/build-full-video-prompts.mjs", "--check", "planning/full-plan/sc-1.mjs")));
         for (List<String> a : List.of(List.of("tools/build-full-video-prompts.mjs"), List.of("tools/build-full-video-prompts.mjs", "x.mjs", "--check"), List.of("tools/build-full-video-prompts.mjs", "--checkx")))
             assertFalse(r.mayRun(ws, a), "build đầy đủ là việc của app: " + a);
+        assertTrue(r.allowed().containsAll(List.of("Bash(cat:*)", "Bash(cut:*)")));
         for (String c : r.allowed()) if (c.contains("build-full-video-prompts")) assertTrue(c.endsWith(" --check:*)"), c);
         for (String[] a : new String[][]{{"tools/deliver-output.mjs", "x"}, {"planning/full-plan/sc-1.mjs"}, {"planning/tools/check-specs.mjs"}, {"../run-pipeline.mjs"}, {"tools/../planning/x.mjs"}})
             assertFalse(r.mayRun(ws, List.of(a)), a[0]);
