@@ -9,7 +9,7 @@ import java.nio.file.Path;
 /**
  * Rào cho mọi lệnh node chạy trong engine, đặt qua biến NODE_OPTIONS nên tiến trình node con cũng nhận (engine giữ nguyên bản gốc).
  * - Luôn có: resources/node-guard/guard.mjs — file .mjs do Claude viết chỉ được nạp như dữ liệu.
- * - Lệnh do Claude gọi có thêm --permission của Node: chỉ đọc trong engine, chỉ ghi trong thư mục làm việc, không mở tiến trình khác.
+ * - Lệnh do Claude gọi có thêm --permission của Node: chỉ đọc trong engine, chỉ ghi các thư mục kết quả được kê, không mở tiến trình khác.
  */
 final class NodeGuard {
     private NodeGuard() {}
@@ -38,9 +38,12 @@ final class NodeGuard {
     static String options() { return "--import=" + dir().resolve("guard.mjs").toUri().toASCIIString(); }
 
     /** cho lệnh Claude gọi */
-    static String confined(Path root, Path workspace) {
-        return "--permission " + quoted("--allow-fs-read", root) + quoted("--allow-fs-read", dir()) + quoted("--allow-fs-write", workspace) + options();
+    static String confined(Path root, java.util.List<Path> writable) {
+        StringBuilder s = new StringBuilder("--permission " + quoted("--allow-fs-read", root) + quoted("--allow-fs-read", dir()));
+        // kê cả thư mục lẫn "/*": thư mục chưa có thì Node không tự hiểu là thư mục
+        for (Path w : writable) s.append(quoted("--allow-fs-write", w)).append(quoted("--allow-fs-write", w + "/*"));
+        return s + options() + "?root=" + java.net.URLEncoder.encode(root.toString(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    private static String quoted(String flag, Path p) { return flag + "=\"" + p.toString().replace('\\', '/') + "\" "; }
+    private static String quoted(String flag, Object p) { return flag + "=\"" + p.toString().replace('\\', '/') + "\" "; }
 }

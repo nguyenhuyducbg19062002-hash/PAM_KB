@@ -8,24 +8,28 @@ import { fileURLToPath } from 'node:url'
 
 const { parse } = createRequire(import.meta.url)('./babel-parser.cjs')
 
-/** gốc engine: thư mục NGOÀI CÙNG có file đánh dấu — Claude ghi được file cùng tên vào thư mục con nên không lấy cái gần nhất */
 const there = (f) => { try { return existsSync(f) } catch { return false } } // ngoài phần được đọc (--permission)
-function engineRoot(file) {
-  let root = ''
-  for (let d = dirname(file); ; d = dirname(d)) {
-    if (there(join(d, 'run-pipeline.mjs')) || there(join(d, 'config', 'routes.json'))) root = d
-    if (dirname(d) === d) return root
-  }
+/** gốc engine app truyền vào (lệnh Claude gọi) */
+const given = new URL(import.meta.url).searchParams.get('root')
+const GIVEN = given ? realpathSync.native(given) : ''
+
+/** Mọi gốc engine có thể có của file: gốc app truyền vào và MỌI thư mục cha có file đánh dấu. Thừa gốc giả (Claude đặt, hay thư mục ngoài engine) chỉ làm rào chặt thêm. */
+function engineRoots(file) {
+  const roots = GIVEN ? [GIVEN] : []
+  for (let d = dirname(file); dirname(d) !== d; d = dirname(d)) if (there(join(d, 'run-pipeline.mjs')) || there(join(d, 'config', 'routes.json'))) roots.push(d)
+  return roots
 }
 
+const same = (a, b) => { try { return readFileSync(a).equals(readFileSync(b)) } catch { return false } }
+
 /** file trong vùng phim (không phải mã engine) */
-function authored(file) {
-  const root = engineRoot(file)
-  if (!root) return false
-  const rel = relative(root, file).replaceAll('\\', '/').toLowerCase()
-  if (!/^(work|films|inbox|output|input-[^/]+|production-[^/]+)\//.test(rel)) return false
-  return !/^(work\/[^/]+\/)?production-[^/]+\/tools\/(?!spec-(characters|locations|props)\.mjs$)/.test(rel)
-}
+const authored = (file) => engineRoots(file).some((root) => {
+  const rel = relative(root, file).replaceAll('\\', '/')
+  if (!/^(work|films|inbox|output|input-[^/]+|production-[^/]+)\//i.test(rel)) return false
+  const engineCopy = rel.match(/^work\/[^/]+\/(production\/.+)$/i) // app chép mã engine vào bản sao của thợ (PipelineService.authorCopy): phải giống hệt bản gốc
+  if (engineCopy) return !same(file, join(root, engineCopy[1]))
+  return !/^(work\/[^/]+\/)?production-[^/]+\/tools\/(?!spec-(characters|locations|props)\.mjs$)/i.test(rel) // tools/: Claude không ghi được (AgentRules)
+})
 
 export function dataOnly(source, file) {
   const ast = parse(source, { sourceType: 'module', createParenthesizedExpressions: false })

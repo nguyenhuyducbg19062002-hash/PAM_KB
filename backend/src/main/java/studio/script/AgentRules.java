@@ -16,6 +16,9 @@ final class AgentRules {
     private static final List<String> OMNI_SPECS = List.of("tools/spec-characters.mjs", "tools/spec-locations.mjs", "tools/spec-props.mjs");
     private static final List<String> SEEDANCE_STEPS = List.of("run", "overview");
 
+    /** nơi các script trên ghi kết quả */
+    private static final List<String> RESULTS = List.of("source", "planning", "video-full", "assets", "pipeline-state.json");
+
     private final Path root;
     private final String film;
     /** thư mục làm việc của Claude, tính từ root: production-<phim>, bản sao riêng của worker, hoặc films/<phim> */
@@ -79,7 +82,7 @@ final class AgentRules {
     String note() {
         return "\n\nShell limits set by the app: the only node commands that run are " + (seedance
                 ? "`node src/cli.mjs run " + workspace + " …` and `node src/cli.mjs overview " + workspace + "` from the engine root."
-                : "`node tools/<name>.mjs …` inside " + workspace + " with <name> one of: " + String.join(", ", OMNI_SCRIPTS) + ".")
+                : "`node tools/<name>.mjs …` inside " + workspace + " with <name> one of: " + String.join(", ", OMNI_SCRIPTS) + ". build-full-video-prompts only with --check: the app runs the full build.")
                 + " Anything else (other scripts, node -e, python, writing outside your workspace's "
                 + (seedance ? "files" : "source/, planning/ and the three tools/spec-*.mjs files") + ") is refused: do not retry it another way."
                 + (seedance ? "" : " The .mjs files you write (plans, tools/spec-*.mjs) are loaded as pure data: literals, arrays, objects, template strings, consts, "
@@ -99,8 +102,11 @@ final class AgentRules {
     private static final List<String> SECRETS = List.of(Paths2.data().toAbsolutePath().normalize() + "/**", LicenseClient.defaultStore("pam").getParent() + "/**",
             System.getProperty("user.home") + "/.claude/.credentials.json", System.getProperty("user.home") + "/.claude.json");
 
-    /** rào của chính Node cho lệnh Claude gọi: tham số nào của script cũng không đọc ngoài engine, không ghi ngoài thư mục làm việc được */
-    String nodeOptions() { return NodeGuard.confined(root, root.resolve(workspace)); }
+    /** rào của chính Node cho lệnh Claude gọi: tham số nào của script cũng không đọc ngoài engine, không ghi ra ngoài các thư mục kết quả được (nhất là tools/) */
+    String nodeOptions() {
+        Path ws = root.resolve(workspace);
+        return NodeGuard.confined(root, seedance ? List.of(ws) : RESULTS.stream().map(ws::resolve).toList());
+    }
 
     // ------------------------------------------------------------------ API key
 

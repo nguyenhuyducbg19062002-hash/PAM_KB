@@ -90,6 +90,18 @@ class NodeGuardTest {
         assertNotEquals(0, AgentTools.exec(List.of(PipelineService.findNode(), "tools/plan-status.mjs", "a.mjs"), root.resolve("work/phim-a/production-phim"), null, 2).code());
     }
 
+    /** thư mục chứa engine tình cờ cũng có file đánh dấu: rào vẫn bật */
+    @Test
+    void aMarkerAboveTheEngineDoesNotTurnTheGuardOff() throws Exception {
+        Files.createDirectories(tmp.resolve("config"));
+        Files.writeString(tmp.resolve("config/routes.json"), "{}");
+        put("production-phim/planning/full-plan/a.mjs", "export default [process.pid]");
+        assertNotEquals(0, app("plan-status.mjs", "a.mjs").code());
+        assertNotEquals(0, claude("plan-status.mjs", "a.mjs").code());
+        Files.delete(root.resolve("run-pipeline.mjs")); // không còn dấu nào: gốc app truyền vào vẫn đủ
+        assertNotEquals(0, claude("plan-status.mjs", "a.mjs").code());
+    }
+
     @Test
     void plainDataLoadsExactlyAsWritten() throws Exception {
         put("production-phim/planning/full-plan/a.mjs", """
@@ -128,7 +140,7 @@ class NodeGuardTest {
         put("production-khac/source/a.json", "{}");
         Path out = tmp.resolve("ngoai.json"), secret = Files.writeString(tmp.resolve("settings.json"), "khoa");
         assertEquals(0, claude("plan-status.mjs", "a.mjs").code());
-        assertEquals(0, claude("audit-performance.mjs", ws.resolve("source.json").toString()).code());
+        assertEquals(0, claude("audit-performance.mjs", ws.resolve("planning/kq.json").toString()).code());
         for (Path p : List.of(out, root.resolve("production-khac/source/a.json"), root.resolve("run-pipeline.mjs")))
             assertNotEquals(0, claude("audit-performance.mjs", p.toString()).code(), p.toString());
         assertFalse(Files.exists(out));

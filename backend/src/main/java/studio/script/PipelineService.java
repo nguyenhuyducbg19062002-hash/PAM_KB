@@ -543,7 +543,7 @@ public class PipelineService {
      * production/ "không có", Claude/node trong bản sao cũng không tới được engine, và cả 47 worker PLANS chết trước khi chạy.
      * Engine gốc không bị sửa.
      */
-    private void authorCopy(Job job, Path root, String node, String film, String name) throws Exception {
+    void authorCopy(Job job, Path root, String node, String film, String name) throws Exception {
         synchronized (copyLock) {
             Path base = root.resolve("work").resolve(film + "-" + name);
             if (Files.exists(base, LinkOption.NOFOLLOW_LINKS)) removeCopy(job, root, base); // sót lại từ lần trước cùng tên
@@ -603,7 +603,7 @@ public class PipelineService {
     }
 
     /** File plan của cảnh trong bản sao đã qua --check? (để giữ việc đã xong của worker bị ngắt) */
-    private boolean salvage(Job job, Path root, String node, String film, String scene, String copy) {
+    boolean salvage(Job job, Path root, String node, String film, String scene, String copy) {
         try {
             Path f = root.resolve(copy).resolve("planning").resolve("full-plan").resolve("sc-" + scene + ".mjs");
             if (!Files.isRegularFile(f)) return false;
