@@ -8,7 +8,7 @@
 export function createDraftQueue({ send, onChange = () => {}, onOther = () => {}, now = Date.now, retryMs = 3000, tab = '' }) {
   const queue = new Map()    // id → lời ghi đang chờ
   const typing = new Set()   // ô vừa gõ, chưa kịp thành lời ghi
-  const states = new Map()   // id → { state: 'pending' | 'kept' | 'refused', reason }
+  const states = new Map()   // id → { state: 'pending' | 'kept' | 'refused', reason, text }; text: chữ mà server chưa xác nhận đã giữ
   const seen = new Map()     // id → giờ của bản nháp trên server mà cửa sổ này biết
   let pumping = null
   let failing = false        // lần gửi gần nhất không tới được server
@@ -16,21 +16,23 @@ export function createDraftQueue({ send, onChange = () => {}, onOther = () => {}
   let last = 0
 
   const idOf = (d) => d.project + '|' + d.key
-  const stamp = () => (last = Math.max(now(), last + 1))
-  function set(id, state, reason = '') {
-    if (state) states.set(id, { state, reason })
+  // luôn tăng, trừ khi đồng hồ máy vừa lùi: giờ ở tương lai thì server không nhận
+  const stamp = () => (last = last > now() + 60_000 ? now() : Math.max(now(), last + 1))
+  function set(id, state, text = '', reason = '') {
+    if (state) states.set(id, { state, reason, text: state === 'kept' ? '' : text })
     else states.delete(id)
   }
 
   function settle(id, d, state, reason) {
     if (queue.get(id) !== d) return // đã có bản mới hơn đang chờ
     queue.delete(id)
-    if (!typing.has(id)) set(id, d.text === null ? null : state, reason)
+    if (!typing.has(id)) set(id, d.text === null ? null : state, d.text, reason)
   }
 
   async function drain() {
     while (queue.size) {
       const [id, d] = queue.entries().next().value
+      if (d.at > now() + 60_000) d.at = stamp() // chờ từ trước khi đồng hồ lùi
       let r
       try {
         r = await send({ ...d, prev: seen.get(id) || 0, tab })
@@ -66,13 +68,15 @@ export function createDraftQueue({ send, onChange = () => {}, onOther = () => {}
     idOf, pump, states,
     get failing() { return failing },
     /** vừa gõ: chữ mới nhất chưa được giữ */
-    typed(id) { typing.add(id); set(id, 'pending'); onChange() },
+    typed(id) { typing.add(id); set(id, 'pending', states.get(id)?.text); onChange() },
+    /** chữ của ô này mà server chưa giữ được, null = không có */
+    unkept: (id) => { const s = states.get(id); return s && s.state !== 'kept' ? s.text : null },
     push(d) {
       const id = idOf(d)
       typing.delete(id)
       queue.set(id, { ...d, at: stamp() })
       if (d.text === null) set(id, null)
-      else set(id, 'pending')
+      else set(id, 'pending', d.text)
       onChange()
       return pump()
     },

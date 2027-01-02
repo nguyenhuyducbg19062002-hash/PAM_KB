@@ -16,8 +16,12 @@ import java.util.Map;
 @RequestMapping("/api/drafts")
 public class DraftController {
     private final DraftStore drafts;
+    private final LicenseService license;
 
-    public DraftController(DraftStore drafts) { this.drafts = drafts; }
+    public DraftController(DraftStore drafts, LicenseService license) {
+        this.drafts = drafts;
+        this.license = license;
+    }
 
     public record Body(String project, String key, String text, String base, long at, long prev, String tab, boolean shelve) {}
 
@@ -28,8 +32,13 @@ public class DraftController {
     public Map<String, Object> put(@RequestBody Body b) throws Exception {
         String project = b.project() == null ? "" : b.project();
         boolean other = false;
-        if (b.shelve()) drafts.shelve(project, b.key(), b.text(), b.at());
-        else other = drafts.put(project, b.key(), b.text(), b.base(), b.at(), b.prev(), b.tab());
+        boolean open = license.allowedCached(); // đang khóa thì câu trả lời không nói dự án có hay không, có nháp khác hay không
+        try {
+            if (b.shelve()) drafts.shelve(project, b.key(), b.text(), b.at());
+            else other = drafts.put(project, b.key(), b.text(), b.base(), b.at(), b.prev(), b.tab()) && open;
+        } catch (DraftStore.Gone e) {
+            if (open) throw e;
+        }
         return Map.of("ok", true, "at", b.at(), "other", other); // at: giao diện đối chiếu đúng bản nào đã ghi
     }
 

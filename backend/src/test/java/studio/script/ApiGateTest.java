@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 class ApiGateTest {
     @LocalServerPort int port;
     @MockBean LicenseService license;
+    @org.springframework.beans.factory.annotation.Autowired ProjectStore store;
 
     @BeforeEach
     void locked() { when(license.allowedCached()).thenReturn(false); }
@@ -65,6 +66,24 @@ class ApiGateTest {
         String me = "localhost:" + port;
         assertNotEquals(403, send("PUT", "/api/drafts", me));
         assertEquals(403, send("GET", "/api/drafts?project=", me));
+    }
+
+    /** đang khóa: không dò được máy này có dự án nào, dự án nào có nháp */
+    @Test
+    void lockedDraftAnswersDoNotTellWhichProjectsExist() throws Exception {
+        String id = store.create("Khóa " + System.nanoTime()).id;
+        for (int i = 1; i <= 2; i++) {
+            String[] got = new String[2];
+            for (int k = 0; k < 2; k++) {
+                var c = (java.net.HttpURLConnection) new java.net.URL("http://localhost:" + port + "/api/drafts").openConnection();
+                c.setRequestMethod("PUT");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.getOutputStream().write(("{\"project\":\"" + (k == 0 ? id : "khong-co") + "\",\"key\":\"idea\",\"text\":\"x" + i + "\",\"at\":" + i + ",\"tab\":\"t" + i + "\"}").getBytes(StandardCharsets.UTF_8));
+                got[k] = c.getResponseCode() + new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            }
+            assertEquals(got[1], got[0]);
+        }
     }
 
     @Test

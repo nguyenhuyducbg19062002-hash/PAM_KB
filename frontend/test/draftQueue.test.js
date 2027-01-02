@@ -83,7 +83,9 @@ test('server không giữ thì báo lý do; ô khác ghi được không xóa l�
   await s.q.push(d('x'))
   s.fail = null
   await s.q.push(d('y', 'note'))
-  assert.deepEqual(s.q.states.get('p|idea'), { state: 'refused', reason: 'quá dài' })
+  assert.deepEqual(s.q.states.get('p|idea'), { state: 'refused', reason: 'quá dài', text: 'x' })
+  assert.equal(s.q.unkept('p|idea'), 'x', 'màn khóa còn chép ra được')
+  assert.equal(s.q.unkept('p|note'), null)
   await s.q.push(d('ngắn'))
   assert.equal(s.state(), 'kept')
 })
@@ -99,6 +101,22 @@ test('cửa sổ khác cũng đang gõ thì được báo', { timeout: 2000 }, a
   const s = rig({ reply: { other: true } })
   await s.q.push(d('x'))
   assert.deepEqual(s.others, ['p|idea'])
+})
+
+test('đồng hồ máy lùi: bản chờ và bản mới đều mang giờ không ở tương lai', { timeout: 2000 }, async () => {
+  let t = 10_000_000
+  const calls = []
+  let down = true
+  const q = createDraftQueue({ now: () => t, retryMs: 5, send: async (b) => { calls.push({ ...b }); if (down) throw new Error('x'); return { ok: true, at: b.at } } })
+  await q.push(d('trước khi lùi'))
+  t -= 600_000
+  down = false
+  await tick(30)
+  assert.ok(calls.at(-1).at <= t + 60_000)
+  assert.equal(q.states.get('p|idea').state, 'kept')
+  await q.push(d('sau'))
+  assert.ok(calls.at(-1).at <= t + 60_000)
+  assert.equal(q.states.get('p|idea').state, 'kept')
 })
 
 test('bỏ nháp thì không còn chữ chờ', { timeout: 2000 }, async () => {

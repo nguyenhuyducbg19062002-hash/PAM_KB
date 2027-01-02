@@ -50,3 +50,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Claude (API key) | Đọc / ghi file tính theo đường dẫn thật: liên kết trong thư mục phim không dẫn ra ngoài | `AuthorCopyTest` |
 | 02/01/2027 | Omni | Mọi lệnh Claude được gọi chạy như khi không có rào; build đầy đủ chỉ app chạy; mã bản sao nạp đúng nội dung vừa so | `AuthorCopyTest`, `AgentRulesTest` |
 | 02/01/2027 | Cập nhật | Bản cũ để dở từ bộ cài trước, thiếu file ghi giai đoạn, vẫn cập nhật và quay lại được | `UpdateScriptTest` |
+| 02/01/2027 | Giao diện | Nháp: không tự bỏ bản nào, hết chỗ thì báo; đồng hồ máy lùi vẫn giữ được; trần dung lượng tính đủ; màn khóa trả lời như nhau | `KeepWorkTest`, `ApiGateTest`, `frontend/test/draftQueue.test.js` |

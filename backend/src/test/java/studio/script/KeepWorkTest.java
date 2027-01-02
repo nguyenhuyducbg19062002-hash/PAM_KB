@@ -37,6 +37,7 @@ class KeepWorkTest {
 
     @BeforeEach
     void project() throws Exception {
+        org.mockito.Mockito.when(license.allowedCached()).thenReturn(true);
         p = store.create("Giữ việc " + System.nanoTime());
         p.mode = "SCRIPT";
         store.save(p);
@@ -115,6 +116,7 @@ class KeepWorkTest {
         draft(p.id, "idea", big, 1);
         draft(p.id, "script", big, 1);
         assertEquals(409, status(p.id, "characters", big, 1));
+        assertEquals(400, mvc.perform(put("/api/drafts").contentType("application/json").content(M.writeValueAsString(Map.of("project", p.id, "key", "note", "text", "x", "base", big, "at", 1)))).andReturn().getResponse().getStatus());
         draft(p.id, "script", "ngắn lại", 2);
         draft(p.id, "characters", big, 2);
         assertEquals(big.length(), drafts(p.id).path("idea").path("text").asText().length(), "nháp đang có không bị bỏ");
@@ -134,6 +136,15 @@ class KeepWorkTest {
         List<String> r = new java.util.ArrayList<>();
         drafts(p.id).forEach(d -> r.add(d.path("text").asText()));
         return r.stream().sorted().toList();
+    }
+
+    /** đồng hồ máy vừa lùi: cửa sổ đang gõ tiếp đúng bản của mình vẫn ghi được */
+    @Test
+    void theClockMayGoBack() throws Exception {
+        long now = System.currentTimeMillis();
+        typed("a", "trước", now, 0);
+        typed("a", "sau", now - 180_000, now);
+        assertEquals(List.of("sau"), texts());
     }
 
     /** hai cửa sổ cùng gõ một ô: bản gõ sau cùng nằm trong ô, bản kia được cất, không bản nào mất */
@@ -158,10 +169,11 @@ class KeepWorkTest {
     /** chữ bị app thay (Dùng IDEA này…) được cất sang bên, lưu hay bỏ nháp của ô không làm mất */
     @Test
     void shelvedTextSurvives() throws Exception {
-        for (int i = 1; i <= 4; i++) call(put("/api/drafts"), Map.of("project", p.id, "key", "idea", "text", "cũ " + i, "at", i, "tab", "a", "shelve", true));
+        for (int i = 1; i <= 9; i++) call(put("/api/drafts"), Map.of("project", p.id, "key", "idea", "text", "cũ " + i, "at", i, "tab", "a", "shelve", true));
+        assertEquals(409, mvc.perform(put("/api/drafts").contentType("application/json").content(M.writeValueAsString(Map.of("project", p.id, "key", "idea", "text", "cũ 10", "at", 10, "shelve", true)))).andReturn().getResponse().getStatus(), "hết chỗ thì từ chối, không tự bỏ bản nào");
         typed("a", "đang gõ", 10, 0);
         typed("a", null, 11, 10);
-        assertEquals(List.of("cũ 2", "cũ 3", "cũ 4"), texts());
+        assertEquals(java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(i -> "cũ " + i).toList(), texts());
     }
 
     private int status(String project, String key, String text, long at) throws Exception {
