@@ -23,6 +23,15 @@ public class ProjectStore {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final Path root = Paths2.data().resolve("projects");
 
+    /** lúc mở app: bỏ file tạm sót lại khi lần trước bị tắt giữa lúc ghi (tên do replace() đặt: <file>.<đuôi><số>.tmp) */
+    public ProjectStore() {
+        if (!Files.isDirectory(Paths2.data())) return;
+        try (Stream<Path> s = Files.walk(Paths2.data(), 4)) {
+            for (Path p : s.filter(f -> f.getFileName().toString().matches(".+\\.(json|md|txt)\\d+\\.tmp")).toList()) Files.deleteIfExists(p);
+        } catch (java.io.IOException | java.io.UncheckedIOException ignored) { // không dọn được thì thôi, lần sau dọn
+        }
+    }
+
     public Path dir(String id) {
         if (!id.matches("[a-z0-9-]+")) throw new IllegalArgumentException("id không hợp lệ");
         return root.resolve(id);
@@ -72,14 +81,22 @@ public class ProjectStore {
 
     /** Ghi ra file tạm rồi đổi tên: app bị tắt giữa lúc ghi thì bản cũ vẫn nguyên. */
     static void writeJson(ObjectMapper m, Path f, Object v) throws java.io.IOException {
+        replace(f, tmp -> m.writeValue(tmp.toFile(), v));
+    }
+
+    private interface Write { void to(Path tmp) throws java.io.IOException; }
+
+    private static void replace(Path f, Write w) throws java.io.IOException {
         Path tmp = Files.createTempFile(f.toAbsolutePath().getParent(), f.getFileName().toString(), ".tmp");
         try {
-            m.writeValue(tmp.toFile(), v);
+            w.to(tmp);
             for (int i = 0; ; i++) {
                 try {
                     Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                     return;
-                } catch (java.nio.file.AccessDeniedException e) { // Windows: có nơi đang mở file này để đọc — chờ đọc xong
+                } catch (java.nio.file.NoSuchFileException e) {
+                    throw e;
+                } catch (java.nio.file.FileSystemException e) { // Windows: chương trình khác đang giữ file này — chờ nó nhả
                     if (i >= 40) throw e;
                     try { Thread.sleep(25); } catch (InterruptedException x) { Thread.currentThread().interrupt(); throw e; }
                 }
@@ -96,7 +113,7 @@ public class ProjectStore {
 
     public void writeText(String id, String name, String text) throws Exception {
         Files.createDirectories(inputDir(id));
-        Files.writeString(inputDir(id).resolve(name), text == null ? "" : text, StandardCharsets.UTF_8);
+        replace(inputDir(id).resolve(name), tmp -> Files.writeString(tmp, text == null ? "" : text, StandardCharsets.UTF_8));
     }
 
     public synchronized void delete(String id) throws Exception {
