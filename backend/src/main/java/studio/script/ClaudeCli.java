@@ -73,6 +73,12 @@ public class ClaudeCli {
         }
     }
 
+    /** Claude Code trên Windows chạy lệnh bằng bash của Git: thiếu nó thì Claude không có công cụ Bash, làm việc không kiểm được, tốn tiền vô ích. */
+    static void requireBash() {
+        if (System.getProperty("os.name", "").startsWith("Windows") && Env.gitBash() == null)
+            throw new IllegalStateException("Máy này chưa có Git for Windows nên Claude không chạy được lệnh kiểm. Cài ở https://git-scm.com/download/win (bấm Next tới hết), mở lại app rồi bấm Chạy tiếp.");
+    }
+
     public boolean found() { return exe() != null; }
 
     // ------------------------------------------------------------------ một lần gọi
@@ -138,6 +144,7 @@ public class ClaudeCli {
         if (exe == null)
             throw new IllegalStateException("Không tìm thấy Claude Code (claude.exe). Cài bằng `npm install -g @anthropic-ai/claude-code`, "
                     + "chạy `claude` một lần để đăng nhập, hoặc chỉ đường dẫn claude.exe trong Cài đặt.");
+        if (spec.tools != null && spec.tools.contains("Bash")) requireBash();
         Settings s = settings.get();
         Path sys = Files.createTempFile("ss-system-", ".md");
         Files.writeString(sys, spec.system == null ? "" : spec.system, StandardCharsets.UTF_8);

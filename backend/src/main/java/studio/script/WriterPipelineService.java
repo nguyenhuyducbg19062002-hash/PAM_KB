@@ -218,6 +218,7 @@ public class WriterPipelineService {
         job.stage = "MICRO_DRAMA: " + (untilDesign ? "bước 0–4 tới cổng thiết kế" : st.dnaDesignAt.isBlank() ? "bước 0–9 một mạch" : "bước 5–9 viết các tập");
         job.log("stage", "▶ " + MicroDramaWriter.LABEL + " — " + job.stage + ". Runner của sếp gọi Claude Code cho từng bước (phiên độc lập); "
                 + "hết hạn mức 5 giờ thì runner tự chờ rồi chạy tiếp. Bấm Dừng rồi chạy lại: làm tiếp từ bước đang dở.");
+        ClaudeCli.requireBash();
         MicroDramaWriter.Outcome o = MicroDramaWriter.run(job, st.dnaSlug, w.resolve("input.md"), MicroDramaWriter.minutes(st.target),
                 untilDesign, st.model, st.effort, claude.cliExe());
         checkCancel(job);

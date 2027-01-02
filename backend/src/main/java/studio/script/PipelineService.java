@@ -139,6 +139,7 @@ public class PipelineService {
     }
 
     public void run(Job job, String projectId, boolean fresh) throws Exception {
+        if (claude.useCli()) ClaudeCli.requireBash(); // trước mọi bước, không để hỏng giữa chừng
         { // nhánh video (13/12/2026): Seedance 888API / Happywan chạy engine riêng
             Project p0 = store.get(projectId);
             if (Seedance.is(p0)) { new SeedanceRun(this).run(job, p0, fresh); return; } // luồng Seedance riêng: SeedanceRun.java

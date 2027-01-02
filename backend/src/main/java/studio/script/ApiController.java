@@ -200,6 +200,7 @@ public class ApiController {
         m.put("claudeCli", s.claudeCli);
         Path exe = cli.exe();
         m.put("cliFound", exe != null);
+        m.put("gitBash", Env.gitBash() != null);
         m.put("cliPath", exe == null ? "" : exe.toString());
         m.put("apiKeyMasked", SettingsStore.mask(s.apiKey));
         m.put("hasApiKey", s.apiKey != null && !s.apiKey.isBlank());
