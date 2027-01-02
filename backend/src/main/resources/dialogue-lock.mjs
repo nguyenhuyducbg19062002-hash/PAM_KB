@@ -19,7 +19,11 @@ const [ROOT, FILM, MODE = 'deliver'] = process.argv.slice(2);
 const { run } = await import(pathToFileURL(join(ROOT, 'production-template', 'tools', 'parse-source.mjs')).href);
 // Một cặp nháy bọc trọn câu (GRACE: "…") là cách viết kịch bản, không phải chữ của câu: bước FIX của engine đòi bỏ nó, nên bỏ ở cả hai bên trước khi so.
 const unwrap = (s) => (s.length > 2 && s.startsWith("'") && s.endsWith("'") ? s.slice(1, -1).trim() : s);
-const norm = (s) => unwrap(String(s ?? '').normalize('NFC').replace(/[‘’“”"]/g, "'").replace(/\s+/g, ' ').trim());
+// Dấu đầu và dấu cuối chưa chắc là một cặp, và câu chia nhiều shot thì mỗi mảnh giữ một dấu: bản bỏ nháy chỉ dùng để so bằng nhau, tìm mảnh thì dùng bản còn nguyên (raw).
+const plain = (s) => String(s ?? '').normalize('NFC').replace(/[‘’“”"]/g, "'").replace(/\s+/g, ' ').trim();
+const both = (s) => ({ text: unwrap(plain(s)), raw: plain(s) });
+/** mảnh nằm trong câu, kể cả khi mảnh tự bọc thêm một cặp nháy; trả về đúng đoạn chữ khớp */
+const found = (raw, piece) => [piece.raw, piece.text].find((p) => p && raw.includes(p));
 const letters = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** câu nói (line) + giọng đọc (voice) theo thứ tự kịch bản; locked = người nói là nhân vật / giọng đọc */
@@ -28,7 +32,7 @@ function spoken(dir) {
   const out = [];
   for (const sc of d.scenes ?? []) for (const b of sc.beats ?? []) {
     if (b.kind !== 'line' && b.kind !== 'voice') continue;
-    out.push({ scene: sc.key, who: b.speakerLabel ?? b.speaker ?? '', text: norm(b.text), locked: b.kind === 'voice' || !b.speakerUnmapped });
+    out.push({ scene: sc.key, who: b.speakerLabel ?? b.speaker ?? '', ...both(b.text), locked: b.kind === 'voice' || !b.speakerUnmapped });
   }
   return out;
 }
@@ -69,24 +73,23 @@ if (MODE === 'deliver') {
       // mỗi khối "Dialogue:" chạy tới mốc shot kế tiếp "[a-bs]" / "[final hold]" hoặc hết prompt
       for (const block of row.split(/\bDialogue:\s*/).slice(1)) {
         const body = block.split(/\s\[(?:\d|final hold)/)[0];
-        for (const m of body.matchAll(/(?:^|\s)- ([^"]{1,1500}?): "([^"]+)"/g)) delivered.push({ where: `prompt ${seg}`, text: norm(m[2]) });
-        for (const m of body.matchAll(/'s line[^:{]{0,400}:\s*\{([^}]+)\}/g)) delivered.push({ where: `prompt ${seg}`, text: norm(m[1]) });
+        for (const m of body.matchAll(/(?:^|\s)- ([^"]{1,1500}?): "([^"]+)"/g)) delivered.push({ where: `prompt ${seg}`, ...both(m[2]) });
+        for (const m of body.matchAll(/'s line[^:{]{0,400}:\s*\{([^}]+)\}/g)) delivered.push({ where: `prompt ${seg}`, ...both(m[1]) });
       }
     });
   } else report.notInScript.push({ where: 'output', text: `thiếu ${finalTxt}` });
   const overlay = join(ROOT, `production-${FILM}`, 'video-full', 'voice-overlay.json');
   if (existsSync(overlay)) {
-    for (const r of JSON.parse(readFileSync(overlay, 'utf8')).rows ?? []) if (r?.text) delivered.push({ where: `voice-overlay ${r.segmentId ?? r.order}`, text: norm(r.text) });
+    for (const r of JSON.parse(readFileSync(overlay, 'utf8')).rows ?? []) if (r?.text) delivered.push({ where: `voice-overlay ${r.segmentId ?? r.order}`, ...both(r.text) });
   }
-  const texts = original.map((o) => o.text);
-  for (const d of delivered) if (!texts.some((t) => t === d.text || t.includes(d.text))) report.notInScript.push(d);
+  for (const d of delivered) if (!original.some((o) => o.text === d.text || found(o.raw, d))) report.notInScript.push({ where: d.where, text: d.text });
   // 3) độ phủ: mỗi câu kịch bản được ghép đủ từ các mảnh đã giao (một câu dài có thể chia qua nhiều shot)
   // mảnh dài trước: một mảnh ngắn của câu khác ("No.", "Monday.") gỡ trước sẽ cắt ngang mảnh dài làm nó không còn khớp
-  const pieces = delivered.map((d) => d.text).sort((a, b) => b.length - a.length);
+  const pieces = [...delivered].sort((a, b) => b.raw.length - a.raw.length);
   for (const o of original) {
-    if (pieces.includes(o.text)) continue;
-    let rest = o.text;
-    for (const p of pieces) if (p && rest.includes(p)) rest = rest.replace(p, ' ');
+    if (pieces.some((p) => p.text === o.text)) continue;
+    let rest = o.raw;
+    for (const p of pieces) { const hit = found(rest, p); if (hit) rest = rest.replace(hit, () => ' '); }
     if (!letters(rest)) continue;
     const item = { scene: o.scene, who: o.who, text: o.text };
     if (o.locked) report.missing.push(item);

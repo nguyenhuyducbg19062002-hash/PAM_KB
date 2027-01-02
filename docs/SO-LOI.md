@@ -62,3 +62,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Claude Code | Máy chưa có Git for Windows: báo rõ trước khi chạy và trong Cài đặt; tìm bash.exe cả khi Git cài ở chỗ khác | `ClaudeCliTest` |
 | 02/01/2027 | Claude Code | Bấm Dừng giữa chừng vẫn ghi chi phí đã tốn; nhật ký giữ phần đầu lời từ chối; Claude đọc file được bằng cat, cut trong thư mục phim | `ClaudeCliTest`, `AgentRulesTest` |
 | 02/01/2027 | Cập nhật | App ở thư mục mà bộ cài bản mới từ chối thì bấm Cập nhật báo lý do ngay, không im lặng | `UpdateServiceTest` |
+| 02/01/2027 | Khóa thoại | Câu có dấu nháy ở đầu và cuối chia qua nhiều shot không bị chặn oan: bản bỏ nháy chỉ để so bằng nhau, tìm mảnh thì dùng bản còn nguyên | `DialogueLockTest` |

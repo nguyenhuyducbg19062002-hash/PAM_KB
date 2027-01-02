@@ -128,6 +128,27 @@ class DialogueLockTest {
         assertEquals(1, scan().changedInCopy().size());
     }
 
+    /** dấu nháy đầu và cuối câu chưa chắc là một cặp; câu bọc nháy chia hai shot thì mỗi mảnh giữ một dấu */
+    @Test
+    void aLineWithQuotesAtItsEndsCanBeSplitOverShots() throws Exception {
+        String said = "GRACE: What about ME? You never asked.", tail = "- Grace, softer: \"I'm fine. I'm fine, really. Go to sleep, baby, it's late and you have school.\"";
+        for (String[] c : new String[][]{
+                {"\"Fine\" is what you said. I never said \"good\"", "‘Fine’ is what you said.", "I never said ‘good’", "I never said ‘fine’"},
+                {"'Cause I asked you. Now tell me where you're goin'", "'Cause I asked you.", "Now tell me where you're goin'", "Now tell me where you were goin'"},
+                {"\"What did you say? Tell me now.\"", "‘What did you say?", "Tell me now.’", "Tell me then.’"},
+                {"\"What did you say? Tell me now.\"", "What did you say?", "Tell me now.", "Tell me."}}) {
+            for (String dir : List.of("/original", ""))
+                Files.writeString(eng.resolve("input-" + FILM + dir + "/final script.md"), SCRIPT.replace(said, "GRACE: " + c[0]), StandardCharsets.UTF_8);
+            deliver("- Grace, low: \"" + c[1] + "\" [4-9s] Shot size: Close-up Dialogue: - Grace, low: \"" + c[2] + "\"", tail);
+            DialogueLock.Report r = scan();
+            assertTrue(r.ok(), c[0] + " → " + r.notInScript() + " " + r.missing() + " " + r.changedInCopy());
+            deliver("- Grace, low: \"" + c[1] + "\" [4-9s] Shot size: Close-up Dialogue: - Grace, low: \"" + c[3] + "\"", tail);
+            r = scan();
+            assertFalse(r.ok(), c[3]);
+            assertEquals(1, r.missing().size(), c[3]);
+        }
+    }
+
     @Test
     void lowercasedCapitalsInTheDeliveryAreCaught() throws Exception {
         deliver("- Grace, voice tight, stress on ‘me’: \"What about me? You never asked.\"",
