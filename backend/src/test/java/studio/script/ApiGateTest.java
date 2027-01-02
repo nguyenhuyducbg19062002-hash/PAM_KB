@@ -63,4 +63,31 @@ class ApiGateTest {
         assertEquals(200, get("/api/projects"));
         assertEquals(200, get("/%61pi/projects"));
     }
+
+    @Test
+    void onlyTheAppItselfMayCall() throws Exception {
+        when(license.allowedCached()).thenReturn(true);
+        String me = "localhost:" + port;
+        // tên máy khác trỏ về máy này, cổng khác, thiếu cổng
+        for (String h : List.of("evil.example", "evil.example:" + port, "localhost.evil.example:" + port, "localhost:" + (port + 1), "localhost", "127.0.0.2:" + port, ""))
+            for (String p : List.of("/api/projects", "/api/ping", "/")) assertTrue(List.of(400, 403).contains(send("GET", p, h)), h + p);
+        // trang khác gửi lệnh vào app
+        for (String o : List.of("https://evil.example", "null", "http://localhost:" + (port + 1), "https://" + me, "http://" + me + ".evil.example", "http://evil.example:" + port)) {
+            assertEquals(403, send("POST", "/api/quit", me, "Origin: " + o), o);
+            assertEquals(403, send("GET", "/api/projects", me, "Origin: " + o), o);
+        }
+        for (String site : List.of("cross-site", "same-site")) assertEquals(403, send("POST", "/api/bye", me, "Sec-Fetch-Site: " + site), site);
+    }
+
+    @Test
+    void theAppWindowAndTheLauncherStillCall() throws Exception {
+        when(license.allowedCached()).thenReturn(true);
+        for (String h : List.of("localhost:" + port, "127.0.0.1:" + port, "LOCALHOST:" + port, "[::1]:" + port)) {
+            assertEquals(200, send("GET", "/api/projects", h), h);           // launcher / Cap-nhat-app.bat: không có Origin
+            assertEquals(200, send("POST", "/api/bye", h, "Origin: http://" + h.toLowerCase(), "Sec-Fetch-Site: same-origin"), h);
+        }
+        assertEquals(200, get("/api/projects", "Sec-Fetch-Site: none"));
+        // mở trang chính từ một liên kết ở nơi khác thì được (chỉ là giao diện), gọi /api từ đó thì không
+        assertNotEquals(403, get("/", "Sec-Fetch-Site: cross-site", "Sec-Fetch-Mode: navigate"));
+    }
 }

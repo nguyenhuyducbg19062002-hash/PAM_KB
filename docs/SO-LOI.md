@@ -5,3 +5,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | Ngày | Phần | Đã sửa | Test giữ |
 |---|---|---|---|
 | 02/01/2027 | Cổng đăng nhập | So đường dẫn đã chuẩn hóa, chỉ mở theo danh sách, còn lại đóng | `ApiGateTest` |
+| 02/01/2027 | Cổng đăng nhập | Chỉ nhận lời gọi có Host / Origin của chính app; dev server Vite đổi Origin của trang nó phục vụ | `ApiGateTest` |

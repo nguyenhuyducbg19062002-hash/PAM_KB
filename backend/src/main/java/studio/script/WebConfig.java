@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -26,18 +27,35 @@ public class WebConfig {
         return p.equals(r.getRequestURI()) && (OPEN.contains(p) || p.startsWith("/assets/"));
     }
 
+    /**
+     * Chỉ nhận lệnh từ chính app trên máy này: Host phải là máy này + đúng cổng; lời gọi có Origin thì phải cùng gốc với Host.
+     * Trình duyệt không gửi Origin nhưng báo lời gọi /api đến từ trang khác (Sec-Fetch-Site) thì cũng từ chối.
+     * Không có cả hai (launcher, Cap-nhat-app.bat) thì nhận.
+     */
+    static boolean fromThisApp(HttpServletRequest r) {
+        String host = r.getHeader("Host");
+        if (host == null || !Set.of("localhost:" + r.getLocalPort(), "127.0.0.1:" + r.getLocalPort(), "[::1]:" + r.getLocalPort())
+                .contains(host.toLowerCase(Locale.ROOT))) return false;
+        String origin = r.getHeader("Origin"), site = r.getHeader("Sec-Fetch-Site");
+        if (origin != null) return origin.equalsIgnoreCase("http://" + host);
+        return site == null || site.equals("same-origin") || site.equals("none") || !r.getServletPath().startsWith("/api");
+    }
+
     /** Chặn mọi đường dẫn ngoài danh sách mở khi chưa có quyền dùng app (chưa đăng nhập / bị khóa / gỡ máy / bỏ quyền). */
     @Bean
     public Filter licenseGate(LicenseService license) {
         return (req, res, chain) -> {
-            if (req instanceof HttpServletRequest r && res instanceof HttpServletResponse w && !openPath(r) && !license.allowedCached()) {
-                w.setStatus(403);
-                w.setContentType("application/json; charset=utf-8");
-                w.getWriter().write("{\"ok\":false,\"code\":\"NEED_LICENSE\",\"error\":\"Cần đăng nhập tài khoản được cấp để dùng app.\"}");
-                return;
-            }
-            chain.doFilter(req, res);
+            if (!(req instanceof HttpServletRequest r && res instanceof HttpServletResponse w)) return;
+            if (!fromThisApp(r)) deny(w, "FOREIGN", "Lời gọi không đến từ cửa sổ PAM Studio.");
+            else if (!openPath(r) && !license.allowedCached()) deny(w, "NEED_LICENSE", "Cần đăng nhập tài khoản được cấp để dùng app.");
+            else chain.doFilter(req, res);
         };
+    }
+
+    private static void deny(HttpServletResponse w, String code, String error) throws java.io.IOException {
+        w.setStatus(403);
+        w.setContentType("application/json; charset=utf-8");
+        w.getWriter().write("{\"ok\":false,\"code\":\"" + code + "\",\"error\":\"" + error + "\"}");
     }
 
     @Bean
