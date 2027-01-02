@@ -72,6 +72,29 @@ class TrustedSourcesTest {
         assertEquals(200, save(Map.of("claudeCli", "")));
     }
 
+    /** bộ làm prompt chạy mã trong thư mục này: không đổi được qua API; giá trị đã lưu từ trước thì vẫn dùng, trừ đường dẫn mạng */
+    @Test
+    void theEngineFolderCannotBeChanged() throws Exception {
+        Path mine = Files.createDirectories(dir.resolve("engine-rieng"));
+        for (String f : new String[]{"run-pipeline.mjs", "CLAUDE.md"}) Files.writeString(mine.resolve(f), "");
+        assertEquals(400, save(Map.of("pipelineDir", mine.toString(), "model", "khong-duoc-luu", "claudeCli", "")));
+        assertEquals("", settings.get().pipelineDir);
+        assertNotEquals("khong-duoc-luu", settings.get().model);
+
+        settings.get().pipelineDir = mine.toString();
+        assertEquals(mine, Engines.omni(settings.get()));
+        assertEquals(200, save(Map.of("pipelineDir", mine.toString())), "giao diện gửi lại nguyên giá trị cũ");
+        assertEquals(mine.toString(), settings.get().pipelineDir);
+        assertEquals(200, save(Map.of("pipelineDir", "")), "quay về bản tích hợp sẵn");
+        assertNotEquals(mine, Engines.omni(settings.get()));
+
+        String unc = "\\\\localhost\\" + mine.toString().replace(":", "$");
+        for (String p : new String[]{unc, unc.replace('\\', '/'), "\\\\?\\UNC\\" + unc.substring(2), "engine-rieng"}) {
+            settings.get().pipelineDir = p;
+            assertTrue(Engines.omni(settings.get()).endsWith("omni-flash-b"), p);
+        }
+    }
+
     @Test
     void aRealClaudeCanStillBeChosen() throws Exception {
         Path real = Path.of(System.getProperty("user.home"), ".local", "bin", "claude.exe");

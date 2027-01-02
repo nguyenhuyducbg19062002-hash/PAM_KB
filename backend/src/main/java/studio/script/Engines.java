@@ -50,7 +50,7 @@ public final class Engines {
     }
 
     private static Path custom(String dir) {
-        if (dir == null || dir.isBlank()) return null;
+        if (dir == null || !dir.trim().matches("[A-Za-z]:[\\\\/].*")) return null; // chỉ ổ đĩa của máy này, không nhận đường dẫn mạng
         try {
             return Path.of(dir.trim()).toAbsolutePath().normalize();
         } catch (Exception e) {

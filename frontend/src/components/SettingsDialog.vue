@@ -61,8 +61,8 @@
         <div class="muted">{{ s.writerFound ? '✅' : '❌' }} {{ s.writerUsed }}</div>
       </el-form-item>
       <el-form-item label="Bộ làm prompt video (Omni-Flash-Pipeline Nhánh B 15s)">
-        <el-input v-model="s.pipelineDir" placeholder="Để trống = bản gốc của sếp tích hợp sẵn trong app (engines/)" />
-        <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}</div>
+        <div class="muted">{{ s.pipelineFound ? '✅' : '❌' }} {{ s.pipelineBundled ? 'Bản gốc tích hợp sẵn' : 'Thư mục riêng' }}: {{ s.pipelineUsed }}
+          <el-button v-if="s.pipelineDir" link type="primary" @click="s.pipelineDir = ''">Dùng bản tích hợp sẵn (bấm Lưu để đổi)</el-button></div>
         <div class="muted">{{ s.seedanceFound ? '✅' : '❌' }} Seedance25-Pipeline (nhánh 888API): {{ s.seedanceUsed }}</div>
         <div class="muted">{{ s.seedanceHappywanFound ? '✅' : '❌' }} Seedance25-Pipeline-Happywan (nhánh Happywan): {{ s.seedanceHappywanUsed }}</div>
         <div class="muted">Node: {{ s.nodePath || '❌ không thấy' }} · Python: {{ s.pythonPath || '❌ không thấy' }}</div>

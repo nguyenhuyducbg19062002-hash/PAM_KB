@@ -238,7 +238,10 @@ public class ApiController {
     @PutMapping("/settings")
     public Map<String, Object> putSettings(@RequestBody Map<String, Object> b) throws Exception {
         Settings s = settings.get();
-        if (b.get("claudeCli") instanceof String v) { // kiểm trước khi đổi bất cứ gì
+        // kiểm trước khi đổi bất cứ gì. App chạy mã trong thư mục engine: chỉ cho bỏ thư mục riêng (về bản tích hợp sẵn), không cho trỏ sang nơi khác
+        if (b.get("pipelineDir") instanceof String v && !v.isBlank() && !v.trim().equals(s.pipelineDir))
+            throw new IllegalArgumentException("Không đổi được thư mục bộ làm prompt trong Cài đặt.");
+        if (b.get("claudeCli") instanceof String v) {
             String path = v.replace("\"", "").trim();
             if (!path.isEmpty() && !path.equals(s.claudeCli) && !ClaudeCli.genuine(path))
                 throw new IllegalArgumentException("File này không phải Claude Code do Anthropic phát hành (claude.exe có chữ ký số): " + path + ". Để trống thì app tự tìm.");

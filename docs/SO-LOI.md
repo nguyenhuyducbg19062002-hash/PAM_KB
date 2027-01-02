@@ -20,3 +20,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Luồng kịch bản | File plan / spec Claude viết chỉ được chạy như dữ liệu, kể cả khi engine tự nạp và ở tiến trình node con (trước đó mới thu hẹp, chưa kín) | `NodeGuardTest` |
 | 02/01/2027 | Luồng kịch bản | Lệnh node Claude gọi không đọc ngoài engine, không ghi ngoài thư mục làm việc, không mở tiến trình khác, dù truyền tham số gì | `NodeGuardTest` |
 | 02/01/2027 | Luồng kịch bản | Claude trong engine không đọc được dữ liệu app và các khóa đăng nhập | `AgentRulesTest` |
+| 02/01/2027 | Cài đặt | Thư mục bộ làm prompt không trỏ sang nơi khác được; giá trị cũ vẫn dùng, trừ đường dẫn mạng | `TrustedSourcesTest` |
