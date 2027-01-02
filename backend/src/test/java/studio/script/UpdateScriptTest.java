@@ -79,6 +79,7 @@ class UpdateScriptTest {
     private void theVersionIs(String v, String other) throws Exception {
         for (String f : List.of("app/version.txt", "engines/MANIFEST.sha256", "engines/omni-flash-b/run-pipeline.mjs", "engines/seedance25/src/cli.mjs")) assertEquals(v, Files.readString(app.resolve(f)), f);
         assertTrue(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-" + v + ".txt")));
+        assertFalse(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-" + other + ".txt")), "không lẫn mã của bản kia");
         userFilesAreThere();
     }
 
@@ -95,7 +96,6 @@ class UpdateScriptTest {
         version("moi");
         assertEquals(0, run("finish"));
         theVersionIs("moi", "cu");
-        assertFalse(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-cu.txt")), "không lẫn hai bản");
         assertEquals(0, staged());
         try (var ls = Files.walk(app)) { assertTrue(ls.anyMatch(f -> f.toString().contains("backup-data-") && f.endsWith("projects/a/project.json"))); }
     }
@@ -117,6 +117,35 @@ class UpdateScriptTest {
         Files.delete(app.resolve("engines/seedance25/src/cli.mjs"));
         assertEquals(1, run("finish"));
         theVersionIs("cu", "moi");
+    }
+
+    /** engine chỉ bản mới có: bỏ mã, giữ phim đã làm trong đó (bộ cài bị cắt sau khi chép xong, người dùng đã mở app) */
+    @Test
+    void codeOnlyInTheNewVersionGoesButFilmsStay() throws Exception {
+        assertEquals(0, run("prepare"));
+        put("engines/engine-moi/src/a.mjs", "moi");
+        put("engines/engine-moi/run.mjs", "moi");
+        version("moi");
+        put("engines/engine-moi/phim/phim-a/1.json", "của người dùng");
+        put("engines/omni-flash-b/production-phim2/a.mjs", "của người dùng");
+        Files.delete(app.resolve("engines/seedance25/src/cli.mjs"));
+        assertEquals(1, run("finish"));
+        theVersionIs("cu", "moi");
+        assertFalse(Files.exists(app.resolve("engines/engine-moi/run.mjs")));
+        assertFalse(Files.exists(app.resolve("engines/engine-moi/src")));
+        assertTrue(Files.exists(app.resolve("engines/engine-moi/phim/phim-a/1.json")));
+        assertTrue(Files.exists(app.resolve("engines/omni-flash-b/production-phim2/a.mjs")));
+    }
+
+    /** bộ cài dừng trước khi chép app\\: chưa có danh sách file của bản mới */
+    @Test
+    void aHalfCopiedVersionIsRemoved() throws Exception {
+        assertEquals(0, run("prepare"));
+        put("engines/omni-flash-b/chi-co-o-moi.txt", "moi");
+        put("engines/engine-moi/run.mjs", "moi");
+        assertEquals(0, run("restore"));
+        theVersionIs("cu", "moi");
+        assertFalse(Files.exists(app.resolve("engines/engine-moi")));
     }
 
     @Test
@@ -156,7 +185,8 @@ class UpdateScriptTest {
                 // bật máy lại, chạy bộ cài lần nữa: dời bản đang có sang bên rồi bị hủy → phải ra đúng bản nguyên vẹn trước đó
                 assertEquals(0, t.run("prepare"));
                 assertEquals(0, t.run("restore"));
-                t.theVersionIs(c.phase().equals("finish-tot") ? "moi" : "cu", "");
+                boolean good = c.phase().equals("finish-tot");
+                t.theVersionIs(good ? "moi" : "cu", good ? "cu" : "moi");
                 assertEquals(0, t.staged());
                 return "";
             } catch (Throwable e) {

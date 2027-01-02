@@ -5,6 +5,7 @@
 # Mất điện ở bước nào thì lần chạy sau làm tiếp đúng: ban-cu-<giờ>\giai-doan.txt ghi đang ở đâu —
 #   dang-doi: mã còn ở app và trong ban-cu đều là bản cũ → chỉ dời về, không xóa gì.
 #   da-doi  : bản cũ nằm trọn trong ban-cu → mục nào còn trong ban-cu thì thay vào app.
+#   dang-tra: mã chỉ bản mới có đã xóa xong, đang thay từng mục như da-doi.
 #   xong    : bản mới đã kiểm đạt → chỉ còn việc xóa ban-cu.
 # Không bao giờ đụng data\ và phim đã chạy trong engine (hàm Test-Film). Mọi đường dẫn dùng -LiteralPath: tên thư mục có thể chứa ' [ ].
 param([Parameter(Mandatory = $true)][string]$AppDir, [Parameter(Mandatory = $true)][ValidateSet('prepare', 'finish', 'restore')][string]$Phase)
@@ -52,9 +53,46 @@ function Set-Stage($old, $stage) {
 
 function Get-Stage($old) { try { [IO.File]::ReadAllText((Join-Path $old 'giai-doan.txt')) } catch { 'dang-doi' } }
 
+function Remove-EmptyEngine($old) {
+  $eng = Join-Path $AppDir 'engines'
+  if (-not [IO.Directory]::Exists($eng)) { return }
+  foreach ($e in @(Get-ChildItem -LiteralPath $eng -Directory -Force)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $old "engines\$($e.Name)")) -and -not @(Get-ChildItem -LiteralPath $e.FullName -Force).Count) { Remove-Item -LiteralPath $e.FullName -Force }
+  }
+}
+
+# mã chỉ bản mới có (không nằm trong ban-cu) — để lại thì lẫn vào bản cũ. Gọi trước khi dời mục nào về.
+function Remove-NewOnly($old) {
+  $had = @(Get-CodeItem $old)
+  $new = @(Get-CodeItem $AppDir | Where-Object { $had -notcontains $_ })
+  if (-not [IO.File]::Exists((Join-Path $AppDir 'app\pam-studio.jar'))) { # bản mới chưa chép xong: chưa ai mở được app, không thể có phim trong đó
+    foreach ($rel in $new) { Remove-Item -LiteralPath (Join-Path $AppDir $rel) -Recurse -Force }
+    Remove-EmptyEngine $old
+    return
+  }
+  # app có thể đã được mở: chỉ xóa đúng file trong danh sách của bản mới, rồi thư mục rỗng
+  $list = Join-Path $AppDir 'app\danh-sach-file.txt'
+  if (-not [IO.File]::Exists($list)) { return }
+  $files = @([IO.File]::ReadAllLines($list) | Where-Object { $_ } | ForEach-Object { ($_ -split "`t", 2)[1] -replace '/', '\' })
+  foreach ($rel in $new) {
+    foreach ($f in $files) {
+      if ($f -ne $rel -and -not $f.StartsWith("$rel\", 'OrdinalIgnoreCase')) { continue }
+      $p = Join-Path $AppDir $f
+      if ([IO.File]::Exists($p)) { Remove-Item -LiteralPath $p -Force }
+    }
+    $top = Join-Path $AppDir $rel
+    if (-not [IO.Directory]::Exists($top)) { continue }
+    foreach ($d in @(Get-ChildItem -LiteralPath $top -Recurse -Directory -Force | ForEach-Object { $_.FullName } | Sort-Object Length -Descending) + $top) {
+      if (-not @(Get-ChildItem -LiteralPath $d -Force).Count) { Remove-Item -LiteralPath $d -Force }
+    }
+  }
+  Remove-EmptyEngine $old
+}
+
 # trả bản cũ về: chỉ thay những mục có thật trong ban-cu (mục đã trả ở lần chạy trước không còn ở đó nên không bị đụng lại)
 function Restore-Old($old) {
-  if ((Get-Stage $old) -eq 'da-doi') {
+  if ((Get-Stage $old) -eq 'da-doi') { Remove-NewOnly $old; Set-Stage $old 'dang-tra' }
+  if ((Get-Stage $old) -eq 'dang-tra') {
     foreach ($rel in @(Get-CodeItem $old)) {
       $now = Join-Path $AppDir $rel
       if (Test-Path -LiteralPath $now) { Remove-Item -LiteralPath $now -Recurse -Force }
