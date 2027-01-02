@@ -57,3 +57,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Giao diện | ĐỂ NGUYÊN: đang khóa, dự án đã đầy nháp trả lời khác dự án không có; làm giống nhau thì phải báo "đã giữ" khi chưa giữ | chưa có |
 | 02/01/2027 | Giao diện | Hộp ghi chú render mở ra là gõ được ngay, không mất chữ đầu | chạy app thật |
 | 02/01/2027 | Claude Code | Cài ở thư mục có dấu cách vẫn chạy được mọi bước Claude: lệnh gọi viết đúng quy tắc tham số của Windows; không nhận file .cmd / .bat | `ArgsTest` |
+| 02/01/2027 | Bộ cài | Thư mục có chữ ngoài bảng mã Windows (ư, ở, Đ) hoặc dấu ngoặc ")" đứng trước dấu cách / dấu phẩy: bộ cài chặn ngay lúc chọn và nói lý do; bản đang cài ở đó giữ nguyên | bộ cài rỗng cùng mã, chạy im lặng |

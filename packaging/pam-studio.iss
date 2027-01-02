@@ -92,6 +92,34 @@ begin
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
+function WideCharToMultiByte(CodePage, Flags: Cardinal; Text: String; Len: Integer; Out_: Cardinal; OutLen: Integer; DefaultChar: Cardinal; var Lost: Integer): Integer;
+  external 'WideCharToMultiByte@kernel32.dll stdcall';
+function GetACP(): Cardinal; external 'GetACP@kernel32.dll stdcall';
+
+{ vì sao không đặt app ở thư mục này được; '' = được. Java nhận đường dẫn theo bảng mã của Windows: chữ ngoài bảng mã thì app không mở lên }
+function FolderProblem(Dir: String): String;
+var lost: Integer;
+begin
+  Result := '';
+  lost := 0;
+  if GetACP() <> 65001 then WideCharToMultiByte(0, $400, Dir, Length(Dir), 0, 0, 0, lost);
+  if lost <> 0 then
+    Result := 'App không chạy được ở thư mục này vì đường dẫn có chữ mà Windows trên máy không đọc được (thường là chữ tiếng Việt có dấu như ư, ở, Đ):'
+  else if (Pos(') ', Dir) > 0) or (Pos('),', Dir) > 0) then
+    Result := 'App không làm phim được ở thư mục này vì đường dẫn có dấu ngoặc ")" đứng trước dấu cách hoặc dấu phẩy:';
+  if Result <> '' then Result := Result + #13#10 + Dir + #13#10#13#10 + 'Hãy chọn thư mục tên không dấu, ví dụ C:\PAM-Studio.';
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var why: String;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then exit;
+  why := FolderProblem(WizardDirValue());
+  Result := why = '';
+  if not Result then SuppressibleMsgBox(why, mbError, MB_OK, IDOK);
+end;
+
 { bản cũ đang được giữ trong ban-cu-<giờ>, chưa biết bản mới chạy được không }
 var OldVersionKept, Installing: Boolean;
 
@@ -106,7 +134,12 @@ end;
 { cập nhật: dời mã bản cũ sang một bên rồi mới chép bản mới; data và phim đã chạy không bị đụng }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  Result := '';
+  { cài im lặng / cập nhật không đi qua trang chọn thư mục }
+  Result := FolderProblem(ExpandConstant('{app}'));
+  if Result <> '' then begin
+    if DirExists(ExpandConstant('{app}\app')) then Result := Result + #13#10 + 'Bản đang cài ở đó được giữ nguyên.';
+    exit;
+  end;
   Installing := True;
   StopRunningApp();
   if SwapVersion('prepare') = 0 then OldVersionKept := True
