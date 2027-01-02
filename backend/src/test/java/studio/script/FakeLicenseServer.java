@@ -23,6 +23,8 @@ final class FakeLicenseServer implements AutoCloseable {
     volatile Mode mode = Mode.OK;
     volatile long leaseMs = 3 * 24 * 3600_000L;
     volatile boolean mustChange;
+    /** chạy khi máy chủ nhận lời báo đăng xuất */
+    volatile Runnable onLogout = () -> { };
     final AtomicInteger checks = new AtomicInteger();
     private final KeyPair keys, other;
     private final HttpServer http;
@@ -39,6 +41,7 @@ final class FakeLicenseServer implements AutoCloseable {
                 JsonNode b = JSON.readTree(x.getRequestBody().readAllBytes());
                 String op = x.getRequestURI().getPath().replaceAll(".*/", "");
                 if (op.equals("check")) checks.incrementAndGet();
+                if (op.equals("logout")) onLogout.run();
                 Map<String, Object> out = new LinkedHashMap<>();
                 int code = 200;
                 switch (op.equals("logout") ? Mode.OK : mode) {

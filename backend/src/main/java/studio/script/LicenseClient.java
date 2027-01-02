@@ -17,6 +17,8 @@ import java.security.PublicKey;
 import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -134,7 +136,7 @@ public class LicenseClient {
             throw new IllegalStateException(j.path("error").asText("Máy chủ đăng nhập trả lời không hợp lệ (HTTP " + r.statusCode() + "). Thử lại sau."));
         if (j.path("mustChange").asBoolean())   // mật khẩu tạm: chưa cấp khóa, phải đổi mật khẩu trước
             return new Status(State.NEED_CHANGE, j.path("message").asText("Mật khẩu tạm — đổi mật khẩu mới để vào app."), username, "", "", List.of(), 0);
-        saveSession(j);
+        saveSession(r, j);
         return fromLease(State.OK, j.path("lease"), "Đã đăng nhập.");
     }
 
@@ -151,12 +153,12 @@ public class LicenseClient {
         JsonNode j = parse(r.body());
         if (r.statusCode() != 200 || !j.path("ok").asBoolean())
             throw new IllegalStateException(j.path("error").asText("Đổi mật khẩu lỗi (HTTP " + r.statusCode() + ")."));
-        saveSession(j);
+        saveSession(r, j);
         return fromLease(State.OK, j.path("lease"), "Đã đổi mật khẩu.");
     }
 
-    private void saveSession(JsonNode j) {
-        if (j.path("token").asText().isBlank() || verifiedLease(j.path("lease")) == null)
+    private void saveSession(HttpResponse<String> r, JsonNode j) {
+        if (j.path("token").asText().isBlank() || !freshLease(r, j))
             throw new IllegalStateException("Giấy phép máy chủ gửi không hợp lệ. Thử lại sau hoặc báo admin.");
         ObjectNode saved = JSON.createObjectNode();
         saved.put("token", j.path("token").asText());
@@ -176,7 +178,7 @@ public class LicenseClient {
         } catch (Exception ignored) {
         }
         JsonNode j = r == null ? JSON.createObjectNode() : parse(r.body());
-        if (r != null && r.statusCode() == 200 && verifiedLease(j.path("lease")) != null) {
+        if (r != null && r.statusCode() == 200 && freshLease(r, j)) {
             ObjectNode next = (ObjectNode) saved.deepCopy();
             next.set("lease", j.path("lease"));
             next.put("checkedAt", System.currentTimeMillis());
@@ -210,11 +212,27 @@ public class LicenseClient {
 
     public synchronized void logout() {
         JsonNode saved = read();
+        clear(); // xóa trước: máy chủ treo hoặc app tắt giữa chừng thì phiên trên máy cũng đã hết
         if (saved != null) try {
             post("/api/client/logout", JSON.createObjectNode().put("token", saved.path("token").asText()));
         } catch (Exception ignored) {
         }
-        clear();
+    }
+
+    /** Giấy phép vừa nhận đã hết hạn chưa, theo giờ máy chủ (header Date) — đồng hồ máy chạy sai không làm khóa nhầm; thiếu Date thì đành theo giờ máy. */
+    static boolean expired(long exp, String serverDate, long localNow) {
+        long now = localNow;
+        try {
+            now = ZonedDateTime.parse(serverDate, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli();
+        } catch (Exception ignored) {
+        }
+        return exp <= now;
+    }
+
+    /** giấy phép trong câu trả lời: chữ ký đúng, đúng máy, đúng app và còn hạn; không thì coi như chưa nhận được câu trả lời */
+    private boolean freshLease(HttpResponse<String> r, JsonNode j) {
+        JsonNode l = verifiedLease(j.path("lease"));
+        return l != null && !expired(l.path("exp").asLong(), r.headers().firstValue("Date").orElse(null), System.currentTimeMillis());
     }
 
     /** payload của giấy phép nếu chữ ký đúng, đúng máy, đúng app; không thì null */

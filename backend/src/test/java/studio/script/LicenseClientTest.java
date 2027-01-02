@@ -41,6 +41,38 @@ class LicenseClientTest {
         }
     }
 
+    /** giấy phép ký đúng nhưng đã hết hạn (phát lại câu trả lời cũ): không phải quyền mới, cũng không phải bị thu quyền */
+    @Test
+    void anExpiredLeaseIsNotAnAnswer() throws Exception {
+        String before = Files.readString(store);
+        server.leaseMs = -60_000;
+        assertEquals(LicenseClient.State.OFFLINE_OK, client.check().state());
+        assertThrows(IllegalStateException.class, () -> client.login("thu", "dung"));
+        assertEquals(before, Files.readString(store));
+    }
+
+    /** máy có đồng hồ chạy sai vẫn vào được: hạn so với giờ của máy chủ */
+    @Test
+    void expiryIsJudgedByTheServersClock() {
+        long server = 1_767_225_600_000L, exp = server + 3 * 24 * 3600_000L; // 01/01/2026 00:00 GMT
+        String date = "Thu, 01 Jan 2026 00:00:00 GMT";
+        for (long wrong : new long[]{server + 30L * 24 * 3600_000, 0, server}) {
+            assertFalse(LicenseClient.expired(exp, date, wrong));
+            assertTrue(LicenseClient.expired(server - 1000, date, wrong));
+        }
+        assertTrue(LicenseClient.expired(exp, null, exp + 1));
+        assertFalse(LicenseClient.expired(exp, "khong phai ngay", exp - 1));
+    }
+
+    /** máy chủ treo hay app bị tắt giữa lúc đăng xuất thì phiên trên máy cũng đã xóa */
+    @Test
+    void logoutForgetsTheSessionBeforeTellingTheServer() {
+        boolean[] gone = new boolean[2];
+        server.onLogout = () -> { gone[0] = true; gone[1] = !Files.exists(store); };
+        client.logout();
+        assertArrayEquals(new boolean[]{true, true}, gone);
+    }
+
     @Test
     void aClearRefusalEndsTheSession() {
         server.mode = FakeLicenseServer.Mode.DISABLED;
