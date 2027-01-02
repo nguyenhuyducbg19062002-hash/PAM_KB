@@ -66,3 +66,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Hết 5 phút | Nhóm tiến trình có sẵn trước khi việc mở tiến trình đầu tiên, và được trả lại Windows khi việc xong và nhóm trống | `JobStopTest` |
 | 02/01/2027 | Claude Code | Tham số kết thúc bằng dấu \ rồi xuống dòng vẫn tới đúng; biến môi trường chỉ chỗ Git Bash có nháy bọc hay gõ sai thì vẫn tìm được | `ArgsTest`, `ClaudeCliTest` |
 | 02/01/2027 | Giao diện | Đủ 9 bản nháp mà bấm "Dùng bản nháp này" thì không còn báo lỗi giả | chạy app thật |
+| 02/01/2027 | Giao diện | Dự án tải lại khi nháp còn đang tải không làm mất chữ IDEA vừa gõ | chạy app thật |

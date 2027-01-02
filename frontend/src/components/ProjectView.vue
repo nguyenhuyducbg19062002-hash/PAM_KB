@@ -190,8 +190,11 @@ function firstTab() {
   return 'writer'
 }
 
+let arriving = null // lần đầu còn đang tải nháp: chưa biết chữ trong ô là bản đã lưu hay vừa gõ, lượt tải sau phải chờ
 async function reload() {
-  d.value = await api.get(`/projects/${props.id}`)
+  const r = await api.get(`/projects/${props.id}`)
+  await arriving
+  d.value = r
   const prev = p.value
   const next = d.value.project
   const fresh = !prev || prev.id !== next.id
@@ -204,7 +207,8 @@ async function reload() {
   if (fresh) {
     const [id, t] = (localStorage.getItem('pam.tab') || '').split('|')
     tab.value = id === props.id && tabs().includes(t) ? t : firstTab()
-    await Promise.all([ideaDraft.load(savedIdea), targetDraft.load(savedTarget)])
+    arriving = Promise.all([ideaDraft.load(savedIdea), targetDraft.load(savedTarget)])
+    await arriving
   } else {
     if (next.writerIdea === savedIdea) ideaDraft.savedAs(savedIdea)
     if (next.writerTarget === savedTarget) targetDraft.savedAs(savedTarget)
