@@ -254,7 +254,7 @@ public class AgentTools {
         cmd.add(node);
         cmd.addAll(args);
         log("tool", "node " + String.join(" ", args) + "  (trong " + root.relativize(cwd) + ")");
-        ProcResult r = exec(cmd, cwd, job, 15);
+        ProcResult r = exec(cmd, cwd, job, 15, Map.of("NODE_OPTIONS", rules.nodeOptions()));
         String out = tail(r.out, 30_000);
         log("tool-result", "exit " + r.code + "\n" + tail(r.out, 1500));
         return new Result("exit code " + r.code + "\n" + out, r.code != 0);
@@ -304,12 +304,15 @@ public class AgentTools {
         return new ProcResult(done ? proc.exitValue() : 124, tail(done ? out : out + "\n[timeout after " + timeoutMinutes + " min]", 20_000));
     }
 
-    public static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes) throws Exception {
+    public static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes) throws Exception { return exec(cmd, cwd, job, timeoutMinutes, Map.of()); }
+
+    static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes, Map<String, String> extraEnv) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(cwd.toFile()).redirectErrorStream(true);
         Env.apply(pb.environment());
         pb.environment().put("FORCE_COLOR", "0");
         pb.environment().put("NO_COLOR", "1");
         pb.environment().put("PYTHONIOENCODING", "utf-8");
+        pb.environment().putAll(extraEnv);
         Process proc = pb.start();
         if (job != null) job.own(proc);
         ByteArrayOutputStream buf = new ByteArrayOutputStream();

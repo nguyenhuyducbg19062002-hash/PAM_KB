@@ -88,6 +88,8 @@ public class ClaudeCli {
         public List<String> allowed = new ArrayList<>();
         public List<String> disallowed = new ArrayList<>();
         public String prompt = "";
+        /** NODE_OPTIONS cho lệnh node Claude gọi (AgentRules.nodeOptions); null: rào mặc định của Env */
+        public String nodeOptions;
         /** tiếp tục hội thoại đã có (cần persist=true ở lần trước) */
         public String resume;
         public boolean persist;
@@ -164,6 +166,7 @@ public class ClaudeCli {
             Env.apply(pb.environment());
             pb.environment().remove("ANTHROPIC_API_KEY"); // dùng gói đã đăng nhập, không dùng key lẻ
             pb.environment().put("CLAUDE_CODE_MAX_OUTPUT_TOKENS", Long.toString(Math.min(Math.max(spec.maxTokens, 8000), 128000)));
+            if (spec.nodeOptions != null) pb.environment().put("NODE_OPTIONS", spec.nodeOptions); // lệnh node trong Bash của Claude nhận theo
             pb.environment().put("FORCE_COLOR", "0");
             pb.environment().put("NO_COLOR", "1");
             // Tắt auto-memory của Claude Code: không thì các worker tự ghi "bài học" vào ~/.claude/projects/<thư mục>/memory/

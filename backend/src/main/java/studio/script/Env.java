@@ -46,6 +46,7 @@ public final class Env {
             env.put("PYTHON", py.toAbsolutePath().toString());
         }
         env.put("PYTHONIOENCODING", "utf-8");
+        env.put("NODE_OPTIONS", NodeGuard.options());
     }
 
     /** Python sẽ dùng: bản đi kèm nếu có, không thì python trong PATH ("" nếu không thấy). */

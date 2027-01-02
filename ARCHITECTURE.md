@@ -88,6 +88,8 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/JobRegistry.java` | Chạy job nền duy nhất (R-DEV-3), xử lý tạm dừng hạn mức |
 | `backend/src/main/java/studio/script/Job.java` | Một job: log, trạng thái, `addUsage` ghi chi phí |
 | `backend/src/main/java/studio/script/AgentRules.java` | Claude trong engine được chạy script nào, ghi vào đâu (Claude Code và API key) |
+| `backend/src/main/java/studio/script/NodeGuard.java` | Rào cho mọi lệnh node trong engine (qua NODE_OPTIONS): file .mjs Claude viết chỉ được nạp như dữ liệu; lệnh Claude gọi chỉ ghi được trong thư mục làm việc |
+| `backend/src/main/resources/node-guard/` | `guard.mjs` (kiểm và in lại file dữ liệu) + `babel-parser.cjs` (@babel/parser 7.29.17, MIT, chép nguyên) |
 | `backend/src/main/java/studio/script/ProcessTree.java` | Cây tiến trình con của một việc: nhớ cả con cháu đã mồ côi để tắt hết, không đụng tiến trình ngoài app |
 | `backend/src/main/java/studio/script/ClaudeService.java` | Cổng gọi Claude chung, chọn model theo bước, phanh chi phí |
 | `backend/src/main/java/studio/script/ClaudeCli.java` | Chạy `claude.exe -p`, tắt auto-memory |

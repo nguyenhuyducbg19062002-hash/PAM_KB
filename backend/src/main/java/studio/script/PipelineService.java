@@ -1017,6 +1017,7 @@ public class PipelineService {
         sp.system = system + rules.note();
         sp.allowed = new ArrayList<>(rules.allowed());
         sp.disallowed = rules.disallowed();
+        sp.nodeOptions = rules.nodeOptions();
         if (SeedanceRun.READ_STEP.equals(stageKey)) {
             // SKILL 4b (30/12/2026): người đọc là subagent khác người viết; so bản đã đọc bằng git diff --no-index; lưu bản đã đọc bằng đúng hai lệnh cp
             sp.tools += ",Agent";

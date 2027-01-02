@@ -54,6 +54,12 @@ class AgentRulesTest {
         assertTrue(r.allowed().contains("Bash(node src/cli.mjs run films/phim:*)"));
     }
 
+    @Test
+    void keysAndAppDataCannotBeRead() {
+        String d = String.join("\n", new AgentRules(OMNI, "phim", null).disallowed());
+        for (String p : List.of("/data/**)", "/AppManager/**)", "/.claude/.credentials.json)")) assertTrue(d.contains(p) && d.contains("Read(//"), p);
+    }
+
     /** engine bảo Claude chạy script nào thì script đó phải được phép, không thì luồng kịch bản kẹt */
     @Test
     void everyScriptTheEngineAsksForIsAllowed() throws Exception {

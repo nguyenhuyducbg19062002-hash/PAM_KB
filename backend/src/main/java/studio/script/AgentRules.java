@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Claude làm việc trong engine được chạy lệnh nào và ghi vào đâu. Một chỗ cho cả hai cách gọi: Claude Code (luật quyền, {@link #allowed()} /
  * {@link #disallowed()}) và API key (AgentTools hỏi {@link #mayRun} / {@link #mayWrite}).
- * Nhân Omni tự nạp file plan và spec dạng .mjs do Claude viết, nên rào này thu hẹp chứ không cô lập hẳn bước Omni; phim Seedance chỉ gồm dữ liệu (JSON, chữ).
+ * Nhân Omni tự nạp file plan và spec dạng .mjs do Claude viết: NodeGuard chỉ cho chúng chạy như dữ liệu.
  */
 final class AgentRules {
     /** các script kiểm / in / lập danh sách việc mà engine và lời dặn của app bảo Claude chạy — không có script giao file, đổi tên, ghi ra nơi tùy ý */
@@ -49,6 +49,7 @@ final class AgentRules {
         List<String> r = new ArrayList<>(List.of("Bash(*run-pipeline*)", "Bash(node -e:*)", "Bash(node --eval:*)", "Bash(node -p:*)", "Bash(node --print:*)",
                 "Bash(git diff *--output*)")); // git diff ghi được file qua --output
         for (String d : List.of("input-" + film + "/original", "production", "production-template", "examples", "output", "inbox")) r.add(edit(d + "/**"));
+        r.addAll(SECRETS.stream().map(p -> "Read(" + rule(p) + ")").toList());
         if (seedance) {
             for (String d : List.of("films/" + film + "/input", "src", "tools", "config")) r.add(edit(d + "/**"));
             for (String x : List.of("mjs", "js", "cjs")) r.add(edit(workspace + "/**/*." + x));
@@ -80,15 +81,26 @@ final class AgentRules {
                 ? "`node src/cli.mjs run " + workspace + " …` and `node src/cli.mjs overview " + workspace + "` from the engine root."
                 : "`node tools/<name>.mjs …` inside " + workspace + " with <name> one of: " + String.join(", ", OMNI_SCRIPTS) + ".")
                 + " Anything else (other scripts, node -e, python, writing outside your workspace's "
-                + (seedance ? "files" : "source/, planning/ and the three tools/spec-*.mjs files") + ") is refused: do not retry it another way.";
+                + (seedance ? "files" : "source/, planning/ and the three tools/spec-*.mjs files") + ") is refused: do not retry it another way."
+                + (seedance ? "" : " The .mjs files you write (plans, tools/spec-*.mjs) are loaded as pure data: literals, arrays, objects, template strings, consts, "
+                + "and the template's own helper arrows; no import, no property access, no method or global calls.");
     }
 
     /** Luật Edit(...) dạng đường dẫn tuyệt đối của Claude Code: "//" + đường dẫn POSIX (D:\Dev\x → //d/Dev/x). */
-    private String edit(String rel) {
-        String p = root.toString().replace('\\', '/');
+    private String edit(String rel) { return "Edit(" + rule(root + "/" + rel) + ")"; }
+
+    private static String rule(String path) {
+        String p = path.replace('\\', '/');
         if (p.length() > 1 && p.charAt(1) == ':') p = "/" + Character.toLowerCase(p.charAt(0)) + p.substring(2);
-        return "Edit(/" + p + "/" + rel + ")";
+        return "/" + p;
     }
+
+    /** không việc nào của engine cần đọc: dữ liệu app (API key trong settings.json), khóa đăng nhập app, khóa đăng nhập Claude */
+    private static final List<String> SECRETS = List.of(Paths2.data().toAbsolutePath().normalize() + "/**", LicenseClient.defaultStore("pam").getParent() + "/**",
+            System.getProperty("user.home") + "/.claude/.credentials.json", System.getProperty("user.home") + "/.claude.json");
+
+    /** rào của chính Node cho lệnh Claude gọi: tham số nào của script cũng không đọc ngoài engine, không ghi ngoài thư mục làm việc được */
+    String nodeOptions() { return NodeGuard.confined(root, root.resolve(workspace)); }
 
     // ------------------------------------------------------------------ API key
 
