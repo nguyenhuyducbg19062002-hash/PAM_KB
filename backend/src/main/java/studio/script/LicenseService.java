@@ -204,6 +204,7 @@ public class LicenseService {
         // đang đếm giờ (AccessGuard): giao diện hiện đồng hồ
         m.put("phase", guard.phase().name());
         m.put("leftMs", guard.leftMs());
+        m.put("graceMs", guard.graceMs());
         m.put("busy", jobs.anyRunning());
         if (s == null) {
             m.put("state", "NEED_LOGIN"); m.put("allowed", false); m.put("message", "Chưa kiểm tra tài khoản.");
@@ -215,6 +216,7 @@ public class LicenseService {
         m.put("mustChange", s.needChange());
         m.put("offline", s.state() == LicenseClient.State.OFFLINE_OK);
         m.put("message", s.message());
+        m.put("reason", s.allowed() || s.message().equals(LicenseClient.NO_SESSION) ? "" : s.message()); // vì sao phải đăng nhập lại — màn đăng nhập luôn hiện
         m.put("username", s.username());
         m.put("displayName", s.displayName());
         m.put("role", s.role());

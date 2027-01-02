@@ -64,6 +64,8 @@ final class AccessGuard {
 
     synchronized boolean counting() { return phase != Phase.NONE && phase != Phase.OK; }
 
+    long graceMs() { return graceMs; }
+
     synchronized Phase phase() { return phase; }
 
     /** còn bao lâu thì tới hạn (ms); -1 khi không đếm */

@@ -57,7 +57,7 @@ class LicenseServiceTest {
         assertEquals("REVOKED", license.status(false).get("phase"));
         assertFalse(job.finished(), "việc đang chạy vẫn chạy ngầm");
         // mở màn đăng nhập (force) và bấm Thử lại nhiều lần: lý do vẫn còn
-        for (int i = 0; i < 3; i++) assertTrue(String.valueOf(license.status(true).get("message")).contains("bị khóa"));
+        for (int i = 0; i < 3; i++) assertTrue(String.valueOf(license.status(true).get("reason")).contains("bị khóa"));
         pass(298);
         assertEquals(0, exits.get());
         pass(3);
@@ -170,6 +170,14 @@ class LicenseServiceTest {
         assertEquals(0, exits.get());
         license.login("thu", "dung");
         assertFalse(longJob("moi").finished());
+    }
+
+    @Test
+    void aFreshMachineHasNoReasonToShow() throws Exception {
+        LicenseService fresh = new LicenseService(new LicenseClient("pam", server.url(), server.publicKey(), "test", dir.resolve("moi.json")), server.url(), jobs,
+                new AccessGuard(AccessGuard.GRACE_MS, () -> mono), () -> net, () -> wall, exits::incrementAndGet);
+        assertEquals("", fresh.status(true).get("reason"));
+        assertEquals("NONE", fresh.status(false).get("phase"));
     }
 
     @Test

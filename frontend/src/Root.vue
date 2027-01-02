@@ -1,43 +1,60 @@
 <template>
-  <LoginGate v-if="!licensed" :ended="sessionEnded" @licensed="onLicensed" />
-  <App v-else />
+  <LoginGate v-if="!licensed" :status="lic" :left="left" @licensed="licensed = true" />
+  <App v-else :user="lic.displayName || lic.username || ''" @logout="logout" />
+  <div v-if="licensed && lic.phase === 'NET_LOST'" class="net-lost" role="alert">
+    Mất mạng. App tự tắt sau <b>{{ clock(left) }}</b> nếu chưa có mạng lại; việc đang chạy sẽ tạm dừng, lần sau bấm Tiếp tục.
+  </div>
 </template>
 
 <script setup>
-// Cổng đăng nhập App Manager (31/12/2026): App chính chỉ hiện khi tài khoản còn quyền dùng PAM. Kiểm lúc mở, định kỳ,
-// và khi một lượt gọi /api trả về NEED_LICENSE (admin khóa / gỡ máy / bỏ quyền giữa chừng) thì quay lại màn đăng nhập.
-// Mất quyền GIỮA CHỪNG chỉ quay về màn đăng nhập — KHÔNG tắt app, KHÔNG dừng tác vụ nền đang chạy (nó chạy nốt, lưu kết quả
-// ở backend, xem lại sau khi đăng nhập lại). Đây chỉ là đổi màn hình trong trang nên không kích hoạt beforeunload/bye → app vẫn sống.
+// Cổng đăng nhập App Manager (31/12/2026): App chính chỉ hiện khi tài khoản còn quyền dùng PAM. Backend tự kiểm quyền, tự đếm giờ và tự tắt app
+// (AccessGuard, LicenseService); ở đây chỉ hỏi trạng thái đã có để hiện đúng màn và đồng hồ.
+// Mất quyền giữa chừng chỉ là đổi màn hình trong trang nên không kích hoạt beforeunload / bye → việc đang chờ vẫn chạy ngầm.
+import { ElMessageBox } from 'element-plus'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import App from './App.vue'
 import LoginGate from './components/LoginGate.vue'
-import api from './api'
+import api, { clock } from './api'
 
 const licensed = ref(false)
-const sessionEnded = ref(false)   // true khi bị mất quyền giữa chừng → hiện lời nhắc nhẹ nhàng ở màn đăng nhập
-let timer = null
+const lic = ref({})
+const left = ref(-1)   // ms còn lại, tự trừ mỗi giây giữa hai lần hỏi
+let timers = []
 
-function onLicensed() { licensed.value = true; sessionEnded.value = false }
-
-// Hết quyền giữa chừng: về màn đăng nhập (chỉ đánh dấu "kết thúc phiên" khi đang ở trong app, không phải lần mở app đầu).
-function endSession() {
-  if (licensed.value) sessionEnded.value = true
-  licensed.value = false
-}
-
-async function recheck() {
+async function poll() {
   try {
-    const s = await api.get('/license/status', { params: { force: 1 }, quiet: true })
-    if (!s.allowed) endSession()
-  } catch { /* mất mạng: giữ nguyên, lớp Java đã cho dùng tạm bằng giấy phép */ }
+    const s = await api.get('/license/status', { quiet: true })
+    lic.value = s
+    left.value = s.leftMs
+    licensed.value = s.allowed
+  } catch { /* app đang tắt hoặc bận: lần sau hỏi lại */ }
 }
+
+async function logout() {
+  const min = Math.round((lic.value.graceMs || 0) / 60000)
+  try {
+    await ElMessageBox.confirm(lic.value.busy ? `Việc đang chạy sẽ chạy ngầm thêm tối đa ${min} phút rồi tạm dừng.` : 'Lần sau cần đăng nhập lại để dùng app.',
+      'Đăng xuất?', { confirmButtonText: 'Đăng xuất', cancelButtonText: 'Hủy', type: 'warning' })
+  } catch { return }
+  await api.post('/license/logout')
+  await poll()
+}
+
+function locked() { licensed.value = false; poll() }
 
 onMounted(() => {
-  window.addEventListener('need-license', endSession)
-  timer = setInterval(recheck, 5 * 60000)
+  window.addEventListener('need-license', locked)
+  timers = [setInterval(poll, 5000), setInterval(() => { if (left.value > 0) left.value = Math.max(0, left.value - 1000) }, 1000)]
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
-  window.removeEventListener('need-license', endSession)
+  timers.forEach(clearInterval)
+  window.removeEventListener('need-license', locked)
 })
 </script>
+
+<style scoped>
+.net-lost {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 9999; max-width: 90vw;
+  padding: 12px 20px; border-radius: 10px; background: #7f1d1d; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+}
+</style>

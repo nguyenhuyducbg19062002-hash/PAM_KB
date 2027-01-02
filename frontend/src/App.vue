@@ -46,6 +46,10 @@
         <el-button class="grow" @click="settingsOpen = true">⚙ Cài đặt</el-button>
         <el-button class="grow" @click="rulesOpen = true">🛡 Quy chuẩn</el-button>
       </div>
+      <div class="side-user">
+        <span>{{ user }}</span>
+        <el-button link size="small" @click="emit('logout')">Đăng xuất</el-button>
+      </div>
     </aside>
 
     <main class="main">
@@ -176,6 +180,9 @@ import SettingsDialog from './components/SettingsDialog.vue'
 import RulesDialog from './components/RulesDialog.vue'
 import EnginePicker from './components/EnginePicker.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
+
+defineProps({ user: { type: String, default: '' } })
+const emit = defineEmits(['logout'])
 
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
 const ENG_SHORT = { OMNI: 'OMNI', SEEDANCE_888: '888', SEEDANCE_HAPPYWAN: 'HW' }

@@ -13,8 +13,9 @@
 
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
-      <!-- mất quyền giữa chừng (admin gỡ máy / khóa / bỏ quyền): lời nhắc nhẹ phía trên form, không phải lỗi đỏ -->
-      <p v-if="!checking && ended" class="ended-note">Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.</p>
+      <!-- vì sao phải đăng nhập lại (bị khóa, gỡ máy, hết hạn offline…): luôn hiện, nằm trên form -->
+      <p v-if="!checking && reason" class="ended-note">{{ reason }}</p>
+      <p v-if="!checking && countdown" class="ended-note">{{ countdown }}</p>
 
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
       <template v-if="checking"></template>
@@ -54,18 +55,17 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import api from '../api'
+import api, { clock } from '../api'
 import TetBackground from './festive/TetBackground.vue'
 import TetConfetti from './festive/TetConfetti.vue'
 
-defineProps({ ended: { type: Boolean, default: false } })
+const props = defineProps({ status: { type: Object, default: () => ({}) }, left: { type: Number, default: -1 } })
 const emit = defineEmits(['licensed'])
 const checking = ref(true)
 const busy = ref(false)
 const username = ref('')
 const password = ref('')
 const msg = ref('')
-const offlineNote = ref('')
 const server = ref('')
 const mustChange = ref(false)
 const newPass = ref('')
@@ -74,6 +74,17 @@ const newPass2 = ref('')
 // confetti chỉ bung khi đã hiện form đăng nhập (không trong lúc kiểm tra / đổi MK)
 const showConfetti = computed(() => !checking.value && !mustChange.value)
 
+const checked = ref({})
+const reason = computed(() => props.status.reason || checked.value.reason || '')
+const countdown = computed(() => {
+  if (props.left < 0) return ''
+  const t = clock(props.left)
+  if (props.status.phase === 'REVOKED')
+    return props.status.busy ? `Việc đang chạy vẫn chạy ngầm. Sau ${t} app tự tắt; đăng nhập lại trước đó thì mọi việc chạy tiếp.`
+      : `App tự tắt sau ${t} nếu chưa đăng nhập lại.`
+  return props.status.phase === 'LOGGED_OUT' && props.status.busy ? `Việc đang chạy sẽ tạm dừng sau ${t}; đăng nhập lại trước đó thì chạy tiếp.` : ''
+})
+
 async function check(force) {
   checking.value = !force && checking.value
   busy.value = force
@@ -81,7 +92,8 @@ async function check(force) {
     const s = await api.get('/license/status', { params: force ? { force: 1 } : {}, quiet: true })
     server.value = s.server || ''
     if (s.allowed) return emit('licensed')
-    if (s.message && s.state !== 'NEED_LOGIN') msg.value = s.message
+    checked.value = s
+    msg.value = ''
   } catch {
     msg.value = 'Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi bấm Thử lại.'
   } finally {
@@ -121,7 +133,7 @@ async function changePassword() {
   }
 }
 
-onMounted(check)
+onMounted(() => check(false))
 </script>
 
 <style scoped>

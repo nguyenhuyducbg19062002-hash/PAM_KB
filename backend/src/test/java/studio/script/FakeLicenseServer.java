@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Máy chủ quản lý giả chạy trên máy (không bao giờ gọi máy chủ thật từ test): đổi {@link #mode} để dựng từng tình huống. Mật khẩu đúng là "dung". */
 final class FakeLicenseServer implements AutoCloseable {
-    enum Mode { OK, DISABLED, HTML_200, HTML_403, ERROR_500, WRONG_KEY }
+    enum Mode { OK, DISABLED, HTML_200, HTML_403, ERROR_500, WRONG_KEY, /** không trả lời gì, như mất mạng */ DOWN }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     volatile Mode mode = Mode.OK;
@@ -35,6 +35,7 @@ final class FakeLicenseServer implements AutoCloseable {
         http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         http.createContext("/api/client/", x -> {
             try (x) {
+                if (mode == Mode.DOWN) return;
                 JsonNode b = JSON.readTree(x.getRequestBody().readAllBytes());
                 String op = x.getRequestURI().getPath().replaceAll(".*/", "");
                 if (op.equals("check")) checks.incrementAndGet();

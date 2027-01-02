@@ -60,6 +60,8 @@ code { font-family: var(--font-mono); font-size: .92em; background: #f1eee8; pad
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(217, 130, 43, 0); } }
 .side .pitem .meta { color: var(--side-ink-2); }
 .side-foot { padding: 12px; border-top: 1px solid #2a2b31; }
+.side-user { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 10px; font-size: 12px; color: var(--side-ink-2); }
+.side-user span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .main { overflow: auto; padding: 22px 28px 40px; min-width: 0; }
 
 /* ---- khối */

@@ -18,3 +18,5 @@ http.interceptors.response.use(
 export default http
 
 export const money = (v) => '$' + (v || 0).toFixed(v >= 10 ? 2 : 3)
+/** 272000 → "4:32" */
+export const clock = (ms) => { const s = Math.max(0, Math.ceil((ms || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }

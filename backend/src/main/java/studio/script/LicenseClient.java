@@ -45,6 +45,8 @@ public class LicenseClient {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** chưa từng đăng nhập trên máy này (không phải bị từ chối) */
+    static final String NO_SESSION = "Đăng nhập bằng tài khoản được cấp.";
     private static final long CLOCK_SKEW = 3600_000L;
 
     private final String app, server, version;
@@ -166,7 +168,7 @@ public class LicenseClient {
     /** Hỏi máy chủ (dùng giấy phép đã lưu khi mất mạng). Gọi lúc mở app và định kỳ. */
     public synchronized Status check() {
         JsonNode saved = read();
-        if (saved == null || saved.path("token").asText().isBlank()) return need("Đăng nhập bằng tài khoản được cấp.");
+        if (saved == null || saved.path("token").asText().isBlank()) return need(NO_SESSION);
         HttpResponse<String> r = null;
         try {
             r = post("/api/client/check", JSON.createObjectNode().put("token", saved.path("token").asText()).put("app", app)
