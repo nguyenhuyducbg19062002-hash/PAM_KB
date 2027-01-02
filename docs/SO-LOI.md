@@ -55,3 +55,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Hết 5 phút | Tắt được cả tiến trình đã mồ côi mà lượt quét chưa kịp thấy (máy quá tải) và tiến trình việc đã xong còn để lại: dùng Job Object của Windows | `JobStopTest` |
 | 02/01/2027 | Giao diện | "Xóa bản này" xóa thật đúng bản đã chọn, không xóa được thì báo; đầy 9 bản thì chỉ cách dọn; đang tải nháp thì nói đang tải và không đè chữ vừa gõ | `KeepWorkTest`, chạy app thật |
 | 02/01/2027 | Giao diện | ĐỂ NGUYÊN: đang khóa, dự án đã đầy nháp trả lời khác dự án không có; làm giống nhau thì phải báo "đã giữ" khi chưa giữ | chưa có |
+| 02/01/2027 | Giao diện | Hộp ghi chú render mở ra là gõ được ngay, không mất chữ đầu | chạy app thật |

@@ -104,7 +104,7 @@
         <div class="bulk">
           <DraftNote :draft="bulkDraft" />
           <el-input v-model="bulk" type="textarea" :rows="3" class="mono"
-            placeholder="Ghi nhanh, mỗi dòng: <số> [-<số>] <ok|lại|chặn> [lỗi / ghi chú] [credit]&#10;VD:  1-12 ok 20&#10;13 chặn PROMINENT_PEOPLE_FILTER_FAILED&#10;14 lại mặt lệch so với ref 20" />
+            :placeholder="bulkDraft.loading.value ? 'Đang tải…' : BULK_HINT" />
           <el-button type="primary" :disabled="!bulk.trim()" @click="sendBulk">Ghi</el-button>
         </div>
         <div v-if="unparsed.length" class="warn-box">Không hiểu các dòng: {{ unparsed.join(' · ') }}</div>
@@ -151,9 +151,9 @@
         </div>
       </template>
     </div>
-    <el-dialog v-model="noteFor.open" :title="`Segment ${noteFor.n}: ${noteFor.result === 'retry' ? 'cần làm lại' : 'bị chặn'}`" width="min(460px, 94vw)" append-to-body :close-on-click-modal="false" :close-on-press-escape="false">
+    <el-dialog v-model="noteFor.open" :title="`Segment ${noteFor.n}: ${noteFor.result === 'retry' ? 'cần làm lại' : 'bị chặn'}`" width="min(460px, 94vw)" append-to-body :close-on-click-modal="false" :close-on-press-escape="false" @focus="noteBox?.focus()">
       <DraftNote :draft="noteDraft" />
-      <el-input v-model="noteFor.text" type="textarea" :rows="3" placeholder="Lỗi / ghi chú (vd. PROMINENT_PEOPLE_FILTER_FAILED, mặt lệch, tay sai)" />
+      <el-input ref="noteBox" v-model="noteFor.text" type="textarea" :rows="3" placeholder="Lỗi / ghi chú (vd. PROMINENT_PEOPLE_FILTER_FAILED, mặt lệch, tay sai)" />
       <template #footer>
         <el-button @click="noteFor.open = false">Hủy</el-button>
         <el-button type="primary" :loading="sending" @click="sendNote">Ghi</el-button>
@@ -175,6 +175,7 @@ const st = ref({ ready: false })
 const filter = ref('')
 const bulk = ref('')
 const bulkDraft = useDraft(props.id, 'bulk', () => bulk.value, (t) => { bulk.value = t })
+const BULK_HINT = 'Ghi nhanh, mỗi dòng: <số> [-<số>] <ok|lại|chặn> [lỗi / ghi chú] [credit]\nVD:  1-12 ok 20\n13 chặn PROMINENT_PEOPLE_FILTER_FAILED\n14 lại mặt lệch so với ref 20'
 const unparsed = ref([])
 const TAG = { todo: 'info', ok: 'success', retry: 'warning', blocked: 'danger' }
 const LABEL = { todo: 'Chưa', ok: 'Đạt', retry: 'Cần lại', blocked: 'Bị chặn' }
@@ -202,6 +203,7 @@ const noteFor = ref({ open: false, n: 0, result: '', text: '' })
 const noteDraft = useDraft(props.id, 'render-note', () => (noteFor.value.open && noteFor.value.text ? JSON.stringify({ n: noteFor.value.n, result: noteFor.value.result, text: noteFor.value.text }) : ''),
   (t) => { noteFor.value = t ? { open: true, ...JSON.parse(t) } : { open: false, n: 0, result: '', text: '' } })
 const sending = ref(false)
+const noteBox = ref(null) // el-dialog mở ra thì giữ con trỏ ở khung hộp: chuyển ngay vào ô, bấm xong là gõ được
 
 async function mark(row, result, error = '') {
   if (result !== 'ok' && !noteFor.value.open) { noteFor.value = { open: true, n: row.n, result, text: '' }; return }
