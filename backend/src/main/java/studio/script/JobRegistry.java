@@ -93,6 +93,7 @@ public class JobRegistry {
 
     /** Omni vừa rảnh: chạy dự án đầu hàng (bỏ qua dự án đã bị Dừng khi đang chờ). */
     private synchronized void nextOmni() {
+        if (closed != null) return; // đang dừng hết: stopAll đánh dấu tạm dừng cho các việc còn trong hàng
         Queued q;
         while ((q = omniQueue.pollFirst()) != null) {
             if (q.job().status != Job.Status.QUEUED) continue;
@@ -172,6 +173,9 @@ public class JobRegistry {
     /** khác null: không nhận việc mới (kể cả bước tự chạy tiếp) — lý do báo cho người gọi */
     private volatile String closed;
 
+    /** Thôi nhận việc và thôi cho hàng chờ chạy tiếp. */
+    synchronized void close(String reason) { closed = reason; }
+
     /** Nhận việc trở lại (vừa đăng nhập lại). */
     public void open() { closed = null; }
 
@@ -180,7 +184,7 @@ public class JobRegistry {
      * Việc dở và việc đang xếp hàng thành TẠM DỪNG — bấm Tiếp tục thì phần đã xong được dùng lại.
      */
     public void stopAll(String reason, long waitMs) {
-        synchronized (this) { closed = reason; }
+        close(reason);
         long end = System.nanoTime() + waitMs * 1_000_000;
         List<Job> open = jobs.values().stream().filter(j -> !j.finished()).toList();
         open.parallelStream().forEach(j -> j.stop(reason));

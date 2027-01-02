@@ -3,7 +3,6 @@ package studio.script;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -14,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class JobQueueTest {
 
     private static JobRegistry registry() throws Exception {
-        System.setProperty("studio.home", Files.createTempDirectory("jq").toString());
         ProjectStore store = new ProjectStore();
         return new JobRegistry(new CostLedger(store), store);
     }
@@ -78,5 +76,22 @@ class JobQueueTest {
         release.countDown();
         waitFor(() -> b.status == Job.Status.DONE);
         assertEquals(Job.Status.FAILED, a.status);
+    }
+
+    /** app đang dừng mọi việc: dự án trước vừa dừng thì dự án chờ không được nhảy vào chạy */
+    @Test
+    void theQueueDoesNotAdvanceAfterStopping() throws Exception {
+        JobRegistry jobs = registry();
+        java.util.concurrent.atomic.AtomicBoolean secondRan = new java.util.concurrent.atomic.AtomicBoolean();
+        CountDownLatch release = new CountDownLatch(1);
+        Job a = jobs.start("film-a", "omni", j -> release.await());
+        Job b = jobs.start("film-b", "omni", j -> secondRan.set(true));
+        jobs.close("đang dừng");
+        release.countDown();
+        waitFor(() -> a.status == Job.Status.DONE);
+        Thread.sleep(200);
+        assertFalse(secondRan.get());
+        jobs.stopAll("đang dừng", 1000);
+        assertEquals(Job.Status.PAUSED, b.status);
     }
 }
