@@ -48,7 +48,7 @@ export function dataOnly(source, file) {
         if (p.type === 'SpreadElement') return expr(p, scope)
         if (p.type !== 'ObjectProperty' || p.computed) bad(p, 'a method, getter or computed key')
         const key = p.key.type === 'Identifier' ? p.key.name : p.key.type === 'StringLiteral' || p.key.type === 'NumericLiteral' ? String(p.key.value) : bad(p, 'this kind of key')
-        if (key === '__proto__') bad(p, key)
+        if (key === '__proto__' || (key === 'then' && !/Literal$/.test(p.value.type))) bad(p, key)
         return JSON.stringify(key) + ': ' + expr(p.value, scope)
       }).join(', ') + '})'
       case 'Identifier':
@@ -82,6 +82,7 @@ export function dataOnly(source, file) {
     return 'const ' + d.declarations.map((v) => {
       if (v.id.type !== 'Identifier' || !v.init) bad(v, 'this declaration')
       const s = `${v.id.name} = ${expr(v.init, none)}`
+      if (v.id.name === 'then') bad(v, 'the name then') // module có export "then" bị import() coi là lời hứa: lệnh treo, không báo lỗi
       consts.set(v.id.name, v.init.type === 'ArrowFunctionExpression')
       return s
     }).join(', ')
@@ -91,7 +92,7 @@ export function dataOnly(source, file) {
     if (n.type === 'VariableDeclaration') return vars(n)
     if (n.type === 'ExportDefaultDeclaration') return 'export default ' + expr(n.declaration, none)
     if (n.type === 'ExportNamedDeclaration' && n.declaration?.type === 'VariableDeclaration') return 'export ' + vars(n.declaration)
-    if (n.type === 'ExportNamedDeclaration' && !n.declaration && !n.source && n.specifiers.every((s) => s.exported.type === 'Identifier' && consts.has(s.local.name)))
+    if (n.type === 'ExportNamedDeclaration' && !n.declaration && !n.source && n.specifiers.every((s) => s.exported.type === 'Identifier' && s.exported.name !== 'then' && consts.has(s.local.name)))
       return `export { ${n.specifiers.map((s) => `${s.local.name} as ${s.exported.name}`).join(', ')} }`
     return n.type === 'EmptyStatement' ? '' : bad(n, n.type)
   }).join(';\n') + ';\n'

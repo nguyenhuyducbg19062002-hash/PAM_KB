@@ -102,6 +102,16 @@ class NodeGuardTest {
         assertNotEquals(0, claude("plan-status.mjs", "a.mjs").code());
     }
 
+    /** export tên "then" từng làm lệnh treo lặng lẽ */
+    @Test
+    void anExportNamedThenIsRefusedByName() throws Exception {
+        for (String s : List.of("export const then = (r) => 1; export default []", "const f = (r) => 1; export { f as then }; export default []", "const f = (r) => 1; export default [{ then: f }]")) {
+            put("production-phim/planning/full-plan/then.mjs", s);
+            var r = app("plan-status.mjs", "then.mjs");
+            assertTrue(r.code() != 0 && r.out().contains("then.mjs:1") && r.out().contains("may only contain data"), r.out());
+        }
+    }
+
     @Test
     void plainDataLoadsExactlyAsWritten() throws Exception {
         put("production-phim/planning/full-plan/a.mjs", """

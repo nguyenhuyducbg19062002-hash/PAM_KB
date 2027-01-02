@@ -39,3 +39,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Tác vụ nền | CHƯA SỬA: tiến trình con tách khỏi cha trong giây đầu tiên có thể không bị tắt theo khi dừng việc | chưa có |
 | 02/01/2027 | Omni | Thợ viết plan / vị trí chạy song song tự kiểm được trong bản sao riêng; mã trong bản sao phải giống hệt mã engine | Đã sửa | `AuthorCopyTest` |
 | 02/01/2027 | Omni | Script Claude gọi chỉ ghi được các thư mục kết quả; gốc engine do app truyền, không tự dò | Đã sửa | `AuthorCopyTest`, `NodeGuardTest` |
+| 02/01/2027 | Omni | Plan có export tên "then" bị từ chối, nêu tên file, không treo lệnh | Đã sửa | `NodeGuardTest` |
