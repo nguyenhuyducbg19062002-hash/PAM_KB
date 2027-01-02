@@ -47,4 +47,10 @@ class UpdateServiceTest {
         assertTrue(ci.contains("pam-version.properties") && ci.contains("PAM_VERSION"));
         assertTrue(Files.readString(Path.of("..", "packaging", "make-package.mjs")).contains("/DAppVersion="));
     }
+
+    @Test
+    void saysWhyAnUpdateCannotGoIntoThisFolder() {
+        assertTrue(UpdateService.refusedFolder(java.nio.file.Path.of("C:/App (1) x")));
+        assertFalse(UpdateService.refusedFolder(java.nio.file.Path.of("C:/Program Files (x86)/PAM Studio")));
+    }
 }

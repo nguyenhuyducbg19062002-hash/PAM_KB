@@ -147,6 +147,8 @@ public class UpdateService {
         Properties cur = current();
         if (cur == null || !installed()) throw new IllegalStateException(String.valueOf(status().get("why")));
         if (anyJobRunning) throw new IllegalStateException("Đang có tác vụ chạy — cập nhật sau khi các tác vụ xong (hoặc bấm Dừng).");
+        if (refusedFolder(Paths2.home()))
+            throw new IllegalStateException("Bản mới không làm phim được ở thư mục có dấu ngoặc \")\" đứng trước dấu cách hoặc dấu phẩy: " + Paths2.home() + ". Bản đang dùng được giữ nguyên.");
         Release r = latest();
         if (r == null) throw new IllegalStateException("Chưa có bản phát hành nào trên GitHub (" + REPO + ").");
         if (!fromOurRepo(r.url())) throw new IllegalStateException("Bản phát hành trỏ tới nơi khác — không cài.");
@@ -175,6 +177,9 @@ public class UpdateService {
         m.put("message", "Đang cài bản " + r.tag() + " — app sẽ tự tắt rồi mở lại trong khoảng 1 phút.");
         return m;
     }
+
+    /** cùng điều kiện với FolderProblem trong packaging/pam-studio.iss: bộ cài chạy im lặng thì người dùng không thấy lời từ chối của nó */
+    static boolean refusedFolder(Path home) { return home.toString().contains(") ") || home.toString().contains("),"); }
 
     private static volatile Process installer;
 
