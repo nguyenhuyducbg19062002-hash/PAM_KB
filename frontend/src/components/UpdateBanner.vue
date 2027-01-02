@@ -15,7 +15,7 @@
 // Cài đặt "Tự cập nhật" bật thì khỏi bấm: tự cài khi không có tác vụ nào đang chạy.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessageBox, ElNotification } from 'element-plus'
-import api from '../api'
+import api, { updating } from '../api'
 
 const u = ref(null)
 const checking = ref(false)
@@ -84,6 +84,7 @@ async function install() {
   try {
     const r = await api.post('/update/install', {}, { timeout: 40 * 60000, quiet: true })
     status.value = r.message
+    updating.value = true
   } catch (e) {
     installing.value = false
     status.value = 'Chưa cập nhật được: ' + (e?.response?.data?.error || e.message || e)

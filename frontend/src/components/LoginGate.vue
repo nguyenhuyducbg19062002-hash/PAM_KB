@@ -14,8 +14,10 @@
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
       <!-- vì sao phải đăng nhập lại (bị khóa, gỡ máy, hết hạn offline…): luôn hiện, nằm trên form -->
-      <p v-if="!checking && reason" class="ended-note">{{ reason }}</p>
+      <p v-if="!checking && lastExit" class="ended-note">{{ lastExit }}</p>
+      <p v-if="!checking && reason && reason !== msg" class="ended-note">{{ reason }}</p>
       <p v-if="!checking && countdown" class="ended-note">{{ countdown }}</p>
+      <p v-if="!checking && note" class="ended-note">{{ note }}</p>
 
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
       <template v-if="checking"></template>
@@ -28,6 +30,7 @@
           <label>Nhập lại mật khẩu mới
             <input v-model="newPass2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" :disabled="busy" />
           </label>
+          <p v-if="passHint" class="hint">{{ passHint }}</p>
           <button :disabled="busy || newPass.length < 8 || newPass !== newPass2">{{ busy ? 'Đang đổi…' : 'Đổi mật khẩu & vào app' }}</button>
         </form>
         <div v-if="msg" class="msg">{{ msg }}</div>
@@ -59,7 +62,7 @@ import api, { clock } from '../api'
 import TetBackground from './festive/TetBackground.vue'
 import TetConfetti from './festive/TetConfetti.vue'
 
-const props = defineProps({ status: { type: Object, default: () => ({}) }, left: { type: Number, default: -1 } })
+const props = defineProps({ status: { type: Object, default: () => ({}) }, left: { type: Number, default: -1 }, note: { type: String, default: '' }, lastExit: { type: String, default: '' } })
 const emit = defineEmits(['licensed'])
 const checking = ref(true)
 const busy = ref(false)
@@ -73,6 +76,10 @@ const newPass2 = ref('')
 
 // confetti chỉ bung khi đã hiện form đăng nhập (không trong lúc kiểm tra / đổi MK)
 const showConfetti = computed(() => !checking.value && !mustChange.value)
+
+// vì sao nút "Đổi mật khẩu" còn mờ
+const passHint = computed(() => (busy.value ? '' : newPass.value.length < 8 ? `Mật khẩu mới cần ít nhất 8 ký tự${newPass.value ? `, còn thiếu ${8 - newPass.value.length}` : ''}.`
+  : !newPass2.value ? 'Nhập lại mật khẩu mới một lần nữa.' : newPass.value !== newPass2.value ? 'Hai ô mật khẩu chưa giống nhau.' : ''))
 
 const checked = ref({})
 const reason = computed(() => props.status.reason || checked.value.reason || '')
@@ -156,7 +163,7 @@ onMounted(() => check(false))
   --shadow-lg: 0 18px 44px rgba(23, 33, 61, .14), 0 6px 14px rgba(23, 33, 61, .07);
 
   position: fixed; inset: 0; z-index: 2000;
-  display: flex; align-items: center; justify-content: center; padding: 16px;
+  display: flex; padding: 16px; overflow: auto;
   color: var(--text);
   font-family: var(--font-ui, 'Segoe UI', system-ui, sans-serif);
   background-image:
@@ -174,7 +181,8 @@ onMounted(() => check(false))
 
 .card.narrow {
   position: relative; z-index: 2;
-  width: 100%; max-width: 380px;
+  margin: auto; /* giữa màn; cửa sổ thấp thì cuộn được từ đầu tới cuối */
+  width: 100%; max-width: 380px; flex: none;
   background: var(--card);
   border: 1px solid rgba(230, 185, 79, .55);
   border-radius: 18px;
@@ -194,6 +202,7 @@ onMounted(() => check(false))
 }
 .auth-head h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
 .auth-head p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.hint { margin: -4px 0 0; font-size: 12.5px; color: var(--muted); }
 .note { color: var(--muted); font-size: 13px; margin: 0 0 14px; text-align: center; }
 /* Lời nhắc "hết phiên" — nhẹ nhàng (tông gold), không phải lỗi đỏ, không gây hoảng */
 .ended-note {

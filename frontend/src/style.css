@@ -123,3 +123,6 @@ code { font-family: var(--font-mono); font-size: .92em; background: #f1eee8; pad
 .idea-tag-pill { background: #eef7f1; border: 1px solid #c6e6d2; color: #24683f; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* băng báo của Root.vue (mất mạng, lần trước tự tắt) nằm trên cùng: hộp thoại bắt đầu từ dưới băng */
+.el-overlay, .el-overlay-dialog { top: var(--bar-h, 0px) !important; }

@@ -33,3 +33,7 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cài đặt | Đường dẫn Claude không tồn tại thì báo đúng là không thấy file | `KeepWorkTest` |
 | 02/01/2027 | Giao diện | Chữ đang gõ chưa lưu (IDEA, kịch bản, nhân vật, quy chuẩn, ghi chú, trả lời Claude) được giữ thành bản nháp, không đè bản đã lưu mới hơn; vào lại đúng dự án đang mở | `KeepWorkTest`, `ApiGateTest` |
 | 02/01/2027 | Giao diện | Lượt gợi ý / cải biên IDEA là việc nền: được đếm khi đăng xuất, kết quả về lúc đang khóa vẫn còn | `KeepWorkTest` |
+| 02/01/2027 | Giao diện | App đã tắt mà trang còn mở thì báo mở lại app, không hiện "Network Error" | chạy tay |
+| 02/01/2027 | Giao diện | Màn đăng nhập cuộn được ở cửa sổ thấp; băng mất mạng không che nút; nói rõ vì sao nút đổi mật khẩu mờ | chạy tay |
+| 02/01/2027 | Cài đặt | Bấm Lưu thì hiện đang lưu và khóa nút | chạy tay |
+| 02/01/2027 | Tác vụ nền | CHƯA SỬA: tiến trình con tách khỏi cha trong giây đầu tiên có thể không bị tắt theo khi dừng việc | chưa có |

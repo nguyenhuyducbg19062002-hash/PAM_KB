@@ -104,14 +104,15 @@
       <div class="muted">Song song: CLAUDE.md của Omni gợi ý đợt 5–8 agent. Nhiều hơn thì nhanh hơn nhưng chạm hạn mức gói sớm hơn. Giá credit dùng để tính chi phí render / phút phim ở tab Chi phí.</div>
     </el-form>
     <template #footer>
-      <el-button @click="$emit('update:modelValue', false)">Đóng</el-button>
-      <el-button type="primary" @click="save">Lưu</el-button>
+      <span v-if="saving && checksClaude" class="muted" style="margin-right: 12px">Đang kiểm chữ ký của claude.exe, có thể mất vài giây…</span>
+      <el-button :disabled="saving" @click="$emit('update:modelValue', false)">Đóng</el-button>
+      <el-button type="primary" :loading="saving" @click="save">{{ saving ? 'Đang lưu…' : 'Lưu' }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
 
@@ -120,6 +121,8 @@ const emit = defineEmits(['update:modelValue', 'saved'])
 const s = ref(null)
 const key = ref('')
 const browsing = ref(false)
+const saving = ref(false)
+const checksClaude = computed(() => !!s.value?.claudeCli)
 
 const MODELS = [
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5 (mặc định)', short: 'Opus 5.5' },
@@ -186,7 +189,8 @@ async function browse() {
 async function save() {
   const body = { ...s.value }
   if (key.value) body.apiKey = key.value
-  s.value = await api.put('/settings', body)
+  saving.value = true
+  try { s.value = await api.put('/settings', body) } finally { saving.value = false }
   ElMessage.success('Đã lưu cài đặt')
   emit('saved')
   emit('update:modelValue', false)
