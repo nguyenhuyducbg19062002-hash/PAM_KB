@@ -500,4 +500,18 @@ class ProjectRulesTest {
         if (!ps.contains("boolean keepDialogue = true;")) v.add("lời dặn DIALOGUE LOCK phải bật ở mọi chế độ (keepDialogue = true)");
         report("R-DIR-8 khóa thoại", v);
     }
+
+    /** R-DEV-13: Claude trong engine chỉ chạy đúng các script kiểm, chỉ ghi vào phần việc của mình; cả hai cách gọi dùng chung AgentRules. */
+    @Test
+    void rDev13_claudeRunsOnlyTheCheckingScripts() throws Exception {
+        List<String> v = new ArrayList<>();
+        javaFiles().forEach((name, text) -> {
+            if (!name.equals("AgentRules.java") && code(text).contains("Bash(node")) v.add(name + ": quyền lệnh node đặt ngoài AgentRules");
+            if (Pattern.compile("Bash\\((node|python|npx|npm|cmd|powershell|git|\\*)?:\\*\\)").matcher(code(text).replaceAll("Bash\\(node (-e|-p|--eval|--print):\\*\\)", "")).find())
+                v.add(name + ": cho chạy cả một trình thông dịch");
+        });
+        if (!code(javaFiles().get("PipelineService.java")).contains("rules.allowed()")) v.add("PipelineService không dùng AgentRules");
+        if (!code(javaFiles().get("AgentTools.java")).contains("rules.mayRun(")) v.add("AgentTools (API key) không dùng AgentRules");
+        report("R-DEV-13 Claude chỉ chạy script kiểm", v);
+    }
 }

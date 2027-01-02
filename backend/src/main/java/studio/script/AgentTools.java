@@ -32,15 +32,14 @@ public class AgentTools {
     /** tên worker khi chạy song song (rỗng = agent chính); dùng làm tiền tố log */
     private final String label;
 
-    /** nếu có: chỉ được ghi bên trong thư mục này (worker song song chỉ ghi vào bản sao riêng của mình) */
-    private final Path writeOnly;
+    private final AgentRules rules;
 
-    public AgentTools(Path root, Job job, String node, String label, String writePrefix) {
+    public AgentTools(Path root, Job job, String node, String label, AgentRules rules) {
         this.root = root.toAbsolutePath().normalize();
         this.job = job;
         this.node = node;
         this.label = label == null ? "" : label;
-        this.writeOnly = writePrefix == null || writePrefix.isBlank() ? null : this.root.resolve(writePrefix).normalize();
+        this.rules = rules;
     }
 
     private void log(String type, String text) {
@@ -142,8 +141,6 @@ public class AgentTools {
 
     /** Engine, khuôn mẫu, ví dụ và bản gốc của người dùng: chỉ đọc. */
     void checkWritable(Path p) {
-        if (writeOnly != null && !p.startsWith(writeOnly))
-            throw new IllegalArgumentException("You may only write inside your private copy " + root.relativize(writeOnly).toString().replace('\\', '/'));
         Path r = root.relativize(p);
         String first = r.getNameCount() > 0 ? r.getName(0).toString() : "";
         String rs = r.toString().replace('\\', '/');
@@ -156,6 +153,7 @@ public class AgentTools {
             throw new IllegalArgumentException("Engine link inside an author copy is read-only: " + rs);
         if (first.startsWith("input-") && rs.contains("/original/"))
             throw new IllegalArgumentException("The user's original files are read-only: " + rs);
+        if (!rules.mayWrite(p)) throw new IllegalArgumentException("Not one of the files you author: " + rs + rules.note());
     }
 
     private String read(String rel, int offset, int limit) throws Exception {
@@ -251,6 +249,7 @@ public class AgentTools {
             return new Result("Not allowed: the app itself runs run-pipeline.mjs once you finish this stage. Just end your turn.", true);
         if (args.get(0).startsWith("-")) return new Result("The first argument must be a script path.", true);
         Path cwd = resolve(in.get("cwd") == null ? "." : in.get("cwd").toString());
+        if (!rules.mayRun(cwd, args)) return new Result("Not allowed: " + String.join(" ", args) + rules.note(), true);
         List<String> cmd = new ArrayList<>();
         cmd.add(node);
         cmd.addAll(args);

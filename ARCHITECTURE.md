@@ -87,6 +87,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/LicenseController.java` | REST đăng nhập: `/api/license/status · login · logout` |
 | `backend/src/main/java/studio/script/JobRegistry.java` | Chạy job nền duy nhất (R-DEV-3), xử lý tạm dừng hạn mức |
 | `backend/src/main/java/studio/script/Job.java` | Một job: log, trạng thái, `addUsage` ghi chi phí |
+| `backend/src/main/java/studio/script/AgentRules.java` | Claude trong engine được chạy script nào, ghi vào đâu (Claude Code và API key) |
 | `backend/src/main/java/studio/script/ProcessTree.java` | Cây tiến trình con của một việc: nhớ cả con cháu đã mồ côi để tắt hết, không đụng tiến trình ngoài app |
 | `backend/src/main/java/studio/script/ClaudeService.java` | Cổng gọi Claude chung, chọn model theo bước, phanh chi phí |
 | `backend/src/main/java/studio/script/ClaudeCli.java` | Chạy `claude.exe -p`, tắt auto-memory |

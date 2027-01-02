@@ -938,7 +938,7 @@ public class PipelineService {
             runAgentCli(job, root, system, task, s, label, writePrefix, film, stageKey, unit.strip());
             return;
         }
-        AgentTools tools = new AgentTools(root, job, node, label, writePrefix);
+        AgentTools tools = new AgentTools(root, job, node, label, new AgentRules(root, film, writePrefix));
         List<Tool> defs = AgentTools.definitions();
         List<MessageParam> msgs = new ArrayList<>();
         msgs.add(MessageParam.ofUser(task));
@@ -995,9 +995,7 @@ public class PipelineService {
 
     /**
      * Cùng việc với runAgent nhưng chạy bằng Claude Code (gói đăng ký): Claude Code tự lặp gọi công cụ.
-     * Rào chắn ghi file bằng luật quyền của Claude Code (chế độ dontAsk): chỉ ghi vào production-<film>/ và input-<film>/
-     * (trừ original/), worker song song chỉ ghi vào bản sao riêng; Bash chỉ cho các lệnh chỉ đọc + `node …`, cấm run-pipeline và
-     * node -e. Câu hỏi cho người dùng: Claude kết thúc lượt bằng dòng "ASK_USER: …", app hỏi rồi nối tiếp hội thoại (--resume).
+     * Rào chắn lệnh và ghi file bằng luật quyền của Claude Code (chế độ dontAsk), xem AgentRules. Câu hỏi cho người dùng: Claude kết thúc lượt bằng dòng "ASK_USER: …", app hỏi rồi nối tiếp hội thoại (--resume).
      */
     private void runAgentCli(Job job, Path root, String system, String task, Settings s,
                              String label, String writePrefix, String film, String stageKey, String unit) throws Exception {
@@ -1015,26 +1013,16 @@ public class PipelineService {
         sp.unit = unit;
         // Luật đường dẫn viết TUYỆT ĐỐI (//d/…): luật tương đối của Claude Code tính theo thư mục hiện tại, mà `cd` trong Bash
         // giữ nguyên thư mục cho các lệnh sau → luật tương đối bị lệch. Luật tuyệt đối không phụ thuộc thư mục hiện tại.
-        sp.allowed = new ArrayList<>(List.of("Read", "Glob", "Grep", "Bash(node:*)", "Bash(cd:*)", "Bash(pwd)",
-                "Bash(ls:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)"));
-        if (writePrefix != null && !writePrefix.isBlank()) sp.allowed.add(editRule(root, writePrefix));
-        else {
-            sp.allowed.add(editRule(root, "production-" + film));
-            sp.allowed.add(editRule(root, "input-" + film));
-        }
-        sp.disallowed = new ArrayList<>(List.of("Bash(*run-pipeline*)", "Bash(node -e:*)", "Bash(node --eval:*)",
-                "Bash(node -p:*)", "Bash(node --print:*)", editRule(root, "input-" + film + "/original"),
-                editRule(root, "production"), editRule(root, "production-template"), editRule(root, "examples"),
-                editRule(root, "output"), editRule(root, "inbox")));
-        if (Seedance.engineOk(root) && film != null && !film.isBlank()) { // Seedance: không sửa bản sao kịch bản, mã nguồn, cấu hình của engine
-            sp.disallowed.addAll(List.of(editRule(root, "films/" + film + "/input"), editRule(root, "src"), editRule(root, "tools"), editRule(root, "config")));
-            if (SeedanceRun.READ_STEP.equals(stageKey)) {
-                // SKILL 4b (30/12/2026): người đọc là subagent khác người viết; so bản đã đọc bằng git diff --no-index; lưu bản đã đọc bằng đúng hai lệnh cp
-                sp.tools += ",Agent";
-                sp.allowed.add("Agent");
-                sp.allowed.add("Bash(git diff --no-index:*)");
-                sp.allowed.addAll(SeedanceRun.readSnapshotCommands("films/" + film).stream().map(c -> "Bash(" + c + ")").toList());
-            }
+        AgentRules rules = new AgentRules(root, film, writePrefix);
+        sp.system = system + rules.note();
+        sp.allowed = new ArrayList<>(rules.allowed());
+        sp.disallowed = rules.disallowed();
+        if (SeedanceRun.READ_STEP.equals(stageKey)) {
+            // SKILL 4b (30/12/2026): người đọc là subagent khác người viết; so bản đã đọc bằng git diff --no-index; lưu bản đã đọc bằng đúng hai lệnh cp
+            sp.tools += ",Agent";
+            sp.allowed.add("Agent");
+            sp.allowed.add("Bash(git diff --no-index:*)");
+            sp.allowed.addAll(SeedanceRun.readSnapshotCommands("films/" + film).stream().map(c -> "Bash(" + c + ")").toList());
         }
         sp.prompt = task;
         for (int asked = 0; asked <= 5; asked++) {
@@ -1059,13 +1047,6 @@ public class PipelineService {
             sp.prompt = "The user answered: " + a + "\nApply the answer and finish the work of this stage.";
         }
         job.log("info", tag + "Đã hỏi 5 lần trong một bước; chạy lại pipeline để xem tiến độ.");
-    }
-
-    /** Luật Edit(...) cho cả thư mục, dạng đường dẫn tuyệt đối của Claude Code: "//" + đường dẫn POSIX (D:\Dev\x → //d/Dev/x). */
-    static String editRule(Path root, String rel) {
-        String p = root.resolve(rel).toAbsolutePath().normalize().toString().replace('\\', '/');
-        if (p.length() > 1 && p.charAt(1) == ':') p = "/" + Character.toLowerCase(p.charAt(0)) + p.substring(2);
-        return "Edit(/" + p + "/**)";
     }
 
     private static String toolLine(Path root, String name, JsonNode in) {
