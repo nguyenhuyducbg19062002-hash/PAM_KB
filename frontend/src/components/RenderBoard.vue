@@ -102,6 +102,7 @@
         </div>
 
         <div class="bulk">
+          <DraftNote :draft="bulkDraft" />
           <el-input v-model="bulk" type="textarea" :rows="3" class="mono"
             placeholder="Ghi nhanh, mỗi dòng: <số> [-<số>] <ok|lại|chặn> [lỗi / ghi chú] [credit]&#10;VD:  1-12 ok 20&#10;13 chặn PROMINENT_PEOPLE_FILTER_FAILED&#10;14 lại mặt lệch so với ref 20" />
           <el-button type="primary" :disabled="!bulk.trim()" @click="sendBulk">Ghi</el-button>
@@ -157,12 +158,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import DraftNote from './DraftNote.vue'
+import { useDraft } from '../drafts'
 
 const props = defineProps({ id: String, project: Object, files: { type: Array, default: () => [] } })
 const ledger = ref(null)
 const st = ref({ ready: false })
 const filter = ref('')
 const bulk = ref('')
+const bulkDraft = useDraft(props.id, 'bulk', () => bulk.value, (t) => { bulk.value = t })
 const unparsed = ref([])
 const TAG = { todo: 'info', ok: 'success', retry: 'warning', blocked: 'danger' }
 const LABEL = { todo: 'Chưa', ok: 'Đạt', retry: 'Cần lại', blocked: 'Bị chặn' }
@@ -207,7 +211,7 @@ async function sendBulk() {
 
 async function open() { await api.post(`/projects/${props.id}/open-folder`, { which: 'output' }) }
 
-onMounted(load)
+onMounted(() => { load(); bulkDraft.load('') })
 defineExpose({ load })
 </script>
 
@@ -218,7 +222,7 @@ defineExpose({ load })
 .big { font-size: 20px; font-weight: 700; }
 .big.bad { color: #dc2626; }
 .big.warnc { color: #d97706; }
-.bulk { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 10px; }
 .check-box { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 10px; }
 .check-box.ok { background: #f0fdf4; border-color: #86efac; }
 .pill.bad { border-color: #fca5a5; color: #b91c1c; }

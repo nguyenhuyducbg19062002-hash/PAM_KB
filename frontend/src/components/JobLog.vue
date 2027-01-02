@@ -16,24 +16,22 @@
       <b>Claude cần bạn quyết định</b> <el-tag size="small" type="warning">{{ q.id }}</el-tag>
       <span v-if="q.from" class="muted"> · {{ q.from }}</span>
       <div style="white-space: pre-wrap; margin: 8px 0">{{ q.text }}</div>
-      <div class="row">
-        <el-input v-model="replies[q.id]" class="grow" type="textarea" :rows="2" placeholder="Trả lời…" />
-        <el-button type="primary" @click="sendReply(q.id)">Gửi</el-button>
-      </div>
+      <ReplyBox :key="q.id" :job-id="jobId" :project="job.projectId" :question-id="q.id" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import api, { money } from '../api'
+import { dropDraft, replyKey } from '../drafts'
+import ReplyBox from './ReplyBox.vue'
 
 const props = defineProps({ jobId: String, height: { type: String, default: '460px' } })
 const emit = defineEmits(['finished', 'update'])
 const job = ref(null)
 const events = ref([])
 const box = ref(null)
-const replies = reactive({})
 let timer = null
 let fails = 0
 
@@ -55,6 +53,7 @@ async function poll() {
       else events.value.push(e)
     }
     const was = job.value?.status
+    for (const q of job.value?.questions || []) if (!(r.questions || []).some((x) => x.id === q.id)) dropDraft(r.projectId, replyKey(props.jobId, q.id))
     job.value = r
     emit('update', r)
     if (atBottom || !was) nextTick(() => box.value && (box.value.scrollTop = box.value.scrollHeight))
@@ -74,13 +73,6 @@ async function poll() {
 function stop() { if (timer) clearTimeout(timer); timer = null }
 
 async function cancel() { await api.post(`/jobs/${props.jobId}/cancel`) }
-// mỗi câu hỏi một ô trả lời, gửi kèm ID; câu đã hết hạn sẽ bị backend từ chối (báo lỗi), không bị gán nhầm sang câu khác
-async function sendReply(qid) {
-  const text = (replies[qid] || '').trim()
-  if (!text) return
-  await api.post(`/jobs/${props.jobId}/answer`, { questionId: qid, text })
-  delete replies[qid] // chỉ xóa ô khi gửi được
-}
 
 watch(() => props.jobId, () => { stop(); fails = 0; events.value = []; job.value = null; poll() }, { immediate: true })
 onBeforeUnmount(stop)

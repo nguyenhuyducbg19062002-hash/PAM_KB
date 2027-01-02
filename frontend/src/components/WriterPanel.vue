@@ -30,6 +30,9 @@
         <span v-else class="muted">Đã khóa theo lần chạy này (<code>input.md</code>). Muốn đổi IDEA: “Làm lại từ đầu” (thư mục cũ được giữ).</span>
       </div>
 
+      <div v-if="!locked && src !== 'manual' && ideaWait" class="muted" style="margin-bottom: 8px">⏳ Đang chờ Claude: {{ ideaWait }}. Chuyển tab, đăng xuất rồi vào lại vẫn nhận được kết quả.</div>
+      <div v-if="!locked && src !== 'manual' && ideaError" class="warn-box" style="margin-bottom: 8px">{{ ideaError }}</div>
+      <DraftNote v-if="!locked && src !== 'manual'" :draft="formDraft" />
       <div v-if="!locked && src === 'ai'" class="sub-box">
         <div class="row">
           <el-input v-model="aiGenre" placeholder="Thể loại" style="flex: 1; min-width: 160px" />
@@ -81,6 +84,7 @@
       </div>
       <el-form label-position="top" style="margin-top: 8px">
         <el-form-item label="IDEA nguyên văn — được coi là dữ liệu; mục CẤM là ràng buộc cứng. Nên có: tên phim, thời lượng, nhân vật, lời hứa cảm xúc, món nợ, khoảnh khắc bắt buộc, kết quả, CẤM.">
+          <DraftNote v-if="!locked" :draft="ideaDraft" :save="saveIdea" />
           <el-input v-model="project.writerIdea" type="textarea" :rows="10" class="mono" :disabled="locked" placeholder="Dán toàn bộ IDEA vào đây" />
         </el-form-item>
         <el-form-item label="Thời lượng đích (TARGET_DURATION)">
@@ -209,12 +213,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
 import JobLog from './JobLog.vue'
+import DraftNote from './DraftNote.vue'
+import { ideaTab, useDraft } from '../drafts'
 
-const props = defineProps({ id: String, project: Object, save: Function })
+const props = defineProps({ id: String, project: Object, save: Function, ideaDraft: Object })
 const emit = defineEmits(['approved'])
 const info = ref({ found: true, state: null, files: {}, job: null, runtime: [], formatIssues: {} })
 const fc = ref(null)
@@ -225,7 +231,8 @@ const docTab = ref('qc')
 const st = computed(() => info.value.state)
 const locked = computed(() => !!st.value)
 
-const src = ref('manual')
+const src = ref(ideaTab[props.id] || 'manual')
+watch(src, (v) => { ideaTab[props.id] = v })
 const aiTopic = ref('')
 const aiGenre = ref('Drama tình cảm / gia đình')
 const tMin = ref(30)
@@ -251,7 +258,13 @@ const approveNote = ref('')
 const intKind = ref('b')
 const intText = ref('')
 
-const LONG = { timeout: 600000 } // gọi Claude qua CLI có thể lâu hơn 60 giây
+// các ô của tab AI gợi ý / Cải biên: giữ nháp chung một bản
+const form = { competitorText, remixStrategy, aiGenre, aiTopic, aiTone, aiHook }
+const formText = () => JSON.stringify(Object.fromEntries(Object.entries(form).map(([k, r]) => [k, r.value])))
+const formEmpty = formText()
+const formDraft = useDraft(props.id, 'idea-form', formText, (t) => { const o = JSON.parse(t); for (const k in form) form[k].value = o[k] ?? '' })
+const noteDraft = useDraft(props.id, 'note', () => approveNote.value, (t) => { approveNote.value = t })
+const intDraft = useDraft(props.id, 'intervention', () => intText.value, (t) => { intText.value = t })
 
 const steps = computed(() => {
   const s = st.value
@@ -316,22 +329,34 @@ async function addIntervention() {
   intText.value = ''
 }
 
-async function brainstorm() {
-  busyIdea.value = true
-  try {
-    ideas.value = await api.post(`/projects/${props.id}/idea/brainstorm`, {
-      genre: aiGenre.value, topic: aiTopic.value, tone: aiTone.value, hookType: aiHook.value,
-    }, LONG) || []
-  } finally { busyIdea.value = false }
+// Lượt hỏi IDEA chạy nền ở server, kết quả ghi trên đĩa: rời tab, bị khóa rồi vào lại vẫn thấy
+const ideaWait = ref('')
+const ideaError = ref('')
+let ideaTimer = null
+
+async function loadIdeas() {
+  clearTimeout(ideaTimer)
+  let r
+  try { r = await api.get(`/projects/${props.id}/idea`, { quiet: true }) } catch { ideaTimer = setTimeout(loadIdeas, 5000); return }
+  ideas.value = r.ideas || []
+  remixResult.value = r.remix || null
+  ideaError.value = r.error
+  busyIdea.value = r.running
+  ideaWait.value = r.running ? r.stage || 'gợi ý IDEA' : ''
+  if (r.running) ideaTimer = setTimeout(loadIdeas, 2000)
 }
 
-async function remix() {
+async function askIdea(path, body) {
   busyIdea.value = true
-  try {
-    remixResult.value = await api.post(`/projects/${props.id}/idea/remix`, {
-      competitorText: competitorText.value, genre: aiGenre.value, strategy: remixStrategy.value,
-    }, LONG)
-  } finally { busyIdea.value = false }
+  try { await api.post(`/projects/${props.id}/idea/${path}`, body) } catch { busyIdea.value = false; return }
+  await loadIdeas()
+}
+const brainstorm = () => askIdea('brainstorm', { genre: aiGenre.value, topic: aiTopic.value, tone: aiTone.value, hookType: aiHook.value })
+const remix = () => askIdea('remix', { competitorText: competitorText.value, genre: aiGenre.value, strategy: remixStrategy.value })
+
+async function saveIdea() {
+  await props.save()
+  ElMessage.success('Đã lưu IDEA')
 }
 
 async function useIdea(text) {
@@ -349,7 +374,14 @@ async function onFinished() {
 
 async function openFolder() { await api.post(`/projects/${props.id}/open-folder`, { which: 'writer' }) }
 
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([load(), formDraft.load(formEmpty), noteDraft.load(''), intDraft.load('')])
+  if (locked.value) return
+  await loadIdeas()
+  // mở lại app mà còn gợi ý chưa dùng (ô IDEA vẫn trống) thì mở đúng tab có gợi ý
+  if (!ideaTab[props.id] && !props.project.writerIdea) src.value = ideas.value.length ? 'ai' : remixResult.value ? 'competitor' : 'manual'
+})
+onBeforeUnmount(() => clearTimeout(ideaTimer))
 </script>
 
 <style scoped>

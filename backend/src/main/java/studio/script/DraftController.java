@@ -1,0 +1,35 @@
+package studio.script;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/** Giữ nháp các ô soạn. Ghi được cả khi đang khóa (WebConfig) vì chữ vừa gõ trước lúc khóa vẫn phải được giữ; đọc thì phải đăng nhập. */
+@RestController
+@RequestMapping("/api/drafts")
+public class DraftController {
+    private final DraftStore drafts;
+
+    public DraftController(DraftStore drafts) { this.drafts = drafts; }
+
+    public record Body(String project, String key, String text, String base, long at) {}
+
+    @GetMapping
+    public Map<String, DraftStore.Draft> all(@RequestParam(defaultValue = "") String project) { return drafts.all(project); }
+
+    @PutMapping
+    public Map<String, Object> put(@RequestBody Body b) throws Exception {
+        drafts.put(b.project() == null ? "" : b.project(), b.key(), b.text(), b.base(), b.at());
+        return Map.of("ok", true);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> bad(IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage()))); }
+}

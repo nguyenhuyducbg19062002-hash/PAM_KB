@@ -184,7 +184,7 @@ import UpdateBanner from './components/UpdateBanner.vue'
 defineProps({ user: { type: String, default: '' } })
 const emit = defineEmits(['logout'])
 
-const current = ref('') // id dự án đang mở ('' = Tổng quan); đứng trước các watch dùng nó, không thì bản dev của Vite báo lỗi
+const current = ref(localStorage.getItem('pam.current') || '') // id dự án đang mở ('' = Tổng quan); đứng trước các watch dùng nó, không thì bản dev của Vite báo lỗi
 const MODE_SHORT = { FULL: 'Trọn gói', WRITER: 'Chỉ kịch bản', SCRIPT: 'Kịch bản có sẵn' }
 const ENG_SHORT = { OMNI: 'OMNI', SEEDANCE_888: '888', SEEDANCE_HAPPYWAN: 'HW' }
 const ENG_LONG = { OMNI: 'Omni', SEEDANCE_888: 'Seedance 888API', SEEDANCE_HAPPYWAN: 'Seedance Happywan' }
@@ -216,6 +216,7 @@ const groups = computed(() => {
 const dayFilter = ref('')
 const tableRows = computed(() => (dayFilter.value ? list.value.filter((r) => (dayFilter.value.startsWith('m:') ? (r.day || '').startsWith(dayFilter.value.slice(2)) : r.day === dayFilter.value)) : list.value)
   .slice().sort((a, b) => (a.day === b.day ? a.project.createdAt - b.project.createdAt : a.day < b.day ? 1 : -1)))
+watch(current, (id) => localStorage.setItem('pam.current', id)) // đăng nhập lại / mở lại app thì về đúng dự án đang làm
 const openDays = ref(JSON.parse(localStorage.getItem('pam.openDays') || '{}'))
 watch(openDays, (v) => localStorage.setItem('pam.openDays', JSON.stringify(v)), { deep: true })
 function isOpen(day) {
@@ -314,7 +315,10 @@ function status(r) {
   return r.writer || 'mới'
 }
 
-async function load() { list.value = await api.get('/projects') }
+async function load() {
+  list.value = await api.get('/projects')
+  if (current.value && !list.value.some((r) => r.project.id === current.value)) current.value = '' // dự án nhớ từ lần trước đã bị xóa
+}
 
 async function create() {
   const p = await api.post('/projects', { day: newDay.value || today, name: newName.value, mode: newMode.value, videoEngine: newMode.value === 'WRITER' ? 'OMNI' : newEngine.value, clipSeconds: String(newSeconds.value) })

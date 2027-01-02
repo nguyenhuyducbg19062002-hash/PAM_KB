@@ -6,6 +6,7 @@
       <b>[Chính thức]</b> = trích từ chính sách / tài liệu của nền tảng; <b>[Kinh nghiệm]</b> = cách dàn cảnh an toàn.
       Gặp prompt bị chặn? Thêm một dòng luật mô tả điều cần tránh vào bộ phù hợp.
     </p>
+    <DraftNote :draft="draft" />
     <div class="row" style="align-items: flex-start; flex-wrap: nowrap">
       <div style="width: 260px; flex: none">
         <div v-for="g in groups" :key="g.key" style="margin-bottom: 10px">
@@ -50,6 +51,8 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
+import DraftNote from './DraftNote.vue'
+import { useDraft } from '../drafts'
 
 defineProps({ modelValue: Boolean })
 const emit = defineEmits(['update:modelValue', 'saved'])
@@ -63,9 +66,19 @@ const groups = [
 const sets = ref([])
 const sel = ref(null)
 
+// nháp giữ cả danh sách bộ quy chuẩn (ô chung của app, không theo dự án)
+const draft = useDraft('', 'rules', () => JSON.stringify(sets.value), (t) => {
+  const i = sets.value.indexOf(sel.value)
+  sets.value = JSON.parse(t)
+  sel.value = sets.value[i] || sets.value[0] || null
+})
+
 async function load() {
-  sets.value = await api.get('/rules')
-  sel.value = sets.value[0] || null
+  draft.flush()
+  const saved = await api.get('/rules')
+  sets.value = saved
+  sel.value = saved[0] || null
+  await draft.load(JSON.stringify(saved))
 }
 
 function add() {
@@ -83,6 +96,7 @@ async function reset() {
   const id = sel.value.id
   sets.value = await api.post(`/rules/${id}/reset`)
   sel.value = sets.value.find((x) => x.id === id)
+  draft.savedAs(JSON.stringify(sets.value))
   ElMessage.success('Đã khôi phục bản gốc')
   emit('saved', sets.value)
 }
@@ -91,6 +105,7 @@ async function save() {
   const id = sel.value?.id
   sets.value = await api.put('/rules', sets.value)
   sel.value = sets.value.find((x) => x.id === id) || sets.value[sets.value.length - 1]
+  draft.savedAs(JSON.stringify(sets.value))
   ElMessage.success('Đã lưu quy chuẩn')
   emit('saved', sets.value)
 }

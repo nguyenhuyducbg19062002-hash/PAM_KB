@@ -66,9 +66,11 @@
       <div v-if="d.bridgeReport" class="ok-box">Cầu nối Writer → Omni đã chạy — xem <code>bridge-report.md</code> bên dưới. Duyệt các dòng có “(proposed)” trong nhân vật trước khi chạy Omni.</div>
       <el-tabs v-model="tab">
         <el-tab-pane label="Kịch bản (final script.md)" name="script">
+          <DraftNote v-if="!busy" :draft="scriptDraft" :save="saveDocs" />
           <el-input v-model="d.script" class="mono" type="textarea" :rows="22" :disabled="busy" placeholder="Dán toàn bộ kịch bản (tiếng Anh; tiếng khác thì engine dịch ở STAGE TRANSLATE)" />
         </el-tab-pane>
         <el-tab-pane label="Nhân vật (characters.md)" name="chars">
+          <DraftNote v-if="!busy" :draft="charsDraft" :save="saveDocs" />
           <el-input v-model="d.characters" class="mono" type="textarea" :rows="22" :disabled="busy" />
         </el-tab-pane>
         <el-tab-pane v-if="d.bridgeReport" label="bridge-report.md" name="bridge">
@@ -97,6 +99,8 @@
 import { onMounted, ref, watch , computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../api'
+import DraftNote from './DraftNote.vue'
+import { useDraft } from '../drafts'
 
 const props = defineProps({ id: String, project: Object, busy: Boolean, running: Object })
 const seedName = computed(() => ((props.project.videoEngine || 'OMNI') === 'OMNI' ? 'Omni' : 'Seedance'))
@@ -104,6 +108,8 @@ const importing = ref(false)
 const emit = defineEmits(['changed'])
 const d = ref({ script: '', characters: '', bridgeReport: '' })
 const tab = ref('script')
+const scriptDraft = useDraft(props.id, 'script', () => d.value.script, (t) => { d.value.script = t })
+const charsDraft = useDraft(props.id, 'characters', () => d.value.characters, (t) => { d.value.characters = t })
 const checkOut = ref(null)
 const checking = ref(false)
 
@@ -111,10 +117,14 @@ const deliverDir = ref('')
 const deliverDest = ref('')
 
 async function load() {
+  scriptDraft.flush() // chữ vừa gõ phải vào nháp trước khi nội dung đã lưu thế chỗ
+  charsDraft.flush()
   const r = await api.get(`/projects/${props.id}`)
   d.value = { script: r.script, characters: r.characters, bridgeReport: r.bridgeReport }
   deliverDir.value = r.project?.deliverDir || ''
   deliverDest.value = r.deliverDest || ''
+  await Promise.all([scriptDraft.load(r.script), charsDraft.load(r.characters)])
+  if (charsDraft.note.value && !scriptDraft.note.value) tab.value = 'chars' // mở đúng ô đang soạn dở
 }
 
 async function saveDeliverDir() {
@@ -132,7 +142,10 @@ async function pickDeliver() {
 }
 
 async function saveDocs() {
-  await api.put(`/projects/${props.id}`, { script: d.value.script, characters: d.value.characters })
+  const { script, characters } = d.value
+  await api.put(`/projects/${props.id}`, { script, characters })
+  scriptDraft.savedAs(script)
+  charsDraft.savedAs(characters)
   ElMessage.success('Đã lưu input/')
   emit('changed')
 }
@@ -141,6 +154,7 @@ async function convert() {
   await saveDocs()
   const r = await api.post(`/projects/${props.id}/input/convert-dialogue`)
   d.value.script = r.script
+  scriptDraft.savedAs(r.script)
   ElMessage.success(`Đã đổi ${r.converted} dòng thoại · người nói: ${(r.speakers || []).join(', ')}`)
 }
 

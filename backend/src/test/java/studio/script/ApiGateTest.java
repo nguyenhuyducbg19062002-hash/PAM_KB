@@ -59,6 +59,14 @@ class ApiGateTest {
         for (String p : List.of("/", "/index.html", "/assets/index-abc.js")) assertNotEquals(403, get(p), p);
     }
 
+    /** chữ đang gõ lúc bị khóa vẫn ghi được, nhưng đọc lại thì phải đăng nhập */
+    @Test
+    void draftsCanBeWrittenButNotReadWhileLocked() throws Exception {
+        String me = "localhost:" + port;
+        assertNotEquals(403, send("PUT", "/api/drafts", me));
+        assertEquals(403, send("GET", "/api/drafts?project=", me));
+    }
+
     @Test
     void licensedAppWorks() throws Exception {
         when(license.allowedCached()).thenReturn(true);

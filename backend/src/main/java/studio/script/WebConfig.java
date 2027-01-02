@@ -24,7 +24,7 @@ public class WebConfig {
     /** So đường dẫn máy chủ đã chuẩn hóa; đường dẫn viết khác dạng chuẩn (mã hóa, "..", ";") thì không bao giờ được mở. */
     static boolean openPath(HttpServletRequest r) {
         String p = r.getServletPath() + (r.getPathInfo() == null ? "" : r.getPathInfo());
-        return p.equals(r.getRequestURI()) && (OPEN.contains(p) || p.startsWith("/assets/"));
+        return p.equals(r.getRequestURI()) && (OPEN.contains(p) || p.startsWith("/assets/") || p.equals("/api/drafts") && r.getMethod().equals("PUT"));
     }
 
     /**

@@ -31,3 +31,5 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Mất quyền / mất mạng | Hỏi lại máy chủ quản lý mỗi 2 phút, cùng nhịp Studio Tool | `LicenseServiceTest` |
 | 02/01/2027 | Giấy phép | Lỗi đăng nhập không in địa chỉ máy chủ hay mã HTTP | `LicenseClientTest` |
 | 02/01/2027 | Cài đặt | Đường dẫn Claude không tồn tại thì báo đúng là không thấy file | `KeepWorkTest` |
+| 02/01/2027 | Giao diện | Chữ đang gõ chưa lưu (IDEA, kịch bản, nhân vật, quy chuẩn, ghi chú, trả lời Claude) được giữ thành bản nháp, không đè bản đã lưu mới hơn; vào lại đúng dự án đang mở | `KeepWorkTest`, `ApiGateTest` |
+| 02/01/2027 | Giao diện | Lượt gợi ý / cải biên IDEA là việc nền: được đếm khi đăng xuất, kết quả về lúc đang khóa vẫn còn | `KeepWorkTest` |

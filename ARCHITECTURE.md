@@ -82,6 +82,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/WebConfig.java` | Bộ lọc: không lưu đệm index, và **cổng đăng nhập** chặn `/api/**` khi chưa có quyền |
 | `backend/src/main/java/studio/script/LicenseClient.java` | Client App Manager (đăng nhập, mã máy, giấy phép ký Ed25519) — bản gốc ở `D:/Dev/App-Manager/client-java` |
 | `backend/src/main/java/studio/script/LicenseService.java` | Trạng thái quyền (địa chỉ máy chủ + khóa công khai nhúng sẵn); tự kiểm lại quyền + mạng bằng việc định kỳ của JobRegistry, tới hạn thì dừng việc / tắt app |
+| `backend/src/main/java/studio/script/DraftStore.java`, `backend/src/main/java/studio/script/DraftController.java` | Nháp các ô soạn (`drafts.json`); ghi được cả lúc đang khóa, đọc thì phải đăng nhập |
 | `backend/src/main/java/studio/script/AccessGuard.java` | Luật đếm giờ khi thu quyền / mất mạng / đăng xuất; hằng số 5 phút nằm ở đây |
 | `backend/src/main/java/studio/script/NetProbe.java` | Dò máy có mạng không qua các điểm độc lập với máy chủ quản lý |
 | `backend/src/main/java/studio/script/LicenseController.java` | REST đăng nhập: `/api/license/status · login · logout` |
@@ -139,6 +140,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/test/java/studio/script/DeliveryTidyTest.java` | Thư mục giao chỉ chứa cái Studio_tool đọc |
 | `backend/src/test/java/studio/script/FlowSpecTest.java` | Luật FlowSpec, đọc / xuất Excel Seedance → Flow (không gọi Claude) |
 | `frontend/vite.config.js` | Dev server + proxy `/api` |
+| `frontend/src/drafts.js` + `components/DraftNote.vue` | Tự giữ nháp các ô soạn dài, khôi phục khi vào lại; ô soạn mới phải dùng `useDraft` |
 | `frontend/src/api.js` | Cổng gọi server duy nhất (R-DEV-7) |
 | `frontend/src/Root.vue` | Cổng đăng nhập: chỉ hiện App khi tài khoản còn quyền (App Manager) |
 | `frontend/src/App.vue` | Khung app, danh sách dự án |

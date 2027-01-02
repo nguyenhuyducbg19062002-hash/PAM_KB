@@ -481,19 +481,50 @@ public class ApiController {
     // ------------------------------------------------------------------ IDEA (tự nhập / AI / đối thủ)
 
     @PostMapping("/projects/{id}/idea/brainstorm")
-    public List<IdeaService.IdeaOption> brainstorm(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+    public Map<String, Object> brainstorm(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         Project p = store.get(id);
-        Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
-        tmp.stage = "Gợi ý IDEA";
-        return ideas.brainstorm(str(b, "genre"), str(b, "topic"), str(b, "tone"), str(b, "hookType"), p.rules(), tmp);
+        return startIdea(id, "Gợi ý IDEA", "ideas", job -> ideas.brainstorm(str(b, "genre"), str(b, "topic"), str(b, "tone"), str(b, "hookType"), p.rules(), job));
+    }
+
+    private interface IdeaCall { Object run(Job job) throws Exception; }
+
+    /** Lượt hỏi IDEA là một việc nền như mọi việc khác (được đếm khi đăng xuất / bị khóa); kết quả ghi vào ideas.json nên không ai xem lúc nó về cũng không mất. */
+    private Map<String, Object> startIdea(String id, String stage, String key, IdeaCall call) {
+        return jobs.start(id, "idea", job -> {
+            job.stage = stage;
+            Map<String, Object> m = ideaResults(id);
+            m.put(key, call.run(job));
+            ProjectStore.writeJson(IDEAS, store.dir(id).resolve("ideas.json"), m);
+        }).summary();
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper IDEAS = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private Map<String, Object> ideaResults(String id) {
+        java.nio.file.Path f = store.dir(id).resolve("ideas.json");
+        try {
+            if (Files.exists(f)) return IDEAS.readValue(f.toFile(), new com.fasterxml.jackson.core.type.TypeReference<LinkedHashMap<String, Object>>() { });
+        } catch (java.io.IOException ignored) { // hỏng thì coi như chưa có gợi ý
+        }
+        return new LinkedHashMap<>();
+    }
+
+    /** Gợi ý gần nhất đã nhận (ideas, remix), đang chờ hay không, và lỗi của lượt vừa rồi. */
+    @GetMapping("/projects/{id}/idea")
+    public Map<String, Object> ideaInfo(@PathVariable String id) throws Exception {
+        store.get(id);
+        Job j = jobs.latestFor(id, "idea");
+        Map<String, Object> m = ideaResults(id);
+        m.put("running", j != null && !j.finished());
+        m.put("stage", j == null ? "" : j.stage);
+        m.put("error", j == null || !j.finished() || j.status == Job.Status.DONE ? "" : j.message);
+        return m;
     }
 
     @PostMapping("/projects/{id}/idea/remix")
-    public IdeaService.CompetitorRemixResult remix(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
+    public Map<String, Object> remix(@PathVariable String id, @RequestBody Map<String, Object> b) throws Exception {
         Project p = store.get(id);
-        Job tmp = new Job(UUID.randomUUID().toString().substring(0, 8), p.id, "idea", ledger, null);
-        tmp.stage = "Cải biên đối thủ";
-        return ideas.remixCompetitor(str(b, "competitorText"), str(b, "genre"), str(b, "strategy"), p.rules(), tmp);
+        return startIdea(id, "Cải biên đối thủ", "remix", job -> ideas.remixCompetitor(str(b, "competitorText"), str(b, "genre"), str(b, "strategy"), p.rules(), job));
     }
 
     private static String str(Map<String, Object> b, String k) {

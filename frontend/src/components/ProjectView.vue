@@ -91,7 +91,7 @@
 
     <el-tabs :key="panelKey" v-model="tab" @tab-change="onTab">
       <el-tab-pane v-if="p.mode !== 'SCRIPT'" label="① Kịch bản (MICRO_DRAMA)" name="writer">
-        <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" @approved="reload" />
+        <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" :idea-draft="ideaDraft" @approved="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" :label="p.mode === 'SCRIPT' ? '② Kịch bản có sẵn' : '② Đầu vào Omni'" name="input">
         <ScriptInput v-if="tab === 'input'" :id="id" :project="p" :busy="!!d.running" :running="d.running" @changed="reload" />
@@ -126,6 +126,7 @@ import RulesDialog from './RulesDialog.vue'
 import ProgressBar from './ProgressBar.vue'
 import EnginePicker from './EnginePicker.vue'
 import { ElMessageBox } from 'element-plus'
+import { useDraft } from '../drafts'
 
 const props = defineProps({ id: String })
 const emit = defineEmits(['changed', 'deleted'])
@@ -135,6 +136,8 @@ const ENG_MAX = { OMNI: 15, SEEDANCE_888: 30, SEEDANCE_HAPPYWAN: 45 }
 const d = ref({})
 const p = ref(null)
 const tab = ref('writer')
+const ideaDraft = useDraft(props.id, 'idea', () => p.value?.writerIdea, (t) => { p.value.writerIdea = t })
+const targetDraft = useDraft(props.id, 'target', () => p.value?.writerTarget, (t) => { p.value.writerTarget = t })
 const rules = ref([])
 const rulesOpen = ref(false)
 const panelKey = ref(0)
@@ -187,14 +190,26 @@ function firstTab() {
 async function reload() {
   d.value = await api.get(`/projects/${props.id}`)
   const prev = p.value
-  p.value = d.value.project
+  const next = d.value.project
+  const fresh = !prev || prev.id !== next.id
+  const savedIdea = next.writerIdea, savedTarget = next.writerTarget
+  if (!fresh && ideaDraft.dirty()) next.writerIdea = prev.writerIdea // đang gõ dở: tải lại dự án không được xóa chữ
+  if (!fresh && targetDraft.dirty()) next.writerTarget = prev.writerTarget
+  p.value = next
   if (!p.value.ruleIds) p.value.ruleIds = []
   if (!p.value.day && p.value.createdAt) { const t = new Date(p.value.createdAt); p.value.day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
-  if (!prev || prev.id !== p.value.id) tab.value = firstTab()
+  if (fresh) {
+    const [id, t] = (localStorage.getItem('pam.tab') || '').split('|')
+    tab.value = id === props.id && tabs().includes(t) ? t : firstTab()
+    await Promise.all([ideaDraft.load(savedIdea), targetDraft.load(savedTarget)])
+  } else if (next.writerIdea === savedIdea) ideaDraft.savedAs(savedIdea)
   emit('changed')
 }
 
+const tabs = () => ({ FULL: ['writer', 'input', 'omni', 'render', 'release', 'cost'], WRITER: ['writer', 'release', 'cost'], SCRIPT: ['input', 'omni', 'render', 'release', 'cost'] }[p.value.mode])
+
 async function saveAll() {
+  const idea = p.value.writerIdea, target = p.value.writerTarget
   const r = await api.put(`/projects/${props.id}`, {
     name: p.value.name, mode: p.value.mode, ...(p.value.day ? { day: p.value.day } : {}), ruleIds: p.value.ruleIds, series: p.value.series || '',
     writerIdea: p.value.writerIdea, writerTarget: p.value.writerTarget, writerScenes: p.value.writerScenes,
@@ -202,11 +217,12 @@ async function saveAll() {
     casting: p.value.casting || 'market', fullAuto: !!p.value.fullAuto, fidelityAccept: !!p.value.fidelityAccept, flowAfterOmni: p.value.flowAfterOmni !== false,
     videoEngine: p.value.videoEngine || 'OMNI', ...(engine.value !== 'OMNI' ? { clipSeconds: p.value.clipSeconds || ENG_MAX[engine.value] } : {}),
   })
+  ideaDraft.savedAs(idea)
+  targetDraft.savedAs(target)
   if (r.project) Object.assign(p.value, { autoRun: r.project.autoRun, autoApprove: r.project.autoApprove, film: r.project.film, omniStage: r.project.omniStage, clipSeconds: r.project.clipSeconds })
   d.value = r
   Object.assign(p.value, { updatedAt: r.project.updatedAt })
-  const valid = { FULL: ['writer', 'input', 'omni', 'render', 'release', 'cost'], WRITER: ['writer', 'release', 'cost'], SCRIPT: ['input', 'omni', 'render', 'release', 'cost'] }[p.value.mode]
-  if (!valid.includes(tab.value)) tab.value = valid[0]
+  if (!tabs().includes(tab.value)) tab.value = tabs()[0]
   emit('changed')
 }
 
@@ -214,6 +230,7 @@ async function loadRules() { rules.value = await api.get('/rules') }
 async function del() { await api.delete(`/projects/${props.id}`); emit('deleted') }
 function onTab() { api.get(`/projects/${props.id}`).then((r) => { d.value = r }) }
 
+watch(tab, (t) => localStorage.setItem('pam.tab', props.id + '|' + t))
 watch(() => props.id, async () => { p.value = null; await reload() })
 onMounted(async () => { await Promise.all([reload(), loadRules()]) })
 </script>
