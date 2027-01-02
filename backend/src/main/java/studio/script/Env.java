@@ -54,7 +54,8 @@ public final class Env {
 
     /** bash.exe của Git for Windows mà Claude Code cần; null = máy chưa có */
     static Path gitBash() {
-        List<Path> folders = new java.util.ArrayList<>();
+        path(); // đọc registry
+        List<Path> folders = new java.util.ArrayList<>(registryGit);
         for (String v : List.of("ProgramFiles", "ProgramFiles(x86)")) if (System.getenv(v) != null) folders.add(Path.of(System.getenv(v), "Git"));
         if (System.getenv("LOCALAPPDATA") != null) folders.add(Path.of(System.getenv("LOCALAPPDATA"), "Programs", "Git"));
         return gitBash(System.getenv("CLAUDE_CODE_GIT_BASH_PATH"), which("git.exe"), folders);
@@ -115,12 +116,27 @@ public final class Env {
         }
     }
 
-    /** Đọc PATH Machine + User từ registry (qua PowerShell, xuất UTF-8 để giữ đúng đường dẫn có dấu tiếng Việt). */
+    record Registry(String path, List<Path> git) {}
+
+    /** dòng đầu là PATH, các dòng sau là thư mục cài Git */
+    static Registry registry(String out) {
+        String[] l = out.strip().split("\\R");
+        List<Path> git = new java.util.ArrayList<>();
+        for (int i = 1; i < l.length; i++) {
+            try { if (!l[i].isBlank()) git.add(Path.of(l[i].strip())); } catch (java.nio.file.InvalidPathException ignored) { }
+        }
+        return new Registry(l[0], git);
+    }
+
+    private static volatile List<Path> registryGit = List.of();
+
+    /** Đọc PATH Machine + User và chỗ cài Git từ registry (qua PowerShell, xuất UTF-8 để giữ đúng đường dẫn có dấu tiếng Việt). */
     private static String registryPath() {
         try {
             Process p = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
                     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-                            + "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')")
+                            + "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'); "
+                            + "foreach ($k in 'HKCU:\\SOFTWARE\\GitForWindows','HKLM:\\SOFTWARE\\GitForWindows','HKLM:\\SOFTWARE\\WOW6432Node\\GitForWindows') { (Get-ItemProperty $k -ErrorAction SilentlyContinue).InstallPath }")
                     .redirectErrorStream(true).start();
             p.getOutputStream().close();
             ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -129,7 +145,9 @@ public final class Env {
                 p.destroyForcibly();
                 return "";
             }
-            return buf.toString(StandardCharsets.UTF_8).strip();
+            Registry r = registry(buf.toString(StandardCharsets.UTF_8));
+            registryGit = r.git();
+            return r.path();
         } catch (Exception e) {
             return "";
         }

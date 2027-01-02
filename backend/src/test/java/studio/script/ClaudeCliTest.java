@@ -43,6 +43,15 @@ class ClaudeCliTest {
         assertEquals("ngắn", AgentTools.clip("ngắn", 600));
     }
 
+    /** Git cài ở chỗ riêng và không vào PATH: bộ cài Git ghi chỗ đó trong registry */
+    @Test
+    void readsPathAndGitFoldersFromTheRegistryAnswer() {
+        Env.Registry r = Env.registry("C:\\a;C:\\b\r\nD:\\Xưởng\\Git\r\n\r\n");
+        assertEquals("C:\\a;C:\\b", r.path());
+        assertEquals(List.of(Path.of("D:\\Xưởng\\Git")), r.git());
+        assertEquals(new Env.Registry("", List.of()), Env.registry(""));
+    }
+
     /** các chỗ Git for Windows đặt bash.exe, tính từ git.exe thấy trong PATH */
     @Test
     void findsGitBashOrSaysItIsMissing(@TempDir Path tmp) throws Exception {
