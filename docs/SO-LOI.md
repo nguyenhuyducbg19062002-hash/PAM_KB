@@ -52,3 +52,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cập nhật | Bản cũ để dở từ bộ cài trước, thiếu file ghi giai đoạn, vẫn cập nhật và quay lại được | `UpdateScriptTest` |
 | 02/01/2027 | Giao diện | Nháp: không tự bỏ bản nào, hết chỗ thì báo; đồng hồ máy lùi vẫn giữ được; trần dung lượng tính đủ; màn khóa trả lời như nhau | `KeepWorkTest`, `ApiGateTest`, `frontend/test/draftQueue.test.js` |
 | 02/01/2027 | Giao diện | Ý của Claude chưa sửa không chiếm chỗ bản người dùng viết; xem được cả danh sách nháp; khóa thì đóng mọi hộp, ghi chú render được giữ; chép được chữ ở màn khóa | chạy app thật |
+| 02/01/2027 | Hết 5 phút | Tắt được cả tiến trình đã mồ côi mà lượt quét chưa kịp thấy (máy quá tải) và tiến trình việc đã xong còn để lại: dùng Job Object của Windows | `JobStopTest` |

@@ -169,8 +169,11 @@ public class JobRegistry {
     /** Bỏ khỏi RAM các job đã xong quá 24 giờ (trừ job mới nhất của mỗi dự án/loại). Log vẫn còn trong file. */
     private void evictOld() {
         long limit = System.currentTimeMillis() - 24L * 3600 * 1000;
-        jobs.values().removeIf(j -> j.finished() && j.endedAt > 0 && j.endedAt < limit
-                && !j.id.equals(lastByProjectKind.get(j.projectId + "|" + j.kind)));
+        for (Job j : List.copyOf(jobs.values())) {
+            if (!j.finished() || j.endedAt <= 0 || j.endedAt >= limit || j.id.equals(lastByProjectKind.get(j.projectId + "|" + j.kind))) continue;
+            j.killLeftovers(); // bỏ khỏi danh sách rồi thì stopAll không còn thấy
+            jobs.remove(j.id);
+        }
     }
 
     public Job get(String id) { return jobs.get(id); }
@@ -191,8 +194,7 @@ public class JobRegistry {
     public void stopAll(String reason, long waitMs) {
         close(reason);
         long end = System.nanoTime() + waitMs * 1_000_000;
-        List<Job> open = jobs.values().stream().filter(j -> !j.finished()).toList();
-        open.parallelStream().forEach(j -> j.stop(reason));
+        List.copyOf(jobs.values()).parallelStream().forEach(j -> { if (j.finished()) j.killLeftovers(); else j.stop(reason); });
         try {
             for (Future<?> f : List.copyOf(running)) {
                 try { f.get(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS); }

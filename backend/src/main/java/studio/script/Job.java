@@ -192,12 +192,15 @@ public class Job {
 
     /** Ghi nhận tiến trình vừa mở cho việc này; việc đã bị dừng trong lúc mở thì tắt ngay. */
     void own(Process p) {
-        tree.add(p.toHandle());
+        tree.own(p.toHandle());
         if (cancelRequested) tree.kill(KILL_MS);
     }
 
     /** Nhớ các tiến trình con cháu đang có, quên tiến trình đã thoát (JobRegistry gọi đều đặn khi việc đang chạy, và ngay khi một tiến trình xong). */
     void trackProcesses() { tree.scan(); }
+
+    /** Tắt những gì việc này (đã xong) còn để chạy ngầm. */
+    void killLeftovers() { tree.kill(KILL_MS); }
 
     private static final long KILL_MS = 5_000;
 

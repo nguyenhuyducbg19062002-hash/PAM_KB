@@ -20,39 +20,78 @@ class JobStopTest {
         return new JobRegistry(new CostLedger(store), store);
     }
 
-    private static List<ProcessHandle> pings(String count) {
-        return ProcessHandle.allProcesses().filter(p -> p.info().command().orElse("").toLowerCase().endsWith("ping.exe"))
-                .filter(p -> commandLine(p.pid()).contains("-n " + count + " ")).toList();
-    }
+    /** số lần ping riêng của lượt chạy này: máy có thể đang chạy cùng bộ test ở nơi khác, không được đếm lẫn */
+    private static String own() { return "" + java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000, 1_000_000_000); }
 
-    private static String commandLine(long pid) {
-        try {
-            Process p = new ProcessBuilder("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Process -Filter 'ProcessId=" + pid + "').CommandLine").start();
-            return new String(p.getInputStream().readAllBytes());
-        } catch (Exception e) {
-            return "";
-        }
+    /** các ping.exe mang đúng số này, hỏi Windows một lần cho cả máy */
+    private static List<ProcessHandle> pings(String count) throws Exception {
+        Process p = new ProcessBuilder("powershell", "-NoProfile", "-Command",
+                "Get-CimInstance Win32_Process -Filter 'Name=''ping.exe''' | Where-Object CommandLine -like '*-n " + count + " *' | ForEach-Object { $_.ProcessId }; 'xong'").redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes()).strip();
+        assertTrue(out.endsWith("xong"), out);
+        return out.lines().map(String::strip).filter(l -> l.matches("\\d+")).flatMap(l -> ProcessHandle.of(Long.parseLong(l)).stream()).toList();
     }
 
     @Test
     void stopsTheWholeProcessTreeEvenWhenTheMiddleProcessIsGone() throws Exception {
         JobRegistry jobs = registry();
+        String n = own();
         Process outside = new ProcessBuilder("ping", "-n", "301", "127.0.0.1").redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         try {
-            // ngoai.bat (còn chạy) → trong.bat (tự thoát sau ~2 giây) → ping 302: mất mắt xích giữa, ping không còn trong descendants() của job
+            // ngoai.bat (còn chạy) → trong.bat (tự thoát sau ~2 giây) → ping n: mất mắt xích giữa, ping không còn trong descendants() của job
             Path dir = Files.createTempDirectory("cay");
-            Files.writeString(dir.resolve("trong.bat"), "@start /b ping -n 302 127.0.0.1\r\n@ping -n 3 127.0.0.1 >nul\r\n@exit\r\n");
+            Files.writeString(dir.resolve("trong.bat"), "@start /b ping -n " + n + " 127.0.0.1\r\n@ping -n 3 127.0.0.1 >nul\r\n@exit\r\n");
             Files.writeString(dir.resolve("ngoai.bat"), "@cmd /c .\\trong.bat\r\n@ping -n 60 127.0.0.1 >nul\r\n");
             Job job = jobs.start("cay", "writer", j -> AgentTools.exec(List.of("cmd", "/c", ".\\ngoai.bat"), dir, j, 5));
             for (int i = 0; i < 40; i++) { jobs.trackProcesses(); Thread.sleep(100); }
-            assertEquals(1, pings("302").size(), "tiến trình con phải đang chạy trước khi dừng");
+            assertEquals(1, pings(n).size(), "tiến trình con phải đang chạy trước khi dừng");
             jobs.stopAll("Hết 5 phút.", 10_000);
-            assertEquals(0, pings("302").size(), "không được để tiến trình mồ côi");
+            assertEquals(0, pings(n).size(), "không được để tiến trình mồ côi");
             assertTrue(outside.isAlive(), "tiến trình ngoài app phải còn sống");
             assertEquals(Job.Status.PAUSED, job.status);
         } finally {
             outside.destroyForcibly();
-            pings("302").forEach(ProcessHandle::destroyForcibly);
+            pings(n).forEach(ProcessHandle::destroyForcibly);
+        }
+    }
+
+    /** tiến trình giữa mở con rồi thoát ngay, không lượt quét nào kịp thấy nó (máy quá tải, hay giữa hai lượt quét mỗi giây) */
+    @Test
+    void stopsAnOrphanNoScanHasEverSeen() throws Exception {
+        JobRegistry jobs = registry();
+        String n = own();
+        try {
+            Path dir = Files.createTempDirectory("cay");
+            Files.writeString(dir.resolve("trong.bat"), "@start /b ping -n " + n + " 127.0.0.1\r\n@exit\r\n");
+            Files.writeString(dir.resolve("ngoai.bat"), "@cmd /c .\\trong.bat\r\n@ping -n 60 127.0.0.1 >nul\r\n");
+            jobs.start("mo-coi", "writer", j -> AgentTools.exec(List.of("cmd", "/c", ".\\ngoai.bat"), dir, j, 5));
+            for (int i = 0; i < 20 && pings(n).isEmpty(); i++) Thread.sleep(200);
+            Thread.sleep(1000);
+            assertEquals(1, pings(n).size());
+            jobs.stopAll("Hết 5 phút.", 10_000);
+            assertEquals(0, pings(n).size(), "không được để tiến trình mồ côi");
+        } finally {
+            pings(n).forEach(ProcessHandle::destroyForcibly);
+        }
+    }
+
+    /** việc đã xong mà còn để lại tiến trình chạy ngầm: "tắt toàn bộ" là tắt cả nó */
+    @Test
+    void stopsWhatAFinishedJobLeftRunning() throws Exception {
+        JobRegistry jobs = registry();
+        String n = own();
+        try {
+            Path dir = Files.createTempDirectory("cay");
+            Files.writeString(dir.resolve("ngoai.bat"), "@start /b ping -n " + n + " 127.0.0.1\r\n@exit\r\n");
+            Job job = jobs.start("da-xong", "writer", j -> AgentTools.exec(List.of("cmd", "/c", ".\\ngoai.bat"), dir, j, 5));
+            for (int i = 0; i < 300 && !job.finished(); i++) Thread.sleep(100);
+            assertEquals(Job.Status.DONE, job.status);
+            assertEquals(1, pings(n).size());
+            jobs.stopAll("Hết 5 phút.", 10_000);
+            assertEquals(0, pings(n).size());
+            assertEquals(Job.Status.DONE, job.status);
+        } finally {
+            pings(n).forEach(ProcessHandle::destroyForcibly);
         }
     }
 

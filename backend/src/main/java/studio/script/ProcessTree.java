@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
+ * Tiến trình của một việc nằm trong một {@link WinJob}; phần quét dưới đây là lưới thứ hai, cho máy không dùng được Job Object và cho con cháu mở ra trước khi kịp vào nhóm.
  * Cây tiến trình do app mở (claude.exe, node, python và mọi thứ chúng mở tiếp). Windows không giữ quan hệ cha con khi tiến trình giữa đã thoát,
  * nên {@link #scan()} được gọi đều đặn khi việc đang chạy để nhớ từng con cháu; {@link #kill} tắt tất cả, kể cả tiến trình đã mồ côi.
  * Chỉ nhận tiến trình nối được về gốc theo số hiệu cha VÀ giờ bắt đầu: Windows dùng lại số hiệu, so mỗi số hiệu thì có thể tắt nhầm chương trình khác.
@@ -15,7 +16,25 @@ import java.util.concurrent.ConcurrentHashMap;
 final class ProcessTree {
     private final Map<ProcessHandle, Instant> known = new ConcurrentHashMap<>();
 
-    void add(ProcessHandle h) {
+    private WinJob group;
+    private boolean grouped;
+
+    /** Tiến trình gốc app vừa mở: cho vào nhóm cùng các con nó đã kịp mở. */
+    synchronized void own(ProcessHandle h) {
+        add(h);
+        if (!grouped) { group = WinJob.create(); grouped = true; }
+        if (group == null) return;
+        group.add(h);
+        h.descendants().forEach(d -> { add(d); group.add(d); });
+    }
+
+    private synchronized boolean groupEmpty(boolean terminate) {
+        if (group == null || group.empty()) return true;
+        if (terminate) group.terminate();
+        return false;
+    }
+
+    private void add(ProcessHandle h) {
         known.computeIfAbsent(h, x -> x.info().startInstant().orElse(Instant.MAX));
     }
 
@@ -41,9 +60,10 @@ final class ProcessTree {
     boolean kill(long waitMs) {
         long end = System.nanoTime() + waitMs * 1_000_000;
         do {
+            boolean empty = groupEmpty(true); // trước khi quét: tắt được ngay cả khi máy quá tải, một lượt quét mất vài giây
             scan();
             List<ProcessHandle> alive = known.keySet().stream().filter(ProcessHandle::isAlive).toList();
-            if (alive.isEmpty() && known.isEmpty()) return true;
+            if (empty && alive.isEmpty() && known.isEmpty()) return true;
             alive.forEach(ProcessHandle::destroyForcibly);
             try {
                 Thread.sleep(30);
