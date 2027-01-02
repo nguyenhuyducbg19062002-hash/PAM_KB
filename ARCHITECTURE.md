@@ -67,6 +67,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `packaging/` | Tệp đóng gói bản phát hành |
 | `docs/` | Kế hoạch, báo cáo, hướng dẫn |
 | `docs/YEU-CAU-VA-LUAT-CODE.md` | Yêu cầu theo vai + bảng luật lint |
+| `docs/SO-LOI.md` | Sổ lỗi đã sửa: mỗi lỗi một dòng + test giữ |
 | `docs/patches/engine-tong-hop.patch` | Mọi sửa đổi engine so với bản gốc (một file) |
 | `docs/patches/make-engine-patch.mjs` | Sinh lại patch tổng hợp (R-DEV-9) |
 | `docs/qa/` | Script kiểm chất lượng thủ công |
