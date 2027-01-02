@@ -210,7 +210,7 @@ public class JobRegistry {
 
     /** Nhớ các tiến trình con cháu của mọi việc đang chạy (ProcessTree). */
     public void trackProcesses() {
-        for (Job j : jobs.values()) if (!j.finished()) j.trackProcesses();
+        for (Job j : jobs.values()) if (j.finished()) j.releaseGroup(); else j.trackProcesses();
     }
 
     /** Việc kiểm định kỳ của app (kiểm quyền, đếm giờ): mỗi việc một luồng riêng để việc chờ mạng không làm chậm việc khác. */

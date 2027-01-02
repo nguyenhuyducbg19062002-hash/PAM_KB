@@ -95,6 +95,32 @@ class JobStopTest {
         }
     }
 
+    /** nhóm phải có trước tiến trình đầu tiên (tạo lần đầu mất thời gian), và trả lại Windows khi việc xong; còn tiến trình chạy ngầm thì giữ, trả là tắt nó */
+    @Test
+    void theProcessGroupLivesExactlyAsLongAsItIsNeeded() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(WinJob.create() != null);
+        JobRegistry jobs = registry();
+        AtomicBoolean ready = new AtomicBoolean();
+        String n = own();
+        try {
+            Path dir = Files.createTempDirectory("cay");
+            Files.writeString(dir.resolve("ngoai.bat"), "@start /b ping -n " + n + " 127.0.0.1\r\n@exit\r\n");
+            Job clean = jobs.start("sach", "writer", j -> { ready.set(j.hasGroup()); AgentTools.exec(List.of("cmd", "/c", "exit"), dir, j, 5); });
+            Job left = jobs.start("con-sot", "writer", j -> AgentTools.exec(List.of("cmd", "/c", ".\\ngoai.bat"), dir, j, 5));
+            for (int i = 0; i < 300 && !(clean.finished() && left.finished()); i++) Thread.sleep(100);
+            assertTrue(ready.get(), "có nhóm trước khi mở tiến trình");
+            for (int i = 0; i < 50 && clean.hasGroup(); i++) { jobs.trackProcesses(); Thread.sleep(100); }
+            assertFalse(clean.hasGroup());
+            assertTrue(left.hasGroup());
+            assertEquals(1, pings(n).size(), "không tắt oan");
+            jobs.stopAll("Hết 5 phút.", 10_000);
+            assertEquals(0, pings(n).size());
+            assertFalse(left.hasGroup());
+        } finally {
+            pings(n).forEach(ProcessHandle::destroyForcibly);
+        }
+    }
+
     @Test
     void aProcessStartedWhileStoppingIsKilledToo() throws Exception {
         JobRegistry jobs = registry();

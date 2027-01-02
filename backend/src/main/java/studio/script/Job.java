@@ -199,6 +199,11 @@ public class Job {
     /** Nhớ các tiến trình con cháu đang có, quên tiến trình đã thoát (JobRegistry gọi đều đặn khi việc đang chạy, và ngay khi một tiến trình xong). */
     void trackProcesses() { tree.scan(); }
 
+    /** Việc đã xong: trả nhóm tiến trình nếu đã trống. */
+    void releaseGroup() { tree.release(); }
+
+    boolean hasGroup() { return tree.hasGroup(); }
+
     /** Tắt những gì việc này (đã xong) còn để chạy ngầm. */
     void killLeftovers() { tree.kill(KILL_MS); }
 

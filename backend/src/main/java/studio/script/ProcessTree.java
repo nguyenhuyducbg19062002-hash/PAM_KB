@@ -16,17 +16,25 @@ import java.util.concurrent.ConcurrentHashMap;
 final class ProcessTree {
     private final Map<ProcessHandle, Instant> known = new ConcurrentHashMap<>();
 
-    private WinJob group;
-    private boolean grouped;
+    private WinJob group = WinJob.create(); // có sẵn trước tiến trình đầu tiên: lần đầu app phải nạp thư viện, mất vài phần mười giây
 
     /** Tiến trình gốc app vừa mở: cho vào nhóm cùng các con nó đã kịp mở. */
     synchronized void own(ProcessHandle h) {
         add(h);
-        if (!grouped) { group = WinJob.create(); grouped = true; }
+        if (group == null) group = WinJob.create(); // việc đã xong và trả nhóm mà lại mở thêm tiến trình
         if (group == null) return;
         group.add(h);
         h.descendants().forEach(d -> { add(d); group.add(d); });
     }
+
+    /** Trả nhóm cho Windows khi không còn tiến trình nào trong đó (trả lúc còn thì Windows tắt chúng). */
+    synchronized void release() {
+        if (group == null || !group.empty()) return;
+        group.close();
+        group = null;
+    }
+
+    synchronized boolean hasGroup() { return group != null; }
 
     private synchronized boolean groupEmpty(boolean terminate) {
         if (group == null || group.empty()) return true;
@@ -63,7 +71,7 @@ final class ProcessTree {
             boolean empty = groupEmpty(true); // trước khi quét: tắt được ngay cả khi máy quá tải, một lượt quét mất vài giây
             scan();
             List<ProcessHandle> alive = known.keySet().stream().filter(ProcessHandle::isAlive).toList();
-            if (empty && alive.isEmpty() && known.isEmpty()) return true;
+            if (empty && alive.isEmpty() && known.isEmpty()) { release(); return true; }
             alive.forEach(ProcessHandle::destroyForcibly);
             try {
                 Thread.sleep(30);

@@ -59,6 +59,9 @@ final class WinJob {
         }
     }
 
+    /** chỉ gọi khi {@link #empty()} */
+    void close() { K.CloseHandle(job); }
+
     void terminate() { K.TerminateJobObject(job, 1); }
 
     boolean empty() {
