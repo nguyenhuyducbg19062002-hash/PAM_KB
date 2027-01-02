@@ -151,12 +151,20 @@
         </div>
       </template>
     </div>
+    <el-dialog v-model="noteFor.open" :title="`Segment ${noteFor.n}: ${noteFor.result === 'retry' ? 'cần làm lại' : 'bị chặn'}`" width="min(460px, 94vw)" append-to-body :close-on-click-modal="false" :close-on-press-escape="false">
+      <DraftNote :draft="noteDraft" />
+      <el-input v-model="noteFor.text" type="textarea" :rows="3" placeholder="Lỗi / ghi chú (vd. PROMINENT_PEOPLE_FILTER_FAILED, mặt lệch, tay sai)" />
+      <template #footer>
+        <el-button @click="noteFor.open = false">Hủy</el-button>
+        <el-button type="primary" :loading="sending" @click="sendNote">Ghi</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import api from '../api'
 import DraftNote from './DraftNote.vue'
 import { useDraft } from '../drafts'
@@ -189,16 +197,23 @@ async function loadSf() {
 }
 async function init() { apply(await api.post(`/projects/${props.id}/renders/init`)); ElMessage.success('Đã lập lại bảng (giữ kết quả của segment có prompt không đổi)') }
 
-async function mark(row, result) {
-  let error = ''
-  let credits = 0
-  if (result !== 'ok') {
-    try {
-      const { value } = await ElMessageBox.prompt('Lỗi / ghi chú (vd. PROMINENT_PEOPLE_FILTER_FAILED, mặt lệch, tay sai)', `Segment ${row.n}`, { inputValue: '' })
-      error = value || ''
-    } catch { return }
-  }
-  apply(await api.post(`/projects/${props.id}/renders/${row.n}`, { result, error, note: error, credits }))
+// hộp ghi lỗi của một segment; chữ trong hộp cũng là nháp: bị khóa hay app tắt thì vào lại hộp mở ra như cũ
+const noteFor = ref({ open: false, n: 0, result: '', text: '' })
+const noteDraft = useDraft(props.id, 'render-note', () => (noteFor.value.open && noteFor.value.text ? JSON.stringify({ n: noteFor.value.n, result: noteFor.value.result, text: noteFor.value.text }) : ''),
+  (t) => { noteFor.value = t ? { open: true, ...JSON.parse(t) } : { open: false, n: 0, result: '', text: '' } })
+const sending = ref(false)
+
+async function mark(row, result, error = '') {
+  if (result !== 'ok' && !noteFor.value.open) { noteFor.value = { open: true, n: row.n, result, text: '' }; return }
+  apply(await api.post(`/projects/${props.id}/renders/${row.n}`, { result, error, note: error, credits: 0 }))
+}
+async function sendNote() {
+  const { n, result, text } = noteFor.value
+  sending.value = true
+  try {
+    await mark({ n }, result, text.trim())
+    noteFor.value.open = false // chỉ đóng khi đã ghi được
+  } finally { sending.value = false }
 }
 
 async function sendBulk() {
@@ -211,7 +226,7 @@ async function sendBulk() {
 
 async function open() { await api.post(`/projects/${props.id}/open-folder`, { which: 'output' }) }
 
-onMounted(() => { load(); bulkDraft.load('') })
+onMounted(() => { load(); bulkDraft.load(''); noteDraft.load('') })
 defineExpose({ refresh: load })
 </script>
 

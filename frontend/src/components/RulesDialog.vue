@@ -95,12 +95,18 @@ function remove() {
 async function reset() {
   const id = sel.value.id
   const fresh = await api.post(`/rules/${id}/reset`)
-  if (draft.dirty() && !await draft.replace(JSON.stringify(fresh))) return // các bộ khác có thể đang sửa dở
-  sets.value = fresh
+  const one = fresh.find((x) => x.id === id)
+  const before = sets.value.find((x) => x.id === id)
+  if (before && JSON.stringify(before) !== JSON.stringify(one) && !await draft.stash()) { // chưa cất được chữ đang có thì không thay nó
+    draft.savedAs(JSON.stringify(fresh))
+    ElMessage.warning('Bản gốc đã được khôi phục, nhưng ô vẫn giữ chữ của bạn vì chưa cất được thành bản nháp. Chép ra rồi bấm lại.')
+    return
+  }
+  sets.value = sets.value.map((x) => (x.id === id ? one : x)) // các bộ khác có thể đang sửa dở: giữ nguyên trong ô
   sel.value = sets.value.find((x) => x.id === id)
-  draft.savedAs(JSON.stringify(sets.value))
+  draft.savedAs(JSON.stringify(fresh))
   ElMessage.success('Đã khôi phục bản gốc')
-  emit('saved', sets.value)
+  emit('saved', fresh)
 }
 
 async function save() {

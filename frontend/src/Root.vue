@@ -6,7 +6,7 @@
       <p v-if="notKept">Chữ vừa gõ có thể chưa kịp giữ lại. Để nguyên trang này, mở lại PAM Studio thì app tự giữ tiếp.</p>
     </div>
   </div>
-  <LoginGate v-if="!licensed" :status="lic" :left="left" :note="unsavedNote" :last-exit="lastExit" @licensed="entered" />
+  <LoginGate v-if="!licensed" :status="lic" :left="left" :note="unsavedNote" :texts="unkept" :last-exit="lastExit" @licensed="entered" />
   <div v-else class="frame">
     <div ref="bars" class="bars">
       <div v-if="lic.phase === 'NET_LOST'" class="bar net-lost" role="alert">
@@ -30,7 +30,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import App from './App.vue'
 import LoginGate from './components/LoginGate.vue'
 import api, { clock, updating } from './api'
-import { arrival, flushDrafts, notKept, unsavedNote } from './drafts'
+import { arrival, flushDrafts, notKept, unkept, unsavedNote } from './drafts'
 
 const licensed = ref(false)
 const lic = ref({})
@@ -60,12 +60,17 @@ async function poll() {
   }
 }
 
-watch(licensed, (on) => { if (!on) arrival.fresh = true })
+watch(licensed, (on) => {
+  if (on) return
+  arrival.fresh = true
+  ElMessageBox.close() // hộp hỏi đang mở không được nằm đè lên màn khóa
+})
 function entered() { licensed.value = true; poll() }
 
 async function logout() {
   const min = Math.round((lic.value.graceMs || 0) / 60000)
   await Promise.race([Promise.all([flushDrafts(), poll()]), new Promise((r) => setTimeout(r, 3000))]) // nháp đã giữ xong, biết đúng có việc đang chạy không
+  if (!licensed.value) return // vừa bị khóa trong lúc chờ
   try {
     await ElMessageBox.confirm([lic.value.busy ? `Việc đang chạy sẽ chạy ngầm thêm tối đa ${min} phút rồi tạm dừng.` : 'Lần sau cần đăng nhập lại để dùng app.', unsavedNote.value].join(' '),
       'Đăng xuất?', { confirmButtonText: 'Đăng xuất', cancelButtonText: 'Hủy', type: 'warning' })

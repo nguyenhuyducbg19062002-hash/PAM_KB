@@ -15,6 +15,12 @@
 
       <!-- vì sao phải đăng nhập lại (bị khóa, gỡ máy, hết hạn offline…): luôn hiện, nằm trên form -->
       <div v-if="!checking && notes.length" class="ended-note"><p v-for="n in notes" :key="n">{{ n }}</p></div>
+      <!-- chỉ chữ còn nằm trong trang này, server chưa giữ được -->
+      <details v-for="t in checking ? [] : texts" :key="t.id" class="unkept">
+        <summary>{{ t.label }}: xem chữ chưa giữ được</summary>
+        <textarea :value="t.text" rows="5" readonly @focus="$event.target.select()"></textarea>
+        <button type="button" class="link" @click="copy(t)">{{ copied === t.id ? 'Đã chép' : 'Chép' }}</button>
+      </details>
 
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
       <template v-if="checking"></template>
@@ -59,7 +65,7 @@ import api, { clock } from '../api'
 import TetBackground from './festive/TetBackground.vue'
 import TetConfetti from './festive/TetConfetti.vue'
 
-const props = defineProps({ status: { type: Object, default: () => ({}) }, left: { type: Number, default: -1 }, note: { type: String, default: '' }, lastExit: { type: String, default: '' } })
+const props = defineProps({ status: { type: Object, default: () => ({}) }, left: { type: Number, default: -1 }, note: { type: String, default: '' }, texts: { type: Array, default: () => [] }, lastExit: { type: String, default: '' } })
 const emit = defineEmits(['licensed'])
 const checking = ref(true)
 const busy = ref(false)
@@ -77,6 +83,9 @@ const showConfetti = computed(() => !checking.value && !mustChange.value)
 // vì sao nút "Đổi mật khẩu" còn mờ
 const passHint = computed(() => (busy.value ? '' : newPass.value.length < 8 ? `Mật khẩu mới cần ít nhất 8 ký tự${newPass.value ? `, còn thiếu ${8 - newPass.value.length}` : ''}.`
   : !newPass2.value ? 'Nhập lại mật khẩu mới một lần nữa.' : newPass.value !== newPass2.value ? 'Hai ô mật khẩu chưa giống nhau.' : ''))
+
+const copied = ref('')
+async function copy(t) { await navigator.clipboard.writeText(t.text); copied.value = t.id }
 
 const checked = ref({})
 const reason = computed(() => props.status.reason || checked.value.reason || '')
@@ -210,6 +219,9 @@ onMounted(() => check(false))
   border: 1px solid rgba(230, 185, 79, .5); border-radius: 10px;
 }
 
+.unkept { margin: 0 0 12px; font-size: 13px; }
+.unkept summary { cursor: pointer; font-weight: 600; }
+.unkept textarea { width: 100%; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: 13px/1.5 var(--font-mono, monospace); resize: vertical; }
 .ended-note p { margin: 0; line-height: 1.45; }
 .ended-note p + p { margin-top: 4px; font-weight: 400; }
 

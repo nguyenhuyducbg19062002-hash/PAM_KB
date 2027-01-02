@@ -242,7 +242,7 @@ const tg = ref(null)
 async function calc() { tg.value = await api.get('/plan-target', { params: { minutes: tMin.value, segments: tSeg.value } }) }
 async function applyTarget() {
   if (!tg.value) await calc()
-  if (!await props.targetDraft.replace(`khoảng ${tMin.value} phút (≈ ${tg.value.segments} segment 15s của Omni)`)) return
+  if (!await props.targetDraft.replace(`khoảng ${tMin.value} phút (≈ ${tg.value.segments} segment 15s của Omni)`, (t) => /^khoảng \d+ phút \(≈ \d+ segment 15s của Omni\)$/.test(t))) return
   props.project.writerScenes = tg.value.scenesRecommended
   await props.save()
   ElMessage.success(`Đã đặt TARGET_DURATION = ${tMin.value} phút và số cảnh = ${tg.value.scenesRecommended}`)
@@ -363,7 +363,9 @@ async function saveIdea() {
 }
 
 async function useIdea(text) {
-  if (!text || !await props.ideaDraft.replace(text)) return
+  // ý của Claude mà người dùng chưa sửa thì tab gợi ý vẫn còn: chỉ cất chữ người dùng gõ
+  const fromClaude = (t) => ideas.value.some((i) => i.fullIdea === t) || remixResult.value?.remixedIdea === t
+  if (!text || !await props.ideaDraft.replace(text, fromClaude)) return
   src.value = 'manual'
   await props.save()
   ElMessage.success('Đã đưa IDEA vào ô — đọc lại, sửa nếu cần rồi bấm ▶ Chạy MICRO_DRAMA')

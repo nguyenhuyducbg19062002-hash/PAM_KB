@@ -2,10 +2,11 @@ import { ElNotification } from 'element-plus'
 import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+import vi from 'element-plus/es/locale/lang/vi'
 import './style.css'
 import Root from './Root.vue'
 
-const app = createApp(Root).use(ElementPlus)
+const app = createApp(Root).use(ElementPlus, { locale: { ...vi, el: { ...vi.el, popconfirm: { confirmButtonText: 'Đồng ý', cancelButtonText: 'Hủy' }, messagebox: { ...vi.el.messagebox, confirm: 'Đồng ý' } } } })
 // lời gọi API hỏng đã có câu báo trên màn hình (api.js): không in thêm lỗi trần ra console
 const shown = (e) => e?.isAxiosError === true
 app.config.errorHandler = (e) => { if (!shown(e)) console.error(e) }

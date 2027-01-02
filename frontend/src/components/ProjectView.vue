@@ -244,6 +244,7 @@ onMounted(async () => { await Promise.all([reload(), loadRules()]) })
 .head { margin-bottom: 14px; align-items: flex-end; }
 .title h2 { margin: 0 0 6px; font-size: 24px; }
 .tags { gap: 6px; }
+.tags .el-tag { height: auto; min-height: 24px; max-width: 100%; white-space: normal; line-height: 1.5; }
 .tags .eng-dot { font-size: 11.5px; padding: 2px 8px; line-height: 18px; border-radius: 999px; font-weight: 600; }
 .cost { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; margin-right: 4px; }
 .cost b { font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }

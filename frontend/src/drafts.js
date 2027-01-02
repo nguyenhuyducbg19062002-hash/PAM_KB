@@ -14,7 +14,7 @@ const queue = createDraftQueue({
   tab: Math.random().toString(36).slice(2, 12),
   send: (d) => api.put('/drafts', d, { quiet: true }),
   onChange: () => { unsaved.fields = Object.fromEntries(queue.states); unsaved.failing = queue.failing },
-  onOther: (id) => live.get(id)?.findOlder(),
+  onOther: (id) => live.get(id)?.findOthers(),
 })
 
 /** vừa vào app: câu báo bản nháp đầu tiên tự cuộn vào tầm mắt (ô soạn thường nằm cuối trang) */
@@ -40,21 +40,39 @@ window.addEventListener('pagehide', () => {
   for (const d of queue.waiting()) putOnLeave('/drafts', d)
 })
 
+/** tên ô và cách đọc chữ của ô (vài ô giữ nháp dạng JSON) */
+const json = (show) => (t) => { try { return show(JSON.parse(t)) } catch { return t } }
+const FORM = { aiGenre: 'Thể loại', aiTopic: 'Chủ đề', aiTone: 'Tông cảm xúc', aiHook: 'Kiểu mở đầu', competitorText: 'Phim đối thủ', remixStrategy: 'Chiến lược cải biên' }
+const FIELDS = {
+  idea: ['IDEA'], target: ['Thời lượng đích'], script: ['Kịch bản'], characters: ['Nhân vật'], note: ['Lý do duyệt'], intervention: ['Can thiệp'], bulk: ['Ghi nhanh kết quả render'],
+  'idea-form': ['Gợi ý / cải biên IDEA', json((o) => Object.entries(FORM).filter(([k]) => o[k]).map(([k, l]) => `${l}: ${o[k]}`).join('\n'))],
+  'render-note': ['Ghi chú render', json((o) => `Segment ${o.n}: ${o.text}`)],
+  rules: ['Quy chuẩn', json((l) => l.map((r) => [`■ ${r.name}`, r.description, r.rules].filter(Boolean).join('\n')).join('\n\n'))],
+}
+const field = (key) => FIELDS[key.replace(/-cu\d?$/, '')] || ['Trả lời Claude']
+/** chữ nháp ở dạng người đọc được */
+export const readable = (key, text) => (field(key)[1] || ((t) => t))(text)
+/** chữ còn nằm trong trang mà server chưa giữ được: màn khóa cho xem và chép ra */
+export const unkept = computed(() => Object.entries(unsaved.fields).filter(([, f]) => f.state !== 'kept' && f.text)
+  .map(([id, f]) => { const key = id.slice(id.indexOf('|') + 1); return { id, label: field(key)[0], text: readable(key, f.text) } }))
+
 /** tab IDEA đang xem của từng dự án: vào lại dự án thì không nhảy về tab đầu */
 export const ideaTab = {}
 
-const SHELF = ['-cu', '-cu2', '-cu3'] // các bản khác của cùng một ô (DraftStore)
+const SHELF = ['-cu', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => '-cu' + n)] // các bản khác của cùng một ô (DraftStore)
 
 /**
  * Một ô soạn có giữ nháp. read / write: lấy / đặt chữ đang hiện trong ô.
  * load(saved) sau khi tải bản đã lưu; savedAs(text) sau khi lưu thật; replace(text) khi app đặt chữ khác vào ô.
- * Bản đã lưu đổi sau khi gõ nháp, hay hai cửa sổ cùng gõ: không bản nào bị đè, bản kia thành "older" để người dùng tự chọn.
- * near: không có nháp đúng khóa thì nháp có khóa bắt đầu như vậy cũng được đưa ra làm "older".
+ * Bản đã lưu đổi sau khi gõ nháp, hay hai cửa sổ cùng gõ: không bản nào bị đè, bản kia vào "others" để người dùng tự chọn.
+ * near: không có nháp đúng khóa thì nháp có khóa bắt đầu như vậy cũng vào "others".
  */
 export function useDraft(project, key, read, write, near = '') {
   const id = queue.idOf({ project, key })
   const note = ref(null)   // { at } — chữ trong ô là bản nháp vừa khôi phục
-  const older = ref(null)  // { key, text, at } — một bản khác của ô này
+  const found = ref([])
+  /** các bản khác của ô này, mới nhất trước: [{ key, text, at }]; bản giống hệt chữ đang hiện thì khỏi nhắc */
+  const others = computed(() => found.value.filter((o) => o.text !== (read() ?? '')))
   let base = null
   let timer = null
 
@@ -69,20 +87,21 @@ export function useDraft(project, key, read, write, near = '') {
   }
   const drop = (k) => queue.push({ project, key: k, text: null })
   const all = () => api.get('/drafts', { params: { project }, quiet: true }).catch(() => ({})) // không đọc được nháp: dùng bản đã lưu
-  function pickOlder(m) {
+  function pickOthers(m) {
     const keys = SHELF.map((s) => key + s)
     if (near) keys.push(...Object.keys(m).filter((k) => k.startsWith(near) && k !== key && !live.has(queue.idOf({ project, key: k }))))
-    const k = keys.filter((x) => m[x]?.text).sort((a, b) => m[b].at - m[a].at)[0]
-    older.value = k ? { key: k, text: m[k].text, at: m[k].at } : null
+    found.value = keys.filter((x) => m[x]?.text).map((k) => ({ key: k, text: m[k].text, at: m[k].at })).sort((a, b) => b.at - a.at)
   }
   const draft = {
-    note, older, dirty,
+    key, note, others, dirty,
     /** vì sao chữ trong ô chưa giữ được ('' = không có gì phải báo) */
     problem: computed(() => (unsaved.fields[id]?.state === 'refused' ? unsaved.fields[id].reason : '')),
     flush: () => { if (timer) put() },
     /** đang gõ dở trên đúng bản đã lưu này: đừng đặt lại chữ trong ô */
     keeps: (saved) => dirty() && base === (saved ?? ''),
-    findOlder: async () => pickOlder(await all()),
+    findOthers: async () => pickOthers(await all()),
+    /** cất chữ đang có thành một bản khác; false = chưa giữ được */
+    async stash() { const ok = await queue.shelve(project, key, read() ?? ''); await draft.findOthers(); return ok },
     async load(saved) {
       saved ??= ''
       draft.flush()
@@ -90,51 +109,53 @@ export function useDraft(project, key, read, write, near = '') {
       base = null
       const shown = read() ?? ''
       await queue.pump()
+      const mine = queue.unkept(id) // gõ trước lúc bị khóa mà chưa giữ được: còn trong trang thì đưa lại vào ô
       const m = await all()
       base = saved
       const d = m[key]
       if (d) queue.loaded(id, d.at)
       else { queue.forget(id); queue.clear(id) }
-      pickOlder(m)
+      pickOthers(m)
+      if (mine && (read() ?? '') === shown) write(mine)
       if ((read() ?? '') !== shown) { // người dùng đã gõ trong lúc đang tải: giữ chữ đang gõ
-        if (d && d.text !== base && await queue.shelve(project, key, d.text)) draft.findOlder()
+        if (d && d.text !== base && await queue.shelve(project, key, d.text)) draft.findOthers()
         put()
         return
       }
       if (!d) return
       if (d.text === base) { put(); return }
       if (d.base === mark(base)) { write(d.text); note.value = { at: d.at }; return }
-      if (!await queue.shelve(project, key, d.text)) { older.value = { key, text: d.text, at: d.at }; return }
+      if (!await queue.shelve(project, key, d.text)) { found.value = [{ key, text: d.text, at: d.at }, ...found.value]; return }
       if (!dirty()) put()
-      await draft.findOlder()
+      await draft.findOthers()
     },
     savedAs(text) { base = text ?? ''; note.value = null; put() },
     discard() { write(base); put() },
-    /** đặt chữ khác vào ô; chữ đang có được giữ thành bản nháp. false = người dùng không muốn thay */
-    async replace(text) {
+    /** đặt chữ khác vào ô; chữ đang có được giữ thành bản nháp, trừ khi nó do app đặt và lấy lại được (known). false = người dùng không muốn thay */
+    async replace(text, known = () => false) {
       const cur = read() ?? ''
-      if (cur.trim() && cur !== text) {
-        if (!await queue.shelve(project, key, cur)) {
+      if (cur.trim() && cur !== text && !known(cur)) {
+        if (!await draft.stash()) {
           try {
             await ElMessageBox.confirm('Chữ đang có trong ô sẽ mất vì chưa giữ lại được thành bản nháp. Vẫn thay?', 'Thay nội dung', { type: 'warning', confirmButtonText: 'Vẫn thay', cancelButtonText: 'Thôi' })
           } catch { return false }
         }
-        await draft.findOlder()
       }
       write(text)
       note.value = null
       put()
       return true
     },
-    async takeOlder() {
-      const { key: k, text } = older.value
-      await drop(k) // trước khi cất chữ đang có: nó có thể vào đúng chỗ này
-      if (dirty() && !await draft.replace(text)) { await queue.shelve(project, key, text); await draft.findOlder(); return }
-      write(text)
+    /** dùng một bản khác; chữ đang gõ dở được cất lại */
+    async take(o) {
+      await queue.pump()
+      if (dirty() && !others.value.some((x) => x.text === read()) && !await draft.replace(o.text)) return
+      write(o.text)
       put()
-      await draft.findOlder()
+      if (o.key !== key) await drop(o.key) // chữ đã nằm trong ô và thành nháp của ô
+      await draft.findOthers()
     },
-    async dropOlder() { const k = older.value.key; older.value = null; await drop(k); await draft.findOlder() },
+    async dropOther(o) { await drop(o.key); await draft.findOthers() },
   }
   watch(read, () => {
     if (base === null) return
