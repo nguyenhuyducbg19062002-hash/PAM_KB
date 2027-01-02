@@ -1,8 +1,8 @@
 <template>
   <div class="layout">
-    <aside class="side">
+    <aside class="side" :class="{ open: sideOpen }">
       <div class="side-head">
-        <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch bản Drama → Google Flow</small></div></div>
+        <div class="brand-row"><img class="brand-logo" src="/logo.svg" alt="PAM Studio" /><div class="brand">PAM Studio<small>Kịch bản Drama → Google Flow</small></div><button type="button" class="side-toggle" :aria-expanded="sideOpen" @click="sideOpen = !sideOpen">☰ Dự án</button></div>
         <el-button type="primary" style="width: 100%; margin-top: 12px" @click="openNew('')">＋ Dự án mới</el-button>
         <el-button style="width: 100%; margin: 8px 0 0" @click="importOpen = true">⤓ Nhập từ app cũ</el-button>
         <UpdateBanner />
@@ -216,7 +216,8 @@ const groups = computed(() => {
 const dayFilter = ref('')
 const tableRows = computed(() => (dayFilter.value ? list.value.filter((r) => (dayFilter.value.startsWith('m:') ? (r.day || '').startsWith(dayFilter.value.slice(2)) : r.day === dayFilter.value)) : list.value)
   .slice().sort((a, b) => (a.day === b.day ? a.project.createdAt - b.project.createdAt : a.day < b.day ? 1 : -1)))
-watch(current, (id) => localStorage.setItem('pam.current', id)) // đăng nhập lại / mở lại app thì về đúng dự án đang làm
+const sideOpen = ref(false) // màn hẹp: thanh bên thu lại thành một hàng
+watch(current, (id) => { sideOpen.value = false; localStorage.setItem('pam.current', id) }) // đăng nhập lại / mở lại app thì về đúng dự án đang làm
 const openDays = ref(JSON.parse(localStorage.getItem('pam.openDays') || '{}'))
 watch(openDays, (v) => localStorage.setItem('pam.openDays', JSON.stringify(v)), { deep: true })
 function isOpen(day) {

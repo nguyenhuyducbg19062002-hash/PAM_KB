@@ -385,7 +385,7 @@ public class BridgeService {
             job.log("error", "Lưu ý: Omni đếm " + read + " dòng thoại, bản chuyển có " + c.dialogue() + " dòng (thoại kênh V.O./điện thoại có thể được tính riêng). "
                     + "Kiểm tra input/bridge-report.md trước khi chạy.");
         job.stage = "Cầu nối xong";
-        job.message = "Kịch bản và nhân vật đã sẵn sàng cho bước làm prompt (Omni Nhánh B): " + read + "/" + c.dialogue() + " dòng thoại đọc đúng. "
+        job.message = "Kịch bản và nhân vật đã sẵn sàng cho bước làm prompt (Omni Nhánh B): " + (read == c.dialogue() ? "Omni đọc đủ " + read + " dòng thoại. " : "Omni đọc được " + read + " dòng thoại. ")
                 + "Duyệt các dòng Visual/Voice có “(proposed)” trong characters.md trước khi chạy.";
         job.log("stage", "✅ " + job.message);
     }

@@ -5,7 +5,12 @@ import 'element-plus/dist/index.css'
 import './style.css'
 import Root from './Root.vue'
 
-createApp(Root).use(ElementPlus).mount('#app')
+const app = createApp(Root).use(ElementPlus)
+// lời gọi API hỏng đã có câu báo trên màn hình (api.js): không in thêm lỗi trần ra console
+const shown = (e) => e?.isAxiosError === true
+app.config.errorHandler = (e) => { if (!shown(e)) console.error(e) }
+window.addEventListener('unhandledrejection', (e) => { if (shown(e.reason)) e.preventDefault() })
+app.mount('#app')
 
 // báo server là cửa sổ app còn mở (đóng hết cửa sổ thì app tự tắt)
 // báo khi server đã được cập nhật bản mới mà cửa sổ còn giữ giao diện cũ (cửa sổ mở từ trước)

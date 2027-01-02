@@ -14,10 +14,7 @@
       <div v-if="checking" class="muted center">Đang kiểm tra tài khoản…</div>
 
       <!-- vì sao phải đăng nhập lại (bị khóa, gỡ máy, hết hạn offline…): luôn hiện, nằm trên form -->
-      <p v-if="!checking && lastExit" class="ended-note">{{ lastExit }}</p>
-      <p v-if="!checking && reason && reason !== msg" class="ended-note">{{ reason }}</p>
-      <p v-if="!checking && countdown" class="ended-note">{{ countdown }}</p>
-      <p v-if="!checking && note" class="ended-note">{{ note }}</p>
+      <div v-if="!checking && notes.length" class="ended-note"><p v-for="n in notes" :key="n">{{ n }}</p></div>
 
       <!-- đổi mật khẩu khi đăng nhập bằng mật khẩu tạm -->
       <template v-if="checking"></template>
@@ -83,6 +80,7 @@ const passHint = computed(() => (busy.value ? '' : newPass.value.length < 8 ? `M
 
 const checked = ref({})
 const reason = computed(() => props.status.reason || checked.value.reason || '')
+const notes = computed(() => [props.lastExit, reason.value !== msg.value && reason.value, countdown.value, props.note].filter(Boolean))
 const countdown = computed(() => {
   if (props.left < 0) return ''
   const t = clock(props.left)
@@ -212,6 +210,9 @@ onMounted(() => check(false))
   border: 1px solid rgba(230, 185, 79, .5); border-radius: 10px;
 }
 
+.ended-note p { margin: 0; line-height: 1.45; }
+.ended-note p + p { margin-top: 4px; font-weight: 400; }
+
 form { display: flex; flex-direction: column; gap: 14px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 input {
@@ -265,5 +266,14 @@ button:disabled { opacity: .55; cursor: default; }
       radial-gradient(760px 420px at 8% 0%, rgba(255, 90, 106, .12), transparent 60%),
       linear-gradient(180deg, var(--bg-grad-1), var(--bg-grad-2) 70%);
   }
+}
+@media (max-height: 700px) { /* màn thấp: bớt phần trang trí để ô đăng nhập nằm trong tầm mắt */
+  .gate { padding: 8px; }
+  .card.narrow { padding: 14px 22px; }
+  .auth-head { margin-bottom: 10px; }
+  .auth-head .logo-lg, .auth-head p { display: none; }
+  .ended-note { margin-bottom: 10px; padding: 7px 10px; }
+  form { gap: 8px; }
+  .foot { margin-top: 8px; }
 }
 </style>
