@@ -226,8 +226,12 @@ public class Job {
         return status == Status.DONE || status == Status.FAILED || status == Status.CANCELLED || status == Status.PAUSED;
     }
 
+    /** gọi khi việc kết thúc, mọi kiểu (JobRegistry ghi lại để lần mở app sau còn biết) */
+    volatile java.util.function.Consumer<Job> onEnd;
+
     synchronized void closeLog() {
         endedAt = System.currentTimeMillis();
+        if (onEnd != null) onEnd.accept(this);
         if (logFile != null) {
             try {
                 logFile.write("[" + LocalDateTime.now().format(TS) + "] end: " + status + " " + message + String.format(" · ≈ $%.2f", cost) + "\n");

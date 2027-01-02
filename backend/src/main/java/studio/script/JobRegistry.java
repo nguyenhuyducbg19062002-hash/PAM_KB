@@ -2,6 +2,7 @@ package studio.script;
 
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -77,6 +78,10 @@ public class JobRegistry {
         if (autoAnswerFor != null) job.autoAnswer = autoAnswerFor.apply(projectId);
         jobs.put(job.id, job);
         lastByProjectKind.put(projectId + "|" + kind, job.id);
+        if (RESUMABLE.contains(kind)) {
+            job.onEnd = this::remember;
+            remember(job);
+        }
         omniQueue.removeIf(q -> q.job().status != Job.Status.QUEUED); // dự án đã bấm Dừng khi đang chờ
         if (kind.equals("omni") && (ahead != null || !omniQueue.isEmpty())) {
             omniQueue.addLast(new Queued(job, work, after));
@@ -233,6 +238,32 @@ public class JobRegistry {
     public Job latestFor(String projectId, String kind) {
         String id = lastByProjectKind.get(projectId + "|" + kind);
         return id == null ? null : jobs.get(id);
+    }
+
+    /** việc chạy lâu, dở thì làm tiếp được: lần chạy gần nhất được ghi vào last-job.json của dự án */
+    private static final Set<String> RESUMABLE = Set.of("writer", "bridge", "omni", "flow");
+    private static final com.fasterxml.jackson.databind.ObjectMapper M = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private Path lastJobFile(String projectId) { return store.dir(projectId).resolve("last-job.json"); }
+
+    private void remember(Job job) {
+        try { ProjectStore.writeJson(M, lastJobFile(job.projectId), job.summary()); }
+        catch (java.io.IOException e) { LOG.warn("Không ghi được last-job.json của {}: {}", job.projectId, e.toString()); }
+    }
+
+    /** Lần chạy gần nhất còn ghi trên đĩa (dùng khi vừa mở lại app), dạng Job.summary(); null = chưa chạy gì. Đang chạy mà app mất điện thì tính là tạm dừng. */
+    public Map<String, Object> remembered(String projectId) {
+        try {
+            if (!java.nio.file.Files.exists(lastJobFile(projectId))) return null;
+            Map<String, Object> m = M.readValue(lastJobFile(projectId).toFile(), new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, Object>>() { });
+            if (!List.of("DONE", "FAILED", "CANCELLED", "PAUSED").contains(String.valueOf(m.get("status")))) {
+                m.put("status", "PAUSED");
+                m.put("message", "App đã tắt khi việc này đang chạy.");
+            }
+            return m;
+        } catch (java.io.IOException e) {
+            return null;
+        }
     }
 
     /** Job đang chạy của dự án (bất kỳ loại), hoặc null. */

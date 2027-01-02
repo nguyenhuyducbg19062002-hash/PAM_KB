@@ -802,6 +802,9 @@ public class ApiController {
             Job j = jobs.latestFor(id, k);
             if (j != null && (last == null || j.startedAt > last.startedAt)) last = j;
         }
+        Map<String, Object> job = last != null ? last.summary() : jobs.remembered(id); // vừa mở lại app: lấy lần chạy ghi trên đĩa
+        String jobKind = job == null ? "" : String.valueOf(job.get("kind")), jobStatus = job == null ? "" : String.valueOf(job.get("status"));
+        String jobMessage = job == null || job.get("message") == null ? "" : String.valueOf(job.get("message"));
 
         // bước: key, nhãn, trạng thái done | now | todo
         List<Map<String, Object>> steps = new ArrayList<>();
@@ -837,13 +840,13 @@ public class ApiController {
         if (run != null) {
             next.put("action", "running");
             next.put("label", "Đang chạy");
-        } else if (last != null && List.of("PAUSED", "FAILED", "CANCELLED").contains(last.status.name()) && !"meta".equals(last.kind) && !"idea".equals(last.kind)) {
-            boolean omni = last.kind.equals("omni");
-            next.put("action", omni ? "omni" : last.kind.equals("writer") && !qcDone ? "writer" : "goto");
-            next.put("tab", omni ? "omni" : last.kind.equals("bridge") ? "input" : "writer");
-            next.put("label", "▶ Chạy tiếp " + (omni ? "Omni" : last.kind.equals("writer") ? "Writer" : "(xem tab)"));
-            next.put("why", (last.status.name().equals("PAUSED") ? "Đã tạm dừng" : last.status.name().equals("FAILED") ? "Lỗi" : "Đã dừng")
-                    + (last.message == null || last.message.isBlank() ? "" : ": " + last.message));
+        } else if (List.of("PAUSED", "FAILED", "CANCELLED").contains(jobStatus) && !"meta".equals(jobKind) && !"idea".equals(jobKind)) {
+            boolean omni = jobKind.equals("omni");
+            next.put("action", omni ? "omni" : jobKind.equals("writer") && !qcDone ? "writer" : "goto");
+            next.put("tab", omni ? "omni" : jobKind.equals("bridge") ? "input" : "writer");
+            next.put("label", "▶ Chạy tiếp " + (omni ? "Omni" : jobKind.equals("writer") ? "Writer" : "(xem tab)"));
+            next.put("why", (jobStatus.equals("PAUSED") ? "Đã tạm dừng" : jobStatus.equals("FAILED") ? "Lỗi" : "Đã dừng")
+                    + (jobMessage.isBlank() ? "" : ": " + jobMessage));
         } else if (!"SCRIPT".equals(p.mode) && !qcDone) {
             next.put("action", "goto"); next.put("tab", "writer");
             next.put("label", "Sang tab Kịch bản để chạy Writer"); next.put("why", "Chưa có kịch bản.");
@@ -874,7 +877,7 @@ public class ApiController {
         m.put("steps", steps);
         m.put("done", done);
         m.put("total", steps.size());
-        m.put("job", last == null ? null : last.summary());
+        m.put("job", job);
         m.put("running", run != null);
         m.put("omniStage", p.omniStage);
         m.put("next", next);

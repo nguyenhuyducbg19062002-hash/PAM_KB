@@ -26,3 +26,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Mất quyền / mất mạng | Đăng nhập lại đúng giây hết giờ sau khi đăng xuất thì việc không bị dừng oan | `LicenseServiceTest` |
 | 02/01/2027 | Tác vụ nền | Khi app đang dừng mọi việc, dự án chờ trong hàng không nhảy vào chạy | `JobQueueTest` |
 | 02/01/2027 | Lưu trạng thái | File đang bị chương trình khác giữ thì chờ rồi lưu lại; kịch bản cũng ghi qua file tạm; file tạm sót được dọn khi mở app | `SafeSaveTest` |
+| 02/01/2027 | Tác vụ nền | Lần chạy gần nhất ghi trên đĩa: mở lại app (kể cả sau mất điện) vẫn thấy việc dở tạm dừng và nút Chạy tiếp | `KeepWorkTest` |
