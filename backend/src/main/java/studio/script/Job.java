@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -46,8 +45,10 @@ public class Job {
     public volatile long inputTokens, outputTokens, cacheReadTokens;
     public volatile int rateLimitHits = 0;
     public volatile boolean cancelRequested = false;
-    /** các tiến trình đang chạy (nhiều worker song song) — để Dừng diệt hết */
-    public final Set<Process> processes = ConcurrentHashMap.newKeySet();
+    /** hết giờ chạy ngầm / tắt app: việc dở thành TẠM DỪNG với lý do này (không phải người dùng bấm Dừng) */
+    public volatile String stopReason;
+    /** các tiến trình đang chạy (nhiều worker song song) và con cháu của chúng — để Dừng diệt hết */
+    private final ProcessTree tree = new ProcessTree();
     private final Map<String, Question> pending = new LinkedHashMap<>();
     private final Map<String, CompletableFuture<String>> answers = new ConcurrentHashMap<>();
     private int questionSeq = 0;
@@ -189,22 +190,36 @@ public class Job {
         return new ArrayList<>(pending.values());
     }
 
+    /** Ghi nhận tiến trình vừa mở cho việc này; việc đã bị dừng trong lúc mở thì tắt ngay. */
+    void own(Process p) {
+        tree.add(p.toHandle());
+        if (cancelRequested) tree.kill(KILL_MS);
+    }
+
+    /** Nhớ các tiến trình con cháu đang có, quên tiến trình đã thoát (JobRegistry gọi đều đặn khi việc đang chạy, và ngay khi một tiến trình xong). */
+    void trackProcesses() { tree.scan(); }
+
+    private static final long KILL_MS = 5_000;
+
+    /** Dừng vì hết giờ / tắt app: như Dừng, nhưng trạng thái cuối là TẠM DỪNG kèm lý do. */
+    void stop(String reason) {
+        stopReason = reason;
+        cancel();
+    }
+
     public void cancel() {
         cancelRequested = true;
         synchronized (this) {
             if (status == Status.QUEUED) { // chưa chạy: bỏ khỏi hàng chờ luôn
-                status = Status.CANCELLED;
-                message = "Đã bỏ khỏi hàng chờ Omni.";
-                log("info", "Đã bỏ khỏi hàng chờ Omni.");
+                status = stopReason == null ? Status.CANCELLED : Status.PAUSED;
+                message = stopReason == null ? "Đã bỏ khỏi hàng chờ Omni." : stopReason;
+                log("info", message);
                 closeLog();
                 return;
             }
         }
-        for (Process p : processes) {
-            p.descendants().forEach(ProcessHandle::destroy);
-            p.destroy();
-        }
         answers.values().forEach(f -> f.complete(null));
+        tree.kill(KILL_MS);
     }
 
     public boolean finished() {

@@ -279,7 +279,7 @@ public class AgentTools {
         pb.environment().put("PYTHONUTF8", "1");
         if (extraEnv != null) pb.environment().putAll(extraEnv);
         Process proc = pb.start();
-        if (job != null) job.processes.add(proc);
+        if (job != null) job.own(proc);
         StringBuilder tail = new StringBuilder();
         Thread reader = new Thread(() -> {
             try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
@@ -299,7 +299,7 @@ public class AgentTools {
             proc.destroyForcibly();
         }
         reader.join(5000);
-        if (job != null) job.processes.remove(proc);
+        if (job != null) job.trackProcesses();
         String out;
         synchronized (tail) { out = tail.toString(); }
         return new ProcResult(done ? proc.exitValue() : 124, tail(done ? out : out + "\n[timeout after " + timeoutMinutes + " min]", 20_000));
@@ -312,7 +312,7 @@ public class AgentTools {
         pb.environment().put("NO_COLOR", "1");
         pb.environment().put("PYTHONIOENCODING", "utf-8");
         Process proc = pb.start();
-        if (job != null) job.processes.add(proc);
+        if (job != null) job.own(proc);
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         Thread reader = new Thread(() -> {
             try (InputStream is = proc.getInputStream()) { is.transferTo(buf); } catch (Exception ignored) {}
@@ -324,7 +324,7 @@ public class AgentTools {
             proc.destroyForcibly();
         }
         reader.join(5000);
-        if (job != null) job.processes.remove(proc);
+        if (job != null) job.trackProcesses();
         String out = buf.toString(StandardCharsets.UTF_8);
         return new ProcResult(done ? proc.exitValue() : 124, done ? out : out + "\n[timeout after " + timeoutMinutes + " min]");
     }

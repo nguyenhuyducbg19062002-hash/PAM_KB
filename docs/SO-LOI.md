@@ -7,3 +7,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cổng đăng nhập | So đường dẫn đã chuẩn hóa, chỉ mở theo danh sách, còn lại đóng | `ApiGateTest` |
 | 02/01/2027 | Cổng đăng nhập | Chỉ nhận lời gọi có Host / Origin của chính app; dev server Vite đổi Origin của trang nó phục vụ | `ApiGateTest` |
 | 02/01/2027 | Giấy phép | Chỉ nhận giấy phép đúng chữ ký; chỉ bỏ phiên khi máy chủ quản lý từ chối rõ ràng, trang lỗi không làm mất giấy phép offline | `LicenseClientTest` |
+| 02/01/2027 | Tác vụ nền | Dừng / tắt app tắt cả tiến trình con đã mồ côi, chờ việc lưu xong trạng thái, việc dở thành tạm dừng | `JobStopTest` |

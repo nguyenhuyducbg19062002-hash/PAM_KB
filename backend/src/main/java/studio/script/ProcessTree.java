@@ -1,0 +1,54 @@
+package studio.script;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Cây tiến trình do app mở (claude.exe, node, python và mọi thứ chúng mở tiếp). Windows không giữ quan hệ cha con khi tiến trình giữa đã thoát,
+ * nên {@link #scan()} được gọi đều đặn khi việc đang chạy để nhớ từng con cháu; {@link #kill} tắt tất cả, kể cả tiến trình đã mồ côi.
+ * Chỉ nhận tiến trình nối được về gốc theo số hiệu cha VÀ giờ bắt đầu: Windows dùng lại số hiệu, so mỗi số hiệu thì có thể tắt nhầm chương trình khác.
+ */
+final class ProcessTree {
+    private final Map<ProcessHandle, Instant> known = new ConcurrentHashMap<>();
+
+    void add(ProcessHandle h) {
+        known.computeIfAbsent(h, x -> x.info().startInstant().orElse(Instant.MAX));
+    }
+
+    /** Nhớ thêm con cháu mới; tiến trình đã thoát thì nhận nốt các con của nó rồi bỏ khỏi danh sách. */
+    synchronized void scan() {
+        for (var e : List.copyOf(known.entrySet())) {
+            ProcessHandle h = e.getKey();
+            if (h.isAlive()) {
+                h.descendants().forEach(this::add);
+                continue;
+            }
+            known.remove(h);
+            if (ProcessHandle.of(h.pid()).isPresent()) continue; // số hiệu đã thuộc về chương trình khác
+            h.children().filter(c -> !c.info().startInstant().orElse(Instant.MIN).isBefore(e.getValue())).forEach(c -> {
+                add(c);
+                c.descendants().forEach(this::add);
+            });
+        }
+    }
+
+    /** Tắt hết, lặp tới khi không còn tiến trình nào (có thể vừa mở thêm trong lúc tắt) hoặc hết waitMs. Trả về true nếu đã sạch. */
+    boolean kill(long waitMs) {
+        long end = System.nanoTime() + waitMs * 1_000_000;
+        do {
+            scan();
+            List<ProcessHandle> alive = known.keySet().stream().filter(ProcessHandle::isAlive).toList();
+            if (alive.isEmpty() && known.isEmpty()) return true;
+            alive.forEach(ProcessHandle::destroyForcibly);
+            try {
+                Thread.sleep(30);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        } while (System.nanoTime() < end);
+        return false;
+    }
+}

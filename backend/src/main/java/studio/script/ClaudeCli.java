@@ -146,7 +146,7 @@ public class ClaudeCli {
             // (chưa ai duyệt) rồi phiên sau đọc lại → kết quả phụ thuộc file ngoài prompt của app. Đã thử: biến này gỡ hẳn phần memory.
             pb.environment().put("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
             Process proc = pb.start();
-            if (job != null) job.processes.add(proc);
+            if (job != null) job.own(proc);
             ByteArrayOutputStream err = new ByteArrayOutputStream();
             Thread errT = new Thread(() -> {
                 try (InputStream is = proc.getErrorStream()) { is.transferTo(err); } catch (Exception ignored) {}
@@ -212,7 +212,7 @@ public class ClaudeCli {
             proc.waitFor();
             inT.join(5000);
             errT.join(5000);
-            if (job != null) job.processes.remove(proc);
+            if (job != null) job.trackProcesses();
             if (job != null && job.cancelRequested) throw new ClaudeService.CancelledException();
 
             if (result == null) {

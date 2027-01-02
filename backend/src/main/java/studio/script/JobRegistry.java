@@ -4,11 +4,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 @Component
 public class JobRegistry {
@@ -59,6 +63,7 @@ public class JobRegistry {
     public interface After { void run(Job done) throws Exception; }
 
     public synchronized Job start(String projectId, String kind, Work work, After after) {
+        if (closed != null) throw new IllegalStateException(closed);
         evictOld();
         Job ahead = null;
         for (Job j : jobs.values()) {
@@ -112,9 +117,11 @@ public class JobRegistry {
     }
 
     private void submit(Job job, Work work, After after) {
-        pool.submit(() -> {
+        Future<?>[] me = new Future<?>[1];
+        java.util.concurrent.FutureTask<Void> task = new java.util.concurrent.FutureTask<>(() -> {
             try {
                 work.run(job);
+                if (!job.finished() && job.stopReason != null) { job.status = Job.Status.PAUSED; job.message = job.stopReason; }
                 if (!job.finished()) job.status = job.cancelRequested ? Job.Status.CANCELLED : Job.Status.DONE;
                 if (after != null && job.status == Job.Status.DONE) {
                     try { after.run(job); }
@@ -127,6 +134,10 @@ public class JobRegistry {
                     job.log("error", "⏸ " + t.getMessage());
                 } else if (job.finished()) {
                     // đã tự đặt trạng thái (vd. PAUSED do chạm giới hạn chi phí)
+                } else if (job.stopReason != null) {
+                    job.status = Job.Status.PAUSED;
+                    job.message = job.stopReason;
+                    job.log("info", "⏸ " + job.stopReason);
                 } else if (job.cancelRequested || t instanceof ClaudeService.CancelledException) {
                     job.status = Job.Status.CANCELLED;
                     job.log("info", "Đã dừng theo yêu cầu.");
@@ -141,8 +152,12 @@ public class JobRegistry {
                 if (job.status != Job.Status.DONE && onStopped != null) {
                     try { onStopped.accept(job); } catch (Throwable ignored) { }
                 }
+                running.remove(me[0]);
             }
-        });
+        }, null);
+        me[0] = task;
+        running.add(task);
+        pool.execute(task);
     }
 
     /** Bỏ khỏi RAM các job đã xong quá 24 giờ (trừ job mới nhất của mỗi dự án/loại). Log vẫn còn trong file. */
@@ -154,10 +169,50 @@ public class JobRegistry {
 
     public Job get(String id) { return jobs.get(id); }
 
-    /** Tắt app: dừng mọi tác vụ (dự án làm tiếp được bằng Tiếp tục / nhập lại — phần đã xong được dùng lại). */
-    public void cancelAll() {
-        for (Job j : jobs.values()) if (!j.finished()) j.cancel();
+    /** khác null: không nhận việc mới (kể cả bước tự chạy tiếp) — lý do báo cho người gọi */
+    private volatile String closed;
+
+    /** Nhận việc trở lại (vừa đăng nhập lại). */
+    public void open() { closed = null; }
+
+    /**
+     * Hết giờ chạy ngầm / tắt app: thôi nhận việc, tắt hết tiến trình của các việc, rồi chờ (tối đa waitMs) cho từng việc lưu xong trạng thái.
+     * Việc dở và việc đang xếp hàng thành TẠM DỪNG — bấm Tiếp tục thì phần đã xong được dùng lại.
+     */
+    public void stopAll(String reason, long waitMs) {
+        synchronized (this) { closed = reason; }
+        long end = System.nanoTime() + waitMs * 1_000_000;
+        List<Job> open = jobs.values().stream().filter(j -> !j.finished()).toList();
+        open.parallelStream().forEach(j -> j.stop(reason));
+        try {
+            for (Future<?> f : List.copyOf(running)) {
+                try { f.get(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS); }
+                catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException ignored) { }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
+
+    /** các việc đang chạy trên pool (gồm cả phần lưu trạng thái sau khi việc dừng) */
+    private final Set<Future<?>> running = ConcurrentHashMap.newKeySet();
+
+    /** Nhớ các tiến trình con cháu của mọi việc đang chạy (ProcessTree). */
+    public void trackProcesses() {
+        for (Job j : jobs.values()) if (!j.finished()) j.trackProcesses();
+    }
+
+    /** Việc kiểm định kỳ của app (kiểm quyền, đếm giờ): mỗi việc một luồng riêng để việc chờ mạng không làm chậm việc khác. */
+    public void every(String name, Runnable r, long periodMs) {
+        Executors.newSingleThreadScheduledExecutor(x -> {
+            Thread t = new Thread(x, name);
+            t.setDaemon(true);
+            return t;
+        }).scheduleWithFixedDelay(() -> {
+            try { r.run(); } catch (Throwable t) { LOG.warn("{}: {}", name, t.toString()); }
+        }, periodMs, periodMs, TimeUnit.MILLISECONDS);
+    }
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(JobRegistry.class);
 
     /** Có tác vụ nào (của bất kỳ dự án nào) đang chạy / chờ trả lời không. */
     public boolean anyRunning() {

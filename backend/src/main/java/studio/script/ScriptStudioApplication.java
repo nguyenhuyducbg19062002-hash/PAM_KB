@@ -68,10 +68,13 @@ public class ScriptStudioApplication {
     static volatile boolean quitRequested = false;
     private static volatile ConfigurableApplicationContext context;
 
+    /** chờ tối đa chừng này cho các việc lưu xong trạng thái trước khi tắt (Cap-nhat-app.bat chờ 15 giây) */
+    static final long STOP_MS = 8_000;
+
     /** Tắt hẳn: dừng mọi tác vụ, diệt mọi tiến trình con (claude.exe, ffmpeg, cửa sổ app), rồi thoát. */
     static synchronized void shutdown() {
         try {
-            if (context != null) context.getBean(JobRegistry.class).cancelAll();
+            if (context != null) context.getBean(JobRegistry.class).stopAll("App đã tắt khi việc này đang chạy.", STOP_MS);
         } catch (Exception ignored) {}
         ProcessHandle.current().descendants().forEach(ProcessHandle::destroyForcibly);
         try {
