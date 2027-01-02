@@ -27,3 +27,7 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Tác vụ nền | Khi app đang dừng mọi việc, dự án chờ trong hàng không nhảy vào chạy | `JobQueueTest` |
 | 02/01/2027 | Lưu trạng thái | File đang bị chương trình khác giữ thì chờ rồi lưu lại; kịch bản cũng ghi qua file tạm; file tạm sót được dọn khi mở app | `SafeSaveTest` |
 | 02/01/2027 | Tác vụ nền | Lần chạy gần nhất ghi trên đĩa: mở lại app (kể cả sau mất điện) vẫn thấy việc dở tạm dừng và nút Chạy tiếp | `KeepWorkTest` |
+| 02/01/2027 | Mất quyền / mất mạng | Mở lại app thì nói lần trước tự tắt vì sao (một lần) | `LicenseServiceTest` |
+| 02/01/2027 | Mất quyền / mất mạng | Hỏi lại máy chủ quản lý mỗi 2 phút, cùng nhịp Studio Tool | `LicenseServiceTest` |
+| 02/01/2027 | Giấy phép | Lỗi đăng nhập không in địa chỉ máy chủ hay mã HTTP | `LicenseClientTest` |
+| 02/01/2027 | Cài đặt | Đường dẫn Claude không tồn tại thì báo đúng là không thấy file | `KeepWorkTest` |

@@ -22,7 +22,7 @@ public class LicenseService {
     static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAcYA6GpDjdnjutQ0gRGUhgJoVLh+iu6KQk8HwMokQvFA=";
     static final String APP = "pam";
     /** hỏi lại máy chủ quản lý; admin khóa / gỡ máy có hiệu lực trong vòng một nhịp */
-    static final long RECHECK_MS = 5 * 60_000L;
+    static final long RECHECK_MS = 2 * 60_000L;
     /** dò mạng (không hỏi máy chủ quản lý) */
     static final long PROBE_MS = 15_000L;
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(LicenseService.class);
@@ -54,6 +54,38 @@ public class LicenseService {
         this.netUp = netUp;
         this.wall = wall;
         this.exit = exit;
+        this.lastExit = takeLastExit();
+    }
+
+    // ------------------------------------------------------------------ lần trước tự tắt vì sao
+
+    private static final java.nio.file.Path LAST_EXIT = Paths2.data().resolve("last-exit.txt");
+    /** lời báo cho lần mở app này ("" = lần trước không tự tắt) */
+    private final String lastExit;
+
+    /** Đọc rồi xóa ngay: chỉ báo ở lần mở app liền sau. */
+    private static String takeLastExit() {
+        try {
+            if (!java.nio.file.Files.exists(LAST_EXIT)) return "";
+            String s = java.nio.file.Files.readString(LAST_EXIT);
+            java.nio.file.Files.delete(LAST_EXIT);
+            return s;
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    private void saveLastExit() {
+        String at = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM"));
+        String why = guard.phase() == AccessGuard.Phase.NET_LOST ? "mất mạng quá " + guard.graceMs() / 60_000 + " phút"
+                : "tài khoản không còn quyền dùng app (" + last.message().replaceAll("[.\\s]+$", "") + ")";
+        try {
+            java.nio.file.Files.createDirectories(LAST_EXIT.getParent());
+            java.nio.file.Files.writeString(LAST_EXIT, "Lần trước app tự tắt lúc " + at + " vì " + why + "."
+                    + (jobs.anyRunning() ? " Việc đang chạy lúc đó đã tạm dừng: mở dự án rồi bấm Chạy tiếp." : ""));
+        } catch (java.io.IOException e) {
+            LOG.warn("Không ghi được {}: {}", LAST_EXIT, e.toString());
+        }
     }
 
     final void start(long probeMs) {
@@ -81,7 +113,7 @@ public class LicenseService {
                 synchronized (this) { // đang đăng nhập dở thì chờ xong, vào được thì thôi dừng
                     if (guard.phase() != AccessGuard.Phase.NONE) return;
                     LOG.info("Hết thời gian chạy ngầm sau khi đăng xuất: dừng các việc.");
-                    jobs.stopAll("Dừng vì đã đăng xuất quá thời gian cho chạy ngầm. Đăng nhập lại rồi bấm Tiếp tục.", ScriptStudioApplication.STOP_MS);
+                    jobs.stopAll("Dừng vì đã đăng xuất quá thời gian cho chạy ngầm. Đăng nhập lại rồi bấm Chạy tiếp.", ScriptStudioApplication.STOP_MS);
                 }
             }
             case EXIT -> {
@@ -91,6 +123,7 @@ public class LicenseService {
                     exiting = true;
                 }
                 LOG.warn("Hết thời gian chạy ngầm ({}): tắt app.", guard.phase());
+                saveLastExit();
                 exit.run();
             }
         }
@@ -208,6 +241,7 @@ public class LicenseService {
         m.put("leftMs", guard.leftMs());
         m.put("graceMs", guard.graceMs());
         m.put("busy", jobs.anyRunning());
+        m.put("lastExit", lastExit);
         if (s == null) {
             m.put("state", "NEED_LOGIN"); m.put("allowed", false); m.put("message", "Chưa kiểm tra tài khoản.");
             m.put("server", server); m.put("app", APP);

@@ -129,11 +129,11 @@ public class LicenseClient {
         try {
             r = post("/api/client/login", b);
         } catch (Exception e) {
-            throw new IllegalStateException("Không kết nối được máy chủ đăng nhập (" + server + "). Kiểm tra mạng rồi thử lại.");
+            throw new IllegalStateException("Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi thử lại.");
         }
         JsonNode j = parse(r.body());
         if (r.statusCode() != 200 || !j.path("ok").asBoolean())
-            throw new IllegalStateException(j.path("error").asText("Máy chủ đăng nhập trả lời không hợp lệ (HTTP " + r.statusCode() + "). Thử lại sau."));
+            throw new IllegalStateException(j.path("error").asText("Máy chủ đăng nhập đang trục trặc. Thử lại sau ít phút."));
         if (j.path("mustChange").asBoolean())   // mật khẩu tạm: chưa cấp khóa, phải đổi mật khẩu trước
             return new Status(State.NEED_CHANGE, j.path("message").asText("Mật khẩu tạm — đổi mật khẩu mới để vào app."), username, "", "", List.of(), 0);
         saveSession(r, j);
@@ -148,11 +148,11 @@ public class LicenseClient {
         try {
             r = post("/api/client/change-password", b);
         } catch (Exception e) {
-            throw new IllegalStateException("Không kết nối được máy chủ (" + server + "). Kiểm tra mạng rồi thử lại.");
+            throw new IllegalStateException("Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi thử lại.");
         }
         JsonNode j = parse(r.body());
         if (r.statusCode() != 200 || !j.path("ok").asBoolean())
-            throw new IllegalStateException(j.path("error").asText("Đổi mật khẩu lỗi (HTTP " + r.statusCode() + ")."));
+            throw new IllegalStateException(j.path("error").asText("Máy chủ đăng nhập đang trục trặc, mật khẩu chưa đổi. Thử lại sau ít phút."));
         saveSession(r, j);
         return fromLease(State.OK, j.path("lease"), "Đã đổi mật khẩu.");
     }

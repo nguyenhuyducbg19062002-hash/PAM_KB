@@ -53,7 +53,7 @@ class LicenseServiceTest {
     void revokedWithoutAnyUiLocksNowRunsFiveMinutesThenExits() {
         Job job = longJob("ngam");
         server.mode = FakeLicenseServer.Mode.DISABLED;
-        pass(300); // tới nhịp hỏi lại
+        pass((int) (LicenseService.RECHECK_MS / 1000)); // tới nhịp hỏi lại
         assertFalse(license.allowedCached());
         assertEquals("REVOKED", license.status(false).get("phase"));
         assertFalse(job.finished(), "việc đang chạy vẫn chạy ngầm");
@@ -71,7 +71,7 @@ class LicenseServiceTest {
     void loggingInAgainInTimeKeepsEverythingRunning() {
         Job job = longJob("kip");
         server.mode = FakeLicenseServer.Mode.DISABLED;
-        pass(300);
+        pass((int) (LicenseService.RECHECK_MS / 1000));
         assertFalse(license.allowedCached());
         pass(280);
         assertEquals(false, license.login("thu", "sai").get("allowed"));
@@ -179,6 +179,41 @@ class LicenseServiceTest {
                 new AccessGuard(AccessGuard.GRACE_MS, () -> mono), () -> net, () -> wall, exits::incrementAndGet);
         assertEquals("", fresh.status(true).get("reason"));
         assertEquals("NONE", fresh.status(false).get("phase"));
+    }
+
+    private LicenseService reopened() {
+        return new LicenseService(new LicenseClient("pam", server.url(), server.publicKey(), "test", dir.resolve("pam.json")), server.url(), jobs,
+                new AccessGuard(AccessGuard.GRACE_MS, () -> mono), () -> net, () -> wall, exits::incrementAndGet);
+    }
+
+    /** mở lại app: nói lần trước tự tắt vì sao, chỉ ở lần mở đó */
+    @Test
+    void nextStartSaysWhyTheAppClosedItself() {
+        server.mode = FakeLicenseServer.Mode.DISABLED;
+        pass(500);
+        assertEquals(1, exits.get());
+        LicenseService again = reopened();
+        String why = String.valueOf(again.status(true).get("lastExit"));
+        assertTrue(why.contains("tự tắt") && why.contains("bị khóa"), why);
+        assertEquals(why, again.status(false).get("lastExit"), "trang tải lại vẫn thấy");
+        assertEquals("", reopened().status(false).get("lastExit"));
+    }
+
+    @Test
+    void nextStartMentionsTheLostNetwork() {
+        net = false;
+        server.close();
+        pass(400);
+        assertEquals(1, exits.get());
+        assertTrue(String.valueOf(reopened().status(false).get("lastExit")).contains("mất mạng"));
+    }
+
+    /** cùng nhịp với Studio Tool */
+    @Test
+    void revocationIsNoticedWithinTwoMinutes() {
+        server.mode = FakeLicenseServer.Mode.DISABLED;
+        pass(135);
+        assertEquals("REVOKED", license.status(false).get("phase"));
     }
 
     /** đăng nhập lại đúng giây hết giờ sau khi đăng xuất: việc phải chạy tiếp */

@@ -51,6 +51,18 @@ class LicenseClientTest {
         assertEquals(before, Files.readString(store));
     }
 
+    /** lời báo cho người dùng: không có địa chỉ máy chủ, không có mã HTTP */
+    @Test
+    void loginErrorsAreInPlainWords() {
+        for (int i = 0; i < 2; i++) {
+            if (i == 0) server.mode = FakeLicenseServer.Mode.ERROR_500; else server.close();
+            for (org.junit.jupiter.api.function.Executable x : new org.junit.jupiter.api.function.Executable[]{() -> client.login("thu", "dung"), () -> client.changePassword("thu", "dung", "mat-khau-moi")}) {
+                String m = assertThrows(IllegalStateException.class, x).getMessage();
+                assertFalse(m.contains("http") || m.contains("HTTP") || m.contains("127.0.0.1"), m);
+            }
+        }
+    }
+
     /** máy có đồng hồ chạy sai vẫn vào được: hạn so với giờ của máy chủ */
     @Test
     void expiryIsJudgedByTheServersClock() {

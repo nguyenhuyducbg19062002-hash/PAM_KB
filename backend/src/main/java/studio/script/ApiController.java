@@ -243,6 +243,8 @@ public class ApiController {
             throw new IllegalArgumentException("Không đổi được thư mục bộ làm prompt trong Cài đặt.");
         if (b.get("claudeCli") instanceof String v) {
             String path = v.replace("\"", "").trim();
+            if (!path.isEmpty() && !path.equals(s.claudeCli) && !new java.io.File(path).isFile())
+                throw new IllegalArgumentException("Không thấy file này: " + path + ". Để trống thì app tự tìm.");
             if (!path.isEmpty() && !path.equals(s.claudeCli) && !ClaudeCli.genuine(path))
                 throw new IllegalArgumentException("File này không phải Claude Code do Anthropic phát hành (claude.exe có chữ ký số): " + path + ". Để trống thì app tự tìm.");
             s.claudeCli = path;
