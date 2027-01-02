@@ -1,7 +1,11 @@
 ﻿# PAM Studio — thay bản cũ bằng bản mới khi cập nhật (chạy từ PAM-Studio-Setup.exe).
 #   prepare: sao lưu data\, dời mã bản cũ (app\, tools\, mã engine) sang ban-cu-<giờ>\ rồi bộ cài mới chép bản mới vào. Không dời được thì trả mọi thứ về chỗ cũ.
-#   finish : bản mới chạy được thì bỏ ban-cu-*, không thì trả bản cũ về (mã thoát 1).
+#   finish : bản mới đủ file và chạy được thì bỏ ban-cu-*; không thì trả bản cũ về (mã thoát 1), không có bản cũ để trả thì mã thoát 2.
 #   restore: bộ cài bị hủy / hỏng giữa chừng — trả bản cũ về.
+# Mất điện ở bước nào thì lần chạy sau làm tiếp đúng: ban-cu-<giờ>\giai-doan.txt ghi đang ở đâu —
+#   dang-doi: mã còn ở app và trong ban-cu đều là bản cũ → chỉ dời về, không xóa gì.
+#   da-doi  : bản cũ nằm trọn trong ban-cu → mục nào còn trong ban-cu thì thay vào app.
+#   xong    : bản mới đã kiểm đạt → chỉ còn việc xóa ban-cu.
 # Không bao giờ đụng data\ và phim đã chạy trong engine (hàm Test-Film). Mọi đường dẫn dùng -LiteralPath: tên thư mục có thể chứa ' [ ].
 param([Parameter(Mandatory = $true)][string]$AppDir, [Parameter(Mandatory = $true)][ValidateSet('prepare', 'finish', 'restore')][string]$Phase)
 $ErrorActionPreference = 'Stop'
@@ -24,23 +28,55 @@ function Get-CodeItem($base) {
   }
 }
 
+function Move-Item1($from, $to) {
+  [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to)) | Out-Null
+  for ($n = 0; ; $n++) { # tiến trình vừa tắt có thể còn giữ file một lúc
+    try { [IO.Directory]::Move($from, $to); break } catch { if ($n -ge 20) { throw }; Start-Sleep -Milliseconds 250 }
+  }
+}
+
 function Move-Code($from, $to) {
   foreach ($rel in @(Get-CodeItem $from)) {
     $dst = Join-Path $to $rel
-    [IO.Directory]::CreateDirectory((Split-Path -Parent $dst)) | Out-Null
-    for ($n = 0; ; $n++) { # tiến trình vừa tắt có thể còn giữ file một lúc
-      try { [IO.Directory]::Move((Join-Path $from $rel), $dst); break } catch { if ($n -ge 20) { throw }; Start-Sleep -Milliseconds 250 }
-    }
+    Move-Item1 (Join-Path $from $rel) $dst
   }
 }
 
 function Get-Old { @(Get-ChildItem -LiteralPath $AppDir -Directory -Force | Where-Object { $_.Name -match '^ban-cu-\d{8}-\d{6}$' } | Sort-Object Name) }
 
-# trả bản cũ về: mã đang nằm đó (bản mới dở dang) bị thay, từng mục một; mục bản cũ không có thì bỏ
+function Set-Stage($old, $stage) {
+  $f = Join-Path $old 'giai-doan.txt'
+  [IO.File]::WriteAllText("$f.tmp", $stage)
+  if ([IO.File]::Exists($f)) { [IO.File]::Replace("$f.tmp", $f, [NullString]::Value) } else { [IO.File]::Move("$f.tmp", $f) }
+}
+
+function Get-Stage($old) { try { [IO.File]::ReadAllText((Join-Path $old 'giai-doan.txt')) } catch { 'dang-doi' } }
+
+# trả bản cũ về: chỉ thay những mục có thật trong ban-cu (mục đã trả ở lần chạy trước không còn ở đó nên không bị đụng lại)
 function Restore-Old($old) {
-  foreach ($rel in @(Get-CodeItem $AppDir)) { Remove-Item -LiteralPath (Join-Path $AppDir $rel) -Recurse -Force }
-  Move-Code $old $AppDir
+  if ((Get-Stage $old) -eq 'da-doi') {
+    foreach ($rel in @(Get-CodeItem $old)) {
+      $now = Join-Path $AppDir $rel
+      if (Test-Path -LiteralPath $now) { Remove-Item -LiteralPath $now -Recurse -Force }
+      Move-Item1 (Join-Path $old $rel) $now
+    }
+  } else { Move-Code $old $AppDir }
   Remove-Item -LiteralPath $old -Recurse -Force
+}
+
+# bản mới đủ file theo danh sách make-package.mjs ghi (cỡ <tab> đường dẫn); phim và data\ không nằm trong phần phải đủ
+function Test-Files {
+  $list = Join-Path $AppDir 'app\danh-sach-file.txt'
+  if (-not [IO.File]::Exists($list)) { return $false }
+  foreach ($line in [IO.File]::ReadAllLines($list)) {
+    if (-not $line) { continue }
+    $size, $rel = $line -split "`t", 2
+    $part = $rel -split '/'
+    if ($part[0] -eq 'engines' -and $part.Count -gt 2 -and (Test-Film $part[1] $part[2])) { continue }
+    $f = New-Object IO.FileInfo (Join-Path $AppDir $rel)
+    if (-not $f.Exists -or $f.Length -ne [long]$size) { Write-Output "thieu hoac sai co: $rel" | Out-Host; return $false }
+  }
+  $true
 }
 
 function Test-Runs($exe, $arg) {
@@ -59,25 +95,33 @@ function Test-Version {
     try { if ($z.Entries.Count -eq 0) { return $false } } finally { $z.Dispose() }
     if (-not (Test-Runs (Join-Path $AppDir 'tools\java\bin\java.exe') '-version')) { return $false }
     if (-not (Test-Runs (Join-Path $AppDir 'tools\node\node.exe') '-v')) { return $false }
-    @(Get-CodeItem $AppDir | Where-Object { $_ -like 'engines\*\*' }).Count -gt 0
+Test-Files
   } catch { $false }
 }
 
 try {
   if (-not (Test-Path -LiteralPath $AppDir)) { exit 0 }
-  $old = Get-Old
+  $old = @(Get-Old)
+  # việc xóa bản cũ bị cắt ngang ở lần trước: xóa nốt
+  foreach ($o in $old) { if ((Get-Stage $o.FullName) -eq 'xong') { Remove-Item -LiteralPath $o.FullName -Recurse -Force } }
+  $old = @(Get-Old)
   if ($Phase -eq 'finish') {
-    if (Test-Version) { foreach ($o in $old) { try { Remove-Item -LiteralPath $o.FullName -Recurse -Force } catch { } }; exit 0 }
-    if ($old.Count) { Restore-Old $old[-1].FullName }
+    if (Test-Version) {
+      foreach ($o in $old) { Set-Stage $o.FullName 'xong'; try { Remove-Item -LiteralPath $o.FullName -Recurse -Force } catch { } }
+      exit 0
+    }
+    if (-not $old.Count) { exit 2 }
+    Restore-Old $old[-1].FullName
     exit 1
   }
   if ($Phase -eq 'restore') {
     if ($old.Count) { Restore-Old $old[-1].FullName }
     exit 0
   }
-  # lần cập nhật trước bị cắt ngang (mất điện): bản đang nằm đó không chạy được thì lấy lại bản cũ trước
-  if ($old.Count) {
-    if (Test-Version) { foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Recurse -Force } } else { Restore-Old $old[-1].FullName }
+  # lần cập nhật trước bị cắt ngang (mất điện): bản mới đã chép đủ thì dùng luôn, không thì lấy lại bản cũ trước khi đi tiếp
+  foreach ($o in $old) {
+    if ((Get-Stage $o.FullName) -eq 'da-doi' -and (Test-Version)) { Set-Stage $o.FullName 'xong'; Remove-Item -LiteralPath $o.FullName -Recurse -Force }
+    else { Restore-Old $o.FullName }
   }
   if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'app\pam-studio.jar'))) { exit 0 } # cài mới, hoặc không phải thư mục cài PAM Studio
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -92,11 +136,9 @@ try {
   }
   $stage = Join-Path $AppDir "ban-cu-$stamp"
   [IO.Directory]::CreateDirectory($stage) | Out-Null
-  try { Move-Code $AppDir $stage } catch {
-    Move-Code $stage $AppDir
-    Remove-Item -LiteralPath $stage -Recurse -Force
-    throw
-  }
+  Set-Stage $stage 'dang-doi'
+  try { Move-Code $AppDir $stage } catch { Restore-Old $stage; throw }
+  Set-Stage $stage 'da-doi'
   exit 0
 } catch {
   Write-Output "$_"

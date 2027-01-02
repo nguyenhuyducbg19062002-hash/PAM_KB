@@ -46,14 +46,24 @@ class UpdateScriptTest {
         put("engines/omni-flash-b/chi-co-o-" + v + ".txt", v);
         put("app/version.txt", v);
         try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(app.resolve("app/pam-studio.jar")))) { z.putNextEntry(new ZipEntry(v)); }
+        StringBuilder list = new StringBuilder();
+        try (var fs = Files.walk(app)) {
+            for (Path f : fs.filter(Files::isRegularFile).toList()) {
+                String rel = app.relativize(f).toString().replace('\\', '/');
+                if (rel.startsWith("engines/") && !USER_FILES.contains(rel) && Files.size(f) > 0) list.append(Files.size(f)).append('\t').append(rel).append('\n');
+            }
+        }
+        put("app/danh-sach-file.txt", list.toString());
         for (String exe : List.of("tools/java/bin/java.exe", "tools/node/node.exe")) {
             Files.createDirectories(app.resolve(exe).getParent());
             Files.copy(Path.of(System.getenv("SystemRoot"), "System32", "rundll32.exe"), app.resolve(exe), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
-    private int run(String phase) throws Exception {
-        Process p = new ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", PACKAGING.resolve("files/don-ban-cu.ps1").toString(), "-AppDir", app.toString(), "-Phase", phase)
+    private int run(String phase) throws Exception { return run(PACKAGING.resolve("files/don-ban-cu.ps1"), phase); }
+
+    private int run(Path script, String phase) throws Exception {
+        Process p = new ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.toString(), "-AppDir", app.toString(), "-Phase", phase)
                 .redirectErrorStream(true).start();
         p.getOutputStream().close();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -69,7 +79,6 @@ class UpdateScriptTest {
     private void theVersionIs(String v, String other) throws Exception {
         for (String f : List.of("app/version.txt", "engines/MANIFEST.sha256", "engines/omni-flash-b/run-pipeline.mjs", "engines/seedance25/src/cli.mjs")) assertEquals(v, Files.readString(app.resolve(f)), f);
         assertTrue(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-" + v + ".txt")));
-        assertFalse(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-" + other + ".txt")), "không lẫn hai bản");
         userFilesAreThere();
     }
 
@@ -86,6 +95,7 @@ class UpdateScriptTest {
         version("moi");
         assertEquals(0, run("finish"));
         theVersionIs("moi", "cu");
+        assertFalse(Files.exists(app.resolve("engines/omni-flash-b/chi-co-o-cu.txt")), "không lẫn hai bản");
         assertEquals(0, staged());
         try (var ls = Files.walk(app)) { assertTrue(ls.anyMatch(f -> f.toString().contains("backup-data-") && f.endsWith("projects/a/project.json"))); }
     }
@@ -98,6 +108,63 @@ class UpdateScriptTest {
         assertEquals(1, run("finish"));
         theVersionIs("cu", "moi");
         assertEquals(0, staged());
+    }
+
+    @Test
+    void aMissingFileInTheNewVersionGivesTheOldOneBack() throws Exception {
+        assertEquals(0, run("prepare"));
+        version("moi");
+        Files.delete(app.resolve("engines/seedance25/src/cli.mjs"));
+        assertEquals(1, run("finish"));
+        theVersionIs("cu", "moi");
+    }
+
+    @Test
+    void aBrokenFirstInstallHasNothingToGiveBack() throws Exception {
+        Files.delete(app.resolve("tools/node/node.exe"));
+        assertEquals(2, run("finish"));
+    }
+
+    /** mất điện trước thao tác thứ n (dời hoặc xóa) của từng giai đoạn: lần chạy sau vẫn ra một bản nguyên vẹn, không mất file nào */
+    @Test
+    void powerLossAtAnyStepLosesNothing() throws Exception {
+        String src = Files.readString(PACKAGING.resolve("files/don-ban-cu.ps1"));
+        String ops = "(?=\\[IO\\.Directory\\]::Move\\(|Remove-Item |Set-Stage )";
+        assertTrue(src.split(ops).length > 5);
+        record Case(String phase, int n) {}
+        List<Case> cases = new java.util.ArrayList<>();
+        for (String ph : List.of("prepare", "finish-tot", "finish-hong", "restore")) for (int n = 1; n <= 14; n++) cases.add(new Case(ph, n));
+        java.util.concurrent.atomic.AtomicInteger cut = new java.util.concurrent.atomic.AtomicInteger();
+        List<String> bad = cases.parallelStream().map(c -> {
+            try {
+                UpdateScriptTest t = new UpdateScriptTest();
+                t.tmp = Files.createDirectories(tmp.resolve(c.phase() + c.n()));
+                t.install();
+                Path script = t.tmp.resolve("cat-ngang.ps1");
+                // định nghĩa hàm phải đứng sau param(...)
+                int at = src.indexOf("$ErrorActionPreference");
+                Files.writeString(script, src.substring(0, at) + "$global:left = " + c.n() + "\nfunction Step { $global:left--; if ($global:left -le 0) { [Environment]::Exit(99) } }\n"
+                        + src.substring(at).replaceAll("function Set-Stage", "function SetStageDef").replaceAll(ops, "Step; ").replace("function SetStageDef", "function Set-Stage"));
+                String ph = c.phase().replaceAll("-.*", "");
+                if (!ph.equals("prepare")) {
+                    assertEquals(0, t.run("prepare"));
+                    t.version("moi");
+                    if (!c.phase().equals("finish-tot")) Files.delete(t.app.resolve("engines/seedance25/src/cli.mjs"));
+                }
+                int code = t.run(script, ph);
+                if (code == 99) cut.incrementAndGet();
+                // bật máy lại, chạy bộ cài lần nữa: dời bản đang có sang bên rồi bị hủy → phải ra đúng bản nguyên vẹn trước đó
+                assertEquals(0, t.run("prepare"));
+                assertEquals(0, t.run("restore"));
+                t.theVersionIs(c.phase().equals("finish-tot") ? "moi" : "cu", "");
+                assertEquals(0, t.staged());
+                return "";
+            } catch (Throwable e) {
+                return c + ": " + e.getMessage();
+            }
+        }).filter(x -> !x.isEmpty()).toList();
+        assertEquals(List.of(), bad);
+        assertTrue(cut.get() > 20, "phải thật sự cắt ngang: " + cut.get());
     }
 
     @Test

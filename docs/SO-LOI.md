@@ -15,3 +15,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Luồng kịch bản | Claude trong engine chỉ chạy đúng các script kiểm và chỉ ghi các file mình soạn, thay cho quyền chạy mọi lệnh node | `AgentRulesTest`, `ProjectRulesTest` R-DEV-13 |
 | 02/01/2027 | Cập nhật / gỡ app | Gỡ và cập nhật không xóa phim; giữ bản cũ tới khi bản mới chạy được, hỏng thì trả lại; thư mục cài có dấu nháy, ngoặc vuông vẫn đúng | `UpdateScriptTest` |
 | 02/01/2027 | Gỡ app | Cập nhật từ bản cũ rồi gỡ vẫn giữ phim: sổ gỡ của bản cũ bị thay chứ không nối thêm | `UpdateScriptTest` + bộ cài giả cũ → mới → gỡ |
+| 02/01/2027 | Cập nhật app | Mất điện ở bất kỳ bước nào của lúc thay bản cũng không mất file; bản mới phải đủ file theo danh sách mới bỏ bản cũ | `UpdateScriptTest` |

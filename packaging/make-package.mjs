@@ -50,6 +50,11 @@ const GUIDE = path.join(ROOT, 'docs', 'HuongDan-PAMStudio.pdf');
 if (fs.existsSync(GUIDE)) fs.copyFileSync(GUIDE, path.join(OUT, 'HuongDan-PAMStudio.pdf'));
 else log('  (chưa có docs/HuongDan-PAMStudio.pdf — bộ cài sẽ thiếu hướng dẫn PDF)');
 
+// danh sách đủ file của bản này (cỡ <tab> đường dẫn): cập nhật xong don-ban-cu.ps1 đối chiếu rồi mới bỏ bản cũ. Ghi sau cùng; data/ là của người dùng nên không kê
+const files = fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+  .map((e) => path.join(e.parentPath, e.name)).filter((f) => !path.relative(OUT, f).startsWith('data' + path.sep));
+fs.writeFileSync(path.join(OUT, 'app', 'danh-sach-file.txt'), files.map((f) => `${fs.statSync(f).size}\t${path.relative(OUT, f).replaceAll('\\', '/')}\n`).join(''));
+
 // 23/12/2026 (người dùng: "PAM có 3 4 cái không biết cái nào … chỉ làm 1 file thôi"): kết quả cuối chỉ còn MỘT file trong dist/:
 // PAM-Studio-Setup.exe (đã kèm hướng dẫn PDF, Start Menu → Hướng dẫn sử dụng). Máy không có Inno Setup thì một file PAM-Studio.zip.
 // Thư mục dựng dist/PAM-Studio/ chỉ là nguyên liệu cho bộ cài, xóa khi xong.
