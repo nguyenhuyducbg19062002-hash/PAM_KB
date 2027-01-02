@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,7 +67,26 @@ public class ProjectStore {
     public synchronized void save(Project p) throws Exception {
         p.updatedAt = System.currentTimeMillis();
         Files.createDirectories(dir(p.id));
-        M.writeValue(dir(p.id).resolve("project.json").toFile(), p);
+        writeJson(M, dir(p.id).resolve("project.json"), p);
+    }
+
+    /** Ghi ra file tạm rồi đổi tên: app bị tắt giữa lúc ghi thì bản cũ vẫn nguyên. */
+    static void writeJson(ObjectMapper m, Path f, Object v) throws java.io.IOException {
+        Path tmp = Files.createTempFile(f.toAbsolutePath().getParent(), f.getFileName().toString(), ".tmp");
+        try {
+            m.writeValue(tmp.toFile(), v);
+            for (int i = 0; ; i++) {
+                try {
+                    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    return;
+                } catch (java.nio.file.AccessDeniedException e) { // Windows: có nơi đang mở file này để đọc — chờ đọc xong
+                    if (i >= 40) throw e;
+                    try { Thread.sleep(25); } catch (InterruptedException x) { Thread.currentThread().interrupt(); throw e; }
+                }
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     public String readText(String id, String name) throws Exception {

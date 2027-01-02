@@ -73,7 +73,7 @@ public class RulesStore {
             if (r.id == null || r.id.isBlank()) r.id = "custom-" + ProjectStore.slug(r.name);
             if (r.group == null || r.group.isBlank()) r.group = "custom";
         }
-        M.writeValue(file.toFile(), sets);
+        ProjectStore.writeJson(M, file, sets);
         cached = sets;
     }
 

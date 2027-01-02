@@ -27,7 +27,7 @@ public class SettingsStore {
     }
 
     public synchronized void save(Settings s) throws Exception {
-        M.writeValue(file.toFile(), s);
+        ProjectStore.writeJson(M, file, s);
         cached = s;
     }
 

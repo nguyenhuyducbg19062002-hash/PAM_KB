@@ -78,7 +78,7 @@ public class RenderLedger {
     }
 
     private void save(String projectId, Ledger l) throws Exception {
-        M.writeValue(file(projectId).toFile(), l);
+        ProjectStore.writeJson(M, file(projectId), l);
     }
 
     /** Lập (hoặc cập nhật) danh sách segment từ all-video-prompts.xlsx. Giữ kết quả đã ghi của segment có prompt không đổi. */

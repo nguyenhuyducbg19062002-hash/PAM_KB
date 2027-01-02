@@ -147,7 +147,7 @@ public class VisualBible {
         }
         b.updatedAt = now;
         Files.createDirectories(dir(p.series));
-        M.writeValue(dir(p.series).resolve("bible.json").toFile(), b);
+        ProjectStore.writeJson(M, dir(p.series).resolve("bible.json"), b);
         return b;
     }
 

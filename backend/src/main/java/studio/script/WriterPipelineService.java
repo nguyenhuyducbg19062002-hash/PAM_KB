@@ -129,7 +129,7 @@ public class WriterPipelineService {
 
     private void save(Path w, State st) throws Exception {
         Files.createDirectories(w);
-        M.writeValue(w.resolve("state.json").toFile(), st);
+        ProjectStore.writeJson(M, w.resolve("state.json"), st);
     }
 
     /** bộ viết MICRO_DRAMA có trên đĩa không */

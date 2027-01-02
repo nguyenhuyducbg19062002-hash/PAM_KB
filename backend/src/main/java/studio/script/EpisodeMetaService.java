@@ -108,7 +108,7 @@ public class EpisodeMetaService {
         }
         attachSegments(p, fresh);
         fresh.updatedAt = System.currentTimeMillis();
-        M.writeValue(file(p.id).toFile(), fresh);
+        ProjectStore.writeJson(M, file(p.id), fresh);
         return fresh;
     }
 
@@ -121,7 +121,7 @@ public class EpisodeMetaService {
         Meta m = get(id);
         if (m == null) throw new IllegalStateException("Chưa có metadata tập.");
         for (Episode e : m.episodes) if (e.id.equals(ep)) e.chosenTitle = title == null ? "" : title.strip();
-        M.writeValue(file(id).toFile(), m);
+        ProjectStore.writeJson(M, file(id), m);
         return m;
     }
 
@@ -250,7 +250,7 @@ public class EpisodeMetaService {
             }
             cur.suggested = true;
             cur.updatedAt = System.currentTimeMillis();
-            M.writeValue(file(p.id).toFile(), cur);
+            ProjectStore.writeJson(M, file(p.id), cur);
         }
         job.message = "Đã gợi ý cho " + n + "/" + m.episodes.size() + " tập" + (badThumb > 0 ? " · bỏ " + badThumb + " khoảnh khắc thumbnail không trích đúng nguyên văn" : "");
         job.log("stage", "✅ " + job.message);
