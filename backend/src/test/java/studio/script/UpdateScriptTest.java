@@ -62,9 +62,10 @@ class UpdateScriptTest {
 
     private int run(String phase) throws Exception { return run(PACKAGING.resolve("files/don-ban-cu.ps1"), phase); }
 
-    private int run(Path script, String phase) throws Exception {
-        Process p = new ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.toString(), "-AppDir", app.toString(), "-Phase", phase)
-                .redirectErrorStream(true).start();
+    private int run(Path script, String phase, String... more) throws Exception {
+        List<String> cmd = new java.util.ArrayList<>(List.of("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.toString(), "-AppDir", app.toString(), "-Phase", phase));
+        cmd.addAll(List.of(more));
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         p.getOutputStream().close();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(60, TimeUnit.SECONDS));
@@ -207,6 +208,39 @@ class UpdateScriptTest {
         }).filter(x -> !x.isEmpty()).toList();
         assertEquals(List.of(), bad);
         assertTrue(cut.get() > 20, "phải thật sự cắt ngang: " + cut.get());
+    }
+
+    /** bản cũ nằm ở thư mục app mới không chạy được: phim và data được chép sang thư mục mới, thư mục cũ không mất gì */
+    @Test
+    void movingToAnotherFolderCopiesFilmsAndKeepsTheOldOnes() throws Exception {
+        Path script = PACKAGING.resolve("files/don-ban-cu.ps1"), from = app, to = tmp.resolve("Chỗ mới");
+        put("data/settings.json", "{\"pipelineDir\" : " + new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(from.resolve("engines/omni-flash-b").toString()) + ", \"model\":\"m\"}");
+        put("data/updates/bo-cai.exe", "lớn");
+        put("engines/omni-flash-b/output/phim/" + "tên dài ".repeat(20).strip() + "/" + "x".repeat(120) + "/a.txt", "đường dẫn dài");
+        put("unins000.exe", "gỡ"); put("unins000.dat", "sổ gỡ xóa cả engines");
+        List<String> before = tree(from);
+        app = to;
+        try (RandomAccessFile f = new RandomAccessFile(from.resolve("engines/omni-flash-b/work/phim-a/x.txt").toFile(), "rw"); var lock = f.getChannel().lock()) {
+            assertNotEquals(0, run(script, "copy", "-From", from.toString()), "thiếu một file thì không được nói là xong");
+        }
+        assertEquals(0, run(script, "copy", "-From", from.toString()), "làm lại thì chép nốt");
+        for (String f : USER_FILES) if (!f.equals("ghi chu cua toi.txt")) assertEquals("của người dùng", Files.readString(to.resolve(f)), f);
+        assertTrue(tree(to).stream().anyMatch(f -> f.startsWith("engines/omni-flash-b/output/phim/tên dài")));
+        assertFalse(Files.exists(to.resolve("app")) || Files.exists(to.resolve("engines/seedance25/src")) || Files.exists(to.resolve("data/updates")), "chỉ chép phim và dữ liệu");
+        assertEquals("", new com.fasterxml.jackson.databind.ObjectMapper().readTree(Files.readString(to.resolve("data/settings.json"))).path("pipelineDir").asText(), "app mới không được trỏ về engine ở chỗ cũ");
+        assertEquals(before, tree(from));
+        version("moi");
+        assertEquals(0, run("finish"));
+        assertEquals(0, run(script, "moved", "-From", from.toString()));
+        assertFalse(Files.exists(from.resolve("unins000.dat")), "bộ gỡ cũ xóa cả phim: không để bấm nhầm");
+        List<String> after = tree(from);
+        before.remove("unins000.dat");
+        assertTrue(after.containsAll(before), "chỗ cũ không mất file nào");
+        assertEquals(3, run(script, "copy", "-From", from.toString()), "chỗ mới đã có dự án riêng thì không chép đè");
+    }
+
+    private static List<String> tree(Path dir) throws Exception {
+        try (var fs = Files.walk(dir)) { return new java.util.ArrayList<>(fs.filter(Files::isRegularFile).map(f -> dir.relativize(f).toString().replace('\\', '/')).sorted().toList()); }
     }
 
     @Test

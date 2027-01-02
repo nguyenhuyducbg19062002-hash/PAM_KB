@@ -148,7 +148,7 @@ public class UpdateService {
         if (cur == null || !installed()) throw new IllegalStateException(String.valueOf(status().get("why")));
         if (anyJobRunning) throw new IllegalStateException("Đang có tác vụ chạy — cập nhật sau khi các tác vụ xong (hoặc bấm Dừng).");
         if (refusedFolder(Paths2.home()))
-            throw new IllegalStateException("Bản mới không làm phim được ở thư mục có dấu ngoặc \")\" đứng trước dấu cách hoặc dấu phẩy: " + Paths2.home() + ". Bản đang dùng được giữ nguyên.");
+            throw new IllegalStateException("Bản mới không làm phim được ở thư mục có dấu ngoặc \")\" đứng trước dấu cách hoặc dấu phẩy: " + Paths2.home() + ". Hãy tải bộ cài mới về và mở bằng tay: bộ cài sẽ chuyển sang thư mục khác và chép phim theo. Đừng gỡ bản đang dùng, gỡ là mất phim.");
         Release r = latest();
         if (r == null) throw new IllegalStateException("Chưa có bản phát hành nào trên GitHub (" + REPO + ").");
         if (!fromOurRepo(r.url())) throw new IllegalStateException("Bản phát hành trỏ tới nơi khác — không cài.");

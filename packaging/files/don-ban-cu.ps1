@@ -2,13 +2,15 @@
 #   prepare: sao lưu data\, dời mã bản cũ (app\, tools\, mã engine) sang ban-cu-<giờ>\ rồi bộ cài mới chép bản mới vào. Không dời được thì trả mọi thứ về chỗ cũ.
 #   finish : bản mới đủ file và chạy được thì bỏ ban-cu-*; không thì trả bản cũ về (mã thoát 1), không có bản cũ để trả thì mã thoát 2.
 #   restore: bộ cài bị hủy / hỏng giữa chừng — trả bản cũ về.
+#   copy   : bản đang cài nằm ở thư mục (-From) mà bản mới không chạy được: CHÉP data\ và phim sang AppDir, không đụng chỗ cũ. 0 = đủ từng file; 3 = AppDir đã có dự án riêng; 4 = thiếu chỗ trống.
+#   moved  : bản mới ở AppDir đã chạy được: khóa bộ gỡ cũ trong -From (bộ gỡ đó xóa cả phim) và để lại lời dặn.
 # Mất điện ở bước nào thì lần chạy sau làm tiếp đúng: ban-cu-<giờ>\giai-doan.txt ghi đang ở đâu —
 #   dang-doi: mã còn ở app và trong ban-cu đều là bản cũ → chỉ dời về, không xóa gì.
 #   da-doi  : bản cũ nằm trọn trong ban-cu → mục nào còn trong ban-cu thì thay vào app.
 #   dang-tra: mã chỉ bản mới có đã xóa xong, đang thay từng mục như da-doi.
 #   xong    : bản mới đã kiểm đạt → chỉ còn việc xóa ban-cu.
 # Không bao giờ đụng data\ và phim đã chạy trong engine (hàm Test-Film). Mọi đường dẫn dùng -LiteralPath: tên thư mục có thể chứa ' [ ].
-param([Parameter(Mandatory = $true)][string]$AppDir, [Parameter(Mandatory = $true)][ValidateSet('prepare', 'finish', 'restore')][string]$Phase)
+param([Parameter(Mandatory = $true)][string]$AppDir, [Parameter(Mandatory = $true)][ValidateSet('prepare', 'finish', 'restore', 'copy', 'moved')][string]$Phase, [string]$From = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -143,7 +145,58 @@ Test-Files
   } catch { $false }
 }
 
+# còn file này = phim chép sang chưa xong hoặc app mới chưa chạy được lần nào: chép lại từ đầu không đè mất gì của người dùng
+$CopyMark = Join-Path $AppDir 'dang-chep-tu-ban-cu.txt'
+
+# data\ và phim của một bản (đường dẫn tương đối)
+function Get-UserItem($base) {
+  foreach ($d in Get-ChildItem -LiteralPath $base -Directory -Force) { if ($d.Name -eq 'data' -or $d.Name -match '^backup-data-\d{8}-\d{6}$') { $d.Name } }
+  $eng = Join-Path $base 'engines'
+  if (-not (Test-Path -LiteralPath $eng)) { return }
+  foreach ($e in Get-ChildItem -LiteralPath $eng -Directory -Force) {
+    foreach ($i in Get-ChildItem -LiteralPath $e.FullName -Directory -Force) { if (Test-Film $e.Name $i.Name) { "engines\$($e.Name)\$($i.Name)" } }
+  }
+}
+
+function Get-Size($base) {
+  $sum = 0L
+  if (Test-Path -LiteralPath $base) { foreach ($rel in @(Get-UserItem $base)) { Get-ChildItem -LiteralPath (Join-Path $base $rel) -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $sum += $_.Length } } }
+  $sum
+}
+
+function Copy-FromOld {
+  if (-not (Test-Path -LiteralPath $CopyMark)) {
+    if ((Test-Path -LiteralPath $AppDir) -and @(Get-UserItem $AppDir).Count) { return 3 }
+    [IO.Directory]::CreateDirectory($AppDir) | Out-Null
+    [IO.File]::WriteAllText($CopyMark, $From)
+  }
+  $free = try { (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($AppDir))).AvailableFreeSpace } catch { [long]::MaxValue }
+  if ((Get-Size $From) - (Get-Size $AppDir) + 1GB -gt $free) { return 4 }
+  Write-Host 'Đang chép phim và dữ liệu sang chỗ mới. Đừng đóng cửa sổ này, chép xong nó tự đóng.'
+  $skip = Join-Path $From 'data\updates' # bộ cài đã tải
+  foreach ($rel in @(Get-UserItem $From)) {
+    $arg = (Join-Path $From $rel), (Join-Path $AppDir $rel), '/E', '/COPY:DAT', '/DCOPY:T', '/FFT', '/R:2', '/W:1', '/NP', '/NJH', '/NJS', '/NDL', '/XD', $skip
+    & robocopy.exe $arg | Out-Host
+    if ($LASTEXITCODE -ge 8) { return 1 }
+    & robocopy.exe ($arg + '/L') | Out-Null # so lại: còn file nào khác hay thiếu không
+    if ($LASTEXITCODE -ge 8 -or ($LASTEXITCODE -band 1)) { return 1 }
+  }
+  # cài đặt trỏ về engine nằm trong thư mục cũ thì bỏ, app dùng engine đi kèm (phim đã chép vào đó)
+  $set = Join-Path $AppDir 'data\settings.json'
+  if ([IO.File]::Exists($set)) {
+    $old = [regex]::Escape($From.TrimEnd('\').Replace('\', '\\'))
+    [IO.File]::WriteAllText($set, [regex]::Replace([IO.File]::ReadAllText($set), '("pipelineDir"\s*:\s*)"' + $old + '(\\\\[^"]*)?"', '$1""', 'IgnoreCase'))
+  }
+  0
+}
+
 try {
+  if ($Phase -eq 'copy') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; exit (Copy-FromOld | Select-Object -Last 1) }
+  if ($Phase -eq 'moved') {
+    Get-ChildItem -LiteralPath $From -Filter 'unins*.dat' -Force | ForEach-Object { [IO.File]::Move($_.FullName, "$($_.FullName).khong-dung") }
+    [IO.File]::WriteAllText((Join-Path $From 'DA-CHUYEN-SANG-CHO-MOI.txt'), "PAM Studio đã chuyển sang: $AppDir`r`nPhim và dự án đã được chép sang đó; bản ở thư mục này vẫn còn nguyên.`r`nMở app mới, xem đủ phim rồi thì có thể tự xóa thư mục này cho đỡ tốn chỗ.`r`n", [Text.Encoding]::UTF8)
+    exit 0
+  }
   if (-not (Test-Path -LiteralPath $AppDir)) { exit 0 }
   $old = @(Get-Old)
   # việc xóa bản cũ bị cắt ngang ở lần trước: xóa nốt
@@ -151,6 +204,7 @@ try {
   $old = @(Get-Old)
   if ($Phase -eq 'finish') {
     if (Test-Version) {
+      if (Test-Path -LiteralPath $CopyMark) { Remove-Item -LiteralPath $CopyMark -Force }
       foreach ($o in $old) { Set-Stage $o.FullName 'xong'; try { Remove-Item -LiteralPath $o.FullName -Recurse -Force } catch { } }
       exit 0
     }

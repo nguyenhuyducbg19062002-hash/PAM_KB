@@ -67,3 +67,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Claude Code | Tham số kết thúc bằng dấu \ rồi xuống dòng vẫn tới đúng; biến môi trường chỉ chỗ Git Bash có nháy bọc hay gõ sai thì vẫn tìm được | `ArgsTest`, `ClaudeCliTest` |
 | 02/01/2027 | Giao diện | Đủ 9 bản nháp mà bấm "Dùng bản nháp này" thì không còn báo lỗi giả | chạy app thật |
 | 02/01/2027 | Giao diện | Dự án tải lại khi nháp còn đang tải không làm mất chữ IDEA vừa gõ | chạy app thật |
+| 02/01/2027 | Bộ cài | Bản đang cài ở thư mục mà bản mới không chạy được: bộ cài cho chọn chỗ khác, chép phim và data sang rồi so lại từng file, giữ nguyên chỗ cũ, dặn đừng gỡ bản cũ và khóa bộ gỡ cũ sau khi chuyển xong; bấm Cập nhật trong app cũ cũng thấy lời báo | `UpdateScriptTest`, bộ cài thật đổi mã app |
