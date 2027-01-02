@@ -54,5 +54,7 @@ class ClaudeCliTest {
         assertEquals(bash, Env.gitBash(tmp.resolve("da-go.exe").toString(), null, List.of(tmp.resolve("Git"))), "biến trỏ tới file không còn thì tìm tiếp");
         assertEquals(bash, Env.gitBash(bash.toString(), null, List.of()));
         assertNull(Env.gitBash(null, null, List.of()));
+        assertEquals(bash, Env.gitBash('"' + bash.toString() + '"', null, List.of()), "biến môi trường hay được đặt kèm dấu nháy");
+        assertEquals(bash, Env.gitBash("C:\\a|b?\\bash.exe", git, List.of()), "đường dẫn hỏng thì tìm tiếp");
     }
 }

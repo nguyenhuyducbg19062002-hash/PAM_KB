@@ -29,7 +29,7 @@ class ArgsTest {
 
     @Test
     void oddArgumentsArriveUnchanged() throws Exception {
-        List<String> a = List.of("", "a", "a b", "\"", "\"\"", "\"a\"", "\"a b\" c", "a \"b c\"", "x\\", "x y\\", "x y\\\\", "\\\"", "a\\\\\"b", "\"x y\\\"", "\"kết thúc\\", "{\"k\":\"v w\\\\\"}",
+        List<String> a = List.of("", "a", "a b", "\"", "\"\"", "\"a\"", "\"a b\" c", "a \"b c\"", "x\\", "x y\\", "x y\\\\", "x y\\\n", "\\\"", "a\\\\\"b", "\"x y\\\"", "\"kết thúc\\", "{\"k\":\"v w\\\\\"}",
                 "a\tb", "%PATH%", "a&b|c>d^e", "*", "(a) b", "ké 'nháy' \"ưở\"");
         assertEquals(a, received(a));
     }

@@ -62,7 +62,10 @@ public final class Env {
 
     static Path gitBash(String set, Path git, List<Path> folders) {
         List<Path> c = new java.util.ArrayList<>();
-        if (set != null && !set.isBlank()) c.add(Path.of(set));
+        try {
+            if (set != null && !set.isBlank()) c.add(Path.of(set.replace("\"", "").strip()));
+        } catch (java.nio.file.InvalidPathException ignored) { // biến môi trường gõ sai: tìm ở các chỗ còn lại
+        }
         for (Path p = git == null ? null : git.getParent(); p != null && c.size() < 5; p = p.getParent()) c.add(p.resolve("bin").resolve("bash.exe")); // cmd\git.exe, bin\git.exe, mingw64\bin\git.exe
         for (Path f : folders) c.add(f.resolve("bin").resolve("bash.exe"));
         return c.stream().filter(Files::isRegularFile).findFirst().orElse(null);
@@ -87,7 +90,7 @@ public final class Env {
         if (program.endsWith(".cmd") || program.endsWith(".bat")) throw new IllegalArgumentException("Không chạy file .cmd / .bat: " + cmd.get(0));
         List<String> r = new java.util.ArrayList<>(List.of(cmd.get(0)));
         for (String a : cmd.subList(1, cmd.size()))
-            r.add(a.isEmpty() || a.matches("(?s).*[\\s\"].*") ? '"' + a.replaceAll("(\\\\*)\"", "$1$1\\\\\"").replaceAll("(\\\\+)$", "$1$1") + '"' : a);
+            r.add(a.isEmpty() || a.matches("(?s).*[\\s\"].*") ? '"' + a.replaceAll("(\\\\*)\"", "$1$1\\\\\"").replaceAll("(\\\\+)\\z", "$1$1") + '"' : a);
         return r;
     }
 

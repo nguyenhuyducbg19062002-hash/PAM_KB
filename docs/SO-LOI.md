@@ -64,3 +64,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cập nhật | App ở thư mục mà bộ cài bản mới từ chối thì bấm Cập nhật báo lý do ngay, không im lặng | `UpdateServiceTest` |
 | 02/01/2027 | Khóa thoại | Câu có dấu nháy ở đầu và cuối chia qua nhiều shot không bị chặn oan: bản bỏ nháy chỉ để so bằng nhau, tìm mảnh thì dùng bản còn nguyên | `DialogueLockTest` |
 | 02/01/2027 | Hết 5 phút | Nhóm tiến trình có sẵn trước khi việc mở tiến trình đầu tiên, và được trả lại Windows khi việc xong và nhóm trống | `JobStopTest` |
+| 02/01/2027 | Claude Code | Tham số kết thúc bằng dấu \ rồi xuống dòng vẫn tới đúng; biến môi trường chỉ chỗ Git Bash có nháy bọc hay gõ sai thì vẫn tìm được | `ArgsTest`, `ClaudeCliTest` |
