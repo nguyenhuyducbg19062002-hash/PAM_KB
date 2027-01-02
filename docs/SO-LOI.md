@@ -23,3 +23,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cài đặt | Thư mục bộ làm prompt không trỏ sang nơi khác được; giá trị cũ vẫn dùng, trừ đường dẫn mạng | `TrustedSourcesTest` |
 | 02/01/2027 | Giấy phép | Giấy phép đã hết hạn (theo giờ máy chủ) không được nhận là quyền mới, phiên vẫn giữ | `LicenseClientTest` |
 | 02/01/2027 | Giấy phép | Đăng xuất xóa phiên trên máy trước rồi mới báo máy chủ | `LicenseClientTest` |
+| 02/01/2027 | Mất quyền / mất mạng | Đăng nhập lại đúng giây hết giờ sau khi đăng xuất thì việc không bị dừng oan | `LicenseServiceTest` |

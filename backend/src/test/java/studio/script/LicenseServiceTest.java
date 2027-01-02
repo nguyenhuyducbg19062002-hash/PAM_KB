@@ -181,6 +181,24 @@ class LicenseServiceTest {
         assertEquals("NONE", fresh.status(false).get("phase"));
     }
 
+    /** đăng nhập lại đúng giây hết giờ sau khi đăng xuất: việc phải chạy tiếp */
+    @Test
+    void loggingInAtTheVeryLastSecondKeepsTheJobs() throws Exception {
+        Job job = longJob("giay-cuoi");
+        license.logout();
+        pass(299);
+        mono += 1000;
+        Thread t = new Thread(license::tick);
+        synchronized (license) { // đang đăng nhập dở khi nhịp đếm tới hạn
+            t.start();
+            for (int i = 0; i < 100 && t.getState() != Thread.State.BLOCKED && t.isAlive(); i++) Thread.sleep(20);
+            assertEquals(true, license.login("thu", "dung").get("allowed"));
+        }
+        t.join();
+        assertFalse(job.finished());
+        assertFalse(longJob("moi-nua").finished());
+    }
+
     @Test
     void temporaryPasswordDoesNotGrantOrRevoke() {
         server.mustChange = true;

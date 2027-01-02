@@ -78,9 +78,11 @@ public class LicenseService {
         switch (guard.tick()) {
             case NOTHING -> { }
             case STOP_JOBS -> {
-                LOG.info("Hết thời gian chạy ngầm sau khi đăng xuất: dừng các việc.");
-                jobs.stopAll("Dừng vì đã đăng xuất quá thời gian cho chạy ngầm. Đăng nhập lại rồi bấm Tiếp tục.", ScriptStudioApplication.STOP_MS);
-                if (allowedCached()) jobs.open(); // vừa đăng nhập lại trong lúc đang dừng
+                synchronized (this) { // đang đăng nhập dở thì chờ xong, vào được thì thôi dừng
+                    if (guard.phase() != AccessGuard.Phase.NONE) return;
+                    LOG.info("Hết thời gian chạy ngầm sau khi đăng xuất: dừng các việc.");
+                    jobs.stopAll("Dừng vì đã đăng xuất quá thời gian cho chạy ngầm. Đăng nhập lại rồi bấm Tiếp tục.", ScriptStudioApplication.STOP_MS);
+                }
             }
             case EXIT -> {
                 if (guard.phase() == AccessGuard.Phase.NET_LOST) watch(); // mạng có thể vừa về: dò lần cuối
