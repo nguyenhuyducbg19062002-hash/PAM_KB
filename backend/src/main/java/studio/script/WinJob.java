@@ -30,6 +30,8 @@ final class WinJob {
 
     private static Kernel32 load() {
         try {
+            // JNA bung thư viện ra thư mục tạm rồi nạp: thư mục tạm mang tên tài khoản có chữ ngoài bảng mã Windows thì nạp hỏng, còn thư mục app thì chắc chắn đọc được
+            if (System.getProperty("jna.tmpdir") == null) System.setProperty("jna.tmpdir", Paths2.data().resolve("jna").toString());
             return System.getProperty("os.name", "").startsWith("Windows") ? Native.load("kernel32", Kernel32.class) : null;
         } catch (Throwable e) { // phần mềm chặn nạp thư viện: vẫn còn cách quét của ProcessTree
             LOG.warn("Không dùng được Job Object, chỉ quét cây tiến trình: {}", e.toString());

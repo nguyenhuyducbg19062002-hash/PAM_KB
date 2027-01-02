@@ -121,6 +121,25 @@ class JobStopTest {
         }
     }
 
+    /** thư mục tạm của Windows có chữ ngoài bảng mã (tên tài khoản tiếng Việt) thì thư viện vẫn phải nạp được */
+    @Test
+    void theProcessGroupWorksWhateverTheTempFolderIsCalled() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(WinJob.create() != null);
+        Path temp = Files.createDirectories(Files.createTempDirectory("tam").resolve("Đức ưở"));
+        ProcessBuilder pb = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java.exe").toString(), "-Dstudio.home=" + Paths2.home(), "-cp",
+                System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), Probe.class.getName()).redirectErrorStream(true);
+        pb.environment().keySet().removeIf(k -> k.equalsIgnoreCase("TMP") || k.equalsIgnoreCase("TEMP"));
+        pb.environment().put("TMP", temp.toString());
+        pb.environment().put("TEMP", temp.toString());
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes());
+        assertTrue(out.contains("co nhom: true"), out);
+    }
+
+    static class Probe {
+        public static void main(String[] a) { System.out.println("co nhom: " + (WinJob.create() != null)); }
+    }
+
     @Test
     void aProcessStartedWhileStoppingIsKilledToo() throws Exception {
         JobRegistry jobs = registry();
