@@ -35,7 +35,8 @@ Name: "desktopicon"; Description: "Tạo lối tắt trên Desktop"; GroupDescri
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "data\*"
 ; quy chuẩn mặc định: chỉ chép khi chưa có (cài lại / nâng cấp không ghi đè bộ quy chuẩn người dùng đã sửa)
 Source: "{#Src}\data\rules.json"; DestDir: "{app}\data"; Flags: onlyifdoesntexist uninsneveruninstall
-Source: "files\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
+; PHẢI là file chép cuối cùng: chép xong thì kiểm bản mới ngay (mục [Run] chạy trước ssPostInstall nên không đợi tới đó được)
+Source: "files\icon.ico"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: FinishUpdate
 ; dọn bản cũ khi cập nhật (giữ data\ và phim đã chạy) — chỉ giải nén tạm, không cài
 Source: "files\don-ban-cu.ps1"; Flags: dontcopy
 
@@ -54,8 +55,8 @@ Filename: "{app}\HuongDan-PAMStudio.pdf"; Description: "Mở hướng dẫn sử
 ; tự cập nhật (UpdateService): app chạy bộ cài với /VERYSILENT /RELAUNCH — cài xong thì mở lại app
 Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}"" -jar ""{app}\app\pam-studio.jar"" --desktop"; WorkingDir: "{app}"; Flags: nowait; Check: IsRelaunch
 
+; không có engines ở đây: trong đó có phim của người dùng; mã engine do bộ cài chép thì Inno tự gỡ theo sổ cài
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}\engines"
 Type: filesandordirs; Name: "{app}\tools"
 Type: filesandordirs; Name: "{app}\app"
 
@@ -74,32 +75,54 @@ begin
     and (FileSearch('claude.exe', GetEnv('PATH')) = '');
 end;
 
-{ tắt app đang chạy từ thư mục cài (javaw của chính gói này) trước khi cài đè / gỡ }
+{ tắt app đang chạy từ thư mục cài (và node / python / java con của nó) trước khi cài đè / gỡ }
 procedure StopRunningApp();
 var rc: Integer; dir: String;
 begin
   dir := ExpandConstant('{app}');
-  Exec('powershell.exe', '-NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name=''javaw.exe''\" | Where-Object { $_.ExecutablePath -like ''' + dir + '\*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
+  StringChangeEx(dir, '''', '''''', True);
+  Exec('powershell.exe', '-NoProfile -Command "$d = ''' + dir + '\tools\''; Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($d, ''OrdinalIgnoreCase'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
-{ cập nhật: xóa bản cũ (mã app, tools, mã engine) rồi mới chép bản mới; giữ data\ và phim đã chạy }
-procedure RemoveOldVersion();
+{ bản cũ đang được giữ trong ban-cu-<giờ>, chưa biết bản mới chạy được không }
+var OldVersionKept, Installing: Boolean;
+
+{ don-ban-cu.ps1: prepare / finish / restore }
+function SwapVersion(Phase: String): Boolean;
 var rc: Integer;
 begin
-  if not FileExists(ExpandConstant('{app}\app\pam-studio.jar')) then exit;
   ExtractTemporaryFile('don-ban-cu.ps1');
-  Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\don-ban-cu.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
-       '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Result := Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\don-ban-cu.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '" -Phase ' + Phase,
+       '', SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+{ cập nhật: dời mã bản cũ sang một bên rồi mới chép bản mới; data và phim đã chạy không bị đụng }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if CurStep = ssInstall then
-  begin
-    StopRunningApp();
-    RemoveOldVersion();
-  end;
+  Result := '';
+  Installing := True;
+  StopRunningApp();
+  if SwapVersion('prepare') then OldVersionKept := True
+  else Result := 'Không thay được bản cũ: có file trong thư mục cài đang được chương trình khác dùng. Bản cũ vẫn còn nguyên. Khởi động lại máy rồi cài lại.';
+end;
+
+{ chép xong: bản mới chạy được thì bỏ bản cũ, không thì trả bản cũ về }
+procedure FinishUpdate();
+begin
+  OldVersionKept := False;
+  Installing := False;
+  if not SwapVersion('finish') then
+    SuppressibleMsgBox('Bản mới không chạy được trên máy này nên app đã trả lại bản cũ. Dự án và phim vẫn còn nguyên.', mbError, MB_OK, IDOK);
+end;
+
+{ bị hủy hoặc hỏng giữa chừng: trả bản cũ về; đang tự cập nhật thì mở lại app }
+procedure DeinitializeSetup();
+var rc: Integer;
+begin
+  if OldVersionKept then SwapVersion('restore');
+  if Installing and IsRelaunch() then
+    Exec(ExpandConstant('{app}\tools\java\bin\javaw.exe'), ExpandConstant('-Dstudio.home="{app}" -jar "{app}\app\pam-studio.jar" --desktop'), ExpandConstant('{app}'), SW_SHOW, ewNoWait, rc);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -108,6 +131,7 @@ begin
   if CurUninstallStep = usPostUninstall then
     if DirExists(ExpandConstant('{app}\data')) then
       if SuppressibleMsgBox('Xóa luôn dữ liệu dự án (thư mục data: dự án, kịch bản, sổ chi phí, cài đặt)?' #13#10 +
+                'Phim đã làm trong thư mục engines luôn được giữ lại.' #13#10 +
                 'Chọn No để giữ lại, cài lại app sẽ thấy đủ dự án cũ.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
-        DelTree(ExpandConstant('{app}'), True, True, True);
+        DelTree(ExpandConstant('{app}\data'), True, True, True);
 end;

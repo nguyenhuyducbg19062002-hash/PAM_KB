@@ -13,3 +13,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Màn đăng nhập | Luôn hiện lý do phải đăng nhập lại và đồng hồ đếm giờ; thêm nút Đăng xuất | `LicenseServiceTest` (nội dung), chạy app thật (giao diện) |
 | 02/01/2027 | Cài đặt | Ghim kho cập nhật; đường dẫn Claude chỉ nhận claude.exe có chữ ký của Anthropic; file cài đặt của bản cũ vẫn đọc được | `TrustedSourcesTest` |
 | 02/01/2027 | Luồng kịch bản | Claude trong engine chỉ chạy đúng các script kiểm và chỉ ghi các file mình soạn, thay cho quyền chạy mọi lệnh node | `AgentRulesTest`, `ProjectRulesTest` R-DEV-13 |
+| 02/01/2027 | Cập nhật / gỡ app | Gỡ và cập nhật không xóa phim; giữ bản cũ tới khi bản mới chạy được, hỏng thì trả lại; thư mục cài có dấu nháy, ngoặc vuông vẫn đúng | `UpdateScriptTest` |
