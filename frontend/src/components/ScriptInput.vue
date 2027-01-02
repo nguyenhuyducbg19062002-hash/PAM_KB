@@ -120,7 +120,7 @@ async function load() {
   scriptDraft.flush() // chữ vừa gõ phải vào nháp trước khi nội dung đã lưu thế chỗ
   charsDraft.flush()
   const r = await api.get(`/projects/${props.id}`)
-  d.value = { script: r.script, characters: r.characters, bridgeReport: r.bridgeReport }
+  d.value = { script: scriptDraft.keeps(r.script) ? d.value.script : r.script, characters: charsDraft.keeps(r.characters) ? d.value.characters : r.characters, bridgeReport: r.bridgeReport }
   deliverDir.value = r.project?.deliverDir || ''
   deliverDest.value = r.deliverDest || ''
   await Promise.all([scriptDraft.load(r.script), charsDraft.load(r.characters)])

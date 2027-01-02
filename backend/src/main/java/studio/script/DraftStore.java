@@ -16,11 +16,18 @@ import java.util.Map;
  */
 @Component
 public class DraftStore {
-    /** base: dấu vết của bản đã lưu lúc bắt đầu gõ nháp (giao diện tính và so, frontend/src/drafts.js) */
-    public record Draft(String text, String base, long at) {}
+    /** base: dấu vết của bản đã lưu lúc bắt đầu gõ nháp (giao diện tính và so, frontend/src/drafts.js); tab: cửa sổ đã gõ */
+    public record Draft(String text, String base, long at, String tab) {
+        public Draft {
+            if (text == null) text = "";
+            if (tab == null) tab = "";
+        }
+    }
 
-    private static final String KEYS = "(idea|target|idea-form|script|characters|note|intervention|bulk|rules|reply-[a-z0-9]{1,20})(-cu)?";
-    private static final int MAX_TEXT = 5_000_000, MAX_COUNT = 60;
+    private static final String KEYS = "(idea|target|idea-form|script|characters|note|intervention|bulk|rules|reply-[a-z0-9]{1,24}-[a-z0-9-]{1,20})(-cu[23]?)?";
+    private static final java.util.List<String> SHELF = java.util.List.of("-cu", "-cu2", "-cu3");
+    private static final int MAX_TEXT = 5_000_000, MAX_TOTAL = 10_000_000, MAX_COUNT = 60;
+    private static final long CLOCK_SKEW = 5 * 60_000;
     private static final ObjectMapper M = new ObjectMapper();
     private final ProjectStore store;
 
@@ -36,16 +43,75 @@ public class DraftStore {
         }
     }
 
-    /** text = null: bỏ nháp. Lời ghi cũ hơn nháp đang có (từ cửa sổ khác, đến muộn) thì bỏ qua. */
-    public synchronized void put(String project, String key, String text, String base, long at) throws Exception {
-        if (key == null || !key.matches(KEYS)) throw new IllegalArgumentException("Ô này không giữ nháp.");
-        if (text != null && text.length() > MAX_TEXT) throw new IllegalArgumentException("Nội dung quá dài để giữ nháp.");
-        if (!project.isEmpty() && !store.exists(project)) return; // dự án vừa bị xóa
+    /**
+     * text = null: bỏ nháp. prev = giờ của bản nháp mà cửa sổ này đang biết: khác bản đang có (cửa sổ khác vừa gõ) thì bản kia được cất sang bên, không bị đè.
+     * Trả về true nếu có cất bản khác. Không lưu được thì báo lỗi, không im lặng bỏ qua: người dùng phải biết chữ của mình chưa được giữ.
+     */
+    public synchronized boolean put(String project, String key, String text, String base, long at, long prev, String tab) throws Exception {
+        long latest = check(key, text, at);
+        if (gone(project, text)) return false;
         Map<String, Draft> m = all(project);
         Draft old = m.get(key);
-        if (old != null && old.at() > at || old == null && text == null) return;
-        if (text == null) m.remove(key); else m.put(key, new Draft(text, base == null ? "" : base, at));
-        if (m.size() > MAX_COUNT) m.remove(m.entrySet().stream().min(Comparator.comparingLong(e -> e.getValue().at())).orElseThrow().getKey());
+        boolean mine = old == null || old.at() == prev || same(old.tab(), tab);
+        if (text == null) {
+            boolean changed = mine && m.remove(key) != null;
+            if (tab != null && !tab.isEmpty()) changed |= m.keySet().removeIf(k -> SHELF.stream().anyMatch(s -> k.equals(key + s)) && tab.equals(m.get(k).tab())); // bản cũ của chính cửa sổ này
+            if (changed) ProjectStore.writeJson(M, file(project), m);
+            return false;
+        }
+        Draft d = new Draft(text, base == null ? "" : base, at, tab == null ? "" : tab);
+        // nháp đang có mang giờ tương lai (đồng hồ máy lúc đó sai) thì không được chặn nháp mới
+        boolean late = old != null && old.at() > at && old.at() <= latest;
+        if (late && mine) throw new NotKept("Đã có bản nháp mới hơn.");
+        boolean other = !mine && !old.text().equals(text);
+        if (other) shelve(m, key, late ? d : old, d.tab());
+        if (!late) m.put(key, d);
+        write(project, key, m);
+        return other;
+    }
+
+    /** cất một bản chữ sang bên (app sắp đặt chữ khác vào ô), nháp đang dùng của ô giữ nguyên */
+    public synchronized void shelve(String project, String key, String text, long at) throws Exception {
+        check(key, text, at);
+        if (text == null || gone(project, text)) return;
+        Map<String, Draft> m = all(project);
+        shelve(m, key, new Draft(text, "", at, ""), "");
+        write(project, key, m);
+    }
+
+    /** chỗ trống, chỗ của chính hai cửa sổ đang gõ, hoặc chỗ cũ nhất */
+    private static void shelve(Map<String, Draft> m, String key, Draft d, String writer) {
+        if (SHELF.stream().anyMatch(s -> m.containsKey(key + s) && m.get(key + s).text().equals(d.text()))) return;
+        String to = SHELF.stream().map(s -> key + s).filter(k -> { Draft x = m.get(k); return x != null && !x.tab().isEmpty() && (x.tab().equals(d.tab()) || x.tab().equals(writer)); }).findFirst()
+                .or(() -> SHELF.stream().map(s -> key + s).filter(k -> !m.containsKey(k)).findFirst())
+                .orElseGet(() -> SHELF.stream().map(s -> key + s).min(Comparator.comparingLong(k -> m.get(k).at())).orElseThrow());
+        m.put(to, d);
+    }
+
+    private long check(String key, String text, long at) {
+        if (key == null || !key.matches(KEYS)) throw new IllegalArgumentException("Ô này không giữ nháp.");
+        if (text != null && text.length() > MAX_TEXT) throw new IllegalArgumentException("nội dung dài quá " + MAX_TEXT / 1_000_000 + " triệu chữ.");
+        long latest = System.currentTimeMillis() + CLOCK_SKEW;
+        if (at > latest) throw new NotKept("Giờ của bản nháp không đúng.");
+        return latest;
+    }
+
+    private boolean gone(String project, String text) {
+        if (project.isEmpty() || store.exists(project)) return false;
+        if (text == null) return true;
+        throw new NotKept("Dự án không còn.");
+    }
+
+    private void write(String project, String key, Map<String, Draft> m) throws Exception {
+        if (m.values().stream().mapToLong(d -> d.text().length()).sum() > MAX_TOTAL) throw new NotKept("các bản nháp của dự án này đã quá nhiều. Hãy lưu hoặc bỏ bớt.");
+        while (m.size() > MAX_COUNT) m.remove(m.entrySet().stream().filter(e -> !e.getKey().startsWith(key)).min(Comparator.comparingLong(e -> e.getValue().at())).orElseThrow().getKey());
         ProjectStore.writeJson(M, file(project), m);
+    }
+
+    private static boolean same(String a, String b) { return a.equals(b == null ? "" : b); }
+
+    /** yêu cầu đúng dạng nhưng nháp không được giữ */
+    static class NotKept extends RuntimeException {
+        NotKept(String m) { super(m); }
     }
 }

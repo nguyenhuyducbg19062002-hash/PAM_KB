@@ -92,6 +92,7 @@ async function suggest() { const j = await api.post(`/projects/${props.id}/episo
 async function choose(e, v) { meta.value = await api.put(`/projects/${props.id}/episodes/${e.id}/choose`, { title: v }) }
 
 onMounted(load)
+defineExpose({ refresh: load })
 </script>
 
 <style scoped>

@@ -212,7 +212,7 @@ async function sendBulk() {
 async function open() { await api.post(`/projects/${props.id}/open-folder`, { which: 'output' }) }
 
 onMounted(() => { load(); bulkDraft.load('') })
-defineExpose({ load })
+defineExpose({ refresh: load })
 </script>
 
 <style scoped>

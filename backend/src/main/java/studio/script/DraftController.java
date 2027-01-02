@@ -19,17 +19,23 @@ public class DraftController {
 
     public DraftController(DraftStore drafts) { this.drafts = drafts; }
 
-    public record Body(String project, String key, String text, String base, long at) {}
+    public record Body(String project, String key, String text, String base, long at, long prev, String tab, boolean shelve) {}
 
     @GetMapping
     public Map<String, DraftStore.Draft> all(@RequestParam(defaultValue = "") String project) { return drafts.all(project); }
 
     @PutMapping
     public Map<String, Object> put(@RequestBody Body b) throws Exception {
-        drafts.put(b.project() == null ? "" : b.project(), b.key(), b.text(), b.base(), b.at());
-        return Map.of("ok", true);
+        String project = b.project() == null ? "" : b.project();
+        boolean other = false;
+        if (b.shelve()) drafts.shelve(project, b.key(), b.text(), b.at());
+        else other = drafts.put(project, b.key(), b.text(), b.base(), b.at(), b.prev(), b.tab());
+        return Map.of("ok", true, "at", b.at(), "other", other); // at: giao diện đối chiếu đúng bản nào đã ghi
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> bad(IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage()))); }
+
+    @ExceptionHandler(DraftStore.NotKept.class)
+    public ResponseEntity<Map<String, String>> notKept(DraftStore.NotKept e) { return ResponseEntity.status(409).body(Map.of("error", e.getMessage())); }
 }

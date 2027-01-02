@@ -81,7 +81,7 @@ class KeepWorkTest {
         assertEquals("# Tập 1", drafts(p.id).path("script").path("text").asText());
         assertEquals(1, drafts("").size());
 
-        draft(p.id, "idea", "gửi muộn từ cửa sổ khác", 5);
+        assertEquals(409, status(p.id, "idea", "gửi muộn từ cửa sổ khác", 5), "không lưu thì không báo ok");
         assertEquals("đang gõ dở", drafts(p.id).path("idea").path("text").asText(), "nháp cũ không đè nháp mới");
         draft(p.id, "idea", null, 20);
         assertFalse(drafts(p.id).has("idea"), "đã lưu thật thì bỏ nháp");
@@ -93,8 +93,79 @@ class KeepWorkTest {
             int st = mvc.perform(put("/api/drafts").contentType("application/json").content(M.writeValueAsString(Map.of("project", p.id, "key", k, "text", "x", "at", 1)))).andReturn().getResponse().getStatus();
             assertEquals(400, st, k);
         }
-        draft("du-an-da-xoa", "idea", "x", 1); // dự án vừa bị xóa: bỏ qua, không dựng lại thư mục
+        assertEquals(409, status("du-an-da-xoa", "idea", "x", 1), "dự án vừa bị xóa: không dựng lại thư mục");
         assertFalse(java.nio.file.Files.exists(store.dir("du-an-da-xoa")));
+    }
+
+    /** giờ ghi ở tương lai (đồng hồ sai, lời gọi lạ) từng làm mọi nháp sau đó bị bỏ qua */
+    @Test
+    void aDraftFromTheFutureDoesNotBlockLaterOnes() throws Exception {
+        assertEquals(409, status(p.id, "idea", "x", Long.MAX_VALUE));
+        long now = System.currentTimeMillis();
+        draft(p.id, "idea", "máy chạy nhanh một chút", now + 60_000);
+        // nháp ghi lúc đồng hồ máy còn sai, nay đã chỉnh lại
+        ProjectStore.writeJson(M, store.dir(p.id).resolve("drafts.json"), Map.of("idea", new DraftStore.Draft("cũ", "", now + 86_400_000, "")));
+        draft(p.id, "idea", "mới", now);
+        assertEquals("mới", drafts(p.id).path("idea").path("text").asText());
+    }
+
+    @Test
+    void draftsOfOneProjectHaveATotalLimit() throws Exception {
+        String big = "x".repeat(4_000_000);
+        draft(p.id, "idea", big, 1);
+        draft(p.id, "script", big, 1);
+        assertEquals(409, status(p.id, "characters", big, 1));
+        draft(p.id, "script", "ngắn lại", 2);
+        draft(p.id, "characters", big, 2);
+        assertEquals(big.length(), drafts(p.id).path("idea").path("text").asText().length(), "nháp đang có không bị bỏ");
+        for (int i = 0; i < 70; i++) draft(p.id, "reply-omni-" + i, "x", 0);
+        assertEquals("x", drafts(p.id).path("reply-omni-69").path("text").asText(), "báo ok thì phải có thật");
+    }
+
+    private boolean typed(String tab, String text, long at, long prev) throws Exception {
+        Map<String, Object> b = new java.util.HashMap<>(Map.of("project", p.id, "key", "idea", "base", "h", "at", at, "prev", prev, "tab", tab));
+        b.put("text", text);
+        JsonNode r = call(put("/api/drafts"), b);
+        assertEquals(at, r.path("at").asLong());
+        return r.path("other").asBoolean();
+    }
+
+    private List<String> texts() throws Exception {
+        List<String> r = new java.util.ArrayList<>();
+        drafts(p.id).forEach(d -> r.add(d.path("text").asText()));
+        return r.stream().sorted().toList();
+    }
+
+    /** hai cửa sổ cùng gõ một ô: bản gõ sau cùng nằm trong ô, bản kia được cất, không bản nào mất */
+    @Test
+    void twoWindowsKeepBothDrafts() throws Exception {
+        assertFalse(typed("a", "A1", 10, 0));
+        assertFalse(typed("a", "A2", 11, 10));
+        assertTrue(typed("b", "B1", 12, 0));
+        assertEquals(List.of("A2", "B1"), texts());
+        assertTrue(typed("a", "A3", 13, 11));
+        assertTrue(typed("b", "B2", 14, 12));
+        assertEquals(List.of("A3", "B2"), texts(), "gõ xen kẽ không đẻ thêm bản");
+        assertEquals("B2", drafts(p.id).path("idea").path("text").asText());
+        assertTrue(typed("a", "A gửi muộn", 9, 13));
+        assertEquals(List.of("A gửi muộn", "B2"), texts());
+        assertFalse(typed("a", null, 15, 13)); // cửa sổ A bấm Lưu: bỏ bản của A, không bỏ bản của B
+        assertEquals(List.of("B2"), texts());
+        assertFalse(typed("c", "B2 sửa", 16, 14), "mở lại và sửa tiếp đúng bản đang có thì không phải xung đột");
+        assertEquals(List.of("B2 sửa"), texts());
+    }
+
+    /** chữ bị app thay (Dùng IDEA này…) được cất sang bên, lưu hay bỏ nháp của ô không làm mất */
+    @Test
+    void shelvedTextSurvives() throws Exception {
+        for (int i = 1; i <= 4; i++) call(put("/api/drafts"), Map.of("project", p.id, "key", "idea", "text", "cũ " + i, "at", i, "tab", "a", "shelve", true));
+        typed("a", "đang gõ", 10, 0);
+        typed("a", null, 11, 10);
+        assertEquals(List.of("cũ 2", "cũ 3", "cũ 4"), texts());
+    }
+
+    private int status(String project, String key, String text, long at) throws Exception {
+        return mvc.perform(put("/api/drafts").contentType("application/json").content(M.writeValueAsString(Map.of("project", project, "key", key, "text", text, "at", at)))).andReturn().getResponse().getStatus();
     }
 
     @Test

@@ -140,6 +140,7 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/test/java/studio/script/DeliveryTidyTest.java` | Thư mục giao chỉ chứa cái Studio_tool đọc |
 | `backend/src/test/java/studio/script/FlowSpecTest.java` | Luật FlowSpec, đọc / xuất Excel Seedance → Flow (không gọi Claude) |
 | `frontend/vite.config.js` | Dev server + proxy `/api` |
+| `frontend/src/draftQueue.js`, `frontend/test/` | Hàng đợi ghi nháp (không phụ thuộc Vue) + test bằng `npm test` |
 | `frontend/src/drafts.js` + `components/DraftNote.vue` | Tự giữ nháp các ô soạn dài, khôi phục khi vào lại; ô soạn mới phải dùng `useDraft` |
 | `frontend/src/api.js` | Cổng gọi server duy nhất (R-DEV-7) |
 | `frontend/src/Root.vue` | Cổng đăng nhập: chỉ hiện App khi tài khoản còn quyền (App Manager) |

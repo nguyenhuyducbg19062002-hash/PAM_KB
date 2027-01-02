@@ -91,22 +91,22 @@
 
     <el-tabs :key="panelKey" v-model="tab" @tab-change="onTab">
       <el-tab-pane v-if="p.mode !== 'SCRIPT'" label="① Kịch bản (MICRO_DRAMA)" name="writer">
-        <WriterPanel v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" :idea-draft="ideaDraft" @approved="reload" />
+        <WriterPanel :ref="keep" v-if="tab === 'writer'" :id="id" :project="p" :save="saveAll" :idea-draft="ideaDraft" :target-draft="targetDraft" @approved="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" :label="p.mode === 'SCRIPT' ? '② Kịch bản có sẵn' : '② Đầu vào Omni'" name="input">
         <ScriptInput v-if="tab === 'input'" :id="id" :project="p" :busy="!!d.running" :running="d.running" @changed="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" :label="engine === 'OMNI' ? '③ Prompt Omni' : '③ Prompt Seedance'" name="omni">
-        <OmniPanel v-if="tab === 'omni'" :id="id" :project="p" :save="saveAll" @changed="reload" />
+        <OmniPanel :ref="keep" v-if="tab === 'omni'" :id="id" :project="p" :save="saveAll" @changed="reload" />
       </el-tab-pane>
       <el-tab-pane v-if="p.mode !== 'WRITER'" label="④ Giao & Render" name="render">
-        <RenderBoard v-if="tab === 'render'" :id="id" :project="p" :files="d.files" />
+        <RenderBoard :ref="keep" v-if="tab === 'render'" :id="id" :project="p" :files="d.files" />
       </el-tab-pane>
       <el-tab-pane label="📣 Phát hành" name="release">
-        <ReleasePanel v-if="tab === 'release'" :id="id" :project="p" :save="saveAll" />
+        <ReleasePanel :ref="keep" v-if="tab === 'release'" :id="id" :project="p" :save="saveAll" />
       </el-tab-pane>
       <el-tab-pane label="💰 Chi phí" name="cost">
-        <CostPanel v-if="tab === 'cost'" :id="id" />
+        <CostPanel :ref="keep" v-if="tab === 'cost'" :id="id" />
       </el-tab-pane>
     </el-tabs>
     <RulesDialog v-model="rulesOpen" @saved="loadRules" />
@@ -174,10 +174,12 @@ async function setSeconds(s) {
   await saveAll()
 }
 
-/** Thanh tiến độ báo một tác vụ vừa bắt đầu / kết thúc: tải lại dự án và các tab để thấy trạng thái mới. */
+let panel = null // panel đang mở
+const keep = (c) => { if (c) panel = c }
+/** Thanh tiến độ báo một tác vụ vừa bắt đầu / kết thúc: panel tự tải lại dữ liệu, không dựng lại (người dùng có thể đang gõ trong đó). */
 async function onProgress() {
   await reload()
-  panelKey.value++
+  await panel?.refresh?.()
 }
 
 function firstTab() {
@@ -202,7 +204,10 @@ async function reload() {
     const [id, t] = (localStorage.getItem('pam.tab') || '').split('|')
     tab.value = id === props.id && tabs().includes(t) ? t : firstTab()
     await Promise.all([ideaDraft.load(savedIdea), targetDraft.load(savedTarget)])
-  } else if (next.writerIdea === savedIdea) ideaDraft.savedAs(savedIdea)
+  } else {
+    if (next.writerIdea === savedIdea) ideaDraft.savedAs(savedIdea)
+    if (next.writerTarget === savedTarget) targetDraft.savedAs(savedTarget)
+  }
   emit('changed')
 }
 

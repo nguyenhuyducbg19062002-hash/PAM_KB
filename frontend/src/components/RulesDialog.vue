@@ -94,7 +94,9 @@ function remove() {
 
 async function reset() {
   const id = sel.value.id
-  sets.value = await api.post(`/rules/${id}/reset`)
+  const fresh = await api.post(`/rules/${id}/reset`)
+  if (draft.dirty() && !await draft.replace(JSON.stringify(fresh))) return // các bộ khác có thể đang sửa dở
+  sets.value = fresh
   sel.value = sets.value.find((x) => x.id === id)
   draft.savedAs(JSON.stringify(sets.value))
   ElMessage.success('Đã khôi phục bản gốc')

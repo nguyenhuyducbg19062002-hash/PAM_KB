@@ -44,3 +44,6 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Cập nhật app | Trả bản cũ về thì bỏ cả mã chỉ bản mới có, không đụng phim | `UpdateScriptTest` |
 | 02/01/2027 | Giao diện | Bản nháp có trần tổng mỗi dự án, không nhận giờ ở tương lai; không giữ được thì báo, không báo xong | `KeepWorkTest` |
 | 02/01/2027 | Giấy phép | CHƯA SỬA, chờ đợt máy chủ: giờ máy chủ trong câu trả lời chưa được ký | chưa có |
+| 02/01/2027 | Giao diện | Bản nháp: bấm Đăng xuất rồi Hủy vẫn giữ nháp tiếp; chỉ báo đã giữ khi server xác nhận đúng bản mới nhất | `frontend/test/draftQueue.test.js` |
+| 02/01/2027 | Giao diện | Việc nền xong không dựng lại ô đang gõ; trả lời Claude gõ dở còn nguyên sau khi chạy tiếp | chạy app thật |
+| 02/01/2027 | Giao diện | Chữ bị "Dùng IDEA này" thay, hay gõ ở hai cửa sổ, đều giữ lại được cả hai bản | `KeepWorkTest` |

@@ -46,7 +46,7 @@ Tbl.props = ['rows']
 
 async function load() { c.value = await api.get(`/projects/${props.id}/costs`) }
 onMounted(load)
-defineExpose({ load })
+defineExpose({ refresh: load })
 </script>
 
 <style scoped>

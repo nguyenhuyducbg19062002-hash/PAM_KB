@@ -43,7 +43,7 @@ const g = ref(null)
 const busy = ref(false)
 const now = ref(Date.now())
 let timer = null
-let wasRunning = false
+let running = null // mã việc đang chạy ở lần hỏi trước
 
 const job = computed(() => g.value?.job || null)
 const next = computed(() => g.value?.next || {})
@@ -75,8 +75,9 @@ const dur = computed(() => {
 async function load() {
   try {
     g.value = await api.get(`/projects/${props.id}/progress`)
-    if (wasRunning && !g.value.running) emit('changed')
-    wasRunning = g.value.running
+    const now = g.value.running ? g.value.job?.id || 'x' : ''
+    if (running !== null && now !== running) emit('changed') // một việc vừa bắt đầu, xong, hay nối sang việc khác
+    running = now
   } catch { /* lỗi mạng tạm thời: lần sau thử lại */ }
 }
 
@@ -107,7 +108,7 @@ function start() {
   timer = setInterval(() => { now.value = Date.now(); if (!document.hidden) load() }, 3000)
 }
 
-watch(() => props.id, () => { g.value = null; wasRunning = false; load() })
+watch(() => props.id, () => { g.value = null; running = null; load() })
 onMounted(() => { load(); start() })
 onBeforeUnmount(() => clearInterval(timer))
 defineExpose({ load })

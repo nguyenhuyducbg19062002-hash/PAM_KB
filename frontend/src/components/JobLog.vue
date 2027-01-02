@@ -16,7 +16,7 @@
       <b>Claude cần bạn quyết định</b> <el-tag size="small" type="warning">{{ q.id }}</el-tag>
       <span v-if="q.from" class="muted"> · {{ q.from }}</span>
       <div style="white-space: pre-wrap; margin: 8px 0">{{ q.text }}</div>
-      <ReplyBox :key="q.id" :job-id="jobId" :project="job.projectId" :question-id="q.id" />
+      <ReplyBox :key="q.id" :job-id="jobId" :project="job.projectId" :question-id="q.id" :kind="job.kind" :stage="job.stage" :question="q.text" />
     </div>
   </div>
 </template>
@@ -24,7 +24,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import api, { money } from '../api'
-import { dropDraft, replyKey } from '../drafts'
 import ReplyBox from './ReplyBox.vue'
 
 const props = defineProps({ jobId: String, height: { type: String, default: '460px' } })
@@ -53,7 +52,6 @@ async function poll() {
       else events.value.push(e)
     }
     const was = job.value?.status
-    for (const q of job.value?.questions || []) if (!(r.questions || []).some((x) => x.id === q.id)) dropDraft(r.projectId, replyKey(props.jobId, q.id))
     job.value = r
     emit('update', r)
     if (atBottom || !was) nextTick(() => box.value && (box.value.scrollTop = box.value.scrollHeight))

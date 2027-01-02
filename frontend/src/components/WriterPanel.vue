@@ -88,6 +88,7 @@
           <el-input v-model="project.writerIdea" type="textarea" :rows="10" class="mono" :disabled="locked" placeholder="Dán toàn bộ IDEA vào đây" />
         </el-form-item>
         <el-form-item label="Thời lượng đích (TARGET_DURATION)">
+          <DraftNote v-if="!locked" :draft="targetDraft" />
           <el-input v-model="project.writerTarget" :disabled="locked" style="max-width: 360px" placeholder="Trống = lấy từ IDEA; IDEA không ghi = 30–40 phút" />
         </el-form-item>
       </el-form>
@@ -220,7 +221,7 @@ import JobLog from './JobLog.vue'
 import DraftNote from './DraftNote.vue'
 import { ideaTab, useDraft } from '../drafts'
 
-const props = defineProps({ id: String, project: Object, save: Function, ideaDraft: Object })
+const props = defineProps({ id: String, project: Object, save: Function, ideaDraft: Object, targetDraft: Object })
 const emit = defineEmits(['approved'])
 const info = ref({ found: true, state: null, files: {}, job: null, runtime: [], formatIssues: {} })
 const fc = ref(null)
@@ -241,7 +242,7 @@ const tg = ref(null)
 async function calc() { tg.value = await api.get('/plan-target', { params: { minutes: tMin.value, segments: tSeg.value } }) }
 async function applyTarget() {
   if (!tg.value) await calc()
-  props.project.writerTarget = `khoảng ${tMin.value} phút (≈ ${tg.value.segments} segment 15s của Omni)`
+  if (!await props.targetDraft.replace(`khoảng ${tMin.value} phút (≈ ${tg.value.segments} segment 15s của Omni)`)) return
   props.project.writerScenes = tg.value.scenesRecommended
   await props.save()
   ElMessage.success(`Đã đặt TARGET_DURATION = ${tMin.value} phút và số cảnh = ${tg.value.scenesRecommended}`)
@@ -284,7 +285,9 @@ const rowClass = ({ row }) => (String(row.verdict).startsWith('OVER') ? 'over-ro
 
 async function load() {
   info.value = await api.get(`/projects/${props.id}/writer`)
-  if (info.value.job && !jobId.value) jobId.value = info.value.job.id
+  const j = info.value.job
+  const alive = ['RUNNING', 'WAITING_USER'].includes(j?.status)
+  if (j && (!jobId.value || (alive && j.id !== jobId.value))) { jobId.value = j.id; running.value = alive }
   if ((info.value.runtime || []).length) {
     try { fc.value = await api.get(`/projects/${props.id}/forecast`) } catch { fc.value = null }
   }
@@ -360,8 +363,7 @@ async function saveIdea() {
 }
 
 async function useIdea(text) {
-  if (!text) return
-  props.project.writerIdea = text
+  if (!text || !await props.ideaDraft.replace(text)) return
   src.value = 'manual'
   await props.save()
   ElMessage.success('Đã đưa IDEA vào ô — đọc lại, sửa nếu cần rồi bấm ▶ Chạy MICRO_DRAMA')
@@ -371,6 +373,13 @@ async function onFinished() {
   await load()
   emit('approved') // cập nhật kịch bản/nhân vật của dự án sau cầu nối
 }
+
+/** một việc vừa bắt đầu / xong: chỉ lấy dữ liệu mới, các ô đang gõ giữ nguyên */
+async function refresh() {
+  await load()
+  if (!locked.value) await loadIdeas()
+}
+defineExpose({ refresh })
 
 async function openFolder() { await api.post(`/projects/${props.id}/open-folder`, { which: 'writer' }) }
 

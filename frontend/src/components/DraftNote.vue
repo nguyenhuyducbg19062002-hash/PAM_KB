@@ -1,4 +1,5 @@
 <template>
+  <div v-if="draft.problem.value" class="draft-note bad" role="alert">⚠ Chữ trong ô này chưa giữ lại được: {{ draft.problem.value }}</div>
   <div v-if="draft.note.value" ref="box" class="draft-note">
     📝 Đây là bản nháp chưa lưu, gõ lúc {{ when(draft.note.value.at) }}.
     <el-button v-if="save" link type="primary" @click="save">Lưu</el-button>
@@ -7,12 +8,12 @@
     </el-popconfirm>
   </div>
   <div v-if="draft.older.value" ref="oldBox" class="draft-note">
-    📝 Còn một bản nháp gõ lúc {{ when(draft.older.value.at) }}, nhưng nội dung đã lưu đổi sau đó nên ô đang hiện bản đã lưu.
+    📝 Còn một bản nháp khác của ô này, gõ lúc {{ when(draft.older.value.at) }}.
     <el-button link type="primary" @click="open = true">Xem bản nháp</el-button>
     <el-popconfirm title="Xóa hẳn bản nháp này?" @confirm="draft.dropOlder()">
       <template #reference><el-button link type="danger">Xóa bản nháp</el-button></template>
     </el-popconfirm>
-    <el-dialog v-model="open" title="Bản nháp cũ" width="min(760px, 94vw)" append-to-body>
+    <el-dialog v-model="open" title="Bản nháp khác của ô này" width="min(760px, 94vw)" append-to-body>
       <el-input :model-value="draft.older.value.text" class="mono" type="textarea" :rows="18" readonly />
       <template #footer>
         <el-button @click="open = false">Đóng</el-button>
@@ -42,4 +43,5 @@ const when = (t) => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minut
 
 <style scoped>
 .draft-note { background: #eff6ff; border: 1px solid #93c5fd; border-radius: 6px; padding: 6px 12px; font-size: 13px; color: #1e3a8a; margin-bottom: 8px; width: 100%; line-height: 1.6; }
+.draft-note.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
 </style>

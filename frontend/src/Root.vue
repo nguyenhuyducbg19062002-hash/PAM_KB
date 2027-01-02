@@ -3,7 +3,7 @@
     <div class="gone-box">
       <b>{{ updating ? 'Đang cập nhật' : 'App đã tắt' }}</b>
       <p>{{ updating ? 'App tự mở lại sau khoảng 1–3 phút.' : 'Mở lại PAM Studio để làm tiếp.' }}</p>
-      <p v-if="hasUnsaved && unsaved.failed">Chữ vừa gõ có thể chưa kịp giữ lại. Để nguyên trang này, mở lại PAM Studio thì app tự giữ tiếp.</p>
+      <p v-if="notKept">Chữ vừa gõ có thể chưa kịp giữ lại. Để nguyên trang này, mở lại PAM Studio thì app tự giữ tiếp.</p>
     </div>
   </div>
   <LoginGate v-if="!licensed" :status="lic" :left="left" :note="unsavedNote" :last-exit="lastExit" @licensed="entered" />
@@ -30,7 +30,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import App from './App.vue'
 import LoginGate from './components/LoginGate.vue'
 import api, { clock, updating } from './api'
-import { arrival, flushDrafts, hasUnsaved, unsaved, unsavedNote } from './drafts'
+import { arrival, flushDrafts, notKept, unsavedNote } from './drafts'
 
 const licensed = ref(false)
 const lic = ref({})

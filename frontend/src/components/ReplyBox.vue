@@ -15,10 +15,12 @@ import api from '../api'
 import { replyKey, useDraft } from '../drafts'
 import DraftNote from './DraftNote.vue'
 
-const props = defineProps({ jobId: String, project: String, questionId: String })
+const props = defineProps({ jobId: String, project: String, questionId: String, kind: String, stage: String, question: String })
 const text = ref('')
 const sending = ref(false)
-const draft = useDraft(props.project, replyKey(props.jobId, props.questionId), () => text.value, (t) => { text.value = t })
+// nháp gắn với bước + câu hỏi, không gắn mã việc: app tắt rồi chạy tiếp thì Claude hỏi lại trong một việc mới
+const { key, near } = replyKey(props.kind || '', props.stage, props.question || '')
+const draft = useDraft(props.project, key, () => text.value, (t) => { text.value = t }, near)
 
 async function send() {
   sending.value = true

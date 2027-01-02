@@ -168,7 +168,9 @@ const canRun = computed(() => !running.value && (props.project.ruleIds || []).le
 
 async function load() {
   info.value = await api.get(`/projects/${props.id}/omni`)
-  if (info.value.job && !jobId.value) jobId.value = info.value.job.id
+  const j = info.value.job
+  const alive = ['RUNNING', 'WAITING_USER', 'QUEUED'].includes(j?.status)
+  if (j && (!jobId.value || (alive && j.id !== jobId.value))) { jobId.value = j.id; running.value = alive }
   try { fc.value = await api.get(`/projects/${props.id}/forecast`) } catch { fc.value = null }
 }
 
@@ -195,7 +197,7 @@ async function onFinished(j) {
 async function open(which) { await api.post(`/projects/${props.id}/open-folder`, { which }) }
 
 onMounted(() => { load(); loadFlow() })
-defineExpose({ load })
+defineExpose({ refresh: () => Promise.all([load(), loadFlow()]) })
 </script>
 
 <style scoped>
