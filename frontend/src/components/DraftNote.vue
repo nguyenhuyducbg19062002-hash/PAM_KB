@@ -37,6 +37,7 @@ const pick = ref(0)
 const list = computed(() => props.draft.others.value)
 const at = computed(() => Math.min(pick.value, list.value.length - 1))
 const cur = computed(() => list.value[at.value])
+watch(() => props.draft.tidy.value, () => { pick.value = 0; open.value = true })
 const box = ref(null)
 const oldBox = ref(null)
 watch(() => props.draft.note.value || list.value.length, async (v) => {

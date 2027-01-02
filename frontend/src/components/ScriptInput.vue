@@ -67,11 +67,11 @@
       <el-tabs v-model="tab">
         <el-tab-pane label="Kịch bản (final script.md)" name="script">
           <DraftNote v-if="!busy" :draft="scriptDraft" :save="saveDocs" />
-          <el-input v-model="d.script" class="mono" type="textarea" :rows="22" :disabled="busy" placeholder="Dán toàn bộ kịch bản (tiếng Anh; tiếng khác thì engine dịch ở STAGE TRANSLATE)" />
+          <el-input v-model="d.script" class="mono" type="textarea" :rows="22" :disabled="busy" :placeholder="scriptDraft.hint('Dán toàn bộ kịch bản (tiếng Anh; tiếng khác thì engine dịch ở STAGE TRANSLATE)')" />
         </el-tab-pane>
         <el-tab-pane label="Nhân vật (characters.md)" name="chars">
           <DraftNote v-if="!busy" :draft="charsDraft" :save="saveDocs" />
-          <el-input v-model="d.characters" class="mono" type="textarea" :rows="22" :disabled="busy" />
+          <el-input v-model="d.characters" class="mono" type="textarea" :rows="22" :disabled="busy" :placeholder="charsDraft.hint()" />
         </el-tab-pane>
         <el-tab-pane v-if="d.bridgeReport" label="bridge-report.md" name="bridge">
           <div class="report">{{ d.bridgeReport }}</div>
@@ -120,7 +120,9 @@ async function load() {
   scriptDraft.flush() // chữ vừa gõ phải vào nháp trước khi nội dung đã lưu thế chỗ
   charsDraft.flush()
   const r = await api.get(`/projects/${props.id}`)
-  d.value = { script: scriptDraft.keeps(r.script) ? d.value.script : r.script, characters: charsDraft.keeps(r.characters) ? d.value.characters : r.characters, bridgeReport: r.bridgeReport }
+  // giữ chữ đang gõ dở, kể cả chữ gõ trước khi tải xong lần đầu
+  const shown = (draft, k) => (draft.keeps(r[k]) || (draft.loading.value && d.value[k]) ? d.value[k] : r[k])
+  d.value = { script: shown(scriptDraft, 'script'), characters: shown(charsDraft, 'characters'), bridgeReport: r.bridgeReport }
   deliverDir.value = r.project?.deliverDir || ''
   deliverDest.value = r.deliverDest || ''
   await Promise.all([scriptDraft.load(r.script), charsDraft.load(r.characters)])

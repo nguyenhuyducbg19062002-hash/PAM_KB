@@ -1,7 +1,7 @@
 // Bản nháp: chữ đang gõ chưa bấm Lưu được tự giữ ở máy này (server ghi drafts.json), để bị khóa, đăng xuất hay app tự tắt thì vào lại vẫn còn.
 // Server nhận ghi nháp cả khi đang khóa (chữ vừa gõ trước lúc khóa), còn đọc thì phải đăng nhập.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api, { putOnLeave } from './api'
 import { createDraftQueue, mark, replyKey } from './draftQueue'
 
@@ -73,6 +73,12 @@ export function useDraft(project, key, read, write, near = '') {
   const found = ref([])
   /** các bản khác của ô này, mới nhất trước: [{ key, text, at }]; bản giống hệt chữ đang hiện thì khỏi nhắc */
   const others = computed(() => found.value.filter((o) => o.text !== (read() ?? '')))
+  /** chưa biết có nháp hay không: ô đang trống chưa chắc là trống thật */
+  const loading = ref(true)
+  /** DraftNote mở danh sách nháp khi số này tăng */
+  const tidy = ref(0)
+  const shelfKeys = SHELF.map((s) => key + s)
+  const full = () => found.value.filter((o) => shelfKeys.includes(o.key)).length >= SHELF.length
   let base = null
   let timer = null
 
@@ -85,15 +91,23 @@ export function useDraft(project, key, read, write, near = '') {
     note.value = null
     if (queue.states.has(id)) queue.push({ project, key, text: null })
   }
-  const drop = (k) => queue.push({ project, key: k, text: null })
+  /** xóa hẳn một bản trong danh sách; không xóa được thì báo */
+  async function remove(o) {
+    try { await api.delete('/drafts', { params: { project, key: o.key, at: o.at }, quiet: true }); return true } catch (e) {
+      ElMessage.error(e.response?.data?.error || 'Chưa xóa được bản nháp này. Thử lại sau ít giây.')
+      return false
+    }
+  }
   const all = () => api.get('/drafts', { params: { project }, quiet: true }).catch(() => ({})) // không đọc được nháp: dùng bản đã lưu
   function pickOthers(m) {
-    const keys = SHELF.map((s) => key + s)
+    const keys = [...shelfKeys]
     if (near) keys.push(...Object.keys(m).filter((k) => k.startsWith(near) && k !== key && !live.has(queue.idOf({ project, key: k }))))
     found.value = keys.filter((x) => m[x]?.text).map((k) => ({ key: k, text: m[k].text, at: m[k].at })).sort((a, b) => b.at - a.at)
   }
   const draft = {
-    key, note, others, dirty,
+    key, note, others, dirty, loading, tidy,
+    /** chữ mờ trong ô trống */
+    hint: (text = '') => (loading.value ? 'Đang tải…' : text),
     /** vì sao chữ trong ô chưa giữ được ('' = không có gì phải báo) */
     problem: computed(() => (unsaved.fields[id]?.state === 'refused' ? unsaved.fields[id].reason : '')),
     flush: () => { if (timer) put() },
@@ -103,7 +117,9 @@ export function useDraft(project, key, read, write, near = '') {
     /** cất chữ đang có thành một bản khác; false = chưa giữ được */
     async stash() { const ok = await queue.shelve(project, key, read() ?? ''); await draft.findOthers(); return ok },
     async load(saved) {
-      saved ??= ''
+      try { await draft.fetch(saved ?? '') } finally { loading.value = false }
+    },
+    async fetch(saved) {
       draft.flush()
       if (draft.keeps(saved)) return
       base = null
@@ -116,16 +132,19 @@ export function useDraft(project, key, read, write, near = '') {
       if (d) queue.loaded(id, d.at)
       else { queue.forget(id); queue.clear(id) }
       pickOthers(m)
-      if (mine && (read() ?? '') === shown) write(mine)
-      if ((read() ?? '') !== shown) { // người dùng đã gõ trong lúc đang tải: giữ chữ đang gõ
-        if (d && d.text !== base && await queue.shelve(project, key, d.text)) draft.findOthers()
+      const typed = () => (read() ?? '') !== shown || shown !== saved
+      if (mine && !typed()) write(mine)
+      if (typed()) { // người dùng đã gõ trong lúc đang tải: giữ chữ đang gõ
+        if (d && d.text !== base && d.text !== read() && !await queue.shelve(project, key, d.text)) queue.forget(id) // chưa cất được: server sẽ coi là bản của cửa sổ khác, không đè
         put()
+        await queue.pump()
+        await draft.findOthers()
         return
       }
       if (!d) return
       if (d.text === base) { put(); return }
       if (d.base === mark(base)) { write(d.text); note.value = { at: d.at }; return }
-      if (!await queue.shelve(project, key, d.text)) { found.value = [{ key, text: d.text, at: d.at }, ...found.value]; return }
+      if (!await queue.shelve(project, key, d.text)) { queue.forget(id); found.value = [{ key, text: d.text, at: d.at }, ...found.value]; return }
       if (!dirty()) put()
       await draft.findOthers()
     },
@@ -136,9 +155,13 @@ export function useDraft(project, key, read, write, near = '') {
       const cur = read() ?? ''
       if (cur.trim() && cur !== text && !known(cur)) {
         if (!await draft.stash()) {
+          const max = full()
           try {
-            await ElMessageBox.confirm('Chữ đang có trong ô sẽ mất vì chưa giữ lại được thành bản nháp. Vẫn thay?', 'Thay nội dung', { type: 'warning', confirmButtonText: 'Vẫn thay', cancelButtonText: 'Thôi' })
-          } catch { return false }
+            await ElMessageBox.confirm(max
+              ? `Ô này đã đầy ${SHELF.length} bản nháp nên chưa cất được chữ đang có. Bấm "Để tôi dọn bớt", chọn bản không cần rồi bấm "Xóa bản này", sau đó làm lại. Bấm "Vẫn thay" thì chữ đang có trong ô sẽ mất.`
+              : 'Chữ đang có trong ô sẽ mất vì chưa giữ lại được thành bản nháp. Vẫn thay?',
+            max ? 'Đã đầy bản nháp' : 'Thay nội dung', { type: 'warning', confirmButtonText: 'Vẫn thay', cancelButtonText: max ? 'Để tôi dọn bớt' : 'Thôi', distinguishCancelAndClose: true })
+          } catch (e) { if (max && e === 'cancel') tidy.value++; return false }
         }
       }
       write(text)
@@ -149,13 +172,18 @@ export function useDraft(project, key, read, write, near = '') {
     /** dùng một bản khác; chữ đang gõ dở được cất lại */
     async take(o) {
       await queue.pump()
-      if (dirty() && !others.value.some((x) => x.text === read()) && !await draft.replace(o.text)) return
+      if (dirty() && !found.value.some((x) => x.text === read())) {
+        const swap = full() && shelfKeys.includes(o.key) // đầy chỗ: nhường chính chỗ của bản sắp dùng
+        if (swap && !await remove(o)) { await draft.findOthers(); return }
+        if (!await draft.replace(o.text)) { if (swap) await queue.shelve(project, key, o.text); await draft.findOthers(); return }
+      }
       write(o.text)
       put()
-      if (o.key !== key) await drop(o.key) // chữ đã nằm trong ô và thành nháp của ô
+      await queue.pump()
+      if (o.key !== key && queue.unkept(id) === null) await remove(o) // chữ đã thành nháp của ô: không để lại bản giống hệt
       await draft.findOthers()
     },
-    async dropOther(o) { await drop(o.key); await draft.findOthers() },
+    async dropOther(o) { await remove(o); await draft.findOthers() },
   }
   watch(read, () => {
     if (base === null) return

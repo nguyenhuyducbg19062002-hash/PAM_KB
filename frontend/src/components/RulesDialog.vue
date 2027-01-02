@@ -17,6 +17,7 @@
         </div>
         <el-button size="small" @click="add">+ Thêm bộ quy chuẩn</el-button>
       </div>
+      <div v-if="!sel && draft.loading.value" class="muted grow">Đang tải…</div>
       <div v-if="sel" class="grow">
         <el-form label-position="top">
           <div class="row">

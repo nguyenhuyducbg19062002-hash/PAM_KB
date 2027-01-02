@@ -1,5 +1,6 @@
 <template>
-  <div v-if="p">
+  <div v-if="!p" class="muted" style="padding: 24px">Đang tải…</div>
+  <div v-else>
     <div class="row head">
       <div class="title">
         <h2>{{ p.name }}</h2>

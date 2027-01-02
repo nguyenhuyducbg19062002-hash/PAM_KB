@@ -2,7 +2,7 @@
   <div class="reply">
     <DraftNote :draft="draft" />
     <div class="row">
-      <el-input v-model="text" class="grow" type="textarea" :rows="2" placeholder="Trả lời…" />
+      <el-input v-model="text" class="grow" type="textarea" :rows="2" :placeholder="draft.hint('Trả lời…')" />
       <el-button type="primary" :loading="sending" :disabled="!text.trim()" @click="send">Gửi</el-button>
     </div>
   </div>

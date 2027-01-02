@@ -1,6 +1,7 @@
 package studio.script;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,6 +41,12 @@ public class DraftController {
             if (open) throw e;
         }
         return Map.of("ok", true, "at", b.at(), "other", other); // at: giao diện đối chiếu đúng bản nào đã ghi
+    }
+
+    @DeleteMapping
+    public Map<String, Object> delete(@RequestParam(defaultValue = "") String project, @RequestParam String key, @RequestParam long at) throws Exception {
+        drafts.delete(project, key, at);
+        return Map.of("ok", true);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -70,6 +70,18 @@ public class DraftStore {
         return other;
     }
 
+    /** người dùng chọn xóa đúng bản này (at = giờ của bản đang thấy); chỗ đó đã là bản khác thì báo, không xóa nhầm */
+    public synchronized void delete(String project, String key, long at) throws Exception {
+        check(key, null, 0, null, null);
+        if (gone(project, null)) return;
+        Map<String, Draft> m = all(project);
+        Draft old = m.get(key);
+        if (old == null) return;
+        if (old.at() != at) throw new NotKept("Bản nháp này vừa đổi ở cửa sổ khác nên chưa xóa. Hãy xem lại danh sách.");
+        m.remove(key);
+        ProjectStore.writeJson(M, file(project), m);
+    }
+
     /** cất một bản chữ sang bên (app sắp đặt chữ khác vào ô), nháp đang dùng của ô giữ nguyên */
     public synchronized void shelve(String project, String key, String text, long at) throws Exception {
         check(key, text, at, null, null);

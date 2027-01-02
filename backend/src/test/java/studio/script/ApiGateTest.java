@@ -66,6 +66,7 @@ class ApiGateTest {
         String me = "localhost:" + port;
         assertNotEquals(403, send("PUT", "/api/drafts", me));
         assertEquals(403, send("GET", "/api/drafts?project=", me));
+        assertEquals(403, send("DELETE", "/api/drafts?project=&key=rules&at=1", me), "đang khóa: nháp chỉ được ghi thêm");
     }
 
     /** đang khóa: không dò được máy này có dự án nào, dự án nào có nháp */

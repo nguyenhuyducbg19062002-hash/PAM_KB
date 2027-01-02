@@ -176,6 +176,28 @@ class KeepWorkTest {
         assertEquals(java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(i -> "cũ " + i).toList(), texts());
     }
 
+    private int delete(String key, long at) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/drafts").param("project", p.id).param("key", key).param("at", "" + at).header("Host", "localhost:8097")).andReturn().getResponse().getStatus();
+    }
+
+    /** "Xóa bản này": đúng bản đã chọn, báo lỗi khi không xóa; đầy 9 bản thì xóa một là cất được tiếp */
+    @Test
+    void aChosenDraftIsReallyDeleted() throws Exception {
+        for (int i = 1; i <= 9; i++) call(put("/api/drafts"), Map.of("project", p.id, "key", "idea", "text", "cũ " + i, "at", i, "tab", "a", "shelve", true));
+        assertEquals(200, delete("idea-cu2", 2));
+        assertFalse(texts().contains("cũ 2"));
+        assertEquals(8, texts().size());
+        call(put("/api/drafts"), Map.of("project", p.id, "key", "idea", "text", "cũ 10", "at", 10, "tab", "a", "shelve", true));
+        assertEquals(409, delete("idea-cu2", 2), "chỗ đó nay là bản khác: không xóa nhầm, không báo ok");
+        assertTrue(texts().contains("cũ 10"));
+        assertEquals(200, delete("idea-cu2", 10));
+        assertEquals(200, delete("idea-cu2", 10), "bản đã xóa rồi thì thôi");
+        typed("b", "B mới", 20, 0);
+        assertEquals(409, delete("idea", 15), "cửa sổ cũ không xóa được bản mới hơn của cửa sổ khác");
+        assertTrue(texts().contains("B mới"));
+        assertEquals(400, delete("password", 1));
+    }
+
     private int status(String project, String key, String text, long at) throws Exception {
         return mvc.perform(put("/api/drafts").contentType("application/json").content(M.writeValueAsString(Map.of("project", project, "key", key, "text", text, "at", at)))).andReturn().getResponse().getStatus();
     }

@@ -36,7 +36,7 @@
       <div v-if="!locked && src === 'ai'" class="sub-box">
         <div class="row">
           <el-input v-model="aiGenre" placeholder="Thể loại" style="flex: 1; min-width: 160px" />
-          <el-input v-model="aiTopic" placeholder="Chủ đề (VD: chồng ngoại tình với bạn thân, mẹ chồng chiếm nhà…)" style="flex: 2; min-width: 240px" @keyup.enter="brainstorm" />
+          <el-input v-model="aiTopic" :placeholder="formDraft.hint('Chủ đề (VD: chồng ngoại tình với bạn thân, mẹ chồng chiếm nhà…)')" style="flex: 2; min-width: 240px" @keyup.enter="brainstorm" />
           <el-input v-model="aiTone" placeholder="Tông cảm xúc" style="flex: 1; min-width: 140px" />
           <el-input v-model="aiHook" placeholder="Kiểu mở đầu" style="flex: 1; min-width: 140px" />
           <el-button type="primary" :loading="busyIdea" @click="brainstorm">✨ Gợi ý 3 IDEA</el-button>
@@ -51,7 +51,7 @@
       </div>
 
       <div v-if="!locked && src === 'competitor'" class="sub-box">
-        <el-input v-model="competitorText" type="textarea" :rows="4" placeholder="Dán tóm tắt / transcript phim đối thủ. AI giữ cơ chế cảm xúc, đổi toàn bộ nhân vật, bối cảnh, sự kiện và lời thoại." />
+        <el-input v-model="competitorText" type="textarea" :rows="4" :placeholder="formDraft.loading.value ? 'Đang tải…' : 'Dán tóm tắt / transcript phim đối thủ. AI giữ cơ chế cảm xúc, đổi toàn bộ nhân vật, bối cảnh, sự kiện và lời thoại.'" />
         <div class="row" style="margin-top: 8px">
           <el-input v-model="remixStrategy" placeholder="Chiến lược cải biên (tùy chọn)" class="grow" />
           <el-button type="primary" :loading="busyIdea" :disabled="!competitorText.trim()" @click="remix">⚡ Bóc tách & cải biên</el-button>
@@ -85,11 +85,11 @@
       <el-form label-position="top" style="margin-top: 8px">
         <el-form-item label="IDEA nguyên văn — được coi là dữ liệu; mục CẤM là ràng buộc cứng. Nên có: tên phim, thời lượng, nhân vật, lời hứa cảm xúc, món nợ, khoảnh khắc bắt buộc, kết quả, CẤM.">
           <DraftNote v-if="!locked" :draft="ideaDraft" :save="saveIdea" />
-          <el-input v-model="project.writerIdea" type="textarea" :rows="10" class="mono" :disabled="locked" placeholder="Dán toàn bộ IDEA vào đây" />
+          <el-input v-model="project.writerIdea" type="textarea" :rows="10" class="mono" :disabled="locked" :placeholder="ideaDraft.hint('Dán toàn bộ IDEA vào đây')" />
         </el-form-item>
         <el-form-item label="Thời lượng đích (TARGET_DURATION)">
           <DraftNote v-if="!locked" :draft="targetDraft" />
-          <el-input v-model="project.writerTarget" :disabled="locked" style="max-width: 360px" placeholder="Trống = lấy từ IDEA; IDEA không ghi = 30–40 phút" />
+          <el-input v-model="project.writerTarget" :disabled="locked" style="max-width: 360px" :placeholder="targetDraft.hint('Trống = lấy từ IDEA; IDEA không ghi = 30–40 phút')" />
         </el-form-item>
       </el-form>
 
@@ -149,7 +149,7 @@
         <span v-else class="muted">Đọc QC-REPORT (quyết định, điều kiện chặn, dòng “Đủ dữ liệu chuyển sang storyboard”) rồi mới duyệt. App không tự duyệt theo điểm.</span>
       </div>
       <div v-if="!st.approvedAt" class="row" style="margin-top: 8px">
-        <el-input v-model="approveNote" class="grow" placeholder="Lý do duyệt — VD: đã đọc REPORT + kịch bản cuối; đủ dữ liệu chuyển storyboard" />
+        <el-input v-model="approveNote" class="grow" :placeholder="noteDraft.hint('Lý do duyệt — VD: đã đọc REPORT + kịch bản cuối; đủ dữ liệu chuyển storyboard')" />
         <el-button type="success" :disabled="!approveNote.trim() || running || (st.fixPlanned && !st.fixDone)" @click="approve">
           ✔ Duyệt {{ st.fixDone ? 'draft-2' : 'draft-1' }}
         </el-button>
@@ -173,7 +173,7 @@
           <el-option label="(c) tự quyết thay" value="c" />
           <el-option label="(d) sửa hướng đi" value="d" />
         </el-select>
-        <el-input v-model="intText" class="grow" placeholder="Nội dung + hậu quả lên kịch bản" />
+        <el-input v-model="intText" class="grow" :placeholder="intDraft.hint('Nội dung + hậu quả lên kịch bản')" />
         <el-button :disabled="!intText.trim()" @click="addIntervention">Ghi</el-button>
       </div>
     </div>

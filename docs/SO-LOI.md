@@ -53,3 +53,5 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Giao diện | Nháp: không tự bỏ bản nào, hết chỗ thì báo; đồng hồ máy lùi vẫn giữ được; trần dung lượng tính đủ; màn khóa trả lời như nhau | `KeepWorkTest`, `ApiGateTest`, `frontend/test/draftQueue.test.js` |
 | 02/01/2027 | Giao diện | Ý của Claude chưa sửa không chiếm chỗ bản người dùng viết; xem được cả danh sách nháp; khóa thì đóng mọi hộp, ghi chú render được giữ; chép được chữ ở màn khóa | chạy app thật |
 | 02/01/2027 | Hết 5 phút | Tắt được cả tiến trình đã mồ côi mà lượt quét chưa kịp thấy (máy quá tải) và tiến trình việc đã xong còn để lại: dùng Job Object của Windows | `JobStopTest` |
+| 02/01/2027 | Giao diện | "Xóa bản này" xóa thật đúng bản đã chọn, không xóa được thì báo; đầy 9 bản thì chỉ cách dọn; đang tải nháp thì nói đang tải và không đè chữ vừa gõ | `KeepWorkTest`, chạy app thật |
+| 02/01/2027 | Giao diện | ĐỂ NGUYÊN: đang khóa, dự án đã đầy nháp trả lời khác dự án không có; làm giống nhau thì phải báo "đã giữ" khi chưa giữ | chưa có |
