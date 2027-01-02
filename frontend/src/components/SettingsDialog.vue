@@ -10,7 +10,7 @@
       <el-form-item v-if="s.engine !== 'api'" label="Claude Code (claude.exe)">
         <el-input v-model="s.claudeCli" placeholder="Để trống = tự tìm. Chỉ nhận claude.exe thật của Anthropic" />
         <div class="muted">{{ s.cliFound ? '✅ ' + s.cliPath : '❌ Không thấy claude.exe — cài Claude Code rồi gõ `claude` một lần để đăng nhập' }}</div>
-        <div v-if="!s.gitBash" class="muted">❌ Chưa có Git for Windows: Claude cần nó để chạy lệnh kiểm. Cài ở <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com</a> rồi mở lại app.</div>
+        <div v-if="!s.gitBash" class="muted">❌ Chưa có Git for Windows: Claude cần nó để chạy lệnh kiểm. Tải ở trang git-scm.com, cài xong mở lại app.</div>
         <div class="muted">Dùng hạn mức của gói Claude. Số “chi phí” là giá quy đổi theo API (không bị tính tiền). Chạm hạn mức 5 giờ → app tự TẠM DỪNG, giữ tiến độ.</div>
       </el-form-item>
       <el-form-item v-if="s.engine === 'api'" label="API key Claude (Anthropic)">

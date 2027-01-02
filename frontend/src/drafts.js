@@ -117,9 +117,9 @@ export function useDraft(project, key, read, write, near = '') {
     /** cất chữ đang có thành một bản khác; false = chưa giữ được */
     async stash() { const ok = await queue.shelve(project, key, read() ?? ''); await draft.findOthers(); return ok },
     async load(saved) {
-      try { await draft.fetch(saved ?? '') } finally { loading.value = false }
+      try { await draft.read(saved ?? '') } finally { loading.value = false }
     },
-    async fetch(saved) {
+    async read(saved) {
       draft.flush()
       if (draft.keeps(saved)) return
       base = null
