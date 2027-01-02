@@ -29,8 +29,9 @@ import java.util.concurrent.TimeUnit;
  *
  * - Đăng nhập 1 lần: máy chủ gắn tài khoản với mã phần cứng của máy, trả khóa đăng nhập + giấy phép ký số (Ed25519).
  *   Lưu ở %APPDATA%\AppManager\<app>.json (ngoài thư mục app: cập nhật / cài lại không mất).
- * - Mỗi lần mở app và định kỳ: hỏi máy chủ; còn quyền thì nhận giấy phép mới. Máy chủ từ chối (khóa, bỏ quyền, gỡ máy)
- *   thì xóa khóa đăng nhập, app hiện màn đăng nhập.
+ * - Mỗi lần mở app và định kỳ: hỏi máy chủ; còn quyền thì nhận giấy phép mới. Máy chủ từ chối rõ (401/403 kèm "code" của
+ *   App Manager: khóa, bỏ quyền, gỡ máy) thì xóa khóa đăng nhập, app hiện màn đăng nhập. Trang lỗi, trang của nhà mạng,
+ *   giấy phép sai chữ ký thì coi như chưa hỏi được máy chủ: giữ phiên và giấy phép đã lưu.
  * - Mất mạng: dùng giấy phép đã lưu nếu chữ ký đúng (khóa công khai gắn sẵn), đúng máy, đúng app, còn hạn (3 ngày từ lần kiểm cuối).
  *   Đồng hồ máy bị vặn lùi quá 1 giờ so với lần kiểm cuối thì bắt kết nối lại.
  */
@@ -51,6 +52,7 @@ public class LicenseClient {
     private final Path store;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private volatile String machineId;
+    private volatile boolean serverReached;
 
     public LicenseClient(String app, String server, String publicKeyB64, String version) {
         this(app, server, publicKeyB64, version, defaultStore(app));
@@ -127,7 +129,7 @@ public class LicenseClient {
         }
         JsonNode j = parse(r.body());
         if (r.statusCode() != 200 || !j.path("ok").asBoolean())
-            throw new IllegalStateException(j.path("error").asText("Đăng nhập lỗi (HTTP " + r.statusCode() + ")."));
+            throw new IllegalStateException(j.path("error").asText("Máy chủ đăng nhập trả lời không hợp lệ (HTTP " + r.statusCode() + "). Thử lại sau."));
         if (j.path("mustChange").asBoolean())   // mật khẩu tạm: chưa cấp khóa, phải đổi mật khẩu trước
             return new Status(State.NEED_CHANGE, j.path("message").asText("Mật khẩu tạm — đổi mật khẩu mới để vào app."), username, "", "", List.of(), 0);
         saveSession(j);
@@ -152,6 +154,8 @@ public class LicenseClient {
     }
 
     private void saveSession(JsonNode j) {
+        if (j.path("token").asText().isBlank() || verifiedLease(j.path("lease")) == null)
+            throw new IllegalStateException("Giấy phép máy chủ gửi không hợp lệ. Thử lại sau hoặc báo admin.");
         ObjectNode saved = JSON.createObjectNode();
         saved.put("token", j.path("token").asText());
         saved.set("lease", j.path("lease"));
@@ -169,17 +173,17 @@ public class LicenseClient {
                     .put("machineId", machineId()).put("appVersion", version));
         } catch (Exception ignored) {
         }
-        if (r != null && r.statusCode() == 200) {
-            JsonNode j = parse(r.body());
+        JsonNode j = r == null ? JSON.createObjectNode() : parse(r.body());
+        if (r != null && r.statusCode() == 200 && verifiedLease(j.path("lease")) != null) {
             ObjectNode next = (ObjectNode) saved.deepCopy();
             next.set("lease", j.path("lease"));
             next.put("checkedAt", System.currentTimeMillis());
             write(next);
             return fromLease(State.OK, j.path("lease"), "");
         }
-        if (r != null && (r.statusCode() == 401 || r.statusCode() == 403)) {
+        if (r != null && (r.statusCode() == 401 || r.statusCode() == 403) && !j.path("code").asText().isBlank()) {
             clear();
-            return need(parse(r.body()).path("error").asText("Phiên đăng nhập không còn hiệu lực. Đăng nhập lại."));
+            return need(j.path("error").asText("Phiên đăng nhập không còn hiệu lực. Đăng nhập lại."));
         }
         // không kết nối được / máy chủ lỗi: giấy phép ký số đã lưu
         long last = saved.path("checkedAt").asLong(0);
@@ -191,6 +195,15 @@ public class LicenseClient {
         Status s = fromLease(State.OFFLINE_OK, saved.path("lease"), "");
         return new Status(State.OFFLINE_OK, "Đang dùng khi mất mạng — cần kết nối lại trước " + new java.util.Date(s.expiresAt()) + ".",
                 s.username(), s.displayName(), s.role(), s.apps(), s.expiresAt());
+    }
+
+    /** lần gọi gần nhất có nhận được câu trả lời HTTP nào không (kể cả lỗi) — để phân biệt máy chủ hỏng với mất mạng */
+    public boolean serverReached() { return serverReached; }
+
+    /** còn khóa đăng nhập trên máy không */
+    public synchronized boolean hasSession() {
+        JsonNode saved = read();
+        return saved != null && !saved.path("token").asText().isBlank();
     }
 
     public synchronized void logout() {
@@ -231,11 +244,14 @@ public class LicenseClient {
         HttpRequest rq = HttpRequest.newBuilder(URI.create(server + path)).timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/json").header("User-Agent", "AppManagerClient/" + app)
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
-        return http.send(rq, HttpResponse.BodyHandlers.ofString());
+        serverReached = false;
+        HttpResponse<String> r = http.send(rq, HttpResponse.BodyHandlers.ofString());
+        serverReached = true;
+        return r;
     }
 
     private static JsonNode parse(String s) {
-        try { return JSON.readTree(s); } catch (Exception e) { return JSON.createObjectNode(); }
+        try { return JSON.readTree(s).isObject() ? JSON.readTree(s) : JSON.createObjectNode(); } catch (Exception e) { return JSON.createObjectNode(); }
     }
 
     private JsonNode read() {
