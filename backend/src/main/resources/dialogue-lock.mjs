@@ -17,7 +17,9 @@ import { pathToFileURL } from 'node:url';
 
 const [ROOT, FILM, MODE = 'deliver'] = process.argv.slice(2);
 const { run } = await import(pathToFileURL(join(ROOT, 'production-template', 'tools', 'parse-source.mjs')).href);
-const norm = (s) => String(s ?? '').normalize('NFC').replace(/[‘’“”"]/g, "'").replace(/\s+/g, ' ').trim();
+// Một cặp nháy bọc trọn câu (GRACE: "…") là cách viết kịch bản, không phải chữ của câu: bước FIX của engine đòi bỏ nó, nên bỏ ở cả hai bên trước khi so.
+const unwrap = (s) => (s.length > 2 && s.startsWith("'") && s.endsWith("'") ? s.slice(1, -1).trim() : s);
+const norm = (s) => unwrap(String(s ?? '').normalize('NFC').replace(/[‘’“”"]/g, "'").replace(/\s+/g, ' ').trim());
 const letters = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** câu nói (line) + giọng đọc (voice) theo thứ tự kịch bản; locked = người nói là nhân vật / giọng đọc */

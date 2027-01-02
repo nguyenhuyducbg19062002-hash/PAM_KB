@@ -110,6 +110,24 @@ class DialogueLockTest {
         assertTrue(DialogueLock.restoreTask(FILM, copyOnly).contains("original \"How are YOU?\""));
     }
 
+    /** kịch bản viết GRACE: "…": bước FIX của engine đòi bỏ cặp nháy bọc câu, khóa thoại không được đòi trả lại */
+    @Test
+    void quotesAroundAWholeLineAreNotPartOfIt() throws Exception {
+        String wrapped = SCRIPT.replace("GRACE: What about ME? You never asked.", "GRACE: \"What about ME? You never asked.\"").replace("DYLAN (on phone): How are YOU?", "DYLAN (on phone): “How are YOU?”");
+        assertFalse(SCRIPT.equals(wrapped));
+        Path original = eng.resolve("input-" + FILM + "/original/final script.md"), copy = eng.resolve("input-" + FILM + "/final script.md");
+        Files.writeString(original, wrapped, StandardCharsets.UTF_8);
+        DialogueLock.Report r = scan();
+        assertTrue(r.ok(), r.summary() + " " + r.notInScript() + " " + r.missing() + " " + r.changedInCopy());
+        Files.writeString(copy, wrapped, StandardCharsets.UTF_8);
+        assertTrue(scan().ok());
+        Files.writeString(copy, SCRIPT.replace("You never asked.", "You didn't ask."), StandardCharsets.UTF_8);
+        assertEquals(1, scan().changedInCopy().size(), "đổi chữ thì vẫn bắt");
+        Files.writeString(copy, SCRIPT, StandardCharsets.UTF_8);
+        Files.writeString(original, SCRIPT.replace("You never asked.", "You said \"never\"."), StandardCharsets.UTF_8);
+        assertEquals(1, scan().changedInCopy().size());
+    }
+
     @Test
     void lowercasedCapitalsInTheDeliveryAreCaught() throws Exception {
         deliver("- Grace, voice tight, stress on ‘me’: \"What about me? You never asked.\"",
