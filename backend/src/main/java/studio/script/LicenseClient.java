@@ -168,6 +168,9 @@ public class LicenseClient {
     }
 
     /** Hỏi máy chủ (dùng giấy phép đã lưu khi mất mạng). Gọi lúc mở app và định kỳ. */
+    /** các code App-Manager dùng khi thu quyền; code khác (giới hạn lượt gọi, cổng chặn của mạng) coi như chưa hỏi được máy chủ */
+    private static final java.util.Set<String> REVOKED = java.util.Set.of("BAD_TOKEN", "OTHER_MACHINE", "DISABLED", "NO_APP", "UNBOUND");
+
     public synchronized Status check() {
         JsonNode saved = read();
         if (saved == null || saved.path("token").asText().isBlank()) return need(NO_SESSION);
@@ -185,7 +188,7 @@ public class LicenseClient {
             write(next);
             return fromLease(State.OK, j.path("lease"), "");
         }
-        if (r != null && (r.statusCode() == 401 || r.statusCode() == 403) && !j.path("code").asText().isBlank()) {
+        if (r != null && (r.statusCode() == 401 || r.statusCode() == 403) && REVOKED.contains(j.path("code").asText())) {
             clear();
             return need(j.path("error").asText("Phiên đăng nhập không còn hiệu lực. Đăng nhập lại."));
         }

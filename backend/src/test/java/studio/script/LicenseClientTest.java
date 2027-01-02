@@ -30,7 +30,7 @@ class LicenseClientTest {
 
     @Test
     void brokenAnswersKeepTheSessionAndTheOfflineLease() throws Exception {
-        for (FakeLicenseServer.Mode m : new FakeLicenseServer.Mode[]{FakeLicenseServer.Mode.HTML_200, FakeLicenseServer.Mode.HTML_403,
+        for (FakeLicenseServer.Mode m : new FakeLicenseServer.Mode[]{FakeLicenseServer.Mode.HTML_200, FakeLicenseServer.Mode.ODD_CODE, FakeLicenseServer.Mode.HTML_403,
                 FakeLicenseServer.Mode.ERROR_500, FakeLicenseServer.Mode.WRONG_KEY}) {
             String before = Files.readString(store);
             server.mode = m;

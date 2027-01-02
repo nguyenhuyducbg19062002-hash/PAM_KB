@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Máy chủ quản lý giả chạy trên máy (không bao giờ gọi máy chủ thật từ test): đổi {@link #mode} để dựng từng tình huống. Mật khẩu đúng là "dung". */
 final class FakeLicenseServer implements AutoCloseable {
-    enum Mode { OK, DISABLED, HTML_200, HTML_403, ERROR_500, WRONG_KEY, /** không trả lời gì, như mất mạng */ DOWN }
+    enum Mode { OK, DISABLED, /** từ chối kèm code app chưa biết */ ODD_CODE, HTML_200, HTML_403, ERROR_500, WRONG_KEY, /** không trả lời gì, như mất mạng */ DOWN }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     volatile Mode mode = Mode.OK;
@@ -48,6 +48,7 @@ final class FakeLicenseServer implements AutoCloseable {
                     case HTML_200 -> { reply(x, 200, "<html>Trang thông báo của nhà mạng</html>"); return; }
                     case HTML_403 -> { reply(x, 403, "<html>Forbidden</html>"); return; }
                     case ERROR_500 -> { reply(x, 500, "{\"ok\":false}"); return; }
+                    case ODD_CODE -> { code = 403; out.put("ok", false); out.put("code", "RATE_LIMIT"); out.put("error", "x"); }
                     case DISABLED -> { code = 403; out.put("ok", false); out.put("code", "DISABLED"); out.put("error", "Tài khoản đã bị khóa. Liên hệ admin."); }
                     default -> {
                         if (op.equals("login") && !"dung".equals(b.path("password").asText())) {
