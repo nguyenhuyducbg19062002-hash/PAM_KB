@@ -49,3 +49,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Giao diện | Chữ bị "Dùng IDEA này" thay, hay gõ ở hai cửa sổ, đều giữ lại được cả hai bản | `KeepWorkTest` |
 | 02/01/2027 | Claude (API key) | Đọc / ghi file tính theo đường dẫn thật: liên kết trong thư mục phim không dẫn ra ngoài | `AuthorCopyTest` |
 | 02/01/2027 | Omni | Mọi lệnh Claude được gọi chạy như khi không có rào; build đầy đủ chỉ app chạy; mã bản sao nạp đúng nội dung vừa so | `AuthorCopyTest`, `AgentRulesTest` |
+| 02/01/2027 | Cập nhật | Bản cũ để dở từ bộ cài trước, thiếu file ghi giai đoạn, vẫn cập nhật và quay lại được | `UpdateScriptTest` |

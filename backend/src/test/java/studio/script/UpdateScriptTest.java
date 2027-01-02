@@ -148,6 +148,18 @@ class UpdateScriptTest {
         assertFalse(Files.exists(app.resolve("engines/engine-moi")));
     }
 
+    /** ban-cu do bộ cài thử trước đây để lại, không có giai-doan.txt */
+    @Test
+    void anOldStageWithoutItsNoteIsStillUnderstood() throws Exception {
+        assertEquals(0, run("prepare"));
+        try (var ls = Files.list(app)) { Files.delete(ls.filter(f -> f.getFileName().toString().startsWith("ban-cu-")).findFirst().orElseThrow().resolve("giai-doan.txt")); }
+        version("moi");
+        Files.delete(app.resolve("engines/seedance25/src/cli.mjs"));
+        assertEquals(0, run("prepare"));
+        assertEquals(0, run("restore"));
+        theVersionIs("cu", "moi");
+    }
+
     @Test
     void aBrokenFirstInstallHasNothingToGiveBack() throws Exception {
         Files.delete(app.resolve("tools/node/node.exe"));

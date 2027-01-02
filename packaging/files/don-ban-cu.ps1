@@ -51,7 +51,13 @@ function Set-Stage($old, $stage) {
   if ([IO.File]::Exists($f)) { [IO.File]::Replace("$f.tmp", $f, [NullString]::Value) } else { [IO.File]::Move("$f.tmp", $f) }
 }
 
-function Get-Stage($old) { try { [IO.File]::ReadAllText((Join-Path $old 'giai-doan.txt')) } catch { 'dang-doi' } }
+function Get-Stage($old) {
+  $f = Join-Path $old 'giai-doan.txt'
+  if ([IO.File]::Exists($f)) { return [IO.File]::ReadAllText($f) }
+  # ban-cu của bộ cài cũ chưa ghi giai đoạn: có mục nằm ở cả hai nơi nghĩa là bản mới đã chép vào
+  foreach ($rel in @(Get-CodeItem $old)) { if (Test-Path -LiteralPath (Join-Path $AppDir $rel)) { return 'da-doi' } }
+  'dang-doi'
+}
 
 function Remove-EmptyEngine($old) {
   $eng = Join-Path $AppDir 'engines'
