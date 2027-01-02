@@ -27,6 +27,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=no
+; mặc định Inno ghi NỐI vào sổ gỡ của bản đã cài: bản trước 01/2027 có lệnh xóa {app}\engines (phim của người dùng) và lệnh đó vẫn chạy khi gỡ bản mới
+UninstallLogMode=overwrite
 
 [Tasks]
 Name: "desktopicon"; Description: "Tạo lối tắt trên Desktop"; GroupDescription: "Lối tắt:"
@@ -59,6 +61,8 @@ Filename: "{app}\tools\java\bin\javaw.exe"; Parameters: "-Dstudio.home=""{app}""
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\tools"
 Type: filesandordirs; Name: "{app}\app"
+; lối tắt do lần cài trước tạo mà lần cập nhật này không chọn tạo lại thì không còn trong sổ gỡ
+Type: files; Name: "{autodesktop}\{#AppName}.lnk"
 
 [Code]
 function IsRelaunch(): Boolean;

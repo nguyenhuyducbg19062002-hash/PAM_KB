@@ -132,6 +132,7 @@ class UpdateScriptTest {
         String iss = Files.readString(PACKAGING.resolve("pam-studio.iss"));
         String del = iss.substring(iss.indexOf("[UninstallDelete]"), iss.indexOf("[Code]"));
         assertFalse(del.contains("engines"), "engines chứa phim của người dùng");
+        assertTrue(iss.contains("UninstallLogMode=overwrite"), "nối vào sổ gỡ của bản cũ thì lệnh xóa engines trong sổ cũ vẫn chạy khi gỡ");
         assertFalse(iss.contains("DelTree(ExpandConstant('{app}')"), "xóa cả thư mục cài là xóa luôn phim");
         assertTrue(iss.lastIndexOf("DestDir:") < iss.indexOf("AfterInstall: FinishUpdate"), "kiểm bản mới sau khi chép xong file cuối cùng");
         assertFalse(iss.contains("-like"), "so đường dẫn bằng -like hỏng khi tên thư mục có [ ]");
