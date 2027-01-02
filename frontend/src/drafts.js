@@ -172,15 +172,17 @@ export function useDraft(project, key, read, write, near = '') {
     /** dùng một bản khác; chữ đang gõ dở được cất lại */
     async take(o) {
       await queue.pump()
+      let gone = false // bản sắp dùng đã xóa khỏi danh sách (chỗ của nó nay là của chữ vừa cất)
       if (dirty() && !found.value.some((x) => x.text === read())) {
         const swap = full() && shelfKeys.includes(o.key) // đầy chỗ: nhường chính chỗ của bản sắp dùng
         if (swap && !await remove(o)) { await draft.findOthers(); return }
+        gone = swap
         if (!await draft.replace(o.text)) { if (swap) await queue.shelve(project, key, o.text); await draft.findOthers(); return }
       }
       write(o.text)
       put()
       await queue.pump()
-      if (o.key !== key && queue.unkept(id) === null) await remove(o) // chữ đã thành nháp của ô: không để lại bản giống hệt
+      if (!gone && o.key !== key && queue.unkept(id) === null) await remove(o) // chữ đã thành nháp của ô: không để lại bản giống hệt
       await draft.findOthers()
     },
     async dropOther(o) { await remove(o); await draft.findOthers() },
