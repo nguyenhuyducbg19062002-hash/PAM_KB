@@ -284,7 +284,7 @@ public class AgentTools {
      */
     public static ProcResult execLines(List<String> cmd, Path cwd, Job job, Map<String, String> extraEnv, Path extraPath,
                                        int timeoutMinutes, java.util.function.Consumer<String> onLine) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(cwd.toFile()).redirectErrorStream(true);
+        ProcessBuilder pb = new ProcessBuilder(Env.args(cmd)).directory(cwd.toFile()).redirectErrorStream(true);
         Env.apply(pb.environment());
         if (extraPath != null) pb.environment().put("Path", extraPath + java.io.File.pathSeparator + pb.environment().get("Path"));
         pb.environment().put("PYTHONIOENCODING", "utf-8");
@@ -320,7 +320,7 @@ public class AgentTools {
     public static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes) throws Exception { return exec(cmd, cwd, job, timeoutMinutes, Map.of()); }
 
     static ProcResult exec(List<String> cmd, Path cwd, Job job, int timeoutMinutes, Map<String, String> extraEnv) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(cwd.toFile()).redirectErrorStream(true);
+        ProcessBuilder pb = new ProcessBuilder(Env.args(cmd)).directory(cwd.toFile()).redirectErrorStream(true);
         Env.apply(pb.environment());
         pb.environment().put("FORCE_COLOR", "0");
         pb.environment().put("NO_COLOR", "1");

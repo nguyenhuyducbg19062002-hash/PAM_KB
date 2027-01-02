@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -75,6 +76,21 @@ public final class Env {
         for (String s : path.split(";")) {
             String t = s.trim();
             if (!t.isEmpty() && parts.stream().noneMatch(x -> x.equalsIgnoreCase(t))) parts.add(t);
+    /**
+     * Lệnh đưa cho ProcessBuilder sao cho chương trình con nhận đúng từng chữ. Java trên Windows chỉ bọc nháy khi có dấu cách, không thoát dấu nháy nằm trong tham số,
+     * nên ở đây tự ghi theo quy tắc tham số của Windows: dấu \ đứng ngay trước nháy (hay cuối tham số) thì gấp đôi, nháy thành \". Tham số đã bọc nháy thì Java để nguyên.
+     * File .cmd / .bat bị từ chối: cmd.exe đọc tham số theo quy tắc khác, chữ trong tham số thành lệnh được.
+     */
+    static List<String> args(List<String> cmd) {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) return cmd;
+        String program = cmd.get(0).toLowerCase().replaceAll("[. ]+$", "");
+        if (program.endsWith(".cmd") || program.endsWith(".bat")) throw new IllegalArgumentException("Không chạy file .cmd / .bat: " + cmd.get(0));
+        List<String> r = new java.util.ArrayList<>(List.of(cmd.get(0)));
+        for (String a : cmd.subList(1, cmd.size()))
+            r.add(a.isEmpty() || a.matches("(?s).*[\\s\"].*") ? '"' + a.replaceAll("(\\\\*)\"", "$1$1\\\\\"").replaceAll("(\\\\+)$", "$1$1") + '"' : a);
+        return r;
+    }
+
         }
     }
 

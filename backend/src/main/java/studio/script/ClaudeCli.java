@@ -162,7 +162,7 @@ public class ClaudeCli {
             if (spec.budget > 0) cmd.addAll(List.of("--max-budget-usd", String.format(java.util.Locale.ROOT, "%.2f", spec.budget)));
 
             Files.createDirectories(spec.cwd);
-            ProcessBuilder pb = new ProcessBuilder(cmd).directory(spec.cwd.toFile());
+            ProcessBuilder pb = new ProcessBuilder(Env.args(cmd)).directory(spec.cwd.toFile());
             Env.apply(pb.environment());
             pb.environment().remove("ANTHROPIC_API_KEY"); // dùng gói đã đăng nhập, không dùng key lẻ
             pb.environment().put("CLAUDE_CODE_MAX_OUTPUT_TOKENS", Long.toString(Math.min(Math.max(spec.maxTokens, 8000), 128000)));
