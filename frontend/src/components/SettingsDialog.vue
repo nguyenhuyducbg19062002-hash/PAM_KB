@@ -8,7 +8,7 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item v-if="s.engine !== 'api'" label="Claude Code (claude.exe)">
-        <el-input v-model="s.claudeCli" placeholder="Để trống = tự tìm" />
+        <el-input v-model="s.claudeCli" placeholder="Để trống = tự tìm. Chỉ nhận claude.exe thật của Anthropic" />
         <div class="muted">{{ s.cliFound ? '✅ ' + s.cliPath : '❌ Không thấy claude.exe — cài Claude Code rồi gõ `claude` một lần để đăng nhập' }}</div>
         <div class="muted">Dùng hạn mức của gói Claude. Số “chi phí” là giá quy đổi theo API (không bị tính tiền). Chạm hạn mức 5 giờ → app tự TẠM DỪNG, giữ tiến độ.</div>
       </el-form-item>

@@ -216,7 +216,6 @@ public class ApiController {
         m.put("renderCreditUsd", s.renderCreditUsd);
         m.put("fidelityCheck", s.fidelityCheck);
         m.put("autoUpdate", s.autoUpdate);
-        m.put("updateRepo", s.updateRepo);
         Path omni = Engines.omni(s);
         m.put("pipelineFound", Engines.omniOk(omni));
         m.put("pipelineUsed", omni.toString());
@@ -239,9 +238,14 @@ public class ApiController {
     @PutMapping("/settings")
     public Map<String, Object> putSettings(@RequestBody Map<String, Object> b) throws Exception {
         Settings s = settings.get();
+        if (b.get("claudeCli") instanceof String v) { // kiểm trước khi đổi bất cứ gì
+            String path = v.replace("\"", "").trim();
+            if (!path.isEmpty() && !path.equals(s.claudeCli) && !ClaudeCli.genuine(path))
+                throw new IllegalArgumentException("File này không phải Claude Code do Anthropic phát hành (claude.exe có chữ ký số): " + path + ". Để trống thì app tự tìm.");
+            s.claudeCli = path;
+        }
         if (b.get("apiKey") instanceof String k && !k.isBlank()) s.apiKey = k.trim();
         if (b.get("engine") instanceof String v && (v.equals("cli") || v.equals("api"))) s.engine = v;
-        if (b.get("claudeCli") instanceof String v) s.claudeCli = v.trim();
         if (b.get("model") instanceof String v && !v.isBlank()) s.model = v.trim();
         if (b.get("effort") instanceof String v) s.effort = v;
         if (b.get("stageModels") instanceof Map<?, ?> v) s.stageModels = clean(v);
@@ -255,7 +259,6 @@ public class ApiController {
         if (b.get("renderCreditUsd") instanceof Number v) s.renderCreditUsd = Math.max(0, v.doubleValue());
         if (b.get("fidelityCheck") instanceof Boolean v) s.fidelityCheck = v;
         if (b.get("autoUpdate") instanceof Boolean v) s.autoUpdate = v;
-        if (b.get("updateRepo") instanceof String v && v.trim().matches("[\\w.-]+/[\\w.-]+")) s.updateRepo = v.trim();
         settings.save(s);
         return getSettings();
     }

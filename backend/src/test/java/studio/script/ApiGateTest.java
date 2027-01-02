@@ -18,6 +18,10 @@ import static org.mockito.Mockito.when;
 /** Cổng của app chạy trên Tomcat thật (chuẩn hóa đường dẫn là việc của Tomcat, giả lập thì không thấy). Gửi bằng socket để đặt Host / đường dẫn tùy ý. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApiGateTest {
+    static {
+        try { if (System.getProperty("studio.home") == null) System.setProperty("studio.home", Files.createTempDirectory("pam-test").toString()); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
     @LocalServerPort int port;
     @MockBean LicenseService license;
 

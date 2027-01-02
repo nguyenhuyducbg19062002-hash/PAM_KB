@@ -1,8 +1,12 @@
 package studio.script;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/** Khóa lạ trong settings.json (cài đặt của bản cũ) thì bỏ qua: báo lỗi là mất cả API key và các cài đặt khác. */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Settings {
     /** cli = gọi qua Claude Code (gói Claude đã đăng nhập, không cần key) · api = gọi API bằng apiKey */
     public String engine = "cli";
@@ -41,8 +45,6 @@ public class Settings {
      * true = khỏi bấm: tự tải + cài khi không có tác vụ chạy. Mặc định false (người dùng: "thông báo rồi cập nhật").
      */
     public boolean autoUpdate = false;
-    /** repo GitHub (chủ/tên) có các bản phát hành của app */
-    public String updateRepo = "nguyenhuyducbg19062002-hash/PAM_KB";
 
     public String modelFor(String step) {
         String m = step == null ? null : stageModels.get(step);

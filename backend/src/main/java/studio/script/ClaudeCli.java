@@ -14,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -36,10 +38,7 @@ public class ClaudeCli {
 
     public Path exe() {
         String custom = settings.get().claudeCli;
-        if (custom != null && !custom.isBlank()) {
-            Path p = Path.of(custom.trim());
-            return Files.isRegularFile(p) ? p : null;
-        }
+        if (custom != null && !custom.isBlank() && genuine(custom.trim())) return Path.of(custom.trim());
         List<Path> cands = new ArrayList<>();
         String appdata = System.getenv("APPDATA");
         if (appdata != null) cands.add(Path.of(appdata, "npm", "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"));
@@ -47,6 +46,31 @@ public class ClaudeCli {
         cands.add(Path.of(home, ".local", "bin", "claude.exe"));
         for (Path p : cands) if (Files.isRegularFile(p)) return p;
         return Env.which("claude.exe");
+    }
+
+    /** file đã kiểm đạt: đường dẫn|cỡ|giờ sửa — file bị thay thì kiểm lại */
+    private static final Set<String> GENUINE = ConcurrentHashMap.newKeySet();
+
+    /** claude.exe trên ổ đĩa của máy này, có chữ ký số hợp lệ của Anthropic (đường dẫn do người dùng chỉ trong Cài đặt). */
+    static boolean genuine(String path) {
+        try {
+            Path p = Path.of(path);
+            if (!path.matches("(?i)[a-z]:\\\\.*") || !p.getFileName().toString().equalsIgnoreCase("claude.exe") || !Files.isRegularFile(p)) return false;
+            String key = p + "|" + Files.size(p) + "|" + Files.getLastModifiedTime(p);
+            if (GENUINE.contains(key)) return true;
+            ProcessBuilder pb = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
+                    "$s = Get-AuthenticodeSignature -LiteralPath $env:PAM_CHECK_FILE; $s.Status.ToString() + '|' + $s.SignerCertificate.Subject").redirectErrorStream(true);
+            pb.environment().put("PAM_CHECK_FILE", p.toString());
+            pb.environment().remove("PSModulePath"); // mở từ PowerShell 7 thì biến này làm PowerShell 5 không nạp được lệnh kiểm chữ ký
+            Process proc = pb.start();
+            proc.getOutputStream().close();
+            String out = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            boolean ok = out.startsWith("Valid|") && out.contains("O=\"Anthropic, PBC\"");
+            if (ok) GENUINE.add(key);
+            return ok;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public boolean found() { return exe() != null; }

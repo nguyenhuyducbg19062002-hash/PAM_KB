@@ -33,6 +33,14 @@ import java.util.Set;
 @Service
 public class UpdateService {
     private static final ObjectMapper JSON = new ObjectMapper();
+    /** kho phát hành duy nhất: app tải bộ cài từ đây rồi chạy, nên không cho đổi trong Cài đặt */
+    static final String REPO = "nguyenhuyducbg19062002-hash/PAM_KB";
+
+    static boolean fromOurRepo(String url) {
+        return url.matches("https://github\\.com/" + java.util.regex.Pattern.quote(REPO) + "/releases/download/[\\w.-]+/" + java.util.regex.Pattern.quote(ASSET))
+                && !url.contains("..");
+    }
+
     static final String ASSET = "PAM-Studio-Setup.exe";
 
     private final SettingsStore settings;
@@ -89,9 +97,7 @@ public class UpdateService {
 
     /** Release mới nhất của repo (GitHub API, repo public nên không cần token); null nếu không có / lỗi mạng */
     Release latest() throws Exception {
-        String repo = settings.get().updateRepo;
-        if (repo == null || !repo.matches("[\\w.-]+/[\\w.-]+")) return null;
-        HttpRequest rq = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/" + repo + "/releases/latest"))
+        HttpRequest rq = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/" + REPO + "/releases/latest"))
                 .header("Accept", "application/vnd.github+json").header("User-Agent", "PAM-Studio-Updater").timeout(Duration.ofSeconds(20)).GET().build();
         HttpResponse<String> r = http.send(rq, HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 404) return null;
@@ -114,7 +120,7 @@ public class UpdateService {
         m.put("current", cur == null ? "dev" : cur.getProperty("version"));
         m.put("commit", cur == null ? "" : cur.getProperty("commit", ""));
         m.put("autoUpdate", s.autoUpdate);
-        m.put("repo", s.updateRepo);
+        m.put("repo", REPO);
         m.put("installed", installed());
         try {
             Release r = latest();
@@ -142,7 +148,8 @@ public class UpdateService {
         if (cur == null || !installed()) throw new IllegalStateException(String.valueOf(status().get("why")));
         if (anyJobRunning) throw new IllegalStateException("Đang có tác vụ chạy — cập nhật sau khi các tác vụ xong (hoặc bấm Dừng).");
         Release r = latest();
-        if (r == null) throw new IllegalStateException("Chưa có bản phát hành nào trên GitHub (" + settings.get().updateRepo + ").");
+        if (r == null) throw new IllegalStateException("Chưa có bản phát hành nào trên GitHub (" + REPO + ").");
+        if (!fromOurRepo(r.url())) throw new IllegalStateException("Bản phát hành trỏ tới nơi khác — không cài.");
         if (!newer(r.tag(), cur.getProperty("version"))) throw new IllegalStateException("Đang chạy bản mới nhất (" + cur.getProperty("version") + ").");
         Path dir = Paths2.data().resolve("updates");
         Files.createDirectories(dir);
