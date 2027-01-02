@@ -135,12 +135,25 @@ public class AgentTools {
 
     Path resolve(String rel) {
         Path p = root.resolve(rel.replace('\\', '/')).toAbsolutePath().normalize();
-        if (!p.startsWith(root)) throw new IllegalArgumentException("Path is outside the pipeline folder: " + rel);
+        if (!p.startsWith(root) || !real(p).startsWith(real(root))) throw new IllegalArgumentException("Path is outside the pipeline folder: " + rel);
+        return p;
+    }
+
+    /** đường dẫn thật sau khi đi qua junction / symlink; phần chưa có trên đĩa giữ nguyên */
+    private static Path real(Path p) {
+        for (Path d = p; d != null; d = d.getParent()) {
+            try { return d.toRealPath().resolve(d.relativize(p)).normalize(); } catch (java.io.IOException chuaCo) { /* thử thư mục cha */ }
+        }
         return p;
     }
 
     /** Engine, khuôn mẫu, ví dụ và bản gốc của người dùng: chỉ đọc. */
     void checkWritable(Path p) {
+        checkArea(p);
+        checkArea(root.resolve(real(root).relativize(real(p)))); // nơi thật sự bị ghi
+    }
+
+    private void checkArea(Path p) {
         Path r = root.relativize(p);
         String first = r.getNameCount() > 0 ? r.getName(0).toString() : "";
         String rs = r.toString().replace('\\', '/');

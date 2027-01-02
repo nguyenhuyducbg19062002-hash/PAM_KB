@@ -89,6 +89,21 @@ class AuthorCopyTest {
         assertTrue(r.code() != 0 && r.out().contains("may only contain data") && !r.out().contains("MA LA"), r.out());
     }
 
+    /** liên kết nằm trong vùng phim không mở đường ra ngoài engine hay vào mã engine (chế độ API key; claude.exe tự chặn) */
+    @Test
+    void linksInsideTheFilmDoNotLeadOut() throws Exception {
+        Path outside = Files.createDirectories(tmp.resolve("ngoai"));
+        Files.writeString(outside.resolve("a.txt"), "x");
+        for (String[] l : new String[][]{{"planning/ra", outside.toString()}, {"planning/ma", root.resolve("production-template").toString()}})
+            assertEquals(0, new ProcessBuilder("cmd", "/c", "mklink", "/J", copy.resolve(l[0]).toString(), l[1]).redirectErrorStream(true).start().waitFor());
+        AgentTools tools = new AgentTools(root, null, PipelineService.findNode(), "", author());
+        assertThrows(IllegalArgumentException.class, () -> tools.resolve(COPY + "/planning/ra/a.txt"));
+        assertThrows(IllegalArgumentException.class, () -> tools.resolve(COPY + "/planning/ra/moi/b.txt"));
+        assertThrows(IllegalArgumentException.class, () -> tools.checkWritable(tools.resolve(COPY + "/planning/ma/tools/plan-status.mjs")));
+        tools.checkWritable(tools.resolve(COPY + "/planning/moi/b.json"));
+        for (String l : List.of("planning/ra", "planning/ma")) Files.delete(copy.resolve(l));
+    }
+
     /** không đường nào để thợ ghi vào mã: cả luật ghi file lẫn tham số của script */
     @Test
     void theAuthorCannotWriteCodeAnywhere() throws Exception {
