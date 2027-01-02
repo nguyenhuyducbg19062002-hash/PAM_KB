@@ -80,6 +80,46 @@ class AuthorCopyTest {
         assertTrue(pipeline.salvage(new Job("thu", "du-an", "omni", null, null), root, PipelineService.findNode(), FILM, "EP01-S2", COPY), "việc đã xong của thợ bị ngắt được giữ");
     }
 
+    /** rào không được chặn nhầm: mọi lệnh Claude được gọi cho cùng mã thoát và cùng chữ in ra như khi không có rào */
+    @Test
+    void everyAllowedCommandWorksTheSameUnderTheGuard() throws Exception {
+        List<String> commands = List.of("check-specs", "check-specs characters", "build-full-video-prompts --check " + PLAN, "build-input", "build-input --audit", "_show-full 1 2", "_show-seg 1", "_list-segments",
+                "voice-tags worklist", "voice-tags check", "segment-summaries worklist", "segment-summaries check", "plan-status", "plan-status --json", "spec-worklist",
+                "pipeline prepare-assets", "pipeline ingest-references", "pipeline export-prompts", "pipeline build-omni", "pipeline brief", "pipeline brief --check", "pipeline status",
+                "parse-source", "parse-source --dry", "extract-locations", "distinct", "audit-performance --parts", "audit-performance --parts --list");
+        java.util.Set<String> names = new java.util.HashSet<>();
+        commands.forEach(c -> names.add(c.split(" ")[0]));
+        assertEquals(new java.util.HashSet<>(AgentRules.OMNI_SCRIPTS), names, "lệnh mới được phép thì phải thử ở đây");
+        List<String> bad = new java.util.ArrayList<>(), ok = new java.util.ArrayList<>(), failing = new java.util.ArrayList<>();
+        for (AgentRules who : List.of(author(), new AgentRules(root, FILM, null))) {
+            Path ws = root.resolve(who.allowed().stream().anyMatch(x -> x.contains(COPY)) ? COPY : "production-" + FILM);
+            Path in = Files.createDirectories(ws.resolveSibling("input")), sample = root.resolve("examples/selftest/input");
+            for (String f : List.of("characters.md", "final script.md")) Files.copy(sample.resolve(f), in.resolve(f));
+            Files.createDirectories(ws.resolve("video-full"));
+            Files.writeString(ws.resolve("video-full/input.json"), "{\"scenes\":[]}");
+            for (String c : commands) {
+                String[] a = c.split(" ");
+                String[] rest = java.util.Arrays.copyOfRange(a, 1, a.length);
+                var without = script(ws, null, a[0], rest); // rào của app vẫn có, không có rào Claude
+                var with = script(ws, who, a[0], rest);
+                if (with.code() != without.code() || with.out().contains("ERR_ACCESS_DENIED"))
+                    bad.add(ws.getFileName() + " " + c + ": " + without.code() + " → " + with.code() + " " + AgentTools.tail(with.out(), 300));
+                if (without.code() == 0) ok.add(c); else failing.add(c + " = " + without.code() + ": " + AgentTools.tail(without.out(), 120));
+            }
+        }
+        assertEquals(List.of(), bad);
+        assertTrue(ok.contains("pipeline prepare-assets") && ok.size() >= 40, "phần lớn lệnh phải chạy được thật, không phải cùng hỏng: " + failing);
+    }
+
+    /** nới cho mkdir trên thư mục đã có không được thành đường tạo thư mục mới */
+    @Test
+    void theGuardStillRefusesNewFolders() throws Exception {
+        Files.writeString(copy.resolve("tools/distinct.mjs"), "import { mkdirSync } from 'node:fs'\nmkdirSync('.', { recursive: true }); console.log('co san')\nmkdirSync('tools/moi', { recursive: true })");
+        var r = script(copy, author(), "distinct");
+        assertTrue(r.out().contains("co san") && r.out().contains("ERR_ACCESS_DENIED"), r.out());
+        assertFalse(Files.exists(copy.resolve("tools/moi")));
+    }
+
     /** mã nằm trong bản sao chỉ chạy khi giống hệt mã engine gốc */
     @Test
     void changedEngineCodeInTheCopyDoesNotRun() throws Exception {

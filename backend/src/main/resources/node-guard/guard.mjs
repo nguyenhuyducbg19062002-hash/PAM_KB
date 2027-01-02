@@ -1,8 +1,8 @@
 // Nạp trước mọi lệnh node của app (NODE_OPTIONS=--import, xem NodeGuard.java) và mọi tiến trình node con.
 // File .mjs trong phần Claude được ghi (plan, spec) chỉ được là DỮ LIỆU: phân tích bằng bộ phân tích cú pháp thật, rồi chạy bản in lại từ cây cú pháp
 // thay cho chữ gốc. Không có đường ra ngoài: không import, không tên toàn cục, không truy cập thuộc tính, chỉ gọi được hàm mũi tên khai báo ngay trong file.
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { createRequire, registerHooks } from 'node:module'
+import fs, { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { createRequire, registerHooks, syncBuiltinESMExports } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -20,14 +20,24 @@ function engineRoots(file) {
   return roots
 }
 
-const same = (a, b) => { try { return readFileSync(a).equals(readFileSync(b)) } catch { return false } }
+// mkdir -p trên thư mục ĐÃ CÓ là không làm gì, nhưng --permission vẫn từ chối khi thư mục đó không được ghi (pipeline.mjs làm vậy với thư mục phim)
+if (process.permission) {
+  const mkdir = fs.mkdirSync
+  fs.mkdirSync = (p, o) => {
+    if (o?.recursive) try { if (fs.statSync(p).isDirectory()) return undefined } catch { /* chưa có: để Node quyết */ }
+    return mkdir(p, o)
+  }
+  syncBuiltinESMExports()
+}
 
-/** file trong vùng phim (không phải mã engine) */
-const authored = (file) => engineRoots(file).some((root) => {
+const sameAs = (bytes, original) => { try { return bytes.equals(readFileSync(original)) } catch { return false } }
+
+/** file trong vùng phim (không phải mã engine); bytes = nội dung sẽ được nạp */
+const authored = (file, bytes) => engineRoots(file).some((root) => {
   const rel = relative(root, file).replaceAll('\\', '/')
   if (!/^(work|films|inbox|output|input-[^/]+|production-[^/]+)\//i.test(rel)) return false
   const engineCopy = rel.match(/^work\/[^/]+\/(production\/.+)$/i) // app chép mã engine vào bản sao của thợ (PipelineService.authorCopy): phải giống hệt bản gốc
-  if (engineCopy) return !same(file, join(root, engineCopy[1]))
+  if (engineCopy) return !sameAs(bytes, join(root, engineCopy[1]))
   return !/^(work\/[^/]+\/)?production-[^/]+\/tools\/(?!spec-(characters|locations|props)\.mjs$)/i.test(rel) // tools/: Claude không ghi được (AgentRules)
 })
 
@@ -102,7 +112,10 @@ registerHooks({
   load(url, context, next) {
     if (!url.startsWith('file:')) return next(url, context)
     const file = realpathSync.native(fileURLToPath(new URL(url)))
-    if (!authored(file) || (file.toLowerCase().endsWith('.json') && context.importAttributes?.type === 'json')) return next(url, context)
-    return { format: 'module', source: dataOnly(readFileSync(file, 'utf8'), file), shortCircuit: true }
+    if (file.toLowerCase().endsWith('.json') && context.importAttributes?.type === 'json') return next(url, context)
+    const bytes = readFileSync(file)
+    if (authored(file, bytes)) return { format: 'module', source: dataOnly(bytes.toString('utf8'), file), shortCircuit: true }
+    const r = next(url, context)
+    return r.format === 'module' ? { ...r, source: bytes } : r // đúng nội dung vừa so, không đọc lại từ đĩa
   },
 })

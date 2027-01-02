@@ -13,6 +13,8 @@ final class AgentRules {
     /** các script kiểm / in / lập danh sách việc mà engine và lời dặn của app bảo Claude chạy — không có script giao file, đổi tên, ghi ra nơi tùy ý */
     static final List<String> OMNI_SCRIPTS = List.of("check-specs", "build-full-video-prompts", "build-input", "_show-full", "_show-seg", "_list-segments",
             "voice-tags", "segment-summaries", "plan-status", "spec-worklist", "pipeline", "parse-source", "extract-locations", "distinct", "audit-performance");
+    /** không có --check thì nó xóa video-full/ rồi mở tiến trình con: việc của app */
+    private static final String FULL_BUILD = "build-full-video-prompts";
     private static final List<String> OMNI_SPECS = List.of("tools/spec-characters.mjs", "tools/spec-locations.mjs", "tools/spec-props.mjs");
     private static final List<String> SEEDANCE_STEPS = List.of("run", "overview");
 
@@ -73,7 +75,8 @@ final class AgentRules {
         String abs = root.resolve(workspace).toString().replace('\\', '/');
         for (String s : OMNI_SCRIPTS) {
             String f = "tools/" + s + ".mjs";
-            r.addAll(List.of("node " + f, "node " + workspace + "/" + f, "node " + abs + "/" + f, "node \"" + abs + "/" + f + "\""));
+            String must = s.equals(FULL_BUILD) ? " --check" : "";
+            for (String c : List.of(f, workspace + "/" + f, abs + "/" + f, "\"" + abs + "/" + f + "\"")) r.add("node " + c + must);
         }
         return r;
     }
@@ -115,7 +118,8 @@ final class AgentRules {
         if (seedance)
             return script.equals(root.resolve("src/cli.mjs")) && args.size() >= 3 && SEEDANCE_STEPS.contains(args.get(1))
                     && cwd.resolve(args.get(2)).toAbsolutePath().normalize().equals(root.resolve(workspace).normalize());
-        return OMNI_SCRIPTS.stream().anyMatch(s -> script.equals(root.resolve(workspace).resolve("tools/" + s + ".mjs").normalize()));
+        return OMNI_SCRIPTS.stream().anyMatch(s -> script.equals(root.resolve(workspace).resolve("tools/" + s + ".mjs").normalize())
+                && (!s.equals(FULL_BUILD) || args.size() > 1 && args.get(1).equals("--check")));
     }
 
     boolean mayWrite(Path file) {
