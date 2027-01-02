@@ -81,7 +81,9 @@ Thư mục giao chỉ để những gì Studio_tool đọc; tài liệu khác v�
 | `backend/src/main/java/studio/script/ApiController.java` | Toàn bộ REST `/api` (dự án, Writer, cầu nối, Omni, render, chi phí) |
 | `backend/src/main/java/studio/script/WebConfig.java` | Bộ lọc: không lưu đệm index, và **cổng đăng nhập** chặn `/api/**` khi chưa có quyền |
 | `backend/src/main/java/studio/script/LicenseClient.java` | Client App Manager (đăng nhập, mã máy, giấy phép ký Ed25519) — bản gốc ở `D:/Dev/App-Manager/client-java` |
-| `backend/src/main/java/studio/script/LicenseService.java` | Trạng thái quyền (địa chỉ máy chủ + khóa công khai nhúng sẵn); `/api/license/*` |
+| `backend/src/main/java/studio/script/LicenseService.java` | Trạng thái quyền (địa chỉ máy chủ + khóa công khai nhúng sẵn); tự kiểm lại quyền + mạng bằng việc định kỳ của JobRegistry, tới hạn thì dừng việc / tắt app |
+| `backend/src/main/java/studio/script/AccessGuard.java` | Luật đếm giờ khi thu quyền / mất mạng / đăng xuất; hằng số 5 phút nằm ở đây |
+| `backend/src/main/java/studio/script/NetProbe.java` | Dò máy có mạng không qua các điểm độc lập với máy chủ quản lý |
 | `backend/src/main/java/studio/script/LicenseController.java` | REST đăng nhập: `/api/license/status · login · logout` |
 | `backend/src/main/java/studio/script/JobRegistry.java` | Chạy job nền duy nhất (R-DEV-3), xử lý tạm dừng hạn mức |
 | `backend/src/main/java/studio/script/Job.java` | Một job: log, trạng thái, `addUsage` ghi chi phí |

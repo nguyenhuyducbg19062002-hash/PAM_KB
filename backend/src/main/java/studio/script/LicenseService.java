@@ -1,17 +1,19 @@
 package studio.script;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 /**
  * Cổng đăng nhập App Manager cho PAM Studio (31/12/2026). Bắt người dùng đăng nhập bằng tài khoản admin cấp trên web quản lý;
  * mỗi máy một tài khoản (khóa theo mã phần cứng). Địa chỉ máy chủ + khóa công khai kiểm giấy phép nhúng sẵn ở đây.
  *
- * Giữ trạng thái đã kiểm gần nhất (không gọi mạng mỗi request): WebConfig chặn /api/** khi chưa có quyền dựa vào allowedCached();
- * giao diện gọi /api/license/status định kỳ để kiểm lại (admin khóa / gỡ máy / bỏ quyền có hiệu lực trong vòng một nhịp).
- * Không tạo luồng nền (R-DEV-3): kiểm chạy trong chính lượt gọi của giao diện.
+ * Giữ trạng thái đã kiểm gần nhất: WebConfig chặn /api/** dựa vào allowedCached(). Backend tự kiểm lại và tự đếm giờ bằng hai việc định kỳ
+ * (JobRegistry.every), không phụ thuộc giao diện có mở hay không; luật đếm giờ ở AccessGuard.
  */
 @Service
 public class LicenseService {
@@ -19,66 +21,177 @@ public class LicenseService {
     static final String SERVER = "https://gepa-studio.nguyenhuyducbg19062002-5b3.workers.dev";
     static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAcYA6GpDjdnjutQ0gRGUhgJoVLh+iu6KQk8HwMokQvFA=";
     static final String APP = "pam";
-    static final long RECHECK_MS = 30 * 60_000L;   // tự kiểm lại sau mỗi 30 phút khi giao diện hỏi trạng thái
+    /** hỏi lại máy chủ quản lý; admin khóa / gỡ máy có hiệu lực trong vòng một nhịp */
+    static final long RECHECK_MS = 5 * 60_000L;
+    /** dò mạng (không hỏi máy chủ quản lý) */
+    static final long PROBE_MS = 15_000L;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(LicenseService.class);
 
     private final LicenseClient client;
+    private final String server;
+    private final JobRegistry jobs;
+    private final AccessGuard guard;
+    private final BooleanSupplier netUp;
+    private final LongSupplier wall;
+    private final Runnable exit;
     private volatile LicenseClient.Status last;
     private volatile long lastAt;
+    private volatile boolean exiting;
 
-    public LicenseService() {
-        String version = "";
+    @Autowired
+    public LicenseService(JobRegistry jobs) {
+        this(new LicenseClient(APP, SERVER, PUBLIC_KEY, version()), SERVER, jobs, new AccessGuard(AccessGuard.GRACE_MS, () -> System.nanoTime() / 1_000_000),
+                new NetProbe(), System::currentTimeMillis, ScriptStudioApplication::shutdown);
+        start(PROBE_MS);
+    }
+
+    /** không tự chạy việc định kỳ: test gọi tick() / watch() bằng đồng hồ của mình */
+    LicenseService(LicenseClient client, String server, JobRegistry jobs, AccessGuard guard, BooleanSupplier netUp, LongSupplier wall, Runnable exit) {
+        this.client = client;
+        this.server = server;
+        this.jobs = jobs;
+        this.guard = guard;
+        this.netUp = netUp;
+        this.wall = wall;
+        this.exit = exit;
+    }
+
+    final void start(long probeMs) {
+        jobs.every("license-tick", this::tick, 1000);
+        jobs.every("license-watch", this::watch, probeMs);
+    }
+
+    private static String version() {
         try {
             var p = UpdateService.current();
-            version = p == null ? "dev" : p.getProperty("version", "");
-        } catch (Exception ignored) {
+            return p == null ? "dev" : p.getProperty("version", "");
+        } catch (Exception e) {
+            return "";
         }
-        this.client = new LicenseClient(APP, SERVER, PUBLIC_KEY, version);
     }
 
-    /** đã có quyền dùng app chưa, theo lần kiểm gần nhất — KHÔNG gọi mạng (dùng cho bộ lọc chặn /api) */
+    // ------------------------------------------------------------------ hai việc định kỳ
+
+    /** Mỗi giây: đếm giờ, tới hạn thì dừng việc / tắt app. */
+    void tick() {
+        jobs.trackProcesses();
+        switch (guard.tick()) {
+            case NOTHING -> { }
+            case STOP_JOBS -> {
+                LOG.info("Hết thời gian chạy ngầm sau khi đăng xuất: dừng các việc.");
+                jobs.stopAll("Dừng vì đã đăng xuất quá thời gian cho chạy ngầm. Đăng nhập lại rồi bấm Tiếp tục.", ScriptStudioApplication.STOP_MS);
+                if (allowedCached()) jobs.open(); // vừa đăng nhập lại trong lúc đang dừng
+            }
+            case EXIT -> {
+                if (guard.phase() == AccessGuard.Phase.NET_LOST) watch(); // mạng có thể vừa về: dò lần cuối
+                synchronized (this) { // đang đăng nhập dở thì chờ xong, vào được thì thôi tắt
+                    if (exiting || guard.leftMs() != 0) return;
+                    exiting = true;
+                }
+                LOG.warn("Hết thời gian chạy ngầm ({}): tắt app.", guard.phase());
+                exit.run();
+            }
+        }
+    }
+
+    /** Mỗi PROBE_MS: máy còn mạng không, và tới nhịp thì hỏi lại máy chủ quản lý. Mất mạng = máy chủ quản lý VÀ mọi điểm dò đều không tới được. */
+    void watch() {
+        LicenseClient.Status s = last;
+        if (s == null) return;
+        if (!s.allowed()) { // hết hạn dùng offline nhưng phiên vẫn còn: có mạng lại thì tự vào tiếp
+            if (guard.phase() == AccessGuard.Phase.REVOKED && client.hasSession()) refresh();
+            return;
+        }
+        boolean up = netUp.getAsBoolean();
+        if (!up || guard.phase() == AccessGuard.Phase.NET_LOST || stale(RECHECK_MS)) {
+            refresh();
+            up |= client.serverReached();
+        }
+        guard.net(up);
+    }
+
+    private boolean stale(long maxMs) {
+        long age = wall.getAsLong() - lastAt;
+        return age >= maxMs || age < 0;
+    }
+
+    private synchronized void refresh() {
+        // không còn khóa đăng nhập thì hỏi lại cũng không biết gì hơn: giữ nguyên lý do đã có (bị khóa, gỡ máy, đã đăng xuất…)
+        if (last != null && !last.allowed() && !client.hasSession()) return;
+        set(client.check());
+    }
+
+    private void set(LicenseClient.Status s) {
+        last = s;
+        lastAt = wall.getAsLong();
+        if (s.allowed()) {
+            guard.allowed();
+            jobs.open();
+        } else guard.denied();
+    }
+
+    // ------------------------------------------------------------------ giao diện và bộ lọc
+
+    /**
+     * Đang có quyền dùng app không (bộ lọc chặn /api). Bình thường không gọi mạng; chỉ hỏi lại ngay tại đây khi giấy phép offline vừa hết hạn
+     * hoặc lần kiểm cuối đã quá cũ (máy vừa ngủ dậy, việc định kỳ bị dừng).
+     */
     public boolean allowedCached() {
         LicenseClient.Status s = last;
-        return s != null && s.allowed();
+        if (s == null || !s.allowed()) return false;
+        if (!current(s)) synchronized (this) {
+            if (last.allowed() && !current(last)) refresh();
+        }
+        return last.allowed();
     }
 
-    /** Trạng thái cho giao diện. force = true (lúc mở app, hoặc bấm thử lại) hoặc đã quá hạn thì kiểm lại với máy chủ. */
-    public synchronized Map<String, Object> status(boolean force) {
-        if (force || last == null || System.currentTimeMillis() - lastAt > RECHECK_MS) {
-            last = client.check();
-            lastAt = System.currentTimeMillis();
-        }
+    private boolean current(LicenseClient.Status s) {
+        return !stale(2 * RECHECK_MS) && (s.state() != LicenseClient.State.OFFLINE_OK || wall.getAsLong() <= s.expiresAt());
+    }
+
+    /** Trạng thái cho giao diện. force = true (lúc mở app, hoặc bấm thử lại) thì hỏi lại máy chủ. */
+    public Map<String, Object> status(boolean force) {
+        if (force || last == null) refresh();
+        allowedCached();
         return view(last);
     }
 
     public synchronized Map<String, Object> login(String username, String password) {
         try {
-            last = client.login(username, password);
-            lastAt = System.currentTimeMillis();
-            return view(last);
+            return entered(client.login(username, password));
         } catch (Exception e) {
-            Map<String, Object> m = view(null);
-            m.put("error", e.getMessage() == null ? "Đăng nhập lỗi." : e.getMessage());
-            return m;
+            return failed(e, "Đăng nhập lỗi.");
         }
     }
 
     /** Đổi mật khẩu khi đăng nhập bằng mật khẩu tạm (bị buộc đổi) — xong là vào app luôn. */
     public synchronized Map<String, Object> changePassword(String username, String current, String next) {
         try {
-            last = client.changePassword(username, current, next);
-            lastAt = System.currentTimeMillis();
-            return view(last);
+            return entered(client.changePassword(username, current, next));
         } catch (Exception e) {
-            Map<String, Object> m = view(null);
-            m.put("error", e.getMessage() == null ? "Đổi mật khẩu lỗi." : e.getMessage());
-            return m;
+            return failed(e, "Đổi mật khẩu lỗi.");
         }
     }
 
+    private Map<String, Object> entered(LicenseClient.Status s) {
+        if (s.allowed()) {
+            set(s);
+            guard.net(true);
+        }
+        return view(s);
+    }
+
+    private Map<String, Object> failed(Exception e, String fallback) {
+        Map<String, Object> m = view(null);
+        m.put("error", e.getMessage() == null ? fallback : e.getMessage());
+        return m;
+    }
+
     public synchronized Map<String, Object> logout() {
-        client.logout();
         last = new LicenseClient.Status(LicenseClient.State.NEED_LOGIN, "Đã đăng xuất.", "", "", "", List.of(), 0);
-        lastAt = System.currentTimeMillis();
+        lastAt = wall.getAsLong();
+        guard.loggedOut();
+        client.logout();
         return view(last);
     }
 
@@ -88,9 +201,13 @@ public class LicenseService {
 
     private Map<String, Object> view(LicenseClient.Status s) {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
+        // đang đếm giờ (AccessGuard): giao diện hiện đồng hồ
+        m.put("phase", guard.phase().name());
+        m.put("leftMs", guard.leftMs());
+        m.put("busy", jobs.anyRunning());
         if (s == null) {
             m.put("state", "NEED_LOGIN"); m.put("allowed", false); m.put("message", "Chưa kiểm tra tài khoản.");
-            m.put("server", SERVER); m.put("app", APP);
+            m.put("server", server); m.put("app", APP);
             return m;
         }
         m.put("state", s.state().name());
@@ -103,7 +220,7 @@ public class LicenseService {
         m.put("role", s.role());
         m.put("apps", s.apps());
         m.put("expiresAt", s.expiresAt());
-        m.put("server", SERVER);
+        m.put("server", server);
         m.put("app", APP);
         return m;
     }

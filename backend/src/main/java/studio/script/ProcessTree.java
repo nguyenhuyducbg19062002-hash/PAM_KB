@@ -1,8 +1,10 @@
 package studio.script;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -19,10 +21,11 @@ final class ProcessTree {
 
     /** Nhớ thêm con cháu mới; tiến trình đã thoát thì nhận nốt các con của nó rồi bỏ khỏi danh sách. */
     synchronized void scan() {
-        for (var e : List.copyOf(known.entrySet())) {
+        Set<ProcessHandle> seen = new HashSet<>(); // mỗi lần hỏi descendants() là một lượt chụp cả hệ thống: hỏi từ gốc xuống, con cháu đã thấy thì khỏi hỏi lại
+        for (var e : known.entrySet().stream().sorted(Map.Entry.comparingByValue()).toList()) {
             ProcessHandle h = e.getKey();
             if (h.isAlive()) {
-                h.descendants().forEach(this::add);
+                if (!seen.contains(h)) h.descendants().forEach(d -> { seen.add(d); add(d); });
                 continue;
             }
             known.remove(h);

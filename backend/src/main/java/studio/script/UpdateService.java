@@ -16,9 +16,11 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * Tự cập nhật (31/12/2026): mỗi lần dev đẩy lên nhánh main, GitHub Actions (.github/workflows/release.yml) build + test + đóng gói
@@ -159,12 +161,22 @@ public class UpdateService {
             for (Path f : ls.filter(f -> !f.equals(setup)).toList()) Files.deleteIfExists(f);
         } catch (Exception ignored) {
         }
-        new ProcessBuilder(command(setup, Paths2.home())).directory(dir.toFile()).start();
+        installer = new ProcessBuilder(command(setup, Paths2.home())).directory(dir.toFile()).start();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("ok", true);
         m.put("version", r.tag());
         m.put("message", "Đang cài bản " + r.tag() + " — app sẽ tự tắt rồi mở lại trong khoảng 1 phút.");
         return m;
+    }
+
+    private static volatile Process installer;
+
+    /** mọi tiến trình con của app trừ bộ cài đang chạy: app tắt giữa lúc cập nhật mà tắt luôn bộ cài thì bản cài dở dang */
+    static List<ProcessHandle> childrenExceptInstaller() {
+        Process p = installer;
+        Set<ProcessHandle> keep = new HashSet<>();
+        if (p != null) { keep.add(p.toHandle()); p.descendants().forEach(keep::add); }
+        return ProcessHandle.current().descendants().filter(h -> !keep.contains(h)).toList();
     }
 
     /** lệnh cài im lặng vào đúng thư mục app; /RELAUNCH: bộ cài mở lại app sau khi cài (packaging/pam-studio.iss) */

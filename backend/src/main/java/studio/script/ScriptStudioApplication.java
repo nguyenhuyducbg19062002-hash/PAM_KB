@@ -76,7 +76,7 @@ public class ScriptStudioApplication {
         try {
             if (context != null) context.getBean(JobRegistry.class).stopAll("App đã tắt khi việc này đang chạy.", STOP_MS);
         } catch (Exception ignored) {}
-        ProcessHandle.current().descendants().forEach(ProcessHandle::destroyForcibly);
+        UpdateService.childrenExceptInstaller().forEach(ProcessHandle::destroyForcibly);
         try {
             if (context != null) context.close();
         } catch (Exception ignored) {}

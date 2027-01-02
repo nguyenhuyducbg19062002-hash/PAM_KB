@@ -9,3 +9,4 @@ Mỗi lỗi một dòng: ngày · phần app · đã sửa gì · test giữ. Kh
 | 02/01/2027 | Giấy phép | Chỉ nhận giấy phép đúng chữ ký; chỉ bỏ phiên khi máy chủ quản lý từ chối rõ ràng, trang lỗi không làm mất giấy phép offline | `LicenseClientTest` |
 | 02/01/2027 | Tác vụ nền | Dừng / tắt app tắt cả tiến trình con đã mồ côi, chờ việc lưu xong trạng thái, việc dở thành tạm dừng | `JobStopTest` |
 | 02/01/2027 | Lưu trạng thái | File trạng thái JSON ghi qua file tạm rồi đổi tên, tắt app giữa lúc ghi không làm hỏng dự án | `SafeSaveTest` |
+| 02/01/2027 | Mất quyền / mất mạng | Backend tự kiểm lại quyền và mạng, khóa ngay khi bị thu quyền, việc chờ chạy ngầm tối đa 5 phút rồi tắt app; mất mạng liên tục 5 phút cũng tắt | `AccessGuardTest`, `LicenseServiceTest` |
