@@ -81,24 +81,26 @@ end;
 
 { tắt app đang chạy từ thư mục cài (và node / python / java con của nó) trước khi cài đè / gỡ }
 procedure StopRunningApp();
-var rc: Integer; dir: String;
+var rc, i: Integer; dir, codes: String;
 begin
-  dir := ExpandConstant('{app}');
-  StringChangeEx(dir, '''', '''''', True);
-  Exec('powershell.exe', '-NoProfile -Command "$d = ''' + dir + '\tools\''; Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($d, ''OrdinalIgnoreCase'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
+  { đưa đường dẫn vào lệnh bằng mã từng chữ: PowerShell coi cả nháy cong là dấu nháy, mọi cách viết trong dấu nháy đều có lúc hỏng }
+  dir := ExpandConstant('{app}\tools\');
+  codes := '';
+  for i := 1 to Length(dir) do codes := codes + ',' + IntToStr(Ord(dir[i]));
+  Delete(codes, 1, 1);
+  Exec('powershell.exe', '-NoProfile -Command "$d = -join [char[]](' + codes + '); Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($d, ''OrdinalIgnoreCase'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"',
        '', SW_HIDE, ewWaitUntilTerminated, rc);
 end;
 
 { bản cũ đang được giữ trong ban-cu-<giờ>, chưa biết bản mới chạy được không }
 var OldVersionKept, Installing: Boolean;
 
-{ don-ban-cu.ps1: prepare / finish / restore }
-function SwapVersion(Phase: String): Boolean;
-var rc: Integer;
+{ don-ban-cu.ps1: prepare / finish / restore; trả mã thoát (0 = xong) }
+function SwapVersion(Phase: String): Integer;
 begin
   ExtractTemporaryFile('don-ban-cu.ps1');
-  Result := Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\don-ban-cu.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '" -Phase ' + Phase,
-       '', SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
+  if not Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\don-ban-cu.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '" -Phase ' + Phase,
+       '', SW_HIDE, ewWaitUntilTerminated, Result) then Result := 1;
 end;
 
 { cập nhật: dời mã bản cũ sang một bên rồi mới chép bản mới; data và phim đã chạy không bị đụng }
@@ -107,7 +109,7 @@ begin
   Result := '';
   Installing := True;
   StopRunningApp();
-  if SwapVersion('prepare') then OldVersionKept := True
+  if SwapVersion('prepare') = 0 then OldVersionKept := True
   else Result := 'Không thay được bản cũ: có file trong thư mục cài đang được chương trình khác dùng. Bản cũ vẫn còn nguyên. Khởi động lại máy rồi cài lại.';
 end;
 
@@ -116,8 +118,12 @@ procedure FinishUpdate();
 begin
   OldVersionKept := False;
   Installing := False;
-  if not SwapVersion('finish') then
+  case SwapVersion('finish') of
+    0: ;
+    2: SuppressibleMsgBox('App không chạy được trên máy này: bộ cài thiếu file hoặc bị phần mềm diệt virus chặn. Tải lại bộ cài rồi cài lại.', mbError, MB_OK, IDOK);
+  else
     SuppressibleMsgBox('Bản mới không chạy được trên máy này nên app đã trả lại bản cũ. Dự án và phim vẫn còn nguyên.', mbError, MB_OK, IDOK);
+  end;
 end;
 
 { bị hủy hoặc hỏng giữa chừng: trả bản cũ về; đang tự cập nhật thì mở lại app }
